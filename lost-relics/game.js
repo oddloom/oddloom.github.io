@@ -255,11 +255,18 @@
   const IapPlugin = () => (window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.NativePurchases) || null;
   let iapProducts = {};
   const iapPrice = (sku) => (iapProducts[sku] && iapProducts[sku].priceString) || '';
+  // chave curta do comprovante inteiro. 'antiga' = formato usado até a versão 22 (começo do comprovante)
+  const iapKey = (token) => {
+    let a = 2166136261, b = 5381;
+    for (const ch of String(token)) { const c = ch.charCodeAt(0); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; }
+    return 'h' + (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36);
+  };
+  const iapSeen = (token) => !!(save.iapDone && (save.iapDone[iapKey(token)] || save.iapDone[String(token).slice(0, 32)]));
   function iapGrant(sku, token) {
-    const key = String(token || '').slice(0, 32);
+    if (!token || iapSeen(token)) return false; // sem comprovante não entrega; a mesma compra nunca entrega duas vezes
     save.iapDone = save.iapDone || {};
-    if (key && save.iapDone[key]) return false; // a mesma compra nunca entrega duas vezes
-    if (key) save.iapDone[key] = 1;
+    // diamantes guardam a quantidade: a junção de saves usa isso pra compra paga nunca sumir
+    save.iapDone[iapKey(token)] = IAP_DIAMONDS[sku] ? { d: IAP_DIAMONDS[sku] } : 1;
     if (IAP_ENERGY[sku]) { energyNow(); save.energy.n += IAP_ENERGY[sku]; }
     if (IAP_DIAMONDS[sku]) { save.diamonds = (save.diamonds || 0) + IAP_DIAMONDS[sku]; }
     const sk = IAP_SKINS[sku];
@@ -270,17 +277,37 @@
     return true;
   }
   async function iapFinish(pl, sku, token) { if ((IAP_ENERGY[sku] || IAP_DIAMONDS[sku]) && token) await pl.consumePurchase({ purchaseToken: token }); else if (token) await pl.acknowledgePurchase({ purchaseToken: token }); }
+  // Diamantes: o servidor confere o comprovante com o Google antes da entrega (barra compra falsa, cancelada ou já usada).
+  // Sem resposta, não entrega nem consome: a compra volta na próxima abertura. Compra nunca confirmada é estornada pela Play.
+  async function iapVerify(sku, token) {
+    if (!IAP_DIAMONDS[sku] || !window.LR_RECORDS_API) return 'ok';
+    try {
+      const r = await fetch(window.LR_RECORDS_API + '/iap/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sku, token }) });
+      if (r.status === 404) return 'ok'; // servidor sem essa conferência ainda
+      if (!r.ok) return 'retry';
+      const s = (await r.json()).status;
+      return s === 'ok' || s === 'unconfigured' ? 'ok' : s === 'pending' || s === 'invalid' ? s : 'retry';
+    } catch (e) { return 'retry'; }
+  }
+  const iapNotice = (v) => showPraise(T(v === 'invalid' ? 'iap.fail' : v === 'pending' ? 'iap.pending' : 'iap.later'), 'info');
   async function iapBuy(sku) {
     const pl = IapPlugin();
     if (!pl) return false;
     try {
       const r = await pl.purchaseProduct({ productIdentifier: sku, productType: 'inapp', quantity: 1, isConsumable: false, autoAcknowledgePurchases: false });
       if (r && r.purchaseState && String(r.purchaseState) !== '1') { showPraise(T('iap.pending'), 'info'); return false; } // Pix ou boleto ainda sem confirmar: entrega quando abrir depois de pago
-      iapGrant(sku, r && r.purchaseToken);
-      await iapFinish(pl, sku, r && r.purchaseToken).catch(() => {});
+      const token = r && r.purchaseToken;
+      if (!token) { iapNotice('retry'); return false; }
+      const v = await iapVerify(sku, token);
+      if (v !== 'ok') { iapNotice(v); return false; }
+      iapGrant(sku, token);
+      await iapFinish(pl, sku, token).catch(() => {});
       return true;
     } catch (e) {
-      if (!/cancel/i.test(String(e && (e.code || e.message)))) showPraise(T('iap.fail'), 'info');
+      // no Android o plugin recusa a chamada quando o pagamento fica pendente
+      const why = String((e && e.code) || '') + ' ' + String((e && e.message) || '');
+      if (/pending/i.test(why)) showPraise(T('iap.pending'), 'info');
+      else if (!/cancel/i.test(why)) showPraise(T('iap.fail'), 'info');
       return false;
     }
   }
@@ -289,7 +316,11 @@
     for (const p of purchases || []) {
       const sku = p.productIdentifier, token = p.purchaseToken;
       if (String(p.purchaseState) !== '1' || (!IAP_ENERGY[sku] && !IAP_SKINS[sku] && !IAP_DIAMONDS[sku])) continue;
-      if (iapGrant(sku, token) && modalOpen()) showPraise(T('iap.recovered'), 'info');
+      if (!token) continue;
+      if (!iapSeen(token)) {
+        if ((await iapVerify(sku, token)) !== 'ok') continue; // fica na Play e é conferida de novo depois
+        if (iapGrant(sku, token) && modalOpen()) showPraise(T('iap.recovered'), 'info');
+      }
       if (IAP_ENERGY[sku] || IAP_DIAMONDS[sku] || p.isAcknowledged === false) await iapFinish(pl, sku, token).catch(() => {});
     }
   }
@@ -303,6 +334,8 @@
       const { products } = await pl.getProducts({ productIdentifiers: skus, productType: 'inapp' });
       for (const p of products || []) iapProducts[p.identifier] = p;
       await iapRecover(pl);
+      // pagamento pendente (Pix, boleto) confirmado com o app em segundo plano: entrega ao voltar
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) iapRecover(pl).catch(() => {}); });
     } catch (e) {}
   }
   const energyBoughtToday = () => { const d = new Date().toDateString(), b = save.energyBuy; return b && b.day === d ? b.n : 0; };
@@ -847,7 +880,7 @@
   }
   const cellX = (x) => ox + (x + 0.5) * cs, cellY = (y) => oy + (y + 0.5) * cs;
 
-  let runStats = { items: false, cascade: 0, left: 0 };
+  let runStats = { items: false, cascade: 0, left: 0, specials: 0 };
   async function startLevel(id, boosts, hard, charged) {
     loadWords(); // sem esperar: não atrasa a fase
     if (ART.whenReady) await withSpin(ART.whenReady()); // a animação só aparece se a espera passar de 300 ms
@@ -860,7 +893,7 @@
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
     weeklyReplay = level.weekly || level.hard ? [] : weeklyReplay;
     state = level.daily ? dailyState(level) : LR.createState(level, level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
-    runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0 };
+    runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0, specials: 0 };
     if (level.run) applyBoosts(boosts || {}); // desafio: só o poder escolhido entre as etapas
     else if (!level.daily && !level.weekly && !level.hard && !level.puzzle) { applyBoosts(boosts || {}); applyStreak(); applyRelicPower(); } // modos competitivos são iguais pra todos: sem loja nem trilha
     hammerMode = false;
@@ -1058,7 +1091,7 @@
 
   async function play(gen) { for (const ev of gen) await handle(ev); }
   function handle(ev) {
-    if (ev.type === 'clear') { runStats.cascade = Math.max(runStats.cascade, ev.cascade || 0); return onClear(ev); }
+    if (ev.type === 'clear') { runStats.cascade = Math.max(runStats.cascade, ev.cascade || 0); runStats.specials += (ev.created || []).length; return onClear(ev); }
     if (ev.type === 'gates') return onGates(ev);
     if (ev.type === 'phase2') return onPhase2();
     if (ev.type === 'revived') { Sound.play('barrel'); addShake(0.7); showPraise(T('boss.revived'), 'banner'); return wait(0.7); }
@@ -2947,6 +2980,7 @@
     const sealNew = !hardMode && sealCheck(level);
     const earned = (hardMode ? 0 : coinsOf(state.score) + stars * 10) + (sealNew ? SEAL_COINS : 0);
     if (!hardMode) save.coins += earned;
+    if (Number.isInteger(id) && !level.puzzle) missionEvent({ type: 'win', stars, hard: hardMode, level: id, specials: runStats.specials });
     persist();
     if (!hardMode && level.boss) maybeReview();
     Sound.play('win'); buzz([30, 60, 30, 60, 90]);
@@ -3190,8 +3224,8 @@
   // Loja em página inteira (28/11, pedido do Moa): abas com nome, uma frase explicando cada aba e todos os produtos
   // numa lista com a descrição sempre visível, separados por faixa de preço (itens) ou forma de compra (skins).
   const SHOP_CHEAP_MAX = 200;
-  // moedas compradas com diamantes (taxas provisórias, aguardando o OK do Moa)
-  const COIN_PACKS = [{ coins: 500, gems: 25 }, { coins: 1500, gems: 60 }, { coins: 4000, gems: 140 }];
+  // moedas compradas com diamantes. O menor custa 20: é a sobra de quem compra um item de 100 no pacote de 120
+  const COIN_PACKS = [{ coins: 400, gems: 20 }, { coins: 1500, gems: 60 }, { coins: 4000, gems: 140 }];
   const GEM_PACKS = [50, 120, 300]; // quantidades provisórias; a venda só liga quando os produtos existirem na Play
   function openShop(back, startTab) {
     if (!ART.nodeImg('cxcard')) return openShopList(back);
@@ -3211,7 +3245,8 @@
       const offers = tab === 'coins'
         ? COIN_PACKS.map((k) => ({ key: 'coins' + k.coins, img: COIN_IMG, name: k.coins.toLocaleString(), desc: T('shop.coins'), note: '', btn: 'buy', price: k.gems, gems: true, pack: k, sec: '' }))
         : tab === 'diamonds'
-        ? GEM_PACKS.map((n) => ({ key: 'pack' + n, sku: 'diamonds_' + n, img: DIAMOND_IMG, name: n.toLocaleString(), desc: T('shop.gems.unit'), note: '', btn: 'pack', sec: '' }))
+        // venda desligada: nenhum pacote aparece, para a loja não prometer uma compra que não existe
+        ? (IAP_DIAMONDS_ENABLED ? GEM_PACKS : []).map((n) => ({ key: 'pack' + n, sku: 'diamonds_' + n, img: DIAMOND_IMG, name: n.toLocaleString(), desc: T('shop.gems.unit'), note: '', btn: 'pack', sec: '' }))
         : tab === 'items'
         ? SHOP.map((it) => ({ key: it.id, img: itemImg(it, 128), name: T('item.' + it.id), desc: T('item.' + it.id + '.d'),
           note: T('shop.have', { n: save.items[it.id] || 0 }), btn: 'buy', price: it.price, it,
@@ -3237,15 +3272,21 @@
         if (o.btn === 'inuse') return '<strong class="sp-state">✓ ' + T('codex.inuse') + '</strong>';
         return '';
       };
+      // joias padrão: qualquer uma vira o ícone de perfil, de graça (linha própria, com área de toque de dedo)
+      const avatarRow = () => '<div class="sp-avrow"><small>' + T('shop.avatar') + '</small><div class="sp-avs">' + [0, 1, 2, 3, 4, 5].map((n) => { const src = ART.skinGem(n, 'classic'), id = 'classic:' + n; return src ? '<button type="button" class="sp-av' + (save.avatar === id ? ' on' : '') + '" data-av="' + id + '" aria-pressed="' + (save.avatar === id) + '" aria-label="' + T('shop.avatar') + ' ' + (n + 1) + '"><img alt="" src="' + src + '"></button>' : ''; }).join('') + '</div></div>';
       const row = (o) => '<li class="sp-item' + (o.btn === 'soon' ? ' soon' : '') + (o.btn === 'inuse' ? ' on' : '') + '">' +
         '<div class="sp-art"><img alt="" src="' + o.img + '"></div>' +
         '<div class="sp-text"><b>' + o.name + '</b>' + (o.desc ? '<span>' + o.desc + '</span>' : '') +
-        (o.strip ? '<span class="sp-strip">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" src="assets/skins-lr/solar/' + k + '.webp">').join('') + '</span>' : '') + (o.note ? '<small>' + o.note + '</small>' : '') + '</div>' +
-        '<div class="sp-act">' + action(o) + '</div></li>';
+        (o.strip ? '<span class="sp-strip">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" src="assets/skins-lr/solar/' + k + '.webp">').join('') + '</span>' : '') + (o.note ? '<small>' + o.note + '</small>' : '') +'</div>' +
+        '<div class="sp-act">' + action(o) + '</div>' + (o.key === 'gem.classic' ? avatarRow() : '') + '</li>';
       const list = order.map((sec) => {
         const group = offers.filter((o) => o.sec === sec);
         return group.length ? (sec ? '<h3 class="sp-sec">' + T(sec) + '</h3>' : '') + '<ul>' + group.map(row).join('') + '</ul>' : '';
       }).join('');
+      const webSale = tab === 'diamonds' && IAP_DIAMONDS_ENABLED && !APP;
+      const webPacks = () => '<ul class="sp-webpacks">' + GEM_PACKS.map((n) => '<li><img alt="" src="' + DIAMOND_IMG + '"><b>' + n + '</b><small>' + T('shop.gems.unit') + '</small></li>').join('') + '</ul>' +
+        '<p class="sp-earn sp-web">' + T('shop.gems.web') + '</p>' +
+        '<a class="btn small sp-playbtn" href="https://play.google.com/store/apps/details?id=io.github.oddloom.lostrelics" target="_blank" rel="noopener">' + T('shop.gems.openplay') + '</a>';
       const card = openModal(
         '<header class="sp-head">' +
           '<button type="button" class="sp-back" id="mBack" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
@@ -3254,7 +3295,9 @@
             '<button type="button" class="sp-gems" aria-label="' + T('shop.tab.diamonds') + ': ' + diamonds + '">' + gemIc(64) + '<b>' + diamonds.toLocaleString() + '</b></button></div></header>' +
         '<nav class="sp-tabs">' + CODEX_TABS.concat({ id: 'diamonds' }).map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + (t.id === 'diamonds' ? DIAMOND_IMG : art(t.icon)) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>' +
         '<p class="sp-help' + (short ? ' short' : '') + '">' + (short ? T('shop.short.' + (tab === 'coins' ? 'coins' : 'gems'), { n: short }) : T('shop.help.' + tab)) + '</p>' +
-        '<div class="sp-list" data-tab="' + tab + '">' + list + (tab === 'diamonds' || tab === 'coins' ? '' : '<p class="sp-earn">' + coin(48) + T('shop.earn') + '</p>') + '</div>');
+        '<div class="sp-list" data-tab="' + tab + '">' + (webSale ? webPacks() : list) +
+        (tab === 'diamonds' ? '<p class="sp-earn sp-free">' + gemIc() + '<span>' + T('shop.gems.free') + '</span></p>'
+          : tab === 'coins' ? '' : '<p class="sp-earn">' + coin(48) + T('shop.earn') + '</p>') + '</div>');
       const openBank = (to, missing) => { if (tab === to) return; if (!ret) ret = tab; tab = to; short = missing || null; render(); };
       card.querySelector('.sp-gems').onclick = () => { Sound.play('click'); openBank('diamonds'); };
       card.querySelector('.sp-coins').onclick = () => { Sound.play('click'); openBank('coins'); };
@@ -3280,6 +3323,9 @@
         if (shopOpen()) render();
         if (ok) paintWallet();
       }; });
+      card.querySelectorAll('.sp-av').forEach((b) => { b.onclick = () => {
+        save.avatar = b.dataset.av; persist(); if (Records.setAvatar) Records.setAvatar(save.avatar); Sound.play('create'); render(); showPraise(T('shop.avatar.set'), 'info');
+      }; });
       card.querySelectorAll('.sp-use').forEach((b) => { b.onclick = () => {
         const o = find(b.dataset.k); if (!o) return;
         save.skins[T0.slot] = o.sk.value; persist(); applySkins(); Sound.play('create'); render();
@@ -3291,7 +3337,7 @@
     // prévias das skins vêm no pacote extra: se a loja abriu antes dele chegar, redesenha quando chegar
     if (!EXTRA.done) extraReady().then(() => { if (shopOpen()) render(); });
   }
-  const shopOpen = () => modalOpen() && $('modalCard').classList.contains('shop-page') && !$('modalCard').classList.contains('champ-page');
+  const shopOpen = () => modalOpen() && $('modalCard').classList.contains('shop-page') && !$('modalCard').classList.contains('champ-page') && !$('modalCard').classList.contains('exp-page');
   const pageOpen = () => modalOpen() && $('modalCard').classList.contains('shop-page'); // loja ou campeões: voltar do Android
   // loja antiga em lista (reserva se a arte do Códice não carregar)
   function openShopList(back) {
@@ -3420,6 +3466,7 @@
     const first = !save.daily || save.daily.date !== level.date;
     if (first) { save.coins += 20; save.diamonds = (save.diamonds || 0) + DAILY_DIAMONDS; save.daily = { date: level.date, best: sc, tries: 1 }; }
     else { save.daily.best = Math.max(save.daily.best, sc); save.daily.tries++; }
+    missionEvent({ type: 'daily' });
     persist();
     Sound.play('win'); buzz([30, 60, 30]);
     const n = (v) => v.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US');
@@ -3586,11 +3633,11 @@
   // pontos por fase no Difícil (28/11, regra do Moa): 1º=5, 2º=4, 3º=3, 4º=2, 5º=1; do 6º em diante não pontua
   const champPoints = (pos) => (pos >= 1 && pos <= 5 ? 6 - pos : 0);
   // foto de perfil: iniciais (grátis) ou uma joia de um conjunto comprado. Formato: '<conjunto>:<cor 0-5>'; vazio = iniciais
-  const AVATAR_SETS = ['obsidian', 'gold', 'temple', 'solar'];
+  const AVATAR_SETS = ['classic', 'obsidian', 'gold', 'temple', 'solar']; // 'classic' = joias padrão, grátis
   const initialsOf = (n) => { const w = String(n || '?').trim().split(/\s+/); return ((w.length > 1 ? w[0][0] + w[w.length - 1][0] : w[0].slice(0, 2)) || '?').toLocaleUpperCase(); };
   const avatarHTML = (av, name, cls) => {
-    const m = /^(obsidian|gold|temple|solar):([0-5])$/.exec(av || ''), src = m && ART.skinGem(+m[2], m[1]);
-    return '<span class="avatar ' + (cls || '') + '">' + (src ? '<img alt="" src="' + src + '">' : '<b>' + esc(initialsOf(name)) + '</b>') + '</span>';
+    const m = /^(classic|obsidian|gold|temple|solar):([0-5])$/.exec(av || ''), src = m && ART.skinGem(+m[2], m[1]);
+    return '<span class="avatar ' + (cls || '') + (src && m[1] === 'classic' ? ' av-classic' : '') + '">' + (src ? '<img alt="" src="' + src + '">' : '<b>' + esc(initialsOf(name)) + '</b>') + '</span>';
   };
   const medalHTML = (pos) => (pos <= 3 ? '<i class="medal m' + pos + '">' + pos + '</i>' : '<i class="rk-pos">' + pos + '</i>');
   const flagHTML = (cc) => {
@@ -3670,14 +3717,15 @@
             '<span class="ch-name"><b>' + T('level') + ' ' + x.level + '</b>' + rivalTag() + '</span><span class="ch-n"><strong>' + nf(x.score) + '</strong></span></button></li>').join('') + '</ol>' : '');
         box.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => forward({ k: 'level', id: +b.dataset.id }); });
       } else if (view.k === 'me') {
-        const owned = (set) => save.owned.includes('gem.' + set), cur = save.avatar || '', myName = Records.getName();
+        const owned = (set) => set === 'classic' || save.owned.includes('gem.' + set), cur = save.avatar || '', myName = Records.getName();
+        const setName = (set) => T(set === 'classic' ? 'champ.standard' : 'codex.gem.' + set);
         const tile = (id, inner, locked, label) => '<button type="button" class="av-pick' + (cur === id ? ' on' : '') + (locked ? ' locked' : '') + '" data-av="' + id + '" aria-pressed="' + (cur === id) + '" aria-label="' + label + '">' + inner + (locked ? '<i class="av-lock" aria-hidden="true"></i>' : '') + '</button>';
         box.innerHTML = '<div class="pf-head">' + avatarHTML(cur, myName, 'big') + '<b>' + esc(myName || T('weekly.placeholder')) + '</b>' +
           '<button type="button" class="btn dark small ch-play" id="mWeeklyName">' + T('weekly.change') + '</button></div>' +
           '<p class="sp-help">' + T('champ.photo.help') + '</p>' +
-          '<h3 class="sp-sec">' + T('champ.initials') + '</h3><div class="av-grid">' + tile('', avatarHTML('', myName), false, T('champ.initials')) + '</div>' +
-          AVATAR_SETS.map((set) => '<h3 class="sp-sec">' + T('codex.gem.' + set) + '</h3><div class="av-grid">' +
-            [0, 1, 2, 3, 4, 5].map((n) => { const src = ART.skinGem(n, set); return src ? tile(set + ':' + n, '<span class="avatar"><img alt="" src="' + src + '"></span>', !owned(set), T('codex.gem.' + set) + ' ' + (n + 1) + (owned(set) ? '' : ' · ' + T('champ.locked'))) : ''; }).join('') + '</div>' +
+          '<h3 class="sp-sec">' + T('champ.initials') + '</h3><div class="av-grid av-one">' + tile('', avatarHTML('', myName), false, T('champ.initials')) + '</div>' +
+          AVATAR_SETS.map((set) => '<h3 class="sp-sec">' + setName(set) + '</h3><div class="av-grid">' +
+            [0, 1, 2, 3, 4, 5].map((n) => { const src = ART.skinGem(n, set); return src ? tile(set + ':' + n, '<span class="avatar' + (set === 'classic' ? ' av-classic' : '') + '"><img alt="" src="' + src + '"></span>', !owned(set), setName(set) + ' ' + (n + 1) + (owned(set) ? '' : ' · ' + T('champ.locked'))) : ''; }).join('') + '</div>' +
             (owned(set) ? '' : '<button type="button" class="av-shop">' + T('champ.locked') + '</button>')).join('');
         box.querySelector('#mWeeklyName').onclick = () => { Sound.play('click'); closeModal(); askWeeklyName(openChampions, openChampions); };
         const toShop = () => { closeModal(); openShop(() => openChampions({ k: 'me' }), 'gems'); };
@@ -3741,7 +3789,7 @@
     $('btnLang').textContent = T('lang');
     $('btnPause').setAttribute('aria-label', T('pause'));
     paintAccount();
-    $('btnChallenges').textContent = T('chal.btn') + (relicPending().coins ? ' !' : '');
+    $('btnChallenges').textContent = T('chal.btn') + (relicPending().coins || missionsReady() ? ' !' : '');
     $('btnFeedback').textContent = T('fb.btn') + (save.feedbackRewarded ? '' : ' +' + FEEDBACK_COINS);
     if ($('btnTutorial')) $('btnTutorial').textContent = T('guide.btn');
     const storeBtn = $('btnPlayStore');
@@ -3828,20 +3876,88 @@
   const CHAL = { curse: { fase: 15, cost: 600 }, exp: { fase: 22, cost: 1500 }, rush: { fase: 27, cost: 1000 } };
   const chalOpen = (k) => save.unlocked >= CHAL[k].fase || !!(save.chalBought || {})[k];
   const chalRecord = (k) => (k === 'exp' ? T('chal.best.exp', { n: save.expBest || 0 }) : k === 'rush' ? T('chal.best.rush', { n: Math.min(save.rushBest || 0, rushLevels().length), m: rushLevels().length }) : T(curseDoneThisWeek() ? 'chal.best.curseDone' : 'chal.best.curse', { c: CURSE_COINS }) + (curseDoneThisWeek() ? '' : ' · +' + CURSE_DIAMONDS + ' 💎'));
+  // missões do dia (data do aparelho, como a recompensa diária) e da semana (mesma semana dos rankings)
+  const missionDay = () => String(drDayKey(new Date()));
+  const missionEvent = (ev) => { if (window.LRMissions) LRMissions.record(save, ev, missionDay(), Records.week()); };
+  const missionsReady = () => (window.LRMissions ? LRMissions.pending(save, missionDay(), Records.week()) : 0);
+  let chalTab = 'missions';
+  // arte da tela Desafios ("diário de expedição", 28/11): assets/ui-lr/dz-*.webp
+  const dz = (n) => 'assets/ui-lr/dz-' + n + '.webp';
+  function missionPrize(r) {
+    const part = (img, text, name) => '<span class="ms-got"><img alt="' + (name || '') + '" src="' + img + '">' + text + '</span>';
+    const out = [];
+    if (r.coins) out.push(part(COIN_IMG, '+' + r.coins, T('shop.coins')));
+    if (r.diamonds) out.push(part(DIAMOND_IMG, '+' + r.diamonds, T('shop.tab.diamonds')));
+    if (r.item) { const it = drShopItem(r.item); out.push(part(it ? itemImg(it, 64) : COIN_IMG, drRewardLabel({ item: r.item, qty: r.qty }))); }
+    return out.join('');
+  }
+  // progresso em contas de pedra: cada passo cumprido acende uma joia de jade
+  function missionBeads(m) {
+    let h = '';
+    for (let i = 0; i < m.goal; i++) h += '<i' + (i < m.n ? ' class="lit"' : '') + '></i>';
+    return '<span class="ms-beads" style="--n:' + m.goal + '" role="progressbar" aria-valuemin="0" aria-valuemax="' + m.goal + '" aria-valuenow="' + m.n + '" aria-label="' + m.n + '/' + m.goal + '">' + h + '</span>';
+  }
+  function missionsHTML() {
+    const all = LRMissions.list(save, missionDay(), Records.week());
+    const row = (m) => '<li class="ms-row' + (m.ready ? ' ready' : '') + (m.claimed ? ' done' : '') + (m.hardest ? ' top' : '') + '">' +
+      (m.hardest ? '<em class="ms-flag">' + T('ms.hardest') + '</em>' : '') +
+      '<div class="ms-txt"><b>' + T('ms.' + m.id) + '</b>' + missionBeads(m) +
+      '<small><span class="ms-count">' + m.n + '/' + m.goal + '</span><span class="ms-prize">' + missionPrize(m.reward) + '</span></small></div>' +
+      '<div class="ms-chest" aria-hidden="true"><img alt="" src="' + dz(m.claimed ? 'bau-aberto' : 'bau') + '"></div>' +
+      (m.ready ? '<button class="ms-claim" type="button" data-ms="' + m.id + '">' + T('ms.claim') + '</button>' : '') +
+      (m.claimed ? '<strong class="ms-ok"><img alt="" src="' + dz('selo') + '"><span>' + T('ms.claimed') + '</span></strong>' : '') + '</li>';
+    return ['day', 'week'].map((p) => '<h3 class="ms-sec"><img alt="" src="' + dz('bussola') + '"><span>' + T('ms.' + p) + '</span></h3><ul class="ms-list">' + all.filter((m) => m.period === p).map(row).join('') + '</ul>').join('') +
+      '<p class="ms-note">' + T('ms.note') + '</p>';
+  }
+  function claimMission(id) {
+    const r = LRMissions.claim(save, id, missionDay(), Records.week()); // só devolve a recompensa uma vez
+    if (!r) return;
+    drGrant(r, 1);
+    persist(); paintWallet(); if (r.diamonds) cloudPush(true);
+    track('mission_claim', { result: id });
+    Sound.play('chest'); showPraise(drRewardLabel(r), 'info');
+  }
+  const CHAL_ART = { curse: 'faixa-maldicao', exp: 'faixa-expedicao', rush: 'faixa-chefes' };
   function openChallenges() {
-    const pend = relicPending();
-    const rows = Object.keys(CHAL).map((k) => {
-      const c = CHAL[k], open = chalOpen(k), icon = ART.nodeImg('chal_' + k);
+    const pend = relicPending(), withMissions = !!window.LRMissions, tab = withMissions ? chalTab : 'chal', ready = missionsReady();
+    const old = $('modalCard').querySelector('.sp-list[data-chtab="' + tab + '"]'), keep = old && !$('modal').hidden ? old.scrollTop : 0;
+    const rows = () => Object.keys(CHAL).map((k) => {
+      const c = CHAL[k], open = chalOpen(k);
       const desc = k === 'curse' ? T('chal.curse.now', { c: T('curse.' + weekCurse().k) }) : T('chal.' + k + '.desc');
-      return '<div class="chal' + (open ? '' : ' locked') + '">' + (icon ? '<img alt="" src="' + icon + '">' : '') +
-        '<div class="chal-txt"><b>' + T('chal.' + k) + '</b><span>' + desc + '</span><small>' + (open ? chalRecord(k) : T('chal.unlock', { n: c.fase })) + '</small></div>' +
-        (open ? '<button class="btn dark small" type="button" data-play="' + k + '">' + T('play') + '</button>'
-          : '<button class="btn dark small" type="button" data-buy="' + k + '"' + (save.coins < c.cost ? ' disabled' : '') + '><img class="coin" alt="" src="' + COIN_IMG + '">' + c.cost + '</button>') + '</div>';
+      const record = open ? chalRecord(k).replace('💎', '<img class="gem-ic" alt="' + T('shop.tab.diamonds') + '" src="' + DIAMOND_IMG + '">') : T('chal.unlock', { n: c.fase });
+      return '<li class="chal chal-' + k + (open ? '' : ' locked') + '"><div class="chal-scene" style="background-image:url(' + dz(CHAL_ART[k]) + ')"></div>' +
+        (open ? '' : '<img class="chal-lock" alt="" src="assets/ui-lr/cadeado.webp">') +
+        '<div class="chal-txt"><b>' + T('chal.' + k) + '</b><span>' + desc + '</span></div>' +
+        '<div class="chal-foot"><small>' + record + '</small>' +
+        (open ? '<button class="chal-go" type="button" data-play="' + k + '">' + T('play') + '</button>'
+          : '<button class="chal-go buy" type="button" data-buy="' + k + '"' + (save.coins < c.cost ? ' disabled' : '') + '><img class="coin" alt="' + T('shop.coins') + '" src="' + COIN_IMG + '">' + c.cost + '</button>') + '</div></li>';
     }).join('');
-    const card = openModal('<h2 class="plaque-title">' + T('chal.title') + '</h2><div class="orn"><i></i></div>' + '<div class="wallet chal-wallet"><img class="coin" alt="" src="' + COIN_IMG + '"><b>' + save.coins.toLocaleString() + '</b></div>' +
-      '<div class="chal-list">' + rows + '</div>' +
-      '<div class="btns"><button class="btn dark small" id="mRelics" type="button">' + T('relic.btn') + (pend.coins ? ' !' : '') + '</button>' +
-      '<button class="btn dark small" id="mBack" type="button">' + T('menu.back') + '</button></div>');
+    const purse = (img, n, name) => '<span class="exp-purse"><img class="coin" alt="' + name + '" src="' + img + '"><b>' + n.toLocaleString() + '</b></span>';
+    const card = openModal('<header class="sp-head"><button type="button" class="sp-back" id="mBack" aria-label="' + T('menu.back') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
+      '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || '') + ')"><span class="fit">' + T('chal.title') + '</span></h2>' +
+      '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</div></header>' +
+      (withMissions ? '<nav class="ch-tabs ms-tabs"><button type="button" data-ctab="missions"' + (tab === 'missions' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('ms.tab') + '</span>' + (ready ? '<i class="ms-dot">' + ready + '</i>' : '') + '</button><button type="button" data-ctab="chal"' + (tab === 'chal' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('chal.title') + '</span></button></nav>' : '') +
+      '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? missionsHTML()
+        : '<ul class="chal-list">' + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
+    card.classList.add('shop-page', 'exp-page');
+    // textos longos (alemão, francês) encolhem até caber na placa
+    const fit = () => card.querySelectorAll('.fit').forEach((el) => {
+      el.style.fontSize = ''; el.classList.toggle('long', el.parentElement.tagName === 'H2' && el.textContent.length > 12);
+      const box = el.parentElement, max = (box.tagName === 'H2' ? box.clientWidth * 0.7 - 2 : box.clientWidth - 12);
+      for (let px = parseFloat(getComputedStyle(el).fontSize); px > 8 && el.getBoundingClientRect().width > max; ) el.style.fontSize = (px -= 0.5) + 'px';
+    });
+    fit(); if (document.fonts) document.fonts.ready.then(fit);
+    if (!EXTRA.done) extraReady().then(() => { if (card.querySelector('.ms-tabs') && card.classList.contains('exp-page') && !$('modal').hidden) openChallenges(); });
+    if (keep) card.querySelector('.sp-list').scrollTop = keep;
+    card.querySelectorAll('[data-ctab]').forEach((b) => { b.onclick = () => { if (chalTab === b.dataset.ctab) return; Sound.play('click'); chalTab = b.dataset.ctab; openChallenges(); }; });
+    card.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => {
+      b.disabled = true; claimMission(b.dataset.ms); paintMenu();
+      // a recompensa já foi gravada; aqui é só o baú abrindo antes de redesenhar a tela
+      const li = b.closest('.ms-row'), still = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || REDUCED;
+      if (still) return openChallenges();
+      li.classList.add('opening'); li.querySelector('.ms-chest img').src = dz('bau-aberto');
+      setTimeout(() => { if (li.isConnected && !$('modal').hidden) openChallenges(); }, 750);
+    }; });
     card.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => { Sound.play('click'); closeModal(); startRun(b.dataset.play); }; });
     card.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = () => {
       const k = b.dataset.buy, cost = CHAL[k].cost;
@@ -3849,7 +3965,7 @@
       save.coins -= cost; save.chalBought = save.chalBought || {}; save.chalBought[k] = 1; persist();
       Sound.play('create'); paintMenu(); openChallenges();
     }; });
-    card.querySelector('#mRelics').onclick = () => { Sound.play('click'); openRelics(); };
+    const relics = card.querySelector('#mRelics'); if (relics) relics.onclick = () => { Sound.play('click'); openRelics(); };
     card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); };
   }
 

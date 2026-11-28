@@ -200,7 +200,8 @@
   }
   const skinGemUrls = {};
   function skinGem(i, skin) {
-    const k = GEMS[i] && GEMS[i].key + '@' + skin, im = k && AI.gems[k];
+    // 'classic' = joias de fábrica (já vêm no pacote do jogo)
+    const k = GEMS[i] && (skin === 'classic' ? GEMS[i].key : GEMS[i].key + '@' + skin), im = k && AI.gems[k];
     if (!im) return null;
     if (!skinGemUrls[k]) { const cv = mkCanvas(160, 160); cv.getContext('2d').drawImage(im, 0, 0, 160, 160); skinGemUrls[k] = cv.toDataURL('image/png'); }
     return skinGemUrls[k];

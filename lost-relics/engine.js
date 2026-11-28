@@ -1263,6 +1263,20 @@
     return s.score >= t[2] ? 3 : s.score >= t[1] ? 2 : 1;
   }
 
+  // Missões: período mais novo vence. No mesmo período o progresso soma o que há nos dois (nunca volta); o "resgatado"
+  // acompanha o save mais recente, junto com as moedas e os diamantes dele: assim a recompensa não duplica nem some.
+  function mergeMissions(a, b) {
+    const pick = (x, y) => {
+      if (!x) return y; if (!y) return x;
+      if (String(x.key) !== String(y.key)) return String(x.key) > String(y.key) ? x : y;
+      const p = Object.assign({}, x.p), s = Object.assign({}, x.s);
+      for (const id in y.p || {}) p[id] = Math.max(+p[id] || 0, +y.p[id] || 0);
+      for (const id in y.s || {}) s[id] = Object.assign({}, s[id], y.s[id]);
+      return { key: y.key, p, s, c: Object.assign({}, y.c) };
+    };
+    return { d: pick(a && a.d, b && b.d), w: pick(a && a.w, b && b.w) };
+  }
+
   // Junta dois saves da mesma conta (celular + site): progresso nunca volta; o resto (moedas, itens, skins em uso) fica do mais recente
   function mergeSaves(a, b) {
     if (!a) return b; if (!b) return a;
@@ -1275,12 +1289,19 @@
     if (older.skins || newer.skins) out.skins = Object.assign({}, older.skins, newer.skins);
     if (older.iapDone || newer.iapDone) out.iapDone = Object.assign({}, older.iapDone, newer.iapDone);
     if (newer.diamonds == null && older.diamonds != null) out.diamonds = Math.max(0, Math.floor(+older.diamonds || 0));
-    else if (out.diamonds != null) out.diamonds = Math.max(0, Math.floor(+out.diamonds || 0));
+    else {
+      if (out.diamonds != null) out.diamonds = Math.max(0, Math.floor(+out.diamonds || 0));
+      // compra paga que o save mais recente ainda não conhecia: soma à carteira dele (uma vez: a chave passa a constar)
+      let paid = 0;
+      for (const k in older.iapDone || {}) if (!(newer.iapDone || {})[k]) paid += Math.max(0, Math.floor(+(older.iapDone[k] || {}).d || 0));
+      if (paid) out.diamonds = (out.diamonds || 0) + paid;
+    }
+    if (older.missions || newer.missions) out.missions = mergeMissions(older.missions, newer.missions);
     if (older.curseWeek && (!newer.curseWeek || String(older.curseWeek) > String(newer.curseWeek))) out.curseWeek = older.curseWeek;
     if (older.daily && newer.daily) out.daily = (+older.daily.date || 0) > (+newer.daily.date || 0) ? older.daily : newer.daily;
     if (older.dailyReward && newer.dailyReward) out.dailyReward = (+older.dailyReward.last || 0) > (+newer.dailyReward.last || 0) ? older.dailyReward : newer.dailyReward;
     if (newer.avatar == null && older.avatar != null) out.avatar = older.avatar;
-    if (out.avatar != null && out.avatar !== '' && !/^(obsidian|gold|temple|solar):[0-5]$/.test(String(out.avatar))) out.avatar = '';
+    if (out.avatar != null && out.avatar !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(String(out.avatar))) out.avatar = '';
     return out;
   }
 

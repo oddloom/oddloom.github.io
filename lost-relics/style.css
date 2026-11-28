@@ -1096,28 +1096,12 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 .relic span { position: absolute; right: 1px; bottom: 0; font-size: 10px; color: #e7be5c; text-shadow: 0 1px 2px #000; }
 .relic-bar { height: 8px; margin: 2px 8px 8px; border-radius: 4px; background: rgba(0,0,0,.5); box-shadow: inset 0 0 0 1px rgba(231,190,92,.45); overflow: hidden; }
 .relic-bar i { display: block; height: 100%; background: #e7be5c; }
-/* aba Desafios (02/11) */
-.chal-wallet { justify-content: center; margin: 0 0 4px; }
-.chal-list { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 6px; }
-.chal { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 8px; background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1px rgba(231,190,92,.28); }
-.chal > img { width: 34px; height: 34px; object-fit: contain; flex: none; }
-.chal-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; line-height: 1.15; }
-.chal-txt b { font-size: 13px; color: #f3dfae; }
-.chal-txt span { font-size: 11px; color: #d8cdb5; }
-.chal-txt small { font-size: 10px; color: #8fe9dc; margin-top: 1px; }
-.chal .btn.small { flex: none; min-width: 66px; padding: 6px 6px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
-.chal .btn .coin { width: 14px; height: 14px; }
-.chal.locked > img { filter: grayscale(1) brightness(.6); }
 .relic-line.small { font-size: 11px; color: #8fe9dc; margin: 0 0 4px; }
 .relic.on { cursor: pointer; }
 .relic.worn { border-radius: 8px; box-shadow: 0 0 0 2px #8fe9dc, 0 0 10px rgba(143,233,220,.7); }
 .seal-line { margin: 3px 0; font-size: 11px; text-align: center; color: #d8cdb5; }
 .seal-line.on { color: #8fe9dc; }
 .power-list .btn { margin-bottom: 2px; }
-.chal-wallet b { font-size: 17px; }
-.chal-wallet .coin { width: 22px; height: 22px; }
-.chal .btn.dark.small { min-width: 78px; min-height: 34px; font-size: 12px; }
-.chal-txt span { font-size: 10.5px; }
 .gsi-box { display: flex; justify-content: center; min-height: 44px; margin: 4px 0; }
 .energy-card.has-iap .en-big img { width: 56px; height: 56px; }
 .energy-card.has-iap .orn { display: none; }
@@ -1816,3 +1800,119 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
   .ui-kit .card.pre.hard-pre #mMap { min-height: 36px; }
   .card.pre.hard-pre .rk-body { max-height: clamp(118px, calc(100dvh - 452px), 340px); }
 }
+
+/* 28/11: joias padrão como ícone de perfil na loja */
+.sp-avrow { grid-column: 1 / -1; display: grid; gap: 4px; justify-items: center; min-width: 0; padding-top: 2px; }
+.sp-avrow small { text-align: center; }
+.sp-avs { display: grid; grid-template-columns: repeat(6, minmax(40px, 44px)); justify-content: center; gap: 4px; max-width: 100%; }
+.sp-av { position: relative; display: grid; place-items: center; width: 100%; height: 44px; min-width: 0; padding: 0; border: 2px solid rgba(212,168,75,.35); border-radius: 50%; background: rgba(0,0,0,.4); }
+.sp-av img { display: block; width: 40px; height: 40px; max-width: 100%; object-fit: contain; }
+.sp-av.on { border-color: #f3d27a; box-shadow: 0 0 0 1.5px #f3d27a, 0 0 8px rgba(243,210,122,.45); }
+.sp-av.on::after, .av-pick.on::after { content: '\2713'; position: absolute; right: -2px; bottom: -2px; z-index: 3; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #f3d27a; color: #2b1d0a; font: 900 11px/1 var(--f-body); box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.avatar.av-classic img, .champ-page .avatar.av-classic img { width: 80%; height: 80%; }
+.av-pick.on .avatar { border-radius: 50%; box-shadow: 0 0 0 2px #f3d27a, 0 0 0 4px #3fd8cc; }
+.av-pick.on::after { right: 2px; bottom: 2px; width: 18px; height: 18px; font-size: 12px; }
+.av-grid.av-one { grid-template-columns: 60px; justify-content: center; }
+.shop-page .sp-list ul.sp-webpacks, .sp-webpacks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 8px 0; padding: 0; list-style: none; }
+.shop-page .sp-webpacks li { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 8px 2px; border-radius: 10px; background: rgba(0,0,0,.28); }
+.sp-webpacks img { width: 34px; height: 34px; object-fit: contain; }
+.sp-webpacks b { font: 900 17px var(--f-display); color: var(--gold-hi); }
+.sp-webpacks small { max-width: 100%; font: 600 11px var(--f-body); color: var(--bone-dim); }
+.shop-page .btn.small.sp-playbtn { display: flex; align-items: center; justify-content: center; width: auto; max-width: 280px; min-height: 48px; margin: 8px auto 0; padding: 0 18px; font-size: 13px; letter-spacing: .06em; text-align: center; text-decoration: none; }
+.shop-page .sp-earn.sp-free { flex-direction: column; gap: 4px; }
+.shop-page .sp-earn.sp-free, .shop-page .sp-earn.sp-web { margin: 12px 8px 0; text-align: center; font-size: 12px; line-height: 1.35; }
+.sp-earn .gem-ic { width: 22px; height: 22px; flex: none; }
+@media (max-width: 359px) { .ui-kit .card.shop-page .sp-tabs button, .shop-page .sp-tabs button { font-size: 9px; letter-spacing: 0; white-space: nowrap; padding-inline: 0; } }
+
+/* 28/11: tela Desafios, "diário de expedição" (arte pintada em assets/ui-lr/dz-*.webp) */
+.ui-kit .card.shop-page.exp-page, .card.shop-page.exp-page { background: radial-gradient(ellipse 90% 45% at 50% 0%, rgba(46,108,84,.34), transparent 70%), #07110d; }
+.exp-page .sp-head h2.ch-title, .ui-kit .card.exp-page .sp-head h2.ch-title { max-width: 200px; }
+.exp-page .sp-head h2.ch-title span { font-size: clamp(13px, 4vw, 18px); }
+.exp-purse { display: flex; align-items: center; gap: 5px; min-height: 30px; border: 7px solid transparent; border-width: 5px 13px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 6px 18px stretch; color: #f7e2a1; }
+.exp-purse img.coin { width: 28px; height: 28px; margin: -5px 0 -5px -7px; object-fit: contain; }
+.exp-purse b { flex: 1; text-align: center; font: 800 14px var(--f-body); font-variant-numeric: lining-nums tabular-nums; }
+.exp-page .ms-tabs { gap: 8px; margin-top: 4px; }
+.ui-kit .card.exp-page .ms-tabs button, .exp-page .ms-tabs button { position: relative; min-height: 44px; padding: 0; border-style: solid; border-color: transparent; border-width: 7px 22px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 7px 24px stretch; background: none; color: #c9c3ac; font: 800 13px var(--f-body); letter-spacing: .04em; text-transform: uppercase; filter: brightness(.78); }
+.ui-kit .card.exp-page .ms-tabs button.on, .exp-page .ms-tabs button.on { border-image-source: url('assets/ui-lr/placa-ouro.webp'); color: #ffe9a6; filter: none; }
+.ms-dot { position: absolute; right: -16px; top: -9px; display: grid; place-items: center; min-width: 21px; height: 21px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f0606a, #8e1426); box-shadow: 0 0 0 1.5px #f3d27a, 0 2px 4px #000; color: #fff4d8; font: 900 12px/1 var(--f-body); font-style: normal; }
+.shop-page.exp-page > .sp-list { padding: 2px 6px 26px; }
+
+.ui-kit .card.exp-page .ms-sec, .exp-page .ms-sec { display: flex; align-items: center; gap: 8px; margin: 12px 2px 6px; font: 900 15px/1.2 var(--f-display); letter-spacing: .05em; text-transform: uppercase; color: #f3d27a; text-align: left; text-shadow: 0 2px 4px #000; }
+.ms-sec img { width: 30px; height: 30px; object-fit: contain; flex: none; }
+.ms-sec::after { content: ''; flex: 1; min-width: 12px; height: 2px; background: linear-gradient(90deg, #c79a38, transparent); }
+.exp-page .sp-list ul.ms-list, .ms-list { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
+
+/* cada missão é uma ordem de expedição em pergaminho preso na madeira */
+.exp-page .ms-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 72px; column-gap: 6px; align-items: center; border: 20px solid transparent; border-width: 17px 22px; border-image: url('assets/ui-lr/dz-tabua.webp') 52 58 fill / 20px 23px stretch; text-align: left; color: #3a2209; filter: drop-shadow(0 5px 7px rgba(0,0,0,.6)); }
+.ms-txt { display: flex; flex-direction: column; gap: 5px; min-width: 0; margin: -3px 0; }
+.ui-kit .card .ms-txt b, .ms-txt b { font: 800 14.5px/1.2 var(--f-body); color: #33200a; text-shadow: 0 1px 0 rgba(255,240,205,.55); overflow-wrap: anywhere; }
+.ms-beads { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 24px)); gap: 1px; }
+.ms-beads i { display: block; width: 100%; aspect-ratio: 1; background: url('assets/ui-lr/dz-conta.webp') center / contain no-repeat; }
+.ms-beads i.lit { background-image: url('assets/ui-lr/dz-conta-acesa.webp'); filter: drop-shadow(0 0 3px rgba(20,190,160,.75)); }
+.ms-txt small { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; font: 800 12px/1.2 var(--f-body); font-variant-numeric: lining-nums tabular-nums; color: #5a3a14; }
+.ms-prize { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
+.ms-got { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 4px; border-radius: 99px; background: #2a1c0c; color: #ffe7a8; box-shadow: inset 0 0 0 1px #b98d34; }
+.ms-got img { width: 18px; height: 18px; object-fit: contain; }
+.ms-chest { align-self: center; display: grid; place-items: center; }
+.ms-chest img { width: 100%; max-height: 74px; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(40,18,0,.55)); }
+
+/* a mais difícil da semana: obsidiana e jade */
+.exp-page .ms-row.top { margin-top: 8px; border-image-source: url('assets/ui-lr/dz-tabua-rara.webp'); border-image-slice: 56 58 fill; color: #eafff8; }
+.ui-kit .card .ms-row.top .ms-txt b, .ms-row.top .ms-txt b { color: #fff0bd; text-shadow: 0 2px 3px #000; }
+.ms-row.top .ms-txt small { color: #b7efe0; }
+.ms-flag { position: absolute; left: 50%; top: -25px; transform: translateX(-50%); z-index: 2; padding: 1px 12px; border: 6px solid transparent; border-width: 2px 12px; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 6px 18px stretch; color: #ffe9a6; font: 900 10px/1.5 var(--f-body); font-style: normal; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+
+/* pronta: baú chamando e botão de placa dourada */
+.exp-page .ms-row.ready { filter: drop-shadow(0 0 9px rgba(255,206,92,.75)); }
+.ms-row.ready .ms-chest img { animation: dzChama 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
+.ui-kit .card.exp-page button.ms-claim, .exp-page button.ms-claim { grid-column: 1 / -1; min-height: 46px; margin: 8px 0 -4px; padding: 0 8px; border: 10px solid transparent; border-width: 8px 30px; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 9px 32px stretch; background: none; color: #fff1b8; font: 900 15px var(--f-display); letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 2px 3px #000; cursor: pointer; }
+.ms-claim:active { transform: scale(.97); }
+
+/* resgatada: baú aberto e selo de cera por cima */
+.exp-page .ms-row.done { filter: drop-shadow(0 4px 5px rgba(0,0,0,.55)) saturate(.8) brightness(.86); }
+.ms-ok { position: absolute; right: -15px; bottom: -16px; z-index: 3; display: flex; flex-direction: column; align-items: center; min-width: 76px; transform: rotate(-6deg); }
+.ms-ok img { width: 36px; height: auto; filter: drop-shadow(0 2px 3px #000); }
+.ms-ok span { margin-top: -9px; padding: 2px 6px; border-radius: 4px; background: #741022; box-shadow: 0 0 0 1px #e0b455; color: #ffeac0; font: 900 9px/1.2 var(--f-body); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.ms-row.opening .ms-chest img { animation: dzAbre .7s cubic-bezier(.2,1.5,.4,1) both; }
+.ms-row.opening .ms-claim { visibility: hidden; }
+.ui-kit .card.exp-page p.ms-note, .exp-page p.ms-note { margin: 20px auto 0; max-width: 340px; font: 600 12.5px/1.4 var(--f-body); letter-spacing: 0; text-transform: none; text-align: center; color: #cfe3d8; text-wrap: balance; }
+
+/* desafios: cada um é uma cena pintada com moldura de jade */
+.exp-page .sp-list ul.chal-list, .chal-list { display: flex; flex-direction: column; gap: 12px; margin: 10px 0 0; padding: 0; list-style: none; }
+.exp-page .chal { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 168px; padding: 2px 4px; border: 14px solid transparent; border-image: url('assets/ui-lr/dz-tabua-rara.webp') 56 58 / 14px 15px stretch; text-align: left; filter: drop-shadow(0 6px 8px rgba(0,0,0,.65)); }
+.chal-scene { position: absolute; inset: -8px; z-index: -1; background: #0c1214 right center / cover no-repeat; }
+.chal-scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4,8,10,.86) 0%, rgba(4,8,10,.62) 48%, rgba(4,8,10,.05) 82%), linear-gradient(0deg, rgba(4,8,10,.88), transparent 52%); }
+.chal-txt { display: flex; flex-direction: column; gap: 4px; max-width: 74%; padding: 3px 0 0 3px; }
+.ui-kit .card .chal-txt b, .chal-txt b { font: 900 17px/1.15 var(--f-display); color: #ffe39a; text-transform: uppercase; text-shadow: 0 2px 3px #000, 0 0 8px #000; }
+.chal-txt span { font: 600 12.5px/1.35 var(--f-body); color: #f1ead6; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+.chal-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding-left: 3px; }
+.chal-foot small { flex: 1; min-width: 0; font: 700 12px/1.35 var(--f-body); color: #9ff0dd; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+.chal-foot small .gem-ic { width: 16px; height: 16px; vertical-align: -3px; }
+.ui-kit .card.exp-page button.chal-go, .exp-page button.chal-go { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 126px; max-width: 54%; min-height: 46px; margin: 0; padding: 0 2px; border: 10px solid transparent; border-width: 8px 20px; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 9px 26px stretch; background: none; color: #fff1b8; font: 900 14px var(--f-display); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 2px 3px #000; cursor: pointer; }
+.ui-kit .card.exp-page button.chal-go.buy, .exp-page button.chal-go.buy { border-image-source: url('assets/ui-lr/placa-pedra.webp'); }
+.fit { display: inline-block; white-space: nowrap; }
+.ui-kit .card.exp-page button.chal-go, .exp-page button.chal-go { padding: 0 11px; max-width: 62%; }
+.exp-page button.chal-go:disabled { opacity: .55; cursor: default; }
+.exp-page button.chal-go:not(:disabled):active { transform: scale(.97); }
+.chal-go .coin { width: 20px; height: 20px; }
+.chal.locked .chal-scene { filter: grayscale(.85) brightness(.6); }
+.chal-lock { position: absolute; right: 14px; top: 12px; width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 3px 5px #000); }
+.ui-kit .card.exp-page button.exp-relics, .exp-page button.exp-relics { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: calc(100% - 20px); min-height: 56px; margin: 16px auto 0; padding: 0 10px; border: 10px solid transparent; border-width: 8px 28px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 9px 30px stretch; background: none; color: #f3dfae; font: 900 14px var(--f-display); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 2px 3px #000; cursor: pointer; }
+.exp-relics img { width: 42px; height: 40px; object-fit: contain; }
+.exp-relics .ms-dot { right: -18px; }
+
+@keyframes dzChama { 0%, 70%, 100% { transform: rotate(0) scale(1); } 76% { transform: rotate(-7deg) scale(1.06); } 84% { transform: rotate(6deg) scale(1.08); } 92% { transform: rotate(-3deg) scale(1.04); } }
+@keyframes dzAbre { 0% { transform: scale(.8); filter: brightness(1); } 55% { transform: scale(1.28); filter: brightness(1.5) drop-shadow(0 0 16px #ffd45c); } 100% { transform: scale(1.1); filter: brightness(1.1) drop-shadow(0 0 8px #ffd45c); } }
+@media (prefers-reduced-motion: reduce) { .ms-row.ready .ms-chest img, .ms-row.opening .ms-chest img { animation: none; } }
+@media (max-width: 359px) {
+  .shop-page.exp-page > .sp-list { padding-inline: 2px; }
+  .exp-page .ms-row { grid-template-columns: minmax(0, 1fr) 54px; column-gap: 4px; border-left-width: 18px; border-right-width: 18px; }
+  .ui-kit .card .ms-txt b, .ms-txt b { font-size: 13.5px; }
+  .ui-kit .card.exp-page .ms-tabs button, .exp-page .ms-tabs button { font-size: 11px; border-left-width: 16px; border-right-width: 16px; }
+  .chal-txt { max-width: 82%; }
+  .ui-kit .card .chal-txt b, .chal-txt b { font-size: 15px; }
+  .ui-kit .card.exp-page button.chal-go, .exp-page button.chal-go { min-width: 108px; border-left-width: 16px; border-right-width: 16px; font-size: 12.5px; }
+  .ui-kit .card.exp-page .ms-sec, .exp-page .ms-sec { font-size: 13px; }
+}
+/* título longo (ex.: alemão): letra de texto, mais legível quando pequena */
+.ui-kit .card.exp-page .sp-head h2.ch-title span.long, .exp-page .sp-head h2.ch-title span.long { font-family: var(--f-body); font-weight: 900; letter-spacing: 0; }

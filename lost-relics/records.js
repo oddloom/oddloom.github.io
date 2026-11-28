@@ -152,7 +152,7 @@
   }
   async function setAvatar(avatar) {
     const val = typeof avatar === 'string' ? avatar.trim() : '';
-    if (val !== '' && !/^(obsidian|gold|temple|solar):[0-5]$/.test(val)) return false;
+    if (val !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(val)) return false;
     if (!API || ((!data.playerId || !data.token) && !getSession())) return false;
     try {
       await request('/avatar', { method: 'POST', body: JSON.stringify({
