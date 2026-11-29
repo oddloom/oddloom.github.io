@@ -58,7 +58,8 @@
     if (!API || devRun || sending || !stored.queue.length) return false;
     const batch = stored.queue.slice(0, 20), body = JSON.stringify({ events: batch });
     if (useBeacon && navigator.sendBeacon) {
-      const ok = navigator.sendBeacon(API + '/events', new Blob([body], { type: 'application/json' }));
+      // text/plain não precisa de pré-verificação (CORS). Com application/json o envio era barrado e o evento se perdia.
+      const ok = navigator.sendBeacon(API + '/events', new Blob([body], { type: 'text/plain;charset=UTF-8' }));
       if (ok) { stored.queue.splice(0, batch.length); persist(); }
       return ok;
     }

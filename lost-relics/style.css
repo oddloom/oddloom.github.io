@@ -530,18 +530,29 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
 html.ev-anton { --f-event: 'Anton', 'Switzer', sans-serif; }
 html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; text-transform: uppercase; }
 
-/* tela de carregamento: logo com faixa de luz passando + barra de ouro com brilho turquesa */
-.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding-inline: 16px; background: radial-gradient(ellipse at 50% 45%, #1d1912, #070605 70%); transition: opacity .6s ease; }
+/* 29/11: tela de carregamento: só a onça do ícone em linhas brancas, que se preenche de branco de baixo pra cima.
+   O preenchimento usa dois translate opostos (não trava enquanto o jogo carrega). */
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; background: #0a0907; transition: opacity .6s ease; }
 .loading.done { opacity: 0; pointer-events: none; }
-.ld-logo { position: relative; width: min(460px, 86vw); -webkit-mask: url('assets/logo.png') center / contain no-repeat; mask: url('assets/logo.png') center / contain no-repeat; }
-.ld-logo img { display: block; width: 100%; height: auto; animation: ldIn 1.4s cubic-bezier(.2,.8,.2,1) both; }
-.ld-shine { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,240,190,.55) 48%, rgba(127,255,240,.35) 52%, transparent 65%); background-size: 250% 100%; animation: ldShine 2.2s ease-in-out infinite; mix-blend-mode: screen; }
-@keyframes ldIn { from { opacity: 0; transform: scale(.9); filter: blur(6px) brightness(.4); } }
-@keyframes ldShine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
-.ld-bar { width: min(260px, 60vw); height: 8px; border-radius: 6px; background: rgba(0,0,0,.6); box-shadow: inset 0 0 0 1px rgba(212,168,75,.6); overflow: hidden; }
-.ld-bar i { display: block; height: 100%; width: 40%; border-radius: 6px; background: linear-gradient(90deg, #8e6420, #ffd36a, #3fd8cc); box-shadow: 0 0 10px rgba(63,216,204,.8); animation: ldBar 1.4s ease-in-out infinite; }
-@keyframes ldBar { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
-.loading p { margin: 0; font-family: var(--f-body); font-size: 13px; letter-spacing: .35em; text-transform: uppercase; color: #a89c84; }
+.ld-onca { position: relative; width: min(320px, 78vw, 70vh); aspect-ratio: 488 / 492; animation: ldPulso 2s ease-in-out 2s infinite; }
+.ld-onca svg { display: block; width: 100%; height: 100%; stroke-linecap: round; stroke-linejoin: round; --of: #0a0907; --ol: #fff; }
+.ld-fill, .ld-fill > div { position: absolute; inset: 0; overflow: hidden; animation: ldSobe 1.3s cubic-bezier(.45,.05,.35,1) .2s both; }
+.ld-fill > div { overflow: visible; animation-name: ldFica; }
+.ld-fill svg { --of: #fff; --ol: #0a0907; }
+.o-s { fill: var(--of); stroke: var(--ol); stroke-width: 4.5; }
+.o-d { fill: none; stroke: var(--ol); stroke-width: 3.6; }
+.o-d.o-w { stroke-width: 2; }
+.o-d.o-f { stroke-width: 2.6; }
+.o-d.o-t, .o-d.o-i { stroke-width: 3; }
+.o-d.o-i { stroke: var(--of); }
+.o-m { fill: var(--ol); stroke: none; }
+.o-p { fill: #0a0907; stroke: var(--ol); stroke-width: 3.6; }
+.o-g { fill: #fff; stroke: none; }
+.ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes ldSobe { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes ldFica { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes ldPulso { 50% { opacity: .72; } }
+@media (prefers-reduced-motion: reduce) { .ld-onca, .ld-fill, .ld-fill > div { animation: none; } }
 
 /* mapa em tela larga: laterais com a pintura desfocada e escurecida */
 #screen-map { background: #0a0907 center / cover no-repeat; }
@@ -1904,3 +1915,29 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
 }
 /* título longo (ex.: alemão): letra de texto, mais legível quando pequena */
 .ui-kit .card.exp-page .sp-head h2.ch-title span.long, .exp-page .sp-head h2.ch-title span.long { font-family: var(--f-body); font-weight: 900; letter-spacing: 0; }
+
+/* 29/11: botão principal do menu mais claro (letra clara e maior na pedra, seta, brilho dourado e pulso leve) */
+.menu-buttons .btn#btnPlay, .ui-kit .menu-buttons .btn#btnPlay { flex-direction: column; gap: 2px; line-height: 1.1; min-height: 78px; font-weight: 800; font-size: clamp(18px, calc(var(--cw, 440px) * .054), 23px); color: #fff6d6; text-shadow: 0 2px 0 #1a1205, 0 0 4px #000, 0 0 14px rgba(255,205,90,.7); filter: drop-shadow(0 0 12px rgba(255,205,90,.55)) drop-shadow(0 8px 14px rgba(0,0,0,.6)); animation: menuBtnIn .5s cubic-bezier(.22,1,.36,1) backwards, playBreathe 2.8s ease-in-out .9s infinite; }
+#btnPlay .play-main { display: inline-flex; align-items: center; gap: 9px; }
+#btnPlay .play-tri { width: 0; height: 0; border-style: solid; border-width: .38em 0 .38em .62em; border-color: transparent transparent transparent currentColor; filter: drop-shadow(0 1px 1px #000); }
+.ui-kit #btnPlay .sub, #btnPlay .sub { font: 700 12.5px var(--f-body); font-style: normal; letter-spacing: .1em; color: #bff5ea; opacity: 1; }
+@keyframes playBreathe { 0%, 100% { scale: 1; } 50% { scale: 1.035; } }
+@media (max-height: 700px) { .menu-buttons .btn#btnPlay, .ui-kit .menu-buttons .btn#btnPlay { min-height: 68px; } }
+@media (prefers-reduced-motion: reduce) { .menu-buttons .btn#btnPlay, .ui-kit .menu-buttons .btn#btnPlay { animation: none; } }
+
+/* 29/11: "pular" do login como link discreto (área de toque de 44px) */
+.link-btn { align-self: center; min-height: 44px; padding: 0 14px; border: 0; background: none; font: 600 12px var(--f-body); letter-spacing: .06em; color: var(--bone-dim); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* 29/11: aviso de recorde no fim da partida */
+.rec-art { position: relative; display: grid; place-items: center; width: 86px; height: 86px; margin: 0 auto; filter: drop-shadow(0 0 14px rgba(255,205,90,.5)) drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+.rec-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.rec-art b { position: relative; font: 900 30px var(--f-body); line-height: 1; color: #fff1c4; text-shadow: 0 2px 0 #000, 0 0 8px rgba(255,205,90,.8); }
+.ui-kit .btn#mRecGo, .btn#mRecGo { color: #fff6d6; font-weight: 800; text-shadow: 0 2px 0 #1a1205, 0 0 4px #000, 0 0 14px rgba(255,205,90,.7); }
+.card .rec-text, .ui-kit .card .rec-text { margin: 4px 0 0; text-align: center; font: 600 14.5px/1.4 var(--f-body); letter-spacing: 0; text-transform: none; color: var(--bone); }
+.card .rec-level, .ui-kit .card .rec-level { margin: 2px 0 4px; text-align: center; font: 800 12px var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: #8fe3d6; }
+
+/* 29/11: em tela baixa o menu passava da altura e cortava o botão principal no topo: agora encolhe o espaço e rola */
+#screen-menu { justify-content: safe center; overflow-y: auto; scrollbar-width: none; }
+#screen-menu > * { flex-shrink: 0; }
+@media (max-height: 860px) { .menu-buttons { gap: 8px; } }
+@media (max-height: 760px) { #screen-menu { gap: 10px; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); } .menu-buttons { gap: 5px; margin-top: 0; } #screen-menu .logo-wrap { width: min(250px, 78%); } }

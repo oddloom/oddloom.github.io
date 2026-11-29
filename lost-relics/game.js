@@ -636,13 +636,13 @@
     if (modalOpen()) return;
     if (scene === 'menu') paintMenu(); else if (scene === 'map') openMap();
   }
-  async function finishLogin(idToken) {
+  async function finishLogin(idToken, auto) {
     if (!idToken) throw new Error('no_token');
     const r = await cloudCall('/cloud/login', { idToken });
     cloud = { session: r.session, name: r.name || '' };
     lsSet(CLOUD_KEY, JSON.stringify(cloud));
-    track('login', { result: 'ok' });
-    track('login_prompt', { result: 'ok' });
+    track('login', { result: 'ok', via: auto ? 'auto' : 'menu' });
+    if (auto) track('login_prompt', { result: 'ok' });
     if (r.data) applyCloud(r.data); // o que a nuvem tem a mais vem pra cá; o que este aparelho tem a mais sobe logo abaixo
     cloudPush(true);
   }
@@ -652,22 +652,24 @@
     if (!gsiLoading) gsiLoading = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = ok; sc.onerror = () => { gsiLoading = null; no(new Error('gsi_load')); }; document.head.appendChild(sc); });
     return gsiLoading;
   }
-  async function googleLogin() {
+  async function googleLogin(auto) {
     const sl = SocialLogin();
     if (!sl) throw new Error('no_plugin');
     if (!socialReady) socialReady = sl.initialize({ google: { webClientId: window.LR_GOOGLE_ID } });
     await socialReady;
     // sem scopes: o plugin recusa scopes sem mudar a MainActivity ("You CANNOT use scopes...") e o idToken já vem no login básico (30/10)
     const res = await sl.login({ provider: 'google', options: {} });
-    await finishLogin(res && res.result && res.result.idToken);
+    await finishLogin(res && res.result && res.result.idToken, auto);
   }
   async function googleLogout() {
     const c = cloud; cloud = null; lsSet(CLOUD_KEY, 'null');
     try { const sl = SocialLogin(); if (sl) await sl.logout({ provider: 'google' }); else if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); } catch (e) {}
     if (c) cloudCall('/cloud/logout', { session: c.session }).catch(() => {});
   }
-  // janela "Salve seu progresso" (1ª abertura e botão do menu)
-  function openAccount(after) {
+  // janela "Salve seu progresso" (convite automático depois do 1º chefe e botão do menu)
+  const LOGIN_PROMPT_LEVEL = 10;
+  function openAccount(after, auto) {
+    const via = auto ? 'auto' : 'menu';
     const done = () => { closeModal(); paintAccount(); if (after) after(); };
     if (MESA_ACCOUNT) {
       const card = openModal('<h2 class="plaque-title">' + T('acct.title') + '</h2><div class="orn"><i></i></div>' +
@@ -689,9 +691,9 @@
     const card = openModal('<h2 class="plaque-title">' + T('acct.title') + '</h2><div class="orn"><i></i></div>' +
       '<p class="save-summary">' + T('acct.why') + '</p>' +
       '<div class="btns"><button class="btn g-btn" id="mAcIn" type="button">' + G_LOGO + '<span>' + T('acct.login') + '</span></button>' +
-      '<button class="btn dark small" id="mAcSkip" type="button">' + T('acct.skip') + '</button></div>' +
+      '<button class="link-btn" id="mAcSkip" type="button">' + T('acct.skip') + '</button></div>' +
       '<p class="info-line" id="mAcMsg" hidden></p>');
-    card.querySelector('#mAcSkip').onclick = () => { Sound.play('click'); track('login', { result: 'skip' }); track('login_prompt', { result: 'skip' }); done(); };
+    card.querySelector('#mAcSkip').onclick = () => { Sound.play('click'); track('login', { result: 'skip', via }); if (auto) track('login_prompt', { result: 'skip' }); done(); };
     if (!APP) {
       // site: troca o botão pelo oficial do Google
       const slot = card.querySelector('#mAcIn'), msg = card.querySelector('#mAcMsg'), box = document.createElement('div');
@@ -699,8 +701,8 @@
       const fail = (e) => { msg.textContent = T('acct.fail') + ' (' + String((e && (e.code || e.message)) || 'erro').slice(0, 80) + ')'; msg.hidden = false; };
       loadGsi().then(() => {
         google.accounts.id.initialize({ client_id: window.LR_GOOGLE_ID, callback: async (res) => {
-          try { await finishLogin(res && res.credential); done(); showPraise(T('acct.ok'), 'info'); }
-          catch (e) { track('login', { result: 'error' }); fail(e); }
+          try { await finishLogin(res && res.credential, auto); done(); showPraise(T('acct.ok'), 'info'); }
+          catch (e) { track('login', { result: 'error', via }); fail(e); }
         } });
         google.accounts.id.renderButton(box, { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'pill', locale: I18N.lang === 'pt' ? 'pt-BR' : 'en', width: 230 });
       }).catch(fail);
@@ -710,11 +712,11 @@
       Sound.init(); Sound.play('click');
       const b = ev.currentTarget, msg = card.querySelector('#mAcMsg');
       b.disabled = true; msg.hidden = true;
-      try { await googleLogin(); done(); showPraise(T('acct.ok'), 'info'); }
+      try { await googleLogin(auto); done(); showPraise(T('acct.ok'), 'info'); }
       catch (e) {
         b.disabled = false;
         const cancelled = /cancel/i.test(String(e && (e.message || e.code)));
-        track('login', { result: cancelled ? 'cancel' : 'error' });
+        track('login', { result: cancelled ? 'cancel' : 'error', via });
         // mostra o código do erro: dá pra diagnosticar pelo print do celular (30/10)
         msg.textContent = cancelled ? T('acct.cancel') : T('acct.fail') + ' (' + String((e && (e.code || e.message)) || 'erro').slice(0, 80) + ')'; msg.hidden = false;
       }
@@ -800,13 +802,13 @@
     const ln = LN();
     if (!ln || !save.notesAsked) return;
     try {
-      await ln.cancel({ notifications: [{ id: 101 }, { id: 102 }] });
+      // quem recusou o aviso não é perguntado de novo (no Android 13+ o schedule() do plugin abriria o pedido outra vez)
+      if (ln.checkPermissions) { const p = await ln.checkPermissions(); if (p && p.display === 'denied') return; }
+      await ln.cancel({ notifications: [{ id: 101 }, { id: 102 }, { id: 103 }] });
       const list = [], now = Date.now() + 60e3, full = ENERGY_ON ? energyFullAt() : 0;
-      const st = dailyRewardState();
-      const nextDayNum = (st.currentDay % 7) + 1;
-      const nextDailyAt = st.claimedToday ? Math.max(st.nextAt + 9 * 3600e3, Date.now() + 24 * 3600e3) : Date.now() + 24 * 3600e3;
-      if (nextDailyAt > now) list.push({ id: 102, title: 'Lost Relics', body: T('note.daily', { n: nextDayNum }), largeIcon: 'ic_notif_emerald', schedule: { at: new Date(nextDailyAt) }, isExactNotification: false });
-      if (full > now) list.push({ id: 101, title: 'Lost Relics', body: T('note.energy'), largeIcon: 'ic_notif_emerald', schedule: { at: new Date(full) }, isExactNotification: false });
+      const note = (id, body, at) => ({ id, title: 'Lost Relics', body, largeIcon: 'ic_notif_emerald', schedule: { at }, isExactNotification: false });
+      for (const x of LRRetention.dailyNotes(Date.now(), save.dailyReward)) if (x.at.getTime() > now) list.push(note(x.id, T(x.text, { n: x.n }), x.at));
+      if (full > now) list.push(note(101, T('note.energy'), new Date(full)));
       if (list.length) await ln.schedule({ notifications: list });
     } catch (e) {}
   }
@@ -858,6 +860,7 @@
   function finishRun(result, extra) {
     if (runEnded || !level || !state) return;
     runEnded = true;
+    if (window.LRRetention && Number.isInteger(level.id) && !level.puzzle && !level.run) LRRetention.recTick(save);
     track('level_end', Object.assign({
       level: Number.isInteger(level.id) ? level.id : 0,
       mode: runMode(), result, score: Math.max(0, Math.floor(state.score || 0)),
@@ -3042,13 +3045,14 @@
         onSkip() { const b = card.querySelector('#mDouble'); if (b && !doubled) b.disabled = false; },
       });
     }
-    const loginDue = !hardMode && id === 3 && APP && CLOUD_ON && !MESA_ACCOUNT && !cloud && !save.loginPrompted && !lsGet('lr.loginAsked');
+    // 29/11: o convite de login saiu da fase 3 (bem no começo) para depois do 1º chefe; continua sendo uma vez só
+    const loginDue = !hardMode && id >= LOGIN_PROMPT_LEVEL && APP && CLOUD_ON && !MESA_ACCOUNT && !cloud && !save.loginPrompted && !lsGet('lr.loginAsked');
     const fbDue = !hardMode && id >= 8 && !save.fbPrompted && !save.feedbackRewarded;
     const runPostWin = (after, placement) => {
       if (loginDue) {
         save.loginPrompted = 1; lsSet('lr.loginAsked', '1'); persist();
         track('login_prompt', { result: 'shown', level: id });
-        openAccount(after);
+        openAccount(after, true);
         return;
       }
       if (fbDue) {
@@ -3056,7 +3060,9 @@
         openFeedback(after, { auto: true });
         return;
       }
-      if (adDue(id)) Ads.interstitial(after, { level: id, placement }); else after();
+      if (adDue(id)) { Ads.interstitial(after, { level: id, placement }); return; } // anúncio como antes; o aviso espera o próximo fim
+      const recId = !hardMode && window.LRRetention ? LRRetention.recDue(save, LEVELS, id) : 0;
+      if (recId) openRecordNudge(recId, after); else after();
     };
     if (next) next.onclick = () => {
       Sound.play('click'); closeModal();
@@ -3102,6 +3108,28 @@
       send();
     }
     for (let i = 0; i < stars; i++) { await wait(0.35); lightStar(imgs[i]); Sound.play('star', i); }
+  }
+
+  // convite para o ranking: "jogue no Difícil uma fase que você já venceu". Só em fim de partida; quem fecha vê cada vez menos
+  function openRecordNudge(recId, after) {
+    LRRetention.recShown(save); persist();
+    const card = openModal(
+      '<h2 class="plaque-title">' + T('rec.title') + '</h2><div class="orn"><i></i></div>' +
+      '<div class="rec-art" aria-hidden="true"><img alt="" src="assets/ui-lr/medalha-ouro.webp"><b>1</b></div>' +
+      '<p class="rec-text">' + T('rec.body') + '</p>' +
+      '<p class="rec-level">' + T('level') + ' ' + recId + ' · ' + T('mode.hard') + '</p>' +
+      '<div class="btns"><button class="btn" id="mRecGo" type="button">' + T('rec.go') + '</button>' +
+      '<button class="btn dark small" id="mRecNo" type="button">' + T('rec.later') + '</button></div>');
+    card.classList.add('rec-card');
+    card.querySelector('#mRecGo').onclick = () => {
+      Sound.play('click'); LRRetention.recAnswer(save, true); persist(); closeModal();
+      wipe(() => {
+        openMap();
+        if (!Records.validName(Records.getName())) askWeeklyName(() => openPre(recId, false), () => openPre(recId, true));
+        else openPre(recId, true);
+      });
+    };
+    card.querySelector('#mRecNo').onclick = () => { Sound.play('click'); LRRetention.recAnswer(save, false); persist(); closeModal(); after(); };
   }
 
   function showLose() {
@@ -3753,7 +3781,9 @@
   // ---------- menu ----------
   function paintMenu() {
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T(el.dataset.t); });
-    $('btnPlay').textContent = save.unlocked > 1 ? T('menu.continue') : T('menu.play');
+    const going = save.unlocked > 1; // botão principal: maior, com seta e, para quem já começou, a fase em que parou
+    $('btnPlay').innerHTML = '<span class="play-main"><i class="play-tri" aria-hidden="true"></i>' + T(going ? 'menu.continue' : 'menu.play') + '</span>' +
+      (going ? '<span class="sub">' + T('level') + ' ' + save.unlocked + '</span>' : '');
     const drBtn = $('btnDailyReward');
     if (drBtn) {
       const drSt = dailyRewardState();
@@ -4703,7 +4733,7 @@
     },
     swap(a, b) { if (!busy) trySwap(a, b); },
     get state() { return state; }, get busy() { return busy; }, get scene() { return scene; },
-    get save() { return save; }, get tutorialMove() { return tutorialMove; }, openPre, startLevel, openRelics, openChallenges, startRun, openChampions, openShop, openTutorial, closeTutorial,
+    get save() { return save; }, get tutorialMove() { return tutorialMove; }, openPre, startLevel, openRelics, openChallenges, openRecordNudge, openAccount, startRun, openChampions, openShop, openTutorial, closeTutorial,
     findMove() { return state && LR.findMove(state); },
   };
 
