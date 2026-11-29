@@ -530,11 +530,27 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
 html.ev-anton { --f-event: 'Anton', 'Switzer', sans-serif; }
 html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; text-transform: uppercase; }
 
-/* 29/11: tela de carregamento: só uma joia em vetor, centralizada e parada (sem animação nem tempo mínimo) */
-.loading { display: flex; align-items: center; justify-content: center; background: #0a0907; }
+/* 29/11: tela de carregamento: diamante com halo, brilho só na pedra, pulso e faíscas (só transform/opacity, sem tempo mínimo).
+   A imagem vai em base64 no index.html para aparecer junto com a página. */
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 20px; background: #0a0907; }
 .loading.done { opacity: 0; pointer-events: none; transition: none; }
-.ld-joia { display: block; width: min(132px, 34vw, 34vh); height: auto; aspect-ratio: 1; }
-.ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ld-cena { position: relative; width: min(220px, 56vw, 42vh); aspect-ratio: 1; display: grid; place-items: center; }
+.ld-halo { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(70,180,255,.34) 0%, rgba(40,130,230,.16) 36%, rgba(20,80,180,0) 70%); opacity: .8; animation: ldHalo 2.4s ease-in-out infinite; }
+.ld-pedra { position: relative; width: 60%; animation: ldPulso 2.4s ease-in-out infinite; }
+.ld-joia { display: block; width: 100%; height: auto; aspect-ratio: 256 / 233; }
+/* recorte por dentro da borda dourada: o brilho passa só na pedra */
+.ld-brilho { position: absolute; inset: 0; overflow: hidden; clip-path: polygon(23.5% 6%, 76.5% 6%, 94.5% 31.5%, 50% 93%, 5.5% 31.5%); }
+.ld-brilho::before { content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 38%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75) 50%, transparent); transform: translateX(-180%) skewX(-18deg); animation: ldBrilho 2.4s ease-in-out infinite; }
+.ld-faisca { position: absolute; width: 16px; height: 16px; background: #fff; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); opacity: 0; animation: ldFaisca 2.4s ease-in-out infinite; }
+.ld-faisca.f1 { left: 20%; top: 24%; }
+.ld-faisca.f2 { right: 17%; top: 36%; width: 12px; height: 12px; animation-delay: .8s; }
+.ld-faisca.f3 { left: 56%; bottom: 20%; width: 10px; height: 10px; animation-delay: 1.5s; }
+.ld-txt { min-height: 2.8em; max-width: 320px; text-align: center; font-family: var(--f-display); font-size: 16px; line-height: 1.4; letter-spacing: .08em; color: var(--gold-hi); text-shadow: 0 2px 0 #000, 0 0 12px rgba(240,190,90,.35); }
+@keyframes ldHalo { 0%, 100% { opacity: .65; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.05); } }
+@keyframes ldPulso { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@keyframes ldBrilho { 0%, 15% { transform: translateX(-180%) skewX(-18deg); } 65%, 100% { transform: translateX(380%) skewX(-18deg); } }
+@keyframes ldFaisca { 0%, 55%, 100% { opacity: 0; transform: scale(.2); } 75% { opacity: .95; transform: scale(1) rotate(25deg); } }
+@media (prefers-reduced-motion: reduce) { .ld-halo, .ld-pedra, .ld-brilho::before, .ld-faisca { animation: none; } .ld-brilho, .ld-faisca { display: none; } }
 
 /* mapa em tela larga: laterais com a pintura desfocada e escurecida */
 #screen-map { background: #0a0907 center / cover no-repeat; }
@@ -1981,4 +1997,31 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
   .card.welcome-card .orn { margin: 2px 0; }
   .card p.w-text, .ui-kit .card p.w-text { font-size: 13px; line-height: 1.35; margin: 3px 2px 6px; }
   .w-gift img { width: 32px; height: 32px; }
+}
+
+/* 29/11: aviso de versão nova: moldura própria de pedra e ouro, mais fina que a pintada para caber em celular pequeno */
+.card.upd-card, .ui-kit .card.upd-card, .ui-kit .modal .card.upd-card { --cw: min(370px, calc(100vw - 40px)); width: var(--cw); gap: 10px; padding: 14px 16px 10px; border: 9px solid transparent; border-image: none; border-radius: 18px; background: linear-gradient(180deg, #232017, #100d09) padding-box, linear-gradient(155deg, #aaa28c 0%, #5d574a 28%, #8d8672 55%, #4a4539 78%, #7d7663 100%) border-box; box-shadow: inset 0 0 0 2px #d4a84b, inset 0 0 0 5px #0c0a06, inset 0 0 0 6px rgba(212,168,75,.45), 0 0 0 2px #c7943a, 0 0 0 4px #251a07, 0 20px 50px rgba(0,0,0,.8); filter: none; }
+.card.upd-card::before { display: none; }
+.upd-medalha { align-self: center; flex: none; width: clamp(78px, 13vh, 108px); aspect-ratio: 1; padding: 4px; border-radius: 50%; background: var(--gold-metal); box-shadow: 0 0 0 4px #6d6757, 0 0 0 6px #2a1d08, 0 6px 16px rgba(0,0,0,.7), 0 0 28px rgba(240,190,90,.3); margin-top: 6px; }
+.upd-medalha span { display: grid; place-items: end center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #1f5a50, #0a1c18 78%); }
+.upd-medalha img { display: block; width: 86%; height: 90%; object-fit: contain; object-position: bottom; }
+.card.upd-card h2.metal, .ui-kit .card.upd-card h2.metal { margin-top: 4px; font-size: clamp(19px, 5.8vw, 23px); line-height: 1.2; letter-spacing: .02em; text-wrap: balance; overflow-wrap: anywhere; }
+.upd-news { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.upd-news li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 9px; background: rgba(40,120,100,.16); box-shadow: inset 0 0 0 1px rgba(212,168,75,.35); }
+.upd-news img { flex: none; width: 30px; height: 30px; object-fit: contain; }
+.upd-news span { min-width: 0; font-family: var(--f-body); font-size: 14px; line-height: 1.3; color: var(--bone); overflow-wrap: anywhere; }
+.card.upd-card p.upd-generic, .ui-kit .card.upd-card p.upd-generic { font-size: 15px; line-height: 1.4; letter-spacing: 0; }
+.card.upd-card p.upd-safe, .ui-kit .card.upd-card p.upd-safe { font-size: 13px; font-weight: 700; line-height: 1.35; letter-spacing: 0; color: #ffe9a8; text-wrap: balance; }
+.card.upd-card .btns, .ui-kit .card.upd-card .btns { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; margin: 0; }
+.card.upd-card .btns #mUpdGo, .ui-kit .card.upd-card .btns #mUpdGo { box-sizing: border-box; width: 100%; max-width: none; min-height: 56px; margin: 0; padding: 6px 12px; white-space: normal; line-height: 1.2; border: 0; border-image: none; border-radius: 12px; clip-path: none; background: var(--gold-metal); box-shadow: inset 0 0 0 2px rgba(255,245,210,.75), 0 0 0 2px #3a2708, 0 4px 0 2px #6b4a12, 0 10px 20px rgba(0,0,0,.6), 0 0 22px rgba(240,190,90,.35); font-size: 17px; font-weight: 800; letter-spacing: .05em; color: #2a1a06; text-shadow: 0 1px 0 rgba(255,244,210,.7); filter: none; }
+.card.upd-card .btns #mUpdGo:focus-visible { outline: 2px solid #fff3c4; outline-offset: 5px; filter: none; }
+.upd-later { min-height: 44px; margin-top: 6px; padding: 0 24px; border: 0; background: none; font-family: var(--f-body); font-size: 14px; letter-spacing: .06em; color: var(--bone-dim); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-height: 600px) {
+  .card.upd-card, .ui-kit .card.upd-card, .ui-kit .modal .card.upd-card { gap: 7px; padding-block: 10px 4px; }
+  .upd-medalha { width: 62px; margin-top: 2px; }
+  .upd-news { gap: 5px; }
+  .upd-news li { padding-block: 3px; }
+  .upd-news img { width: 26px; height: 26px; }
+  .upd-news span { font-size: 13px; }
+  .ui-kit .modal:has(.card.upd-card) { padding-block: 12px; }
 }

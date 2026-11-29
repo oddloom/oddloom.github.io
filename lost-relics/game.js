@@ -700,6 +700,21 @@
     }));
   }
   // Aviso automático de nova versão no app Android (sem pacotes extras; consulta /app-version no Worker)
+  // 29/11: quem desenha o aviso é a versão instalada, então as novidades vêm do campo opcional "news" de /app-version:
+  // news: { "pt": [ { "icon": "diamante", "text": "..." } ], "en": [ ... ] }. Idioma do jogo > inglês > texto genérico.
+  // O texto do servidor entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
+  const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
+  function updateNews(news) {
+    if (!news || typeof news !== 'object') return [];
+    const clean = (list) => (Array.isArray(list) ? list : []).map((it) => {
+      const raw = typeof it === 'string' ? it : it && it.text;
+      const chars = Array.from(typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '');
+      const key = it && Object.prototype.hasOwnProperty.call(UPD_ICONS, it.icon) ? it.icon : 'diamante';
+      return { icon: UPD_ICONS[key], text: chars.length > 70 ? chars.slice(0, 69).join('') + '…' : chars.join('') };
+    }).filter((it) => it.text).slice(0, 3);
+    const mine = clean(news[I18N.lang]);
+    return mine.length ? mine : clean(news.en);
+  }
   let updateChecked = false;
   async function checkAppUpdate() {
     if (updateChecked || !APP || !CLOUD_API || !window.LR_VERSION_CODE) return;
@@ -710,14 +725,18 @@
       const d = await r.json();
       if (!d || !(d.latestVersionCode > window.LR_VERSION_CODE)) return;
       if (modalOpen()) return;
-      const ver = d.latestVersionName || ('v' + d.latestVersionCode);
       const storeUrl = d.storeUrl || 'https://play.google.com/store/apps/details?id=io.github.oddloom.lostrelics';
+      const items = updateNews(d.news);
       const card = openModal(
-        '<h2 class="metal">' + T('upd.title') + '</h2><div class="orn"><i></i></div>' +
-        '<p class="save-summary">' + T('upd.msg', { v: ver }) + '</p>' +
+        '<div class="upd-medalha" aria-hidden="true"><span><img alt="" src="assets/ui-lr/dr-onca-guia.webp"></span></div>' +
+        '<h2 class="metal">' + T('upd.title') + '</h2>' +
+        (items.length ? '<ul class="upd-news">' + items.map((it) => '<li><img alt="" src="assets/ui-lr/' + it.icon + '.webp"><span></span></li>').join('') + '</ul>'
+          : '<p class="upd-generic">' + T('upd.msg') + '</p>') +
+        '<p class="upd-safe">' + T('upd.safe') + '</p>' +
         '<div class="btns"><button class="btn" id="mUpdGo" type="button">' + T('upd.btn') + '</button>' +
-        '<button class="btn dark small" id="mUpdLater" type="button">' + T('upd.later') + '</button></div>');
-      card.classList.add('energy-card');
+        '<button class="upd-later" id="mUpdLater" type="button">' + T('upd.later') + '</button></div>');
+      card.classList.add('upd-card');
+      card.querySelectorAll('.upd-news span').forEach((el, i) => { el.textContent = items[i].text; });
       card.querySelector('#mUpdGo').onclick = () => {
         Sound.play('click');
         window.open(storeUrl, '_blank', 'noopener');
