@@ -246,7 +246,7 @@
   // ---------- compras com dinheiro real (03/11, só no app, pela Play) ----------
   // O preço vem sempre da loja. Sem produto criado no Console ou fora do app, nenhum botão aparece.
   // Ordem segura: entrega, grava e só então consome. Se o app fechar no meio, iapRecover entrega ao abrir de novo.
-  const IAP_DIAMONDS_ENABLED = false; // só ligar após criar os produtos consumíveis na Play Console e com OK do Moa
+  const IAP_DIAMONDS_ENABLED = true; // ligada em 29/11 a pedido do Moa. Sem PLAY_SERVICE_ACCOUNT no Worker a compra é entregue sem conferência no servidor
   const IAP_ENERGY = { energy_5: 5, energy_15: 15 }, IAP_DIAMONDS = { diamonds_50: 50, diamonds_120: 120, diamonds_300: 300 }, IAP_SKINS = {
     skin_temple: { id: 'gem.temple', slot: 'gem', value: 'temple' },
     skin_gold: { id: 'gem.gold', slot: 'gem', value: 'gold' },

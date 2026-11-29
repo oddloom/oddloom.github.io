@@ -1941,3 +1941,6 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
 #screen-menu > * { flex-shrink: 0; }
 @media (max-height: 860px) { .menu-buttons { gap: 8px; } }
 @media (max-height: 760px) { #screen-menu { gap: 10px; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); } .menu-buttons { gap: 5px; margin-top: 0; } #screen-menu .logo-wrap { width: min(250px, 78%); } }
+
+/* 29/11: venda ligada: texto claro no atalho para a Play (escuro na pedra parecia desativado) */
+.ui-kit .btn.sp-playbtn, .btn.sp-playbtn { color: #fff6d6; text-shadow: 0 2px 0 #1a1205, 0 0 4px #000, 0 0 12px rgba(255,205,90,.6); }
