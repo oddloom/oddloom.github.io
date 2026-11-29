@@ -282,7 +282,7 @@
   async function iapVerify(sku, token) {
     if (!IAP_DIAMONDS[sku] || !window.LR_RECORDS_API) return 'ok';
     try {
-      const r = await fetch(window.LR_RECORDS_API + '/iap/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sku, token }) });
+      const r = await fetch(window.LR_RECORDS_API + '/iap/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sku, token, session: (typeof cloud !== 'undefined' && cloud && cloud.session) || undefined }) });
       if (r.status === 404) return 'ok'; // servidor sem essa conferência ainda
       if (!r.ok) return 'retry';
       const s = (await r.json()).status;
@@ -397,21 +397,13 @@
   }
   const chestReady = () => dailyRewardState().ready;
   function drShopItem(id) { return SHOP.find((x) => x.id === id); }
-  function drSlotVisual(r) {
-    if (r.grand) return '<img class="dr-ic dr-ic-chest" alt="" src="assets/diaria/bau-dia7.webp" onerror="this.onerror=null;this.src=\'' + ART.icon('chest', 128) + '\'">';
-    if (r.item && !r.coins) {
-      const it = drShopItem(r.item);
-      return '<img class="dr-ic" alt="" src="' + (it ? itemImg(it, 80) : COIN_IMG) + '">';
-    }
-    return '<img class="dr-ic" alt="" src="' + COIN_IMG + '">';
-  }
   function drRewardLabel(r) {
     const parts = [];
     const c = r.energy && !ENERGY_ON ? r.coins + 30 : r.coins;
     if (c) parts.push('+' + c);
     if (r.diamonds) parts.push('+' + r.diamonds + ' 💎');
     if (r.energy && ENERGY_ON) parts.push('+1 ⚡');
-    const fmtItem = (id, qty) => { const nm = T('item.' + id); return (qty === 1 && nm.startsWith('+')) ? nm : '+' + qty + ' ' + nm; };
+    const fmtItem = (id, qty) => { const one = 'item.' + id + '.one', nm = qty === 1 && T(one) !== one ? T(one) : T('item.' + id); return (qty === 1 && nm.startsWith('+')) ? nm : '+' + qty + ' ' + nm; };
     if (r.item) parts.push(fmtItem(r.item, r.qty || 1));
     if (r.item2) parts.push(fmtItem(r.item2, r.qty2 || 1));
     return parts.join(' · ');
@@ -425,50 +417,123 @@
     if (r.item2) save.items[r.item2] = (save.items[r.item2] || 0) + (r.qty2 || 1);
     return coins;
   }
+  // 29/11: "trilha da expedição" (arte assets/ui-lr/dr-*.webp): pedras do dia 1 ao 6 e o Grande Baú no dia 7.
+  // Só o visual: os prêmios, o resgate e os anúncios continuam os de cima.
+  const drArt = (n) => 'assets/ui-lr/dr-' + n + '.webp';
+  const DR_BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14h6l-1 9 11-14h-7z"/></svg>';
+  function drParts(r) {
+    const out = [], coins = r.energy && !ENERGY_ON ? r.coins + 30 : r.coins;
+    const img = (src, name) => '<img alt="' + name + '" src="' + src + '">';
+    const item = (id, qty) => { const it = drShopItem(id); return { ic: img(it ? itemImg(it, 80) : COIN_IMG, T('item.' + id)), n: '×' + qty, plus: '+' + qty }; };
+    if (coins) out.push({ ic: img(COIN_IMG, T('shop.coins')), n: String(coins), plus: '+' + coins });
+    if (r.diamonds) out.push({ ic: img(DIAMOND_IMG, T('shop.tab.diamonds')), n: String(r.diamonds), plus: '+' + r.diamonds });
+    if (r.energy && ENERGY_ON) out.push({ ic: DR_BOLT, n: String(r.energy), plus: '+' + r.energy });
+    if (r.item) out.push(item(r.item, r.qty || 1));
+    if (r.item2) out.push(item(r.item2, r.qty2 || 1));
+    return out;
+  }
+  const drChips = (r) => drParts(r).map((p) => '<span class="dr-p">' + p.ic + '<b>' + p.n + '</b></span>').join('');
+  // prêmio de hoje em uma linha: um item só (ou só itens) vai com o nome; vários com moedas vão em ícone + quantidade
+  function drPrizeLine(r) {
+    const p = drParts(r);
+    if (p.length === 1) return p[0].ic + '<b>' + drRewardLabel(r) + '</b>';
+    if (!r.coins && !r.diamonds) return p.map((x) => x.ic).join('') + '<b>' + drRewardLabel(r) + '</b>';
+    return p.map((x) => '<span class="dr-got">' + x.ic + '<b>' + x.plus + '</b></span>').join('');
+  }
+  // v: done = último dia resgatado; now = dia que dá pra pegar (0 = nenhum); next = o de amanhã; lost = até onde ia a sequência pausada
+  function drTrailHTML(v) {
+    const lost = (d) => d <= v.lost && d !== v.now;
+    const cls = (d) => (d <= v.done ? ' done' : '') + (d === v.now ? ' now' : '') + (d === v.next ? ' next' : '') + (lost(d) ? ' lost' : '');
+    const flag = (d) => (d === v.now || d === v.next ? '<em class="dr-flag dr-fit">' + T(d === v.now ? 'dr.today' : 'dr.tomorrow') + '</em>' : '');
+    const seal = (d) => (d <= v.done || lost(d) ? '<img class="dr-seal" alt="' + (d <= v.done ? '✓' : '') + '" src="' + dz('selo') + '">' : '');
+    const stone = (r) => '<li class="dr-st' + cls(r.day) + '" data-day="' + r.day + '">' + flag(r.day) +
+      '<div class="dr-disc"><img class="dr-rock" alt="" src="' + drArt(r.day === v.now ? 'pedra-hoje' : 'pedra') + '"><div class="dr-loot n' + drParts(r).length + '">' + drChips(r) + '</div>' + seal(r.day) + '</div>' +
+      '<span class="dr-day dr-fit">' + T('dr.day', { n: r.day }) + '</span></li>';
+    return '<svg class="dr-road" aria-hidden="true"><path class="all"/><path class="walk"/></svg>' +
+      '<ol class="dr-row">' + DAILY_REWARDS.slice(0, 3).map(stone).join('') + '</ol><ol class="dr-row back">' + DAILY_REWARDS.slice(3, 6).map(stone).join('') + '</ol>' +
+      '<div class="dr-grand' + cls(7) + '" data-day="7">' + flag(7) + '<div class="dr-ribbon dr-fit">' + T('dr.day', { n: 7 }) + ' · ' + T('dr.grand') + '</div>' +
+      '<img class="dr-chest" alt="" src="' + drArt('bau-grande') + '"><div class="dr-prizes">' + drChips(DAILY_REWARDS[6]) + '</div>' + seal(7) + '</div>' +
+      '<img class="dr-cub" alt="" src="' + drArt('onca-guia') + '">';
+  }
+  // trilha pontilhada, onça ao lado da pedra de hoje (ou de amanhã) e textos longos encolhidos pra caber
+  function drLayout(card, walked) {
+    const body = card.querySelector('.dr-body');
+    if (!body || !body.isConnected || !body.clientWidth) return;
+    card.querySelectorAll('.dr-fit').forEach((el) => {
+      el.style.fontSize = '';
+      if (!el.clientWidth) return;
+      let f = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > el.clientWidth + 1 && f > 8) el.style.fontSize = (f -= .5) + 'px';
+    });
+    // medidas pelo layout (offset), sem sofrer com escala de animação
+    const box = (el) => { let x = 0, y = 0; for (let e = el; e && e !== body; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
+    const mid = (d) => { const b = box(body.querySelector(d === 7 ? '.dr-chest' : '[data-day="' + d + '"] .dr-disc')); return [Math.round(b.x + b.w / 2), Math.round(b.y + b.h * .62)]; };
+    const trilha = (to) => {
+      let s = 'M' + mid(1);
+      for (let d = 2; d <= to; d++) {
+        const a = mid(d - 1), b = mid(d);
+        s += d === 4 ? ' C' + [a[0] + 62, a[1] + 8] + ' ' + [b[0] + 62, b[1] - 8] + ' ' + b : d === 7 ? ' Q' + [a[0] - 6, b[1] - 20] + ' ' + b : ' L' + b;
+      }
+      return s;
+    };
+    body.querySelector('.dr-road .all').setAttribute('d', trilha(7));
+    body.querySelector('.dr-road .walk').setAttribute('d', trilha(Math.max(1, walked)));
+    const cub = body.querySelector('.dr-cub');
+    const alvo = body.querySelector('.dr-st.now .dr-disc, .dr-st.next .dr-disc, .dr-grand.now .dr-chest, .dr-grand.next .dr-chest');
+    cub.hidden = !alvo;
+    if (!alvo) return;
+    const t = box(alvo), w = cub.offsetWidth, grande = alvo.classList.contains('dr-chest');
+    // baú deitado (tela baixa): a onça senta na ponta da faixa, sem cobrir os prêmios
+    const painel = box(body.querySelector('.dr-grand')), deitado = grande && t.w < painel.w / 2;
+    cub.style.left = Math.round(deitado ? painel.x + painel.w - w : Math.min(body.clientWidth - w + 5, t.x + t.w - w * (grande ? .12 : .5))) + 'px';
+    cub.style.top = Math.round(deitado ? painel.y - w * .86 : t.y + (grande ? t.h - w * 1.05 : -w * .42)) + 'px';
+  }
   let dailyAutoShown = false;
   function openDailyReward(auto) {
     if (!auto) { Sound.init(); Sound.play('click'); }
     const st = dailyRewardState();
     const today = drDayKey(new Date()), yest = drDayKey(new Date(Date.now() - 864e5));
-    const slotsHtml = DAILY_REWARDS.map((r) => {
-      const claimed = r.day <= st.claimedUntil;
-      const active = st.ready && r.day === st.currentDay;
-      const cls = 'dr-slot' + (r.grand ? ' dr-day7' : '') + (claimed ? ' claimed' : '') + (active ? ' active' : '');
-      const lbl = r.grand
-        ? '<div class="dr-d7-body"><span class="dr-day-tag">' + T('dr.day', { n: r.day }) + ' · ' + T('dr.grand') + '</span><strong class="dr-lbl">' + drRewardLabel(r) + '</strong></div>'
-        : '<span class="dr-day-tag">' + T('dr.day', { n: r.day }) + '</span>' + drSlotVisual(r) + '<strong class="dr-lbl">' + drRewardLabel(r) + '</strong>';
-      const inner = r.grand ? drSlotVisual(r) + lbl : lbl;
-      const stamp = claimed ? '<img class="dr-stamp" alt="" src="assets/diaria/selo-resgatado.webp" onerror="this.style.display=\'none\'">' : '';
-      return '<div class="' + cls + '" data-day="' + r.day + '">' + inner + stamp + '</div>';
-    }).join('');
-    const subLine = st.ready
-      ? (st.broken ? T('dr.broken', { n: st.lostDay }) : T('dr.sub', { n: st.currentDay }))
-      : '<span id="drNext"></span>';
+    const nextOf = (d) => (d < 7 ? d + 1 : 0); // depois do baú a trilha recomeça; não marca "amanhã" em pedra já selada
+    const view = st.ready ? { done: st.claimedUntil, now: st.currentDay, next: 0, lost: st.broken ? st.lostDay : 0 }
+      : { done: st.claimedUntil, now: 0, next: nextOf(st.claimedUntil), lost: 0 };
+    let walked = st.ready ? st.currentDay - 1 : st.claimedUntil;
+    const prize = DAILY_REWARDS[st.currentDay - 1];
     const card = openModal(
-      '<div class="eyebrow">' + T('dr.eyebrow') + '</div>' +
-      '<h2 class="metal">' + T('dr.title') + '</h2>' +
-      '<div class="moves-line dr-sub">' + subLine + '</div>' +
-      '<div class="dr-grid">' + slotsHtml + '</div>' +
-      '<div class="btns dr-btns">' +
-        (st.ready ? '<button class="btn" id="mDrClaim" type="button">' + T('dr.claim', { n: st.currentDay }) + '</button>' : '') +
-        (st.ready && st.broken ? '<button class="btn dark stack" id="mDrRecover" type="button" hidden>' + T('dr.recover', { n: st.lostDay + 1 }) + '<span class="sub">' + T('dr.adSub') + '</span></button>' : '') +
-        '<button class="btn stack" id="mDrDouble" type="button" hidden></button>' +
-        '<button class="btn dark small" id="mDrClose" type="button">' + T('close') + '</button>' +
-      '</div>'
+      '<header class="dr-head"><div class="dr-top"><span class="dr-eyebrow dr-fit">' + T('dr.eyebrow') + '</span><button class="dr-x" id="mDrX" type="button" aria-label="' + T('close') + '">✕</button></div>' +
+        '<h2 class="dr-title dr-fit">' + T('dr.title') + '</h2>' +
+        '<p class="dr-sub' + (st.ready && st.broken ? ' warn' : '') + '">' + (st.ready ? (st.broken ? T('dr.broken', { n: st.lostDay }) : T('dr.sub')) : T('dr.back')) + '</p></header>' +
+      '<section class="dr-body">' + drTrailHTML(view) + '</section>' +
+      '<footer class="dr-foot">' +
+        '<p class="dr-today' + (st.ready ? '' : ' got') + '">' + (st.ready ? '' : '<span class="dr-gotlbl">' + T('dr.got') + '</span>') + drPrizeLine(prize) + '</p>' +
+        '<p class="dr-count" id="drNext" hidden></p>' +
+        (st.ready ? '<button class="dr-claim" id="mDrClaim" type="button"><span class="dr-fit">' + T('dr.claim', { n: st.currentDay }) + '</span></button>' : '') +
+        (st.ready && st.broken ? '<button class="dr-plate recover" id="mDrRecover" type="button" hidden><span class="dr-fit">' + T('dr.recover', { n: st.lostDay + 1 }) + '</span><small class="dr-fit">▶ ' + T('dr.adSub') + '</small></button>' : '') +
+        '<button class="dr-plate double" id="mDrDouble" type="button" hidden></button>' +
+        '<button class="dr-close' + (st.ready ? ' link' : '') + '" id="mDrClose" type="button">' + T('close') + '</button>' +
+      '</footer>'
     );
-    card.classList.add('dr-card');
+    card.classList.add('dr-page');
+    card.classList.toggle('broken', st.ready && st.broken);
+    const relayout = () => drLayout(card, walked);
+    relayout();
+    if (window.ResizeObserver) new ResizeObserver(relayout).observe(card.querySelector('.dr-body'));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
     let iv = null;
-    if (!st.ready) {
+    const countdown = (nextAt) => {
+      const el = card.querySelector('#drNext');
       const paintCd = () => {
-        if ($('modal').hidden || !card.isConnected) return clearInterval(iv);
-        const left = st.nextAt - Date.now();
+        if ($('modal').hidden || !card.isConnected || !el.isConnected) return clearInterval(iv);
+        const left = nextAt - Date.now();
         if (left <= 0) { clearInterval(iv); return openDailyReward(true); }
-        const el = card.querySelector('#drNext');
-        if (el) el.textContent = T('dr.next', { t: clock(left) });
+        el.textContent = T('dr.next', { t: clock(left) });
       };
+      el.hidden = false;
       iv = setInterval(paintCd, 1000); paintCd();
-    }
-    card.querySelector('#mDrClose').onclick = () => { Sound.play('click'); if (iv) clearInterval(iv); closeModal(); };
+    };
+    if (!st.ready) countdown(st.nextAt);
+    const close = () => { Sound.play('click'); if (iv) clearInterval(iv); closeModal(); };
+    card.querySelector('#mDrClose').onclick = close;
+    card.querySelector('#mDrX').onclick = close;
     if (st.ready && st.broken) {
       Ads.offerReward({
         level: 0,
@@ -508,14 +573,13 @@
         showPraise(T('dr.got') + ' ' + drRewardLabel(r), 'info');
         claimBtn.remove();
         const rec = card.querySelector('#mDrRecover'); if (rec) rec.remove();
-        const slotEl = card.querySelector('.dr-slot[data-day="' + r.day + '"]');
-        if (slotEl) {
-          slotEl.classList.remove('active');
-          slotEl.classList.add('claimed');
-          slotEl.insertAdjacentHTML('beforeend', '<img class="dr-stamp" alt="" src="assets/diaria/selo-resgatado.webp" onerror="this.style.display=\'none\'">');
-        }
-        const subEl = card.querySelector('.dr-sub');
-        if (subEl) subEl.textContent = T('dr.back');
+        walked = r.day;
+        card.querySelector('.dr-body').innerHTML = drTrailHTML({ done: r.day, now: 0, next: nextOf(r.day), lost: 0 });
+        const line = card.querySelector('.dr-today'); line.classList.add('got'); line.insertAdjacentHTML('afterbegin', '<span class="dr-gotlbl">' + T('dr.got') + '</span>');
+        const subEl = card.querySelector('.dr-sub'); subEl.classList.remove('warn'); subEl.textContent = T('dr.back');
+        card.querySelector('#mDrClose').classList.remove('link');
+        countdown(drNextMidnight());
+        relayout();
         if (coinsGot > 0) {
           Ads.offerReward({
             level: 0,
@@ -523,8 +587,9 @@
             onAvailable(show) {
               const b = card.querySelector('#mDrDouble');
               if (!b || doubled) return;
-              b.innerHTML = T('chest.double', { n: coinsGot }) + '<span class="sub">' + T('chest.doubleAd') + '</span>';
+              b.innerHTML = '<span class="dr-fit">' + T('chest.double', { n: coinsGot }) + '</span><small class="dr-fit">▶ ' + T('chest.doubleAd') + '</small>';
               b.hidden = false;
+              relayout();
               b.onclick = () => { if (doubled) return; Sound.play('click'); b.disabled = true; show(); };
             },
             onReward() {
@@ -623,7 +688,7 @@
     try { if (!CLOUD_ON || !cloud) return; } catch (e) { return; } // persist() pode rodar antes deste bloco existir
     clearTimeout(cloudTimer);
     const go = () => cloudCall('/cloud/save', { session: cloud.session, data: save }).then((r) => applyCloud(r && r.data)).catch((e) => { if (e.status === 401) { cloud = null; lsSet(CLOUD_KEY, 'null'); paintAccount(); } });
-    if (now) go(); else cloudTimer = setTimeout(go, 4000);
+    if (now) return go(); else cloudTimer = setTimeout(go, 4000);
   }
   // a resposta do servidor já vem juntada com o outro aparelho: entra aqui sem recarregar a página
   function applyCloud(data) {
@@ -644,7 +709,7 @@
     track('login', { result: 'ok', via: auto ? 'auto' : 'menu' });
     if (auto) track('login_prompt', { result: 'ok' });
     if (r.data) applyCloud(r.data); // o que a nuvem tem a mais vem pra cá; o que este aparelho tem a mais sobe logo abaixo
-    cloudPush(true);
+    syncRanking();
   }
   // site: botão oficial do Google (a janela de login é dele); o token volta pelo callback
   let gsiLoading = null;
@@ -3312,24 +3377,27 @@
         return group.length ? (sec ? '<h3 class="sp-sec">' + T(sec) + '</h3>' : '') + '<ul>' + group.map(row).join('') + '</ul>' : '';
       }).join('');
       const webSale = tab === 'diamonds' && IAP_DIAMONDS_ENABLED && !APP;
+      const webPay = () => !!(window.LRPay && LRPay.enabled()); // compra pela web: arquivo que só existe no site
       const webPacks = () => '<ul class="sp-webpacks">' + GEM_PACKS.map((n) => '<li><img alt="" src="' + DIAMOND_IMG + '"><b>' + n + '</b><small>' + T('shop.gems.unit') + '</small></li>').join('') + '</ul>' +
         '<p class="sp-earn sp-web">' + T('shop.gems.web') + '</p>' +
         '<a class="btn small sp-playbtn" href="https://play.google.com/store/apps/details?id=io.github.oddloom.lostrelics" target="_blank" rel="noopener">' + T('shop.gems.openplay') + '</a>';
       const card = openModal(
         '<header class="sp-head">' +
           '<button type="button" class="sp-back" id="mBack" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
-          '<h2 style="background-image:url(' + ART.nodeImg('cxplate') + ')"><span>' + T('shop.title') + '</span></h2>' +
+          '<h2 style="background-image:url(' + ART.nodeImg('cxplate') + ')"><span' + (tab === 'diamonds' ? ' class="long"' : '') + '>' + T(tab === 'diamonds' ? 'shop.tab.diamonds' : 'shop.title') + '</span></h2>' +
           '<div class="sp-wallet"><button type="button" class="sp-coins" aria-label="' + T('shop.tab.coins') + ': ' + save.coins + '">' + coin(64) + '<b>' + save.coins.toLocaleString() + '</b></button>' +
             '<button type="button" class="sp-gems" aria-label="' + T('shop.tab.diamonds') + ': ' + diamonds + '">' + gemIc(64) + '<b>' + diamonds.toLocaleString() + '</b></button></div></header>' +
-        '<nav class="sp-tabs">' + CODEX_TABS.concat({ id: 'diamonds' }).map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + (t.id === 'diamonds' ? DIAMOND_IMG : art(t.icon)) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>' +
+        // a página de diamantes não tem aba: abre pelo saldo no topo (aqui e em Desafios) ou quando falta saldo
+        (tab === 'diamonds' ? '' : '<nav class="sp-tabs">' + CODEX_TABS.map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + art(t.icon) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>') +
         '<p class="sp-help' + (short ? ' short' : '') + '">' + (short ? T('shop.short.' + (tab === 'coins' ? 'coins' : 'gems'), { n: short }) : T('shop.help.' + tab)) + '</p>' +
-        '<div class="sp-list" data-tab="' + tab + '">' + (webSale ? webPacks() : list) +
+        '<div class="sp-list" data-tab="' + tab + '">' + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
         (tab === 'diamonds' ? '<p class="sp-earn sp-free">' + gemIc() + '<span>' + T('shop.gems.free') + '</span></p>'
           : tab === 'coins' ? '' : '<p class="sp-earn">' + coin(48) + T('shop.earn') + '</p>') + '</div>');
       const openBank = (to, missing) => { if (tab === to) return; if (!ret) ret = tab; tab = to; short = missing || null; render(); };
       card.querySelector('.sp-gems').onclick = () => { Sound.play('click'); openBank('diamonds'); };
       card.querySelector('.sp-coins').onclick = () => { Sound.play('click'); openBank('coins'); };
       card.classList.add('shop-page');
+      if (webSale && webPay()) LRPay.bind(card);
       card.querySelector('.sp-list').scrollTop = keep;
       card.querySelectorAll('.sp-tabs button').forEach((b) => { b.onclick = () => { if (tab === b.dataset.tab) return; Sound.play('click'); tab = b.dataset.tab; ret = short = null; render(); }; });
       const find = (k) => offers.find((o) => o.key === k);
@@ -3352,7 +3420,7 @@
         if (ok) paintWallet();
       }; });
       card.querySelectorAll('.sp-av').forEach((b) => { b.onclick = () => {
-        save.avatar = b.dataset.av; persist(); if (Records.setAvatar) Records.setAvatar(save.avatar); Sound.play('create'); render(); showPraise(T('shop.avatar.set'), 'info');
+        save.avatar = b.dataset.av; persist(); publishAvatar(); Sound.play('create'); render(); showPraise(T('shop.avatar.set'), 'info');
       }; });
       card.querySelectorAll('.sp-use').forEach((b) => { b.onclick = () => {
         const o = find(b.dataset.k); if (!o) return;
@@ -3577,6 +3645,20 @@
     const paint = (rows) => { if (box && box.isConnected) box.innerHTML = weeklyRowsHTML(rows); };
     promise.then(paint).catch(() => paint([]));
   }
+  // visual pago só vale no ranking se a conta o tiver: primeiro sobe o progresso (é por ele que o servidor confere)
+  async function publishAvatar() {
+    try {
+      if (cloud) await cloudPush(true);
+      if (await Records.setAvatar(save.avatar) === 'not_owned') showPraise(T('avatar.login'), 'info');
+    } catch (e) {}
+  }
+  // ao abrir ou entrar na conta: usa a entrada desta conta no ranking e envia o ícone escolhido que ainda não subiu
+  async function syncRanking() {
+    try {
+      if (cloud) { await cloudPush(true); await Records.identity(); }
+      await Records.syncAvatar(save.avatar);
+    } catch (e) {}
+  }
   // fase Difícil: duas abas, Semanal (reseta toda segunda) e Total (recordista de todos os tempos)
   function loadLevelBoards(card, id, weeklyPromise, week) {
     const box = card.querySelector('.weekly-list');
@@ -3615,19 +3697,33 @@
     const card = openModal(
       '<div class="eyebrow">' + T('weekly.btn') + '</div><h2 class="metal">' + T('weekly.name') + '</h2><div class="orn"><i></i></div>' +
       '<input id="weeklyName" class="weekly-name" maxlength="18" autocomplete="nickname" placeholder="' + T('weekly.placeholder') + '" value="' + esc(Records.getName()) + '">' +
-      '<p class="weekly-rules">' + T('weekly.rules') + '</p><div class="btns"><button class="btn" id="mSaveName" type="button">' + T('weekly.play') + '</button>' +
+      '<p class="weekly-rules">' + T('weekly.rules') + ' ' + T('name.once') + '</p><div class="btns"><button class="btn" id="mSaveName" type="button">' + T('weekly.play') + '</button>' +
       '<button class="btn dark small" id="mBack" type="button">' + T('menu.back') + '</button></div>');
     const input = card.querySelector('#weeklyName');
-    const go = () => {
+    const say = (msg) => {
+      let err = card.querySelector('.name-error');
+      if (!err) { err = document.createElement('p'); err.className = 'name-error'; err.setAttribute('role', 'status'); input.after(err); }
+      err.textContent = msg;
+    };
+    const nameDate = (ts) => new Date(ts).toLocaleDateString(I18N.lang === 'pt' ? 'pt-BR' : I18N.lang);
+    // quem decide é o servidor; aqui só mostra quando o nome poderá ser trocado
+    const info = Records.nameInfo();
+    if (info.locked) { input.value = info.name; input.readOnly = true; say(T('name.locked', { d: nameDate(info.nextChangeAt) })); }
+    let sending = false;
+    const go = async () => {
+      if (sending) return;
+      const done = () => { Sound.play('click'); closeModal(); if (next) next(); else wipe(() => startLevel('weekly')); };
+      if (input.readOnly) return done();
       // mesma regra do servidor: senão o jogador acha que está no ranking e o envio é recusado
-      if (!Records.validName(input.value)) {
-        let err = card.querySelector('.name-error');
-        if (!err) { err = document.createElement('p'); err.className = 'name-error'; input.after(err); }
-        err.textContent = T('rank.nameRule'); input.focus(); return;
-      }
-      Records.rename(input.value);
-      Sound.play('click'); closeModal();
-      if (next) next(); else wipe(() => startLevel('weekly'));
+      if (!Records.validName(input.value)) { say(T('rank.nameRule')); input.focus(); return; }
+      sending = true; card.querySelector('#mSaveName').disabled = true;
+      const r = await Records.rename(input.value);
+      sending = false;
+      if (!card.isConnected || !input.isConnected) return;
+      card.querySelector('#mSaveName').disabled = false;
+      if (r.ok) return done();
+      if (r.error === 'name_locked') { input.value = r.name || Records.getName(); input.readOnly = true; say(T('name.locked', { d: nameDate(r.nextChangeAt) })); }
+      else { say(T(r.error === 'name_taken' ? 'name.taken' : r.error === 'invalid_name' ? 'rank.nameRule' : 'name.offline')); input.focus(); }
     };
     card.querySelector('#mSaveName').onclick = go;
     input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
@@ -3675,7 +3771,7 @@
     const forward = (v) => { Sound.play('click'); stack.push(view); view = v; render(); };
     const render = () => {
       const tabbed = view.k === 'top' || view.k === 'levels';
-      const withAvatars = () => view.k === 'me' || view.k === 'top';
+      const withAvatars = () => view.k === 'me' || view.k === 'top' || view.k === 'level';
       if (withAvatars() && !ART.skinGem(0, 'solar')) ART.loadSkinGems('solar').then((ok) => { if (ok && withAvatars() && modalOpen() && $('modalCard').classList.contains('champ-page')) render(); });
       if (withAvatars() && !EXTRA.done) extraReady().then(() => { if (withAvatars() && modalOpen() && $('modalCard').classList.contains('champ-page')) render(); });
       const title = view.k === 'level' ? T('level') + ' ' + view.id : view.k === 'profile' || view.k === 'me' ? T('champ.profile') : T('champ.title');
@@ -3716,8 +3812,8 @@
           if (!alive()) return;
           const me = Records.getName().toLocaleLowerCase();
           if (!rows || !rows.length) empty('records.allEmpty');
-          else box.innerHTML = '<ol>' + rows.slice(0, 10).map((p, i) => '<li><div class="ch-row' + (i < 3 ? ' t' + (i + 1) : '') + (isMeRow(p, me) ? ' me' : '') + '">' + posHTML(i) +
-            '<span class="ch-name"><b>' + esc(p.name) + '</b></span><span class="ch-n"><strong>' + nf(p.score) + '</strong></span></div></li>').join('') + '</ol>' + rankOpenHTML(rows.length);
+          else box.innerHTML = '<ol>' + rows.slice(0, 10).map((p, i) => '<li><div class="ch-row av' + (i < 3 ? ' t' + (i + 1) : '') + (isMeRow(p, me) ? ' me' : '') + '">' + posHTML(i) +
+            avatarHTML(isMeRow(p, me) ? save.avatar || p.avatar : p.avatar, p.name, 'ch-av') + '<span class="ch-name"><b>' + esc(p.name) + '</b></span><span class="ch-n"><strong>' + nf(p.score) + '</strong></span></div></li>').join('') + '</ol>' + rankOpenHTML(rows.length);
           if (save.stars[mine.id]) {
             box.insertAdjacentHTML('beforeend', '<button type="button" class="btn small ch-play">' + T('champ.play') + '</button>');
             box.querySelector('.ch-play').onclick = () => { Sound.play('click'); closeModal(); wipe(() => { openMap(); openPre(mine.id, true); }); };
@@ -3739,7 +3835,7 @@
         box.querySelectorAll('.av-shop').forEach((b) => { b.onclick = toShop; });
         box.querySelectorAll('.av-pick').forEach((b) => { b.onclick = () => {
           if (b.classList.contains('locked')) return toShop();
-          save.avatar = b.dataset.av; persist(); if (Records.setAvatar) Records.setAvatar(save.avatar); Sound.play('create'); const y = box.scrollTop; render(); $('modalCard').querySelector('.ch-list').scrollTop = y;
+          save.avatar = b.dataset.av; persist(); publishAvatar(); Sound.play('create'); const y = box.scrollTop; render(); $('modalCard').querySelector('.ch-list').scrollTop = y;
         }; });
       } else {
         Records.champion(mine.p.id).then((d) => {
@@ -3944,7 +4040,7 @@
     const purse = (img, n, name) => '<span class="exp-purse"><img class="coin" alt="' + name + '" src="' + img + '"><b>' + n.toLocaleString() + '</b></span>';
     const card = openModal('<header class="sp-head"><button type="button" class="sp-back" id="mBack" aria-label="' + T('menu.back') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
       '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || '') + ')"><span class="fit">' + T('chal.title') + '</span></h2>' +
-      '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</div></header>' +
+      '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '<button type="button" class="exp-gems" id="mGems" aria-label="' + T('shop.tab.diamonds') + ': ' + (save.diamonds || 0) + '">' + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</button></div></header>' +
       (withMissions ? '<nav class="ch-tabs ms-tabs"><button type="button" data-ctab="missions"' + (tab === 'missions' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('ms.tab') + '</span>' + (ready ? '<i class="ms-dot">' + ready + '</i>' : '') + '</button><button type="button" data-ctab="chal"' + (tab === 'chal' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('chal.title') + '</span></button></nav>' : '') +
       '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? missionsHTML()
         : '<ul class="chal-list">' + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
@@ -3975,6 +4071,7 @@
       Sound.play('create'); paintMenu(); openChallenges();
     }; });
     const relics = card.querySelector('#mRelics'); if (relics) relics.onclick = () => { Sound.play('click'); openRelics(); };
+    const gems = card.querySelector('#mGems'); if (gems) gems.onclick = () => openShop(() => openChallenges(), 'diamonds');
     card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); };
   }
 
@@ -4737,6 +4834,13 @@
     findMove() { return state && LR.findMove(state); },
   };
 
+  function startWebPay() {
+    if (APP || MESA_ACCOUNT || !window.LRPay) return;
+    LRPay.start({
+      api: CLOUD_API, lang: () => I18N.lang, session: () => cloud && cloud.session, sync: () => cloudPush(true),
+      notify: (msg) => showPraise(msg, 'info'), login: () => openAccount(() => openShop(null, 'diamonds')), refresh() {},
+    });
+  }
   function boot() {
     applySkins();
     layout();
@@ -4751,7 +4855,7 @@
     else document.querySelectorAll('.tut-nav').forEach((b) => b.classList.add('no-art'));
     try {
       const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-      if (capApp && capApp.addListener) capApp.addListener('backButton', () => { if (tutState.open) closeTutorial(false); else if (pageOpen()) $('mBack').click(); });
+      if (capApp && capApp.addListener) capApp.addListener('backButton', () => { if (tutState.open) closeTutorial(false); else if (pageOpen()) $('mBack').click(); else if (modalOpen() && $('modalCard').classList.contains('dr-page')) $('mDrX').click(); });
     } catch (e) {}
     UIART.applyCorners();
     // martelo pintado (15/10): botão de pedra redondo, martelo (aceso quando armado) e selo de pedra com o contador
@@ -4831,7 +4935,7 @@
     else if (location.hash === '#derrotademo') { startLevel(1); setTimeout(() => { showLose(); const x = document.getElementById('mExtra'); if (x) x.hidden = false; }, 900); }
     else if (location.hash === '#pontosdemo') { startLevel(1); setTimeout(() => { state.score = 1290; renderHUD(); floats.push({ x: cellX(3), y: cellY(4), text: '+90', num: 90, color: '#ffe08a', t: 0, hold: true }); }, 900); }
     else if (location.hash === '#vitoriademo') { startLevel(1); setTimeout(() => { state.score = 16900; showWin(); }, 1200); setTimeout(() => document.querySelectorAll('.stars-big img').forEach((im, i) => { if (i < 2) { im.src = ART.nodeImg('vstar') || im.src; im.classList.add('on'); } }), 2600); }
-    else { if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data); openMenu(); takeResume(); iapInit(); if (cloud) cloudPush(true); setTimeout(() => checkAppUpdate(), 1200); }
+    else { if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data); openMenu(); takeResume(); iapInit(); syncRanking(); startWebPay(); setTimeout(() => checkAppUpdate(), 1200); }
     requestAnimationFrame(frame);
   }
   $('loadingTxt').textContent = T('loading');

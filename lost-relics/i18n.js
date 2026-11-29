@@ -437,6 +437,15 @@
     },
   };
   // 28/11: missões, joias padrão como ícone e compra de diamantes
+  // 29/11: Recompensa Diária nova (HOJE/AMANHÃ) e nome no singular quando o prêmio é 1
+  Object.assign(STRINGS.pt, { 'dr.today': 'HOJE', 'dr.tomorrow': 'AMANHÃ', 'item.dyn.one': 'Joia Flecha', 'item.seal.one': 'Joia Selo' });
+  Object.assign(STRINGS.en, { 'dr.today': 'TODAY', 'dr.tomorrow': 'TOMORROW', 'item.dyn.one': 'Starting dynamite', 'item.seal.one': 'Seal Jewel' });
+  Object.assign(STRINGS.es, { 'dr.today': 'HOY', 'dr.tomorrow': 'MAÑANA', 'item.dyn.one': 'Joya Flecha', 'item.seal.one': 'Joya Sello' });
+  Object.assign(STRINGS.fr, { 'dr.today': 'AUJOURD’HUI', 'dr.tomorrow': 'DEMAIN', 'item.dyn.one': 'Gemme Flèche', 'item.seal.one': 'Gemme Sceau' });
+  Object.assign(STRINGS.de, { 'dr.today': 'HEUTE', 'dr.tomorrow': 'MORGEN', 'item.dyn.one': 'Pfeil-Edelstein', 'item.seal.one': 'Siegel-Edelstein' });
+  Object.assign(STRINGS.it, { 'dr.today': 'OGGI', 'dr.tomorrow': 'DOMANI', 'item.dyn.one': 'Gemma Freccia', 'item.seal.one': 'Gemma Sigillo' });
+  Object.assign(STRINGS.id, { 'dr.today': 'HARI INI', 'dr.tomorrow': 'BESOK', 'item.dyn.one': 'Permata Panah', 'item.seal.one': 'Permata Segel' });
+  Object.assign(STRINGS.ja, { 'dr.today': '今日', 'dr.tomorrow': '明日', 'item.dyn.one': '矢の宝石', 'item.seal.one': '封印の宝石' });
   Object.assign(STRINGS.pt, { 'rank.open': "Há lugar no ranking: o próximo recorde pode ser seu." });
   Object.assign(STRINGS.en, { 'rank.open': "There is room on the board: the next record can be yours." });
   Object.assign(STRINGS.es, { 'rank.open': "Hay sitio en la clasificación: el próximo récord puede ser tuyo." });
@@ -477,6 +486,14 @@
   Object.assign(STRINGS.it, {"note.daily":"Spedizione Giornaliera: il premio del Giorno {n} ti aspetta. Ritiralo oggi e tieni la serie.","note.back":"Spedizione Giornaliera: un premio ti aspetta tra le rovine. Torna e ritira quello di oggi.","rec.title":"UN RECORD TI ASPETTA","rec.body":"C’è un record che ti aspetta. Gioca in Difficile un livello già superato ed entra in classifica.","rec.go":"TENTA IL RECORD","rec.later":"Non ora"});
   Object.assign(STRINGS.id, {"note.daily":"Ekspedisi Harian: hadiah Hari {n} menunggumu. Ambil hari ini agar beruntunmu tidak putus.","note.back":"Ekspedisi Harian: ada hadiah menunggu di reruntuhan. Kembali dan ambil hadiah hari ini.","rec.title":"REKOR MENUNGGU","rec.body":"Ada rekor yang menunggumu. Mainkan level yang sudah kamu menangkan di mode Sulit dan masuk peringkat.","rec.go":"KEJAR REKOR","rec.later":"Nanti saja"});
   Object.assign(STRINGS.ja, {"note.daily":"デイリー探検：{n}日目の報酬が待っています。今日受け取って連続記録を守ろう。","note.back":"デイリー探検：遺跡に報酬が眠っています。戻って今日の分を受け取ろう。","rec.title":"記録に挑戦","rec.body":"あなたを待つ記録があります。クリア済みのレベルをハードで遊んで、ランキングに入ろう。","rec.go":"記録に挑む","rec.later":"あとで"});
+  Object.assign(STRINGS.pt, {"name.once":"O nome é único e só pode ser trocado uma vez a cada 30 dias.","name.locked":"Seu nome está fixo. Você poderá trocar em {d}.","name.taken":"Esse nome já está em uso. Escolha outro.","name.offline":"Não deu pra trocar agora. Confira a internet e tente de novo.","avatar.login":"Para esse ícone aparecer no ranking, entre com sua conta Google."});
+  Object.assign(STRINGS.en, {"name.once":"Names are unique and can be changed once every 30 days.","name.locked":"Your name is locked. You can change it on {d}.","name.taken":"That name is already taken. Choose another.","name.offline":"Could not change it now. Check your connection and try again.","avatar.login":"Sign in with Google to show this icon on the leaderboard."});
+  Object.assign(STRINGS.es, {"name.once":"El nombre es único y solo se puede cambiar una vez cada 30 días.","name.locked":"Tu nombre está fijo. Podrás cambiarlo el {d}.","name.taken":"Ese nombre ya está en uso. Elige otro.","name.offline":"No se pudo cambiar ahora. Revisa tu conexión e inténtalo de nuevo.","avatar.login":"Entra con Google para que este icono aparezca en la clasificación."});
+  Object.assign(STRINGS.fr, {"name.once":"Le nom est unique et ne peut être changé qu’une fois tous les 30 jours.","name.locked":"Votre nom est fixé. Vous pourrez le changer le {d}.","name.taken":"Ce nom est déjà pris. Choisissez-en un autre.","name.offline":"Changement impossible pour l’instant. Vérifiez la connexion et réessayez.","avatar.login":"Connectez-vous avec Google pour afficher cette icône au classement."});
+  Object.assign(STRINGS.de, {"name.once":"Namen sind einmalig und nur alle 30 Tage änderbar.","name.locked":"Dein Name ist fest. Ändern kannst du ihn am {d}.","name.taken":"Dieser Name ist schon vergeben. Wähle einen anderen.","name.offline":"Gerade nicht möglich. Prüfe die Verbindung und versuche es erneut.","avatar.login":"Melde dich mit Google an, damit dieses Symbol in der Rangliste erscheint."});
+  Object.assign(STRINGS.it, {"name.once":"Il nome è unico e si può cambiare una volta ogni 30 giorni.","name.locked":"Il tuo nome è fisso. Potrai cambiarlo il {d}.","name.taken":"Questo nome è già in uso. Scegline un altro.","name.offline":"Non è possibile cambiarlo ora. Controlla la connessione e riprova.","avatar.login":"Accedi con Google per mostrare questa icona in classifica."});
+  Object.assign(STRINGS.id, {"name.once":"Nama bersifat unik dan hanya bisa diganti sekali tiap 30 hari.","name.locked":"Namamu terkunci. Bisa diganti pada {d}.","name.taken":"Nama itu sudah dipakai. Pilih yang lain.","name.offline":"Belum bisa diganti sekarang. Periksa koneksi lalu coba lagi.","avatar.login":"Masuk dengan Google agar ikon ini muncul di peringkat."});
+  Object.assign(STRINGS.ja, {"name.once":"名前は重複できず、変更は30日に1回までです。","name.locked":"名前は固定されています。{d} に変更できます。","name.taken":"その名前はすでに使われています。別の名前にしてください。","name.offline":"今は変更できません。接続を確認して、もう一度お試しください。","avatar.login":"このアイコンをランキングに表示するには Google でログインしてください。"});
   const LANG_ORDER = ['pt', 'en', 'es', 'fr', 'de', 'it', 'id', 'ja'];
   const LANG_HTML = { pt: 'pt-BR', en: 'en', es: 'es', fr: 'fr', de: 'de', it: 'it', id: 'id', ja: 'ja' };
   const GEM_NAMES = {

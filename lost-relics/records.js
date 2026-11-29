@@ -4,7 +4,7 @@
   'use strict';
   const KEY = 'lostrelics.records.v1';
   const API = String(root.LR_RECORDS_API || '').replace(/\/$/, '');
-  let data = { name: '', playerId: '', token: '', scores: {}, levelScores: {} };
+  let data = { name: '', playerId: '', token: '', scores: {}, levelScores: {}, nextChangeAt: 0 };
   try { data = Object.assign(data, JSON.parse(LRStorage.getItem(KEY)) || {}); } catch (e) {}
   const save = () => { try { LRStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} };
   // mesma regra do Worker (backend/worker.js): letras, números, espaço e . _ -; mínimo 2; nomes bloqueados
@@ -25,21 +25,58 @@
   const getSession = () => (typeof sessionProvider === 'function' ? sessionProvider() : null) || '';
   function attachSession(fn) { sessionProvider = fn; }
   function setName(v) { data.name = cleanName(v); save(); return data.name; }
-  async function rename(v) {
-    const name = setName(v);
-    if (!validName(name)) return name;
+  // o nome no ranking é decidido pelo servidor (único; 1 troca a cada 30 dias)
+  function applyName(name) {
+    data.name = name;
     for (const w in data.scores) if (data.scores[w] && data.scores[w].me) data.scores[w].me.name = name;
     for (const w in data.levelScores) for (const id in data.levelScores[w]) if (data.levelScores[w][id]) data.levelScores[w][id].name = name;
     save();
-    if (API && ((data.playerId && data.token) || getSession())) {
-      try {
-        const r = await request('/rename', { method: 'POST', body: JSON.stringify({
-          playerId: data.playerId, token: data.token, name, session: getSession() || undefined,
-        }) });
-        if (r && r.playerId && !data.playerId) { data.playerId = r.playerId; save(); }
-      } catch (e) { /* mantém local e sincroniza na próxima jogada */ }
+  }
+  function adopt(r) {
+    if (r.playerId) data.playerId = r.playerId;
+    if (r.token) data.token = r.token;
+    if (r.nextChangeAt !== undefined) data.nextChangeAt = r.nextChangeAt;
+    if (r.name) applyName(r.name); else save();
+  }
+  const nameInfo = () => ({ name: data.name || '', nextChangeAt: data.nextChangeAt || 0, locked: !!data.name && (data.nextChangeAt || 0) > Date.now() });
+  const askRegister = (name) => request('/register', { method: 'POST', body: JSON.stringify({ name, session: getSession() || undefined }) });
+  async function rename(v) {
+    const name = cleanName(v);
+    if (!validName(name)) return { ok: false, error: 'invalid_name' };
+    if (!API) { applyName(name); return { ok: true, name }; }
+    if (name === data.name && data.playerId) return { ok: true, name };
+    try {
+      let r;
+      if ((data.playerId && data.token) || getSession()) {
+        try {
+          r = await request('/rename', { method: 'POST', body: JSON.stringify({ playerId: data.playerId, token: data.token, name, session: getSession() || undefined }) });
+        } catch (e) {
+          if (e.status !== 401) throw e;
+          data.playerId = ''; data.token = ''; // identidade que o servidor não conhece: cadastra de novo
+          r = await askRegister(name);
+        }
+      } else r = await askRegister(name);
+      adopt(r);
+      if (r.error) return { ok: false, error: r.error, name: r.name, nextChangeAt: r.nextChangeAt };
+      if (!r.name) applyName(name);
+      pushAvatar();
+      return { ok: true, name: data.name, nextChangeAt: data.nextChangeAt };
+    } catch (e) {
+      const body = e.body || {};
+      if (body.error && body.error !== 'rate_limited') {
+        if (body.nextChangeAt !== undefined) { data.nextChangeAt = body.nextChangeAt; save(); }
+        return { ok: false, error: body.error, name: body.name, nextChangeAt: body.nextChangeAt };
+      }
+      if (!data.name) { applyName(name); return { ok: true, name, pending: true }; } // sem rede: confere no 1º envio
+      return { ok: false, error: 'offline' };
     }
-    return name;
+  }
+  async function identity() {
+    if (!API || !getSession()) return;
+    try {
+      const r = await request('/identity', { method: 'POST', body: JSON.stringify({ session: getSession(), playerId: data.playerId || undefined, token: data.token || undefined }) });
+      if (r.playerId) adopt(r);
+    } catch (e) {}
   }
   const getName = () => data.name || '';
   const localRows = (w) => Object.values(data.scores[w] || {}).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, 50);
@@ -59,13 +96,31 @@
   async function request(path, options) {
     if (!API) throw new Error('offline');
     const r = await fetch(API + path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, options || {}));
-    if (!r.ok) throw new Error('records ' + r.status);
+    if (!r.ok) throw Object.assign(new Error('records ' + r.status), { status: r.status, body: await r.json().catch(() => ({})) });
     return r.json();
   }
   async function register() {
     if (!API || (data.playerId && data.token)) return;
-    const r = await request('/register', { method: 'POST', body: JSON.stringify({ name: data.name, session: getSession() || undefined }) });
-    data.playerId = r.playerId; data.token = r.token; save();
+    try { adopt(await askRegister(data.name)); }
+    catch (e) {
+      if (e.body && e.body.error === 'name_taken') { data.name = ''; save(); } // pede outro nome na próxima partida
+      throw e;
+    }
+    pushAvatar();
+  }
+  // envio com a identidade; se o servidor não a reconhecer mais, cadastra de novo uma vez
+  async function sendScore(route, body) {
+    await register();
+    const go = () => request(route, { method: 'POST', body: JSON.stringify(Object.assign({ playerId: data.playerId, token: data.token }, body)) });
+    let r;
+    try { r = await go(); }
+    catch (e) {
+      if (e.status !== 401) throw e;
+      data.playerId = ''; data.token = ''; save();
+      await register(); r = await go();
+    }
+    if (r && r.name && r.name !== data.name) applyName(r.name);
+    return r;
   }
   async function list(w) {
     const key = w || week();
@@ -82,11 +137,10 @@
     save();
     if (API) {
       try {
-        await register();
-        await request('/score', { method: 'POST', body: JSON.stringify({
-          playerId: data.playerId, token: data.token, name, week: w, score: Math.max(0, Math.floor(score)),
+        await sendScore('/score', {
+          name, week: w, score: Math.max(0, Math.floor(score)),
           seed: meta && meta.seed, moves: meta && meta.moves, replay: meta && meta.replay, version: 1,
-        }) });
+        });
       } catch (e) { /* mantém o recorde local e tenta novamente numa próxima partida */ }
     }
     return list(w);
@@ -143,16 +197,28 @@
     try { return await request('/champion?id=' + encodeURIComponent(id)); }
     catch (e) { return null; }
   }
-  async function setAvatar(avatar) {
-    const val = typeof avatar === 'string' ? avatar.trim() : '';
-    if (val !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(val)) return false;
+  // ícone do ranking: guardado aqui até o servidor aceitar
+  async function pushAvatar() {
+    if (!data.avatarDirty) return true;
     if (!API || ((!data.playerId || !data.token) && !getSession())) return false;
     try {
       await request('/avatar', { method: 'POST', body: JSON.stringify({
-        playerId: data.playerId, token: data.token, avatar: val, session: getSession() || undefined,
+        playerId: data.playerId, token: data.token, avatar: data.avatar, clear: data.avatar === '', session: getSession() || undefined,
       }) });
+      data.avatarDirty = false; save();
       return true;
-    } catch (e) { return false; }
+    } catch (e) { return e.status === 403 ? 'not_owned' : false; }
+  }
+  function setAvatar(avatar) {
+    const val = typeof avatar === 'string' ? avatar.trim() : '';
+    if (val !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(val)) return Promise.resolve(false);
+    data.avatar = val; data.avatarDirty = true; save();
+    return pushAvatar();
+  }
+  // quem escolheu antes desta versão: envia a escolha guardada no progresso (nunca envia "sem ícone" sozinho)
+  function syncAvatar(saved) {
+    if (data.avatar === undefined && saved) return setAvatar(saved);
+    return pushAvatar();
   }
   async function seasons() {
     if (!API) return [];
@@ -169,15 +235,14 @@
     save();
     if (API) {
       try {
-        await register();
-        await request('/level-score', { method: 'POST', body: JSON.stringify({
-          playerId: data.playerId, token: data.token, name, week: w, level: id,
+        await sendScore('/level-score', {
+          name, week: w, level: id,
           score: Math.max(0, Math.floor(score)), replay: meta && meta.replay, version: 1,
-        }) });
+        });
         status('ok');
-      } catch (e) { status('fail'); /* o melhor placar local continua disponível */ }
+      } catch (e) { status(e.body && e.body.error === 'name_taken' ? 'name' : 'fail'); /* o melhor placar local continua disponível */ }
     } else status('local');
     return listLevel(id, w);
   }
-  root.Records = { online: !!API, week, getName, setName, rename, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, setAvatar };
+  root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, setAvatar };
 })(window);

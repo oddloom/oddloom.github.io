@@ -1277,6 +1277,35 @@
     return { d: pick(a && a.d, b && b.d), w: pick(a && a.w, b && b.w) };
   }
 
+  // Carteira de diamantes. Cada compra fica em iapDone[chave] = { d, seen, r }:
+  // seen = o servidor já viu um aparelho com essa compra na carteira; r = estornada.
+  // Normalmente vale a carteira do save mais recente, somando a compra que ele ainda não conhecia.
+  // Mas se ele não conhece uma compra que já foi entregue (aparelho novo ou atrasado), vale a carteira do outro:
+  // senão o diamante já gasto voltaria a cada troca de aparelho.
+  function mergeWallet(out, older, newer) {
+    const od = older.iapDone || {}, nd = newer.iapDone || {};
+    const value = (e) => Math.max(0, Math.floor(+(e || {}).d || 0));
+    for (const k in od) {
+      const a = od[k], b = nd[k];
+      if (a && b && typeof a === 'object' && typeof b === 'object') {
+        const m = Object.assign({}, a, b);
+        if (a.seen || b.seen) m.seen = 1;
+        if (a.r || b.r) m.r = 1;
+        out.iapDone[k] = m;
+      }
+    }
+    if (newer.diamonds == null && older.diamonds == null) return;
+    const stale = older.diamonds != null && Object.keys(od).some((k) => !nd[k] && od[k] && od[k].seen);
+    const base = newer.diamonds == null || stale ? older : newer, other = base === newer ? older : newer;
+    const bd = base.iapDone || {}, td = other.iapDone || {};
+    let total = Math.max(0, Math.floor(+base.diamonds || 0));
+    for (const k in td) {
+      if (!bd[k]) { if (!(td[k] && td[k].r)) total += value(td[k]); }
+      else if (td[k] && td[k].r && !bd[k].r) total -= value(bd[k]); // estorno que a carteira escolhida ainda não aplicou
+    }
+    out.diamonds = Math.max(0, total);
+  }
+
   // Junta dois saves da mesma conta (celular + site): progresso nunca volta; o resto (moedas, itens, skins em uso) fica do mais recente
   function mergeSaves(a, b) {
     if (!a) return b; if (!b) return a;
@@ -1288,14 +1317,7 @@
     out.owned = [...new Set([...(older.owned || []), ...(newer.owned || [])])];
     if (older.skins || newer.skins) out.skins = Object.assign({}, older.skins, newer.skins);
     if (older.iapDone || newer.iapDone) out.iapDone = Object.assign({}, older.iapDone, newer.iapDone);
-    if (newer.diamonds == null && older.diamonds != null) out.diamonds = Math.max(0, Math.floor(+older.diamonds || 0));
-    else {
-      if (out.diamonds != null) out.diamonds = Math.max(0, Math.floor(+out.diamonds || 0));
-      // compra paga que o save mais recente ainda não conhecia: soma à carteira dele (uma vez: a chave passa a constar)
-      let paid = 0;
-      for (const k in older.iapDone || {}) if (!(newer.iapDone || {})[k]) paid += Math.max(0, Math.floor(+(older.iapDone[k] || {}).d || 0));
-      if (paid) out.diamonds = (out.diamonds || 0) + paid;
-    }
+    mergeWallet(out, older, newer);
     if (older.missions || newer.missions) out.missions = mergeMissions(older.missions, newer.missions);
     if (older.curseWeek && (!newer.curseWeek || String(older.curseWeek) > String(newer.curseWeek))) out.curseWeek = older.curseWeek;
     if (older.daily && newer.daily) out.daily = (+older.daily.date || 0) > (+newer.daily.date || 0) ? older.daily : newer.daily;

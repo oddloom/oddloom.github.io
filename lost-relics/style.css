@@ -530,29 +530,11 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
 html.ev-anton { --f-event: 'Anton', 'Switzer', sans-serif; }
 html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; text-transform: uppercase; }
 
-/* 29/11: tela de carregamento: só a onça do ícone em linhas brancas, que se preenche de branco de baixo pra cima.
-   O preenchimento usa dois translate opostos (não trava enquanto o jogo carrega). */
-.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; background: #0a0907; transition: opacity .6s ease; }
-.loading.done { opacity: 0; pointer-events: none; }
-.ld-onca { position: relative; width: min(320px, 78vw, 70vh); aspect-ratio: 488 / 492; animation: ldPulso 2s ease-in-out 2s infinite; }
-.ld-onca svg { display: block; width: 100%; height: 100%; stroke-linecap: round; stroke-linejoin: round; --of: #0a0907; --ol: #fff; }
-.ld-fill, .ld-fill > div { position: absolute; inset: 0; overflow: hidden; animation: ldSobe 1.3s cubic-bezier(.45,.05,.35,1) .2s both; }
-.ld-fill > div { overflow: visible; animation-name: ldFica; }
-.ld-fill svg { --of: #fff; --ol: #0a0907; }
-.o-s { fill: var(--of); stroke: var(--ol); stroke-width: 4.5; }
-.o-d { fill: none; stroke: var(--ol); stroke-width: 3.6; }
-.o-d.o-w { stroke-width: 2; }
-.o-d.o-f { stroke-width: 2.6; }
-.o-d.o-t, .o-d.o-i { stroke-width: 3; }
-.o-d.o-i { stroke: var(--of); }
-.o-m { fill: var(--ol); stroke: none; }
-.o-p { fill: #0a0907; stroke: var(--ol); stroke-width: 3.6; }
-.o-g { fill: #fff; stroke: none; }
+/* 29/11: tela de carregamento: só uma joia em vetor, centralizada e parada (sem animação nem tempo mínimo) */
+.loading { display: flex; align-items: center; justify-content: center; background: #0a0907; }
+.loading.done { opacity: 0; pointer-events: none; transition: none; }
+.ld-joia { display: block; width: min(132px, 34vw, 34vh); height: auto; aspect-ratio: 1; }
 .ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@keyframes ldSobe { from { transform: translateY(100%); } to { transform: translateY(0); } }
-@keyframes ldFica { from { transform: translateY(-100%); } to { transform: translateY(0); } }
-@keyframes ldPulso { 50% { opacity: .72; } }
-@media (prefers-reduced-motion: reduce) { .ld-onca, .ld-fill, .ld-fill > div { animation: none; } }
 
 /* mapa em tela larga: laterais com a pintura desfocada e escurecida */
 #screen-map { background: #0a0907 center / cover no-repeat; }
@@ -1099,15 +1081,16 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 .g-logo { width: 15px; height: 15px; flex: none; padding: 3px; border-radius: 50%; background: #fff; box-sizing: content-box; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
 .acct-btn .g-logo { width: 16px; height: 16px; padding: 2px; }
 /* coleção de relíquias (02/11) */
-.relic-line { margin: 6px 0; text-align: center; font-size: 13px; color: #e9d9b0; }
-.relic-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 4px 0; }
-.relic { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
-.relic img { max-width: 100%; max-height: 100%; filter: brightness(0) opacity(.55); }
+.relic-line, .card p.relic-line { margin: 5px 0; text-align: center; font-size: 14px; line-height: 1.35; color: #e9d9b0; text-wrap: balance; }
+/* 29/11 (iPhone): a imagem fica fora do cálculo de tamanho; no WebKit ela alargava a grade pra fora da moldura */
+.relic-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; width: 100%; margin: 4px 0; }
+.relic { position: relative; width: 100%; aspect-ratio: 1; min-width: 0; min-height: 0; }
+.relic img { position: absolute; top: 4%; left: 4%; width: 92%; height: 92%; object-fit: contain; filter: brightness(0) opacity(.55); }
 .relic.on img { filter: none; }
 .relic span { position: absolute; right: 1px; bottom: 0; font-size: 10px; color: #e7be5c; text-shadow: 0 1px 2px #000; }
 .relic-bar { height: 8px; margin: 2px 8px 8px; border-radius: 4px; background: rgba(0,0,0,.5); box-shadow: inset 0 0 0 1px rgba(231,190,92,.45); overflow: hidden; }
 .relic-bar i { display: block; height: 100%; background: #e7be5c; }
-.relic-line.small { font-size: 11px; color: #8fe9dc; margin: 0 0 4px; }
+.relic-line.small, .card p.relic-line.small { font-size: 12px; color: #8fe9dc; margin: 2px 0 4px; }
 .relic.on { cursor: pointer; }
 .relic.worn { border-radius: 8px; box-shadow: 0 0 0 2px #8fe9dc, 0 0 10px rgba(143,233,220,.7); }
 .seal-line { margin: 3px 0; font-size: 11px; text-align: center; color: #d8cdb5; }
@@ -1327,167 +1310,6 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
   border-color: rgba(46, 204, 113, .65);
   box-shadow: 0 0 18px rgba(24, 168, 90, .35), inset 0 1px 0 rgba(255, 236, 170, .28);
 }
-.card.dr-card,
-.ui-kit .card.dr-card {
-  --cw: min(392px, 95vw);
-  width: var(--cw);
-  max-height: 94svh;
-  overflow-y: auto;
-  border-image: none;
-  border: 0;
-  border-radius: 0;
-  padding: 92px 48px 82px;
-  background:
-    url('assets/diaria/moldura.webp') center / 100% 100% no-repeat,
-    radial-gradient(ellipse at 50% 0%, rgba(24, 168, 90, .22), rgba(12, 16, 14, .96) 68%);
-}
-.ui-kit .card.dr-card .btns { margin-inline: 0; gap: 6px; }
-.ui-kit .card.dr-card .btns .btn { min-height: 48px; }
-.ui-kit .card.dr-card .btns .btn.small { min-height: 42px; }
-.dr-card .dr-sub { margin: 4px 0 10px; font-size: 13px; opacity: .92; }
-.dr-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 4px 0 14px;
-}
-.dr-slot {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 78px;
-  padding: 8px 6px;
-  border-radius: 6px;
-  background:
-    url('assets/diaria/slot-normal.webp') center / 100% 100% no-repeat,
-    linear-gradient(180deg, rgba(32, 28, 22, .92), rgba(16, 14, 11, .95));
-  border: 0;
-  text-align: center;
-  overflow: hidden;
-}
-.dr-slot.active {
-  background:
-    url('assets/diaria/slot-ativo.webp') center / 100% 100% no-repeat,
-    linear-gradient(180deg, rgba(24, 92, 56, .92), rgba(14, 44, 28, .96));
-  box-shadow: 0 0 16px rgba(24, 168, 90, .48);
-  animation: drPulse 1.8s ease-in-out infinite;
-}
-.dr-slot.dr-day7 {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  justify-content: flex-start;
-  gap: 12px;
-  min-height: 72px;
-  padding: 9px 14px;
-  border-radius: 8px;
-  text-align: left;
-  background:
-    url('assets/diaria/slot-dia7.webp') center / 100% 100% no-repeat,
-    linear-gradient(135deg, rgba(64, 46, 18, .95), rgba(18, 56, 36, .95));
-  border: 0;
-}
-.dr-slot.dr-day7.active {
-  box-shadow: 0 0 22px rgba(244, 200, 96, .52), 0 0 14px rgba(24, 168, 90, .45);
-}
-.dr-day-tag {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: #f3d285;
-  text-shadow: 0 1px 2px #000;
-}
-.dr-ic {
-  width: 38px;
-  height: 38px;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .7));
-}
-.dr-ic-chest { width: 64px; height: 64px; flex: none; }
-.dr-d7-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.dr-lbl {
-  font-size: 11px;
-  line-height: 1.2;
-  color: #fff6dc;
-  text-shadow: 0 1px 2px #000;
-}
-.dr-slot.dr-day7 .dr-lbl { font-size: 13px; }
-.dr-slot.claimed > *:not(.dr-stamp) { opacity: .48; filter: saturate(.6); }
-.dr-stamp {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .85));
-}
-.dr-btns { gap: 8px; }
-@keyframes drPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.03); }
-}
-.gfx-lite .dr-slot.active { animation: none; }
-
-/* Ajuste 27/11: título livre da folha; cards só com a borda externa da arte (sem a moldura interna que cortava os textos) */
-.ui-kit .card.dr-card .eyebrow, .card.dr-card .eyebrow { font-size: 9.5px; letter-spacing: .2em; padding: 0 16px; }
-.ui-kit .card.dr-card h2.metal, .card.dr-card h2.metal { font-size: clamp(17px, 4.9vw, 20px); letter-spacing: .02em; line-height: 1.12; padding: 0 18px; }
-.ui-kit .card.dr-card .dr-sub, .card.dr-card .dr-sub { letter-spacing: .02em; font-size: 12px; line-height: 1.3; }
-.card.dr-card .dr-grid .dr-slot:not(.dr-day7) {
-  min-height: 98px;
-  padding: 3px 1px;
-  border-style: solid;
-  border-width: 7px;
-  border-image: url('assets/diaria/slot-normal.webp') 26 / 7px stretch;
-  border-radius: 0;
-  background: linear-gradient(180deg, #151c24, #0f141a) padding-box;
-}
-.card.dr-card .dr-grid .dr-slot.active:not(.dr-day7) {
-  border-image-source: url('assets/diaria/slot-ativo.webp');
-  background: linear-gradient(180deg, #17472f, #0e2a1c) padding-box;
-}
-.card.dr-card .dr-slot:not(.dr-day7) .dr-ic { width: 34px; height: 34px; flex: none; }
-.card.dr-card .dr-slot:not(.dr-day7) .dr-lbl { font-size: 10px; line-height: 1.15; max-width: 100%; text-wrap: balance; letter-spacing: -.01em; }
-.card.dr-card .dr-day-tag { font-size: 9.5px; line-height: 1.1; }
-.card.dr-card .dr-slot.dr-day7 { padding: 14px 22px; min-height: 80px; }
-.card.dr-card .dr-slot.dr-day7 .dr-ic-chest { width: 54px; height: 54px; }
-.card.dr-card .dr-slot.dr-day7 .dr-lbl { font-size: 12px; text-wrap: balance; }
-.card.dr-card .dr-slot:not(.dr-day7) .dr-stamp { inset: 0; width: 34px; height: 34px; }
-@media (max-width: 374px) { .card.dr-card .dr-slot:not(.dr-day7) .dr-lbl { font-size: 9.5px; } }
-@media (max-height: 760px) {
-  .ui-kit .card.dr-card, .card.dr-card { padding: 66px 40px 50px; gap: 6px; max-height: 98svh; }
-  .card.dr-card .dr-grid { gap: 5px; margin: 0 0 4px; }
-  .card.dr-card .dr-grid .dr-slot:not(.dr-day7) { min-height: 84px; gap: 2px; }
-  .card.dr-card .dr-slot:not(.dr-day7) .dr-ic { width: 28px; height: 28px; }
-  .card.dr-card .dr-slot.dr-day7 { padding: 10px 18px; min-height: 66px; }
-  .card.dr-card .dr-slot.dr-day7 .dr-ic-chest { width: 44px; height: 44px; }
-  .ui-kit .card.dr-card .dr-sub { margin: 0 0 4px; font-size: 11px; }
-  .ui-kit .card.dr-card .btns .btn { min-height: 42px; }
-  .ui-kit .card.dr-card .btns .btn.small { min-height: 38px; }
-}
-@media (max-height: 660px) {
-  .ui-kit .card.dr-card, .card.dr-card { padding: 44px 32px 30px; gap: 3px; }
-  .card.dr-card .eyebrow { display: none; }
-  .card.dr-card .dr-grid .dr-slot:not(.dr-day7) { min-height: 74px; gap: 1px; border-width: 5px; }
-  .card.dr-card .dr-slot:not(.dr-day7) .dr-ic { width: 22px; height: 22px; }
-  .card.dr-card .dr-slot:not(.dr-day7) .dr-lbl { font-size: 9.5px; }
-  .card.dr-card .dr-slot.dr-day7 { padding: 9px 14px; min-height: 58px; gap: 8px; }
-  .card.dr-card .dr-slot.dr-day7 .dr-ic-chest { width: 38px; height: 38px; }
-  .card.dr-card .dr-slot.dr-day7 .dr-lbl { font-size: 10.5px; line-height: 1.15; }
-  .card.dr-card .dr-slot.dr-day7 .dr-day-tag { font-size: 8.5px; }
-}
-
-@media (max-height: 760px) { .card.dr-card .dr-slot:not(.dr-day7) .dr-stamp { width: 28px; height: 28px; } }
-@media (max-height: 660px) { .card.dr-card .dr-slot:not(.dr-day7) .dr-stamp { width: 22px; height: 22px; } }
-.card.dr-card > * { flex-shrink: 0; }
-@media (max-height: 660px) { .ui-kit .card.dr-card, .card.dr-card { padding-top: 34px; padding-bottom: 22px; } }
-/* 27/11: Expedição Diária um pouco mais para baixo */
-.ui-kit .card.dr-card .eyebrow, .card.dr-card .eyebrow { margin-top: 7px; margin-bottom: -7px; }
-@media (max-height: 760px) { .ui-kit .card.dr-card .eyebrow, .card.dr-card .eyebrow { margin-top: 6px; margin-bottom: -4px; } }
 
 /* ===== 28/11 Loja em página inteira (substitui a janela .tshop) ===== */
 .modal:has(.card.shop-page) { padding: 0; background: #0b0f0e; }
@@ -1738,8 +1560,8 @@ button.ch-row { cursor: pointer; }
 .av-pick.locked .av-lock { width: 29px; height: 36px; left: calc(50% - 14px); top: calc(50% - 17px); filter: brightness(1.25) drop-shadow(0 0 3px #000) drop-shadow(0 2px 3px #000); }
 
 /* 28/11 skins Joias Solares e Tabuleiro: 6 abas na loja e amostra das seis joias */
-.sp-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; }
-.sp-tabs button { font-size: 10px; letter-spacing: -.01em; }
+.sp-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+.sp-tabs button { font-size: 11px; letter-spacing: -.01em; }
 .sp-strip { display: flex; gap: 1px; margin-top: 2px; }
 .sp-strip img { width: 24px; height: 24px; object-fit: contain; }
 @media (max-width: 359px) { .sp-tabs button { font-size: 8.5px; } .sp-tabs img { width: 26px; height: 26px; } .sp-strip img { width: 17px; height: 17px; } .sp-text b { font-size: 13px; } }
@@ -1916,14 +1738,12 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
 /* título longo (ex.: alemão): letra de texto, mais legível quando pequena */
 .ui-kit .card.exp-page .sp-head h2.ch-title span.long, .exp-page .sp-head h2.ch-title span.long { font-family: var(--f-body); font-weight: 900; letter-spacing: 0; }
 
-/* 29/11: botão principal do menu mais claro (letra clara e maior na pedra, seta, brilho dourado e pulso leve) */
-.menu-buttons .btn#btnPlay, .ui-kit .menu-buttons .btn#btnPlay { flex-direction: column; gap: 2px; line-height: 1.1; min-height: 78px; font-weight: 800; font-size: clamp(18px, calc(var(--cw, 440px) * .054), 23px); color: #fff6d6; text-shadow: 0 2px 0 #1a1205, 0 0 4px #000, 0 0 14px rgba(255,205,90,.7); filter: drop-shadow(0 0 12px rgba(255,205,90,.55)) drop-shadow(0 8px 14px rgba(0,0,0,.6)); animation: menuBtnIn .5s cubic-bezier(.22,1,.36,1) backwards, playBreathe 2.8s ease-in-out .9s infinite; }
-#btnPlay .play-main { display: inline-flex; align-items: center; gap: 9px; }
+/* 29/11: botão principal do menu: a mesma pedra dos outros, um pouco mais alto, letra clara, seta e brilho dourado discreto */
+.menu-buttons .btn#btnPlay, .ui-kit .menu-buttons .btn#btnPlay { flex-direction: column; justify-content: center; gap: 1px; line-height: 1.1; min-height: 64px; font-weight: 800; font-size: clamp(16px, calc(var(--cw, 440px) * .046), 19px); color: #fff6d6; text-shadow: 0 2px 0 #000, 0 0 4px #000, 0 0 10px rgba(255,205,90,.55); filter: drop-shadow(0 0 7px rgba(255,205,90,.8)) drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
+#btnPlay .play-main { display: inline-flex; align-items: center; gap: 8px; }
 #btnPlay .play-tri { width: 0; height: 0; border-style: solid; border-width: .38em 0 .38em .62em; border-color: transparent transparent transparent currentColor; filter: drop-shadow(0 1px 1px #000); }
-.ui-kit #btnPlay .sub, #btnPlay .sub { font: 700 12.5px var(--f-body); font-style: normal; letter-spacing: .1em; color: #bff5ea; opacity: 1; }
-@keyframes playBreathe { 0%, 100% { scale: 1; } 50% { scale: 1.035; } }
-@media (max-height: 700px) { .menu-buttons .btn#btnPlay, .ui-kit .menu-buttons .btn#btnPlay { min-height: 68px; } }
-@media (prefers-reduced-motion: reduce) { .menu-buttons .btn#btnPlay, .ui-kit .menu-buttons .btn#btnPlay { animation: none; } }
+.ui-kit #btnPlay .sub, #btnPlay .sub { font: 700 11px/1.15 var(--f-body); font-style: normal; letter-spacing: .1em; color: #bff5ea; text-shadow: 0 1px 2px #000, 0 0 4px #000; opacity: 1; }
+@media (max-height: 700px) { .menu-buttons .btn#btnPlay, .ui-kit .menu-buttons .btn#btnPlay { min-height: 60px; } }
 
 /* 29/11: "pular" do login como link discreto (área de toque de 44px) */
 .link-btn { align-self: center; min-height: 44px; padding: 0 14px; border: 0; background: none; font: 600 12px var(--f-body); letter-spacing: .06em; color: var(--bone-dim); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -1938,9 +1758,171 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
 
 /* 29/11: em tela baixa o menu passava da altura e cortava o botão principal no topo: agora encolhe o espaço e rola */
 #screen-menu { justify-content: safe center; overflow-y: auto; scrollbar-width: none; }
+#screen-menu { touch-action: pan-y; }
 #screen-menu > * { flex-shrink: 0; }
 @media (max-height: 860px) { .menu-buttons { gap: 8px; } }
 @media (max-height: 760px) { #screen-menu { gap: 10px; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); } .menu-buttons { gap: 5px; margin-top: 0; } #screen-menu .logo-wrap { width: min(250px, 78%); } }
 
 /* 29/11: venda ligada: texto claro no atalho para a Play (escuro na pedra parecia desativado) */
 .ui-kit .btn.sp-playbtn, .btn.sp-playbtn { color: #fff6d6; text-shadow: 0 2px 0 #1a1205, 0 0 4px #000, 0 0 12px rgba(255,205,90,.6); }
+
+/* ===== 29/11: Recompensa Diária, "trilha da expedição" (tela cheia, arte assets/ui-lr/dr-*.webp) ===== */
+.modal:has(.card.dr-page) { padding: 0; background: #07110e; }
+.card.dr-page, .ui-kit .card.dr-page, .ui-kit .modal .card.dr-page { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; border-image: none; border-radius: 0; box-shadow: none; filter: none; animation: none; display: flex; flex-direction: column; justify-content: space-between; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; scrollbar-width: none;
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) max(10px, calc((100% - 430px) / 2)) calc(env(safe-area-inset-bottom, 0px) + 8px);
+  background: linear-gradient(180deg, rgba(5,12,10,.5) 0%, rgba(5,14,11,.8) 26%, rgba(5,14,11,.84) 72%, rgba(4,8,7,.95) 100%), url('assets/ui-lr/dr-fundo.webp') center top / cover, #07110e; }
+.dr-page > * { flex: none; width: 100%; }
+.dr-fit { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; }
+
+.dr-head { text-align: center; }
+.dr-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 4px; }
+.dr-eyebrow { grid-column: 2; font: 800 11px/1.5 var(--f-body); letter-spacing: .22em; text-transform: uppercase; color: #8fe3c8; }
+.ui-kit .card.dr-page button.dr-x, .dr-page button.dr-x { grid-column: 3; width: 44px; height: 44px; padding: 0; border: 2px solid #c79a46; border-radius: 50%; background: rgba(8,18,14,.9); color: #f7e2a1; font: 700 18px var(--f-body); cursor: pointer; }
+.card.dr-page h2.dr-title, .ui-kit .card.dr-page h2.dr-title { position: static; width: 100%; max-width: none; margin: 3px auto 0; padding: 1px 4px 3px; font: 900 27px/1.18 var(--f-display); letter-spacing: 0; text-transform: uppercase; color: #ffdf8a; background: none; -webkit-text-fill-color: currentColor; filter: none; text-shadow: 0 2px 0 #4a2f08, 0 0 18px rgba(255,190,70,.45); }
+.card.dr-page p.dr-sub, .ui-kit .card.dr-page p.dr-sub { margin: 2px auto 0; max-width: 360px; font: 500 14px/1.3 var(--f-body); letter-spacing: 0; text-transform: none; text-align: center; text-wrap: balance; color: #f1ead8; text-shadow: 0 1px 3px #000; }
+.card.dr-page p.dr-sub.warn, .ui-kit .card.dr-page p.dr-sub.warn { padding: 5px 10px; border: 1.5px solid #d98a2a; border-radius: 10px; background: rgba(48,25,4,.92); color: #ffe0a8; font-weight: 700; }
+
+.dr-body { position: relative; padding-top: 6px; }
+.dr-road { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; pointer-events: none; }
+.dr-road .all { stroke: rgba(214,190,130,.55); stroke-width: 7; stroke-dasharray: 1 14; }
+.dr-road .walk { stroke: #63f0cc; stroke-width: 8; stroke-dasharray: 1 13; filter: drop-shadow(0 0 5px #2fe0b4); }
+.dr-body ol.dr-row { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0 6px; list-style: none; }
+.dr-body ol.dr-row + ol.dr-row { margin-top: 32px; }
+.dr-body ol.dr-row.back { direction: rtl; }
+.dr-body ol.dr-row.back > li { direction: ltr; }
+.dr-st { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.dr-disc { position: relative; width: 108px; max-width: 100%; height: 100px; }
+.dr-disc img.dr-rock { position: absolute; left: 4%; bottom: 0; width: 92%; filter: drop-shadow(0 6px 6px rgba(0,0,0,.65)); }
+.dr-loot { position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center; align-items: flex-end; gap: 2px; }
+.dr-p { display: flex; flex-direction: column; align-items: center; }
+.dr-p img, .dr-p svg { width: 52px; height: 52px; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(0,0,0,.6)); }
+.dr-page svg:not(.dr-road) { fill: #ffd84a; stroke: #7a4a00; stroke-width: 1; }
+.dr-p b { position: relative; margin-top: -9px; padding: 0 7px; border: 1.5px solid #d4a84b; border-radius: 9px; background: #0b1a15; font: 800 15px/18px var(--f-body); color: #fff; font-variant-numeric: tabular-nums; }
+.dr-loot.n2 img, .dr-loot.n2 svg { width: 40px; height: 40px; }
+.dr-day { margin-top: 3px; padding: 1px 10px; border-radius: 8px; background: rgba(6,14,11,.85); font: 800 12px/1.35 var(--f-body); letter-spacing: .04em; text-transform: uppercase; color: #cdbf9d; }
+.dr-st.done .dr-rock { filter: brightness(.7) saturate(.7); }
+.dr-st.done .dr-p img, .dr-st.done .dr-p svg { filter: saturate(.55) brightness(.8); }
+.dr-st.done .dr-day { color: #8fe3c8; }
+.dr-body img.dr-seal { position: absolute; z-index: 2; right: -2px; bottom: 2px; width: 30px; transform: rotate(-8deg); filter: drop-shadow(0 3px 3px #000); }
+/* sequência pausada: até onde tinha chegado, em cinza */
+.dr-st.lost .dr-disc { filter: grayscale(.9) brightness(.8); }
+.dr-st.lost .dr-day { color: #e0a85a; }
+.dr-st.now .dr-disc { transform: scale(1.12); }
+.dr-st.now .dr-disc::before { content: ''; position: absolute; inset: -4px -8px; border-radius: 50%; background: radial-gradient(ellipse at 50% 62%, rgba(255,214,90,.75), rgba(63,240,200,.25) 45%, transparent 70%); animation: drGlow 1.8s ease-in-out infinite; }
+.dr-st.now .dr-day { margin-top: 7px; background: #ffd45e; color: #2a1900; }
+.dr-body em.dr-flag { position: absolute; z-index: 4; top: -9px; left: 50%; transform: translateX(-50%); max-width: 100%; padding: 2px 11px; border: 1.5px solid #6d4508; border-radius: 4px; background: linear-gradient(#ffe9a0, #e5a52c); font: 900 13px/1.35 var(--f-body); font-style: normal; letter-spacing: .06em; color: #2a1900; box-shadow: 0 3px 6px rgba(0,0,0,.55); }
+.dr-body .next > em.dr-flag { background: linear-gradient(#a8f5df, #35b995); border-color: #0d4a39; color: #04251b; }
+.dr-body img.dr-cub { position: absolute; z-index: 3; width: 70px; pointer-events: none; filter: drop-shadow(0 5px 6px rgba(0,0,0,.7)); }
+
+.dr-grand { position: relative; display: flex; flex-direction: column; align-items: center; margin-top: 12px; padding: 12px 10px; border: 2px solid #d9aa48; border-radius: 14px; background: url('assets/ui-lr/dz-tabua-rara.webp') center / 100% 100%; box-shadow: 0 0 0 3px #3a2808, 0 0 22px rgba(255,190,60,.35), 0 10px 18px rgba(0,0,0,.55); }
+.dr-grand.now { animation: drGrand 1.8s ease-in-out infinite; }
+.dr-ribbon { position: absolute; top: -17px; left: 12px; right: 12px; padding: 4px 8px; border: 1.5px solid #6d4508; border-radius: 6px; background: linear-gradient(#ffe9a0, #d99a26); font: 900 16px/20px var(--f-display); text-align: center; color: #2a1900; box-shadow: 0 4px 8px rgba(0,0,0,.6); }
+.dr-grand > em.dr-flag { left: 17%; top: 30px; }
+.dr-body img.dr-chest { position: relative; width: 132px; margin-top: 8px; filter: drop-shadow(0 0 16px rgba(255,190,60,.55)) drop-shadow(0 8px 8px rgba(0,0,0,.6)); }
+.dr-prizes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; margin-top: 2px; }
+.dr-prizes .dr-p img { width: 48px; height: 48px; }
+.dr-grand.done .dr-chest, .dr-grand.done .dr-prizes { filter: saturate(.55) brightness(.8); }
+.dr-body .dr-grand > img.dr-seal { right: 8px; bottom: auto; top: 14px; width: 54px; }
+
+.dr-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.dr-foot [hidden] { display: none !important; }
+.card.dr-page p.dr-today, .ui-kit .card.dr-page p.dr-today { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 8px; max-width: 100%; margin: 0; font: 600 17px/1.25 var(--f-body); letter-spacing: 0; text-transform: none; color: #fff3cf; text-shadow: 0 2px 4px #000; }
+.dr-today img, .dr-today svg { width: 28px; height: 28px; object-fit: contain; flex: none; }
+.dr-today b { text-align: center; }
+.dr-got { display: inline-flex; align-items: center; gap: 3px; }
+.dr-gotlbl { font-size: .82em; color: #a8f5df; }
+.card.dr-page p.dr-count, .ui-kit .card.dr-page p.dr-count { max-width: 100%; margin: 0; padding: 6px 16px; border: 1.5px solid #3f8f78; border-radius: 20px; background: rgba(5,22,17,.92); font: 600 15px/1.3 var(--f-body); letter-spacing: 0; text-transform: none; text-align: center; color: #d9fff2; font-variant-numeric: tabular-nums; }
+.dr-page .dr-foot button { cursor: pointer; font-family: var(--f-body); }
+.ui-kit .card.dr-page button.dr-claim, .dr-page button.dr-claim { display: flex; align-items: center; justify-content: center; width: 100%; height: 68px; padding: 0; border: 12px solid transparent; border-width: 12px 34px; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 12px 34px stretch; background: none; filter: drop-shadow(0 0 14px rgba(255,200,70,.6)); }
+.dr-claim span { width: 100%; text-align: center; font-size: 21px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: #ffe39a; text-shadow: 0 2px 3px #000, 0 0 12px rgba(255,200,70,.7); }
+/* recuperar a sequência (jade) e dobrar moedas (prata): as duas só aparecem quando há anúncio */
+.ui-kit .card.dr-page button.dr-plate, .dr-page button.dr-plate { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 0; border: 9px solid transparent; border-width: 8px 30px; border-image: url('assets/ui-lr/placa-prata.webp') 30 104 fill / 9px 32px stretch; background: none; line-height: 1.15; }
+.ui-kit .card.dr-page button.dr-plate.recover, .dr-page button.dr-plate.recover { border-image-source: url('assets/ui-lr/placa-pedra.webp'); filter: drop-shadow(0 0 10px rgba(63,230,190,.6)); }
+.dr-plate span { width: 100%; text-align: center; font-size: 16px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 3px #000; }
+.dr-plate small { width: 100%; text-align: center; font-size: 11.5px; font-weight: 700; color: #bff5ea; text-shadow: 0 1px 3px #000; }
+.dr-plate:disabled { filter: grayscale(.6) brightness(.8); }
+.ui-kit .card.dr-page button.dr-close, .dr-page button.dr-close { width: 100%; height: 52px; padding: 0; border: 9px solid transparent; border-width: 9px 30px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 9px 32px stretch; background: none; font: 800 16px var(--f-body); letter-spacing: .1em; text-transform: uppercase; color: #f7e2a1; text-shadow: 0 2px 2px #000; }
+.ui-kit .card.dr-page button.dr-close.link, .dr-page button.dr-close.link { width: auto; height: auto; min-height: 44px; padding: 0 28px; border: 0; border-image: none; font-size: 13px; color: #cfc4a8; text-decoration: underline; text-underline-offset: 4px; }
+@keyframes drGlow { 50% { opacity: .55; } }
+@keyframes drGrand { 50% { box-shadow: 0 0 0 3px #3a2808, 0 0 34px rgba(255,205,80,.8), 0 10px 18px rgba(0,0,0,.55); } }
+.gfx-lite .dr-st.now .dr-disc::before, .gfx-lite .dr-grand.now { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dr-st.now .dr-disc::before, .dr-grand.now { animation: none; } }
+
+/* tela média: o baú deita ao lado dos prêmios (o mesmo vale pra sequência pausada, que tem um botão a mais) */
+@media (max-height: 800px) and (min-height: 701px) {
+  .dr-body ol.dr-row + ol.dr-row { margin-top: 28px; }
+  .dr-grand { flex-direction: row; gap: 6px; margin-top: 22px; padding: 14px 8px 10px; }
+  .dr-body img.dr-chest { flex: none; width: 96px; margin-top: 2px; }
+  .dr-prizes .dr-p img { width: 40px; height: 40px; }
+  .dr-grand > em.dr-flag { left: 16%; top: auto; bottom: -9px; }
+  .dr-body .dr-grand > img.dr-seal { width: 40px; top: 16px; right: 4px; }
+  .ui-kit .card.dr-page button.dr-claim, .dr-page button.dr-claim { height: 62px; }
+  .ui-kit .card.dr-page button.dr-plate, .dr-page button.dr-plate { min-height: 50px; }
+}
+.dr-page.broken .dr-grand { flex-direction: row; gap: 6px; margin-top: 22px; }
+.dr-page.broken .dr-body img.dr-chest { flex: none; width: 92px; margin-top: 2px; }
+.dr-page.broken .dr-prizes .dr-p img { width: 38px; height: 38px; }
+/* tela baixa (ex.: 320x568): pedras menores e o baú deitado ao lado dos prêmios */
+@media (max-height: 700px) {
+  .card.dr-page, .ui-kit .card.dr-page, .ui-kit .modal .card.dr-page { padding-top: calc(env(safe-area-inset-top, 0px) + 3px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5px); }
+  .dr-eyebrow { font-size: 9px; }
+  .card.dr-page h2.dr-title, .ui-kit .card.dr-page h2.dr-title { margin-top: 6px; padding-block: 0 1px; font-size: 20px; }
+  .dr-top { margin-bottom: 0; }
+  .card.dr-page p.dr-sub, .ui-kit .card.dr-page p.dr-sub { font-size: 11.5px; line-height: 1.22; margin-top: 0; }
+  .card.dr-page p.dr-sub.warn, .ui-kit .card.dr-page p.dr-sub.warn { padding: 2px 8px; }
+  .dr-body { padding-top: 3px; }
+  .dr-disc { width: 84px; height: 68px; }
+  .dr-loot { bottom: 13px; }
+  .dr-p img, .dr-p svg { width: 36px; height: 36px; }
+  .dr-loot.n2 img, .dr-loot.n2 svg { width: 29px; height: 29px; }
+  .dr-p b { margin-top: -7px; padding: 0 5px; font-size: 12px; line-height: 14px; }
+  .dr-body ol.dr-row + ol.dr-row { margin-top: 18px; }
+  .dr-day { font-size: 10px; margin-top: 1px; }
+  .dr-st.now .dr-day { margin-top: 4px; }
+  .dr-body em.dr-flag { top: -7px; padding: 0 8px; font-size: 10px; }
+  .dr-body img.dr-seal { width: 23px; right: -1px; bottom: 0; }
+  .dr-body img.dr-cub { width: 46px; }
+  .dr-grand { flex-direction: row; gap: 4px; margin-top: 20px; padding: 8px 6px 6px; }
+  .dr-ribbon { font-size: 13px; line-height: 16px; padding-block: 2px; }
+  .dr-grand > em.dr-flag { left: 14%; top: auto; bottom: -8px; }
+  .dr-body img.dr-chest { flex: none; width: 74px; margin-top: 4px; }
+  .dr-prizes { margin-top: 6px; }
+  .dr-prizes .dr-p img { width: 32px; height: 32px; }
+  .dr-body .dr-grand > img.dr-seal { width: 34px; top: 12px; right: 4px; }
+  .dr-foot { gap: 3px; }
+  .card.dr-page p.dr-today, .ui-kit .card.dr-page p.dr-today { font-size: 13.5px; }
+  .dr-today img, .dr-today svg { width: 21px; height: 21px; }
+  .card.dr-page p.dr-count, .ui-kit .card.dr-page p.dr-count { padding: 2px 12px; font-size: 12px; }
+  .ui-kit .card.dr-page button.dr-claim, .dr-page button.dr-claim { height: 50px; border-width: 9px 28px; border-image-width: 9px 28px; }
+  .dr-claim span { font-size: 17px; }
+  .ui-kit .card.dr-page button.dr-plate, .dr-page button.dr-plate { min-height: 46px; border-width: 5px 24px; border-image-width: 7px 26px; }
+  .dr-plate span { font-size: 13.5px; }
+  .dr-plate small { font-size: 10px; }
+  .ui-kit .card.dr-page button.dr-close, .dr-page button.dr-close { height: 44px; border-width: 7px 26px; border-image-width: 7px 26px; font-size: 13px; }
+  .ui-kit .card.dr-page button.dr-close.link, .dr-page button.dr-close.link { height: auto; min-height: 44px; border-width: 0; font-size: 11px; }
+}
+/* sequência pausada em tela apertada: quem fecha é o X, sobrando espaço para o botão de recuperar */
+@media (max-height: 800px) { .ui-kit .card.dr-page.broken button.dr-close.link, .dr-page.broken button.dr-close.link { display: none; } }
+@media (max-height: 600px) {
+  .card.dr-page.broken p.dr-today, .ui-kit .card.dr-page.broken p.dr-today:not(.got) { display: none; }
+  .dr-page.broken .dr-body img.dr-chest { width: 66px; }
+}
+
+/* 29/11: placa "Campeões" no meio da tela: a coluna da direita tem a mesma largura do botão voltar */
+.shop-page.champ-page .sp-head { grid-template-columns: 52px minmax(0, 1fr) 52px; }
+@media (max-width: 359px) { .shop-page.champ-page .sp-head { grid-template-columns: 44px minmax(0, 1fr) 44px; } }
+
+/* 29/11: saldo de diamantes em Desafios abre a página de diamantes */
+.ui-kit .card button.exp-gems, button.exp-gems { display: grid; align-content: center; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.exp-gems .exp-purse { pointer-events: none; }
+
+/* 29/11: pacotes com botão de pagamento na web */
+.sp-mp li { align-content: start; }
+.sp-mp .sp-buy { width: 100%; min-width: 0; min-height: 44px; padding: 4px 2px; }
+.sp-mp .sp-buy b { font-family: var(--f-body); font-weight: 900; font-size: 12px; line-height: 1.15; white-space: normal; }
+.ui-kit .card.shop-page .sp-head h2 span.long, .shop-page .sp-head h2 span.long { max-width: 76%; overflow: hidden; white-space: nowrap; font-family: var(--f-body); font-weight: 900; font-size: clamp(10.5px, 3.2vw, 14px); letter-spacing: 0; }
+.sp-earn.sp-web, .shop-page .sp-earn.sp-web { display: block; text-align: center; }
+.sp-mp-price { font-weight: 800; color: #f7e2a1; }
+.sp-web a { color: #8fe3d6; }
+.weekly-name[readonly] { opacity: .75; }
+.card p.weekly-rules, .ui-kit .card p.weekly-rules, .card p.name-error, .ui-kit .card p.name-error { font-size: 13px; line-height: 1.35; margin: 6px 0 0; letter-spacing: 0; }
