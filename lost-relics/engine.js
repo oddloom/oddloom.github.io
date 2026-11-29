@@ -1321,11 +1321,34 @@
 
   // Sem anúncio de tela cheia: primeiras 24 h de um jogador novo (adSince = quando começou; 0 = já jogava antes)
   // e quem já fez alguma compra de verdade que não foi estornada. Prêmio semanal e saldo de teste não contam como compra.
+  // Sem tela cheia: 1º dia de jogador novo, quem comprou "remover anúncios" e quem já tinha comprado antes dessa compra existir
+  // (v29: comprar diamantes deixou de tirar o anúncio de tela cheia).
+  const hasNoAds = (save) => Object.values((save && save.noAds) || {}).some((v) => v === 1);
+  const boughtBefore = (save) => {
+    const done = (save && save.iapDone) || {};
+    return Object.keys(done).some((k) => k.slice(0, 3) !== 'wk:' && k.slice(0, 8) !== 'mp:teste' && done[k] && done[k] !== 'noads' && !done[k].r);
+  };
+  // save antigo (sem adsRule) ainda não passou pela mudança: se tem compra de verdade, é comprador antigo
+  const legacyBuyer = (save) => (save && save.adsRule ? (save.adsLegacy ? 1 : 0) : boughtBefore(save) ? 1 : 0);
   function adsQuiet(save, now) {
     const since = +(save && save.adSince) || 0;
     if (since && now - since < 24 * 3600000) return true;
-    const done = (save && save.iapDone) || {};
-    return Object.keys(done).some((k) => k.slice(0, 3) !== 'wk:' && k.slice(0, 8) !== 'mp:teste' && done[k] && !done[k].r);
+    return hasNoAds(save) || legacyBuyer(save) === 1;
+  }
+
+  // Presente de lançamento: uma vez por jogador/conta, até 31/12/2026. Sem diamantes.
+  const WELCOME = { coins: 300, hammer: 2, until: '2026-12-31' };
+  const welcomeDue = (save, today) => !!save && !save.welcome && today <= WELCOME.until;
+  function addWelcomeGift(save) {
+    save.coins = (+save.coins || 0) + WELCOME.coins;
+    save.items = Object.assign({}, save.items);
+    save.items.hammer = (+save.items.hammer || 0) + WELCOME.hammer;
+  }
+  function claimWelcome(save, now) {
+    if (save.welcome) return false;
+    addWelcomeGift(save);
+    save.welcome = { at: now };
+    return true;
   }
 
   // Junta dois saves da mesma conta (celular + site): progresso nunca volta; o resto (moedas, itens, skins em uso) fica do mais recente
@@ -1342,6 +1365,15 @@
     mergeWallet(out, older, newer);
     if (older.missions || newer.missions) out.missions = mergeMissions(older.missions, newer.missions);
     if (older.curseWeek && (!newer.curseWeek || String(older.curseWeek) > String(newer.curseWeek))) out.curseWeek = older.curseWeek;
+    if (older.noAds || newer.noAds) { // soma as compras dos dois lados; estorno (0) vale mais que 1
+      const m = Object.assign({}, older.noAds);
+      for (const k in newer.noAds || {}) m[k] = m[k] === 0 ? 0 : newer.noAds[k] === 0 ? 0 : 1;
+      out.noAds = m;
+    }
+    if (older.adsRule || newer.adsRule) { out.adsRule = Math.max(+older.adsRule || 0, +newer.adsRule || 0); out.adsLegacy = Math.max(legacyBuyer(older), legacyBuyer(newer)); }
+    // presente de boas-vindas: moedas e itens vêm do save mais recente; se ele não tinha recebido e o outro sim, o presente vai junto (nunca duas vezes)
+    if (older.welcome && !newer.welcome) { addWelcomeGift(out); out.welcome = older.welcome; }
+    ['fbTip', 'fbPrompted', 'matches'].forEach((k) => { if (older[k] != null || newer[k] != null) out[k] = Math.max(+older[k] || 0, +newer[k] || 0); });
     if (older.adSince != null || newer.adSince != null) { // o começo mais antigo vale; 0 (veterano) ganha de qualquer data
       const all = [older.adSince, newer.adSince].filter((v) => v != null).map((v) => +v || 0);
       out.adSince = Math.min(...all);
@@ -1359,7 +1391,7 @@
   }
 
   const api = {
-    mergeSaves, prizePending, adsQuiet, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
+    mergeSaves, prizePending, adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, doSwap, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isExit, bossPos, bossCells, countKind, countCocoons,
   };

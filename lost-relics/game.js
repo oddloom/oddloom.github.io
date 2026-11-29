@@ -53,6 +53,8 @@
   save.owned = save.owned || [];
   // quando este jogador começou (para não mostrar anúncio de tela cheia no 1º dia). 0 = já jogava antes
   if (save.adSince == null) save.adSince = save.unlocked > 1 || save.wins ? 0 : Date.now();
+  // v29: marca uma única vez quem já tinha comprado antes de existir "remover anúncios" (continua sem tela cheia)
+  if (!save.adsRule) { save.adsLegacy = LR.legacyBuyer(save); save.adsRule = 2; }
   save.diamonds = Math.max(0, Math.floor(+save.diamonds || 0));
   save.skins = Object.assign({ gem: null, word: null, trail: null, board: null }, save.skins);
   // O modo normal abre a jornada; vencer uma fase libera a versão difícil competitiva dela.
@@ -107,6 +109,7 @@
     });
   }
   const paintedWord = (k) => (I18N.lang === 'pt' ? (k === 'rush' ? ART.nodeImg('rush') : wordImg(k)) : wordFiles[I18N.lang + '/' + k] || null);
+  const keepSave = () => { try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
   const persist = () => { save.savedAt = Date.now(); try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} if (typeof cloudPush === 'function') cloudPush(); };
   const hardWeeklyScores = () => {
     const week = Records.week();
@@ -254,6 +257,7 @@
     skin_gold: { id: 'gem.gold', slot: 'gem', value: 'gold' },
     skin_word_rare: { id: 'word.rare', slot: 'word', value: 'rare' },
   };
+  const IAP_NO_ADS = 'remove_ads';
   const IapPlugin = () => (window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.NativePurchases) || null;
   let iapProducts = {};
   const iapPrice = (sku) => (iapProducts[sku] && iapProducts[sku].priceString) || '';
@@ -264,7 +268,38 @@
     return 'h' + (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36);
   };
   const iapSeen = (token) => !!(save.iapDone && (save.iapDone[iapKey(token)] || save.iapDone[String(token).slice(0, 32)]));
+  // "remover anúncios" não se consome: restaurar entrega de novo; comprovante estornado (0) não volta
+  function grantNoAds(token) {
+    if (!token) return false;
+    const k = iapKey(token);
+    if (save.noAds && save.noAds[k] != null) return false;
+    save.noAds = Object.assign({}, save.noAds, { [k]: 1 });
+    save.iapDone = Object.assign({}, save.iapDone, { [k]: 'noads' });
+    persist(); cloudPush(true);
+    track('noads_buy', { via: 'iap', result: IAP_NO_ADS });
+    return true;
+  }
+  async function iapCheckRevoked() {
+    const keys = Object.keys(save.noAds || {}).filter((k) => save.noAds[k] === 1);
+    if (!keys.length || !window.LR_RECORDS_API) return;
+    try {
+      const r = await fetch(window.LR_RECORDS_API + '/iap/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys }) });
+      if (!r.ok) return;
+      const revoked = (await r.json()).revoked || [];
+      if (!revoked.length) return;
+      revoked.forEach((k) => { if (save.noAds[k] === 1) save.noAds[k] = 0; });
+      persist();
+    } catch (e) {}
+  }
+  async function iapRestore() {
+    const pl = IapPlugin();
+    if (!pl) return;
+    try { if (pl.restorePurchases) await pl.restorePurchases(); } catch (e) {}
+    try { await iapRecover(pl); await iapCheckRevoked(); showPraise(T(LR.hasNoAds(save) ? 'noads.restored' : 'noads.nothing'), 'info'); }
+    catch (e) { showPraise(T('iap.later'), 'info'); }
+  }
   function iapGrant(sku, token) {
+    if (sku === IAP_NO_ADS) return grantNoAds(token);
     if (!token || iapSeen(token)) return false; // sem comprovante não entrega; a mesma compra nunca entrega duas vezes
     save.iapDone = save.iapDone || {};
     // diamantes guardam a quantidade: a junção de saves usa isso pra compra paga nunca sumir
@@ -282,7 +317,7 @@
   // Diamantes: o servidor confere o comprovante com o Google antes da entrega (barra compra falsa, cancelada ou já usada).
   // Sem resposta, não entrega nem consome: a compra volta na próxima abertura. Compra nunca confirmada é estornada pela Play.
   async function iapVerify(sku, token) {
-    if (!IAP_DIAMONDS[sku] || !window.LR_RECORDS_API) return 'ok';
+    if ((!IAP_DIAMONDS[sku] && sku !== IAP_NO_ADS) || !window.LR_RECORDS_API) return 'ok';
     try {
       const r = await fetch(window.LR_RECORDS_API + '/iap/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sku, token, session: (typeof cloud !== 'undefined' && cloud && cloud.session) || undefined }) });
       if (r.status === 404) return 'ok'; // servidor sem essa conferência ainda
@@ -309,6 +344,7 @@
       // no Android o plugin recusa a chamada quando o pagamento fica pendente
       const why = String((e && e.code) || '') + ' ' + String((e && e.message) || '');
       if (/pending/i.test(why)) showPraise(T('iap.pending'), 'info');
+      else if (sku === IAP_NO_ADS && /already|owned/i.test(why)) await iapRestore();
       else if (!/cancel/i.test(why)) showPraise(T('iap.fail'), 'info');
       return false;
     }
@@ -317,8 +353,16 @@
     const { purchases } = await pl.getPurchases({ productType: 'inapp' });
     for (const p of purchases || []) {
       const sku = p.productIdentifier, token = p.purchaseToken;
-      if (String(p.purchaseState) !== '1' || (!IAP_ENERGY[sku] && !IAP_SKINS[sku] && !IAP_DIAMONDS[sku])) continue;
+      if (String(p.purchaseState) !== '1' || (!IAP_ENERGY[sku] && !IAP_SKINS[sku] && !IAP_DIAMONDS[sku] && sku !== IAP_NO_ADS)) continue;
       if (!token) continue;
+      if (sku === IAP_NO_ADS) {
+        if (!(save.noAds && save.noAds[iapKey(token)] != null)) {
+          if ((await iapVerify(sku, token)) !== 'ok') continue;
+          if (grantNoAds(token) && shopOpen()) showPraise(T('noads.restored'), 'info');
+        }
+        if (p.isAcknowledged === false) await iapFinish(pl, sku, token).catch(() => {});
+        continue;
+      }
       if (!iapSeen(token)) {
         if ((await iapVerify(sku, token)) !== 'ok') continue; // fica na Play e é conferida de novo depois
         if (iapGrant(sku, token) && modalOpen()) showPraise(T('iap.recovered'), 'info');
@@ -332,10 +376,11 @@
     try {
       const { isBillingSupported } = await pl.isBillingSupported();
       if (!isBillingSupported) return;
-      const skus = [...Object.keys(IAP_ENERGY), ...Object.keys(IAP_SKINS), ...(IAP_DIAMONDS_ENABLED ? Object.keys(IAP_DIAMONDS) : [])];
+      const skus = [...Object.keys(IAP_ENERGY), ...Object.keys(IAP_SKINS), ...(IAP_DIAMONDS_ENABLED ? Object.keys(IAP_DIAMONDS) : []), IAP_NO_ADS];
       const { products } = await pl.getProducts({ productIdentifiers: skus, productType: 'inapp' });
       for (const p of products || []) iapProducts[p.identifier] = p;
       await iapRecover(pl);
+      iapCheckRevoked();
       // pagamento pendente (Pix, boleto) confirmado com o app em segundo plano: entrega ao voltar
       document.addEventListener('visibilitychange', () => { if (!document.hidden) iapRecover(pl).catch(() => {}); });
     } catch (e) {}
@@ -931,6 +976,7 @@
   function finishRun(result, extra) {
     if (runEnded || !level || !state) return;
     runEnded = true;
+    save.matches = (save.matches || 0) + 1; // grava junto com o resultado da partida
     if (window.LRRetention && Number.isInteger(level.id) && !level.puzzle && !level.run) LRRetention.recTick(save);
     track('level_end', Object.assign({
       level: Number.isInteger(level.id) ? level.id : 0,
@@ -3119,7 +3165,7 @@
     }
     // 29/11: o convite de login saiu da fase 3 (bem no começo) para depois do 1º chefe; continua sendo uma vez só
     const loginDue = !hardMode && id >= LOGIN_PROMPT_LEVEL && APP && CLOUD_ON && !MESA_ACCOUNT && !cloud && !save.loginPrompted && !lsGet('lr.loginAsked');
-    const fbDue = !hardMode && id >= 8 && !save.fbPrompted && !save.feedbackRewarded;
+    const fbDue = !hardMode && (save.matches || 0) >= 3 && !save.fbPrompted && !save.fbTip && !save.feedbackRewarded;
     const runPostWin = (after, placement) => {
       if (loginDue) {
         save.loginPrompted = 1; lsSet('lr.loginAsked', '1'); persist();
@@ -3129,7 +3175,7 @@
       }
       if (fbDue) {
         save.fbPrompted = 1; persist();
-        openFeedback(after, { auto: true });
+        openFeedbackNudge(after);
         return;
       }
       if (adDue(id)) { Ads.interstitial(after, { level: id, placement }); return; } // anúncio como antes; o aviso espera o próximo fim
@@ -3399,7 +3445,7 @@
         (tab === 'diamonds' ? '' : '<nav class="sp-tabs">' + CODEX_TABS.map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + art(t.icon) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>') +
         '<p class="sp-help' + (short ? ' short' : '') + '">' + (short ? T('shop.short.' + (tab === 'coins' ? 'coins' : 'gems'), { n: short }) : T('shop.help.' + tab)) + '</p>' +
         '<div class="sp-list" data-tab="' + tab + '">' + ((tab === 'items' || tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
-        (tab === 'diamonds' ? '<p class="sp-earn sp-free">' + gemIc() + '<span>' + T('shop.gems.free') + '</span></p>'
+        (tab === 'diamonds' ? '<p class="sp-earn sp-free">' + gemIc() + '<span>' + T('shop.gems.free') + '</span></p>' + noAdsHTML()
           : tab === 'coins' ? '' : '<p class="sp-earn">' + coin(48) + T('shop.earn') + '</p>') + '</div>');
       const openBank = (to, missing) => { if (tab === to) return; if (!ret) ret = tab; tab = to; short = missing || null; render(); };
       offerAdCoins(card, () => { if (shopOpen()) render(); });
@@ -3428,6 +3474,8 @@
         if (shopOpen()) render();
         if (ok) paintWallet();
       }; });
+      card.querySelectorAll('[data-noads]').forEach((b) => { b.onclick = async () => { b.disabled = true; Sound.play('click'); await iapBuy(IAP_NO_ADS); if (shopOpen()) render(); }; });
+      card.querySelectorAll('[data-restore]').forEach((b) => { b.onclick = async () => { b.disabled = true; Sound.play('click'); await iapRestore(); if (shopOpen()) render(); }; });
       card.querySelectorAll('.sp-av').forEach((b) => { b.onclick = () => {
         save.avatar = b.dataset.av; persist(); publishAvatar(); Sound.play('create'); render(); showPraise(T('shop.avatar.set'), 'info');
       }; });
@@ -3441,6 +3489,14 @@
     render();
     // prévias das skins vêm no pacote extra: se a loja abriu antes dele chegar, redesenha quando chegar
     if (!EXTRA.done) extraReady().then(() => { if (shopOpen()) render(); });
+  }
+  function noAdsHTML() {
+    if (!APP) return '';
+    if (LR.hasNoAds(save)) return '<div class="sp-noads on"><b>✓ ' + T('noads.owned') + '</b><span>' + T('noads.rewarded') + '</span></div>';
+    const price = iapPrice(IAP_NO_ADS);
+    return '<div class="sp-noads"><b>' + T('noads.title') + '</b><span>' + T('noads.desc') + '</span><span class="na-note">' + T('noads.rewarded') + '</span>' +
+      (price ? '<button type="button" class="sp-buy gems" data-noads="1"><b>' + price + '</b></button>' : '<small class="sp-miss">' + T('codex.paid.soon') + '</small>') +
+      '<button type="button" class="na-restore" data-restore="1">' + T('noads.restore') + '</button></div>';
   }
   const AD_COINS = 40, AD_COINS_PER_DAY = 3;
   const adCoinsLeft = () => AD_COINS_PER_DAY - (save.adCoins && String(save.adCoins.day) === String(drDayKey(new Date())) ? +save.adCoins.n || 0 : 0);
@@ -3737,10 +3793,54 @@
     const when = close.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : I18N.lang, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
     el.textContent = T('prize.rule', { when }) + (cloud ? '' : ' ' + T('prize.login'));
   }
+  // ---------- boas-vindas de lançamento: antes de qualquer outro pop-up da abertura ----------
+  let welcomeHold = false;
+  const localDay = () => { const d = new Date(), two = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
+  async function maybeWelcome(synced) {
+    // quem entra com Google: primeiro vê o que a nuvem sabe (já pode ter recebido em outro aparelho)
+    await Promise.race([Promise.resolve(synced).catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]);
+    let tries = 0;
+    const tryShow = () => {
+      if (!LR.welcomeDue(save, localDay())) { welcomeHold = false; return; }
+      if (scene === 'menu' && !$('screen-menu').hidden && !modalOpen()) return openWelcome();
+      if (++tries < 40) setTimeout(tryShow, 700); else welcomeHold = false; // está jogando: fica para a próxima abertura
+    };
+    setTimeout(tryShow, 500);
+  }
+  function openWelcome() {
+    if (!LR.claimWelcome(save, Date.now())) { welcomeHold = false; return; }
+    keepSave(); cloudPush(true); paintWallet();
+    track('welcome', { result: 'shown' });
+    const hammer = SHOP.find((x) => x.id === 'hammer');
+    const card = openModal('<button type="button" class="w-x" id="mWelcomeX" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 3 10 8.4 15.4 3 17 4.6 11.6 10 17 15.4 15.4 17 10 11.6 4.6 17 3 15.4 8.4 10 3 4.6z"/></svg></button>' +
+      '<h2 class="metal">' + T('welcome.title') + '</h2><div class="orn"><i></i></div>' +
+      '<p class="w-text">' + T('welcome.new') + '</p>' +
+      '<div class="w-gift"><small>' + T('welcome.gift') + '</small><div><span><img alt="" src="' + COIN_IMG + '"><b>+' + LR.WELCOME.coins + '</b><i>' + T('shop.coins') + '</i></span>' +
+      '<span><img alt="" src="' + itemImg(hammer, 64) + '"><b>+' + LR.WELCOME.hammer + '</b><i>' + T('welcome.hammers') + '</i></span></div></div>' +
+      '<p class="w-text">' + T('welcome.feedback') + '</p>' +
+      '<div class="btns"><button class="btn" id="mWelcomeTut" type="button">' + T('welcome.tutorial') + '</button>' +
+      '<button class="btn dark small" id="mWelcomePlay" type="button">' + T('welcome.play') + '</button></div>');
+    card.classList.add('welcome-card');
+    const done = (how) => { welcomeHold = false; track('welcome', { result: how }); closeModal(); paintMenu(); };
+    card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); done('close'); };
+    card.querySelector('#mWelcomeTut').onclick = () => { Sound.init(); Sound.play('click'); done('tutorial'); openTutorial(); };
+    card.querySelector('#mWelcomePlay').onclick = () => { done('play'); $('btnPlay').click(); };
+  }
+  // quem pulou o tutorial recebe um único lembrete de onde deixar recado, depois de umas 3 partidas e fora da fase
+  function openFeedbackNudge(after) {
+    const card = openModal('<h2 class="metal">' + T('fbn.title') + '</h2><div class="orn"><i></i></div>' +
+      '<p class="save-summary">' + T('fbn.msg') + '</p>' +
+      '<div class="btns"><button class="btn" id="mFbnGo" type="button">' + T('fbn.go') + '</button>' +
+      '<button class="btn dark small" id="mFbnLater" type="button">' + T('fbn.later') + '</button></div>');
+    card.classList.add('energy-card', 'fbn-card');
+    card.querySelector('#mFbnGo').onclick = () => { Sound.play('click'); closeModal(); openFeedback(after, { auto: true }); };
+    card.querySelector('#mFbnLater').onclick = () => { Sound.play('click'); closeModal(); after(); };
+  }
   let prizeTimer = null;
   // só no menu e sem outra janela aberta; só vira "visto" quando o jogador toca no botão
   function queuePrizeNotice() {
     clearTimeout(prizeTimer);
+    if (welcomeHold) return; // não empilha com as boas-vindas
     if (!LR.prizePending(save).diamonds) return;
     prizeTimer = setTimeout(() => {
       if (scene !== 'menu' || $('screen-menu').hidden) return;
@@ -4361,6 +4461,9 @@
     $('btnTutSkip').textContent = T('guide.play');
     $('btnTutSkip').hidden = last || n < TUT_SKIP;
     if (last) markTutDone();
+    const tip = $('tutFbTip');
+    if (tip) { tip.hidden = !last; tip.textContent = T('guide.feedback'); }
+    if (last && !save.fbTip) { save.fbTip = 1; keepSave(); } // já viu onde deixar recado: sem lembrete depois
     const dotsEl = $('tutDots');
     if (dotsEl) {
       Array.from(dotsEl.children).forEach((d, i) => {
@@ -4419,7 +4522,7 @@
     syncMapAttention();
     if (!menuReadySent) { menuReadySent = true; track('menu_ready'); }
     queuePrizeNotice();
-    if (!dailyAutoShown && save.unlocked > 1 && dailyRewardState().ready) {
+    if (!welcomeHold && !dailyAutoShown && save.unlocked > 1 && dailyRewardState().ready) {
       dailyAutoShown = true;
       setTimeout(() => { if (scene === 'menu' && $('modal').hidden && dailyRewardState().ready) openDailyReward(true); }, 350);
     }
@@ -4926,7 +5029,7 @@
     else document.querySelectorAll('.tut-nav').forEach((b) => b.classList.add('no-art'));
     try {
       const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-      if (capApp && capApp.addListener) capApp.addListener('backButton', () => { if (tutState.open) closeTutorial(false); else if (pageOpen()) $('mBack').click(); else if (modalOpen() && $('modalCard').classList.contains('dr-page')) $('mDrX').click(); });
+      if (capApp && capApp.addListener) capApp.addListener('backButton', () => { if (tutState.open) closeTutorial(false); else if (pageOpen()) $('mBack').click(); else if (modalOpen() && $('modalCard').classList.contains('dr-page')) $('mDrX').click(); else if (modalOpen() && $('modalCard').classList.contains('welcome-card')) $('mWelcomeX').click(); });
     } catch (e) {}
     UIART.applyCorners();
     // martelo pintado (15/10): botão de pedra redondo, martelo (aceso quando armado) e selo de pedra com o contador
@@ -5006,7 +5109,7 @@
     else if (location.hash === '#derrotademo') { startLevel(1); setTimeout(() => { showLose(); const x = document.getElementById('mExtra'); if (x) x.hidden = false; }, 900); }
     else if (location.hash === '#pontosdemo') { startLevel(1); setTimeout(() => { state.score = 1290; renderHUD(); floats.push({ x: cellX(3), y: cellY(4), text: '+90', num: 90, color: '#ffe08a', t: 0, hold: true }); }, 900); }
     else if (location.hash === '#vitoriademo') { startLevel(1); setTimeout(() => { state.score = 16900; showWin(); }, 1200); setTimeout(() => document.querySelectorAll('.stars-big img').forEach((im, i) => { if (i < 2) { im.src = ART.nodeImg('vstar') || im.src; im.classList.add('on'); } }), 2600); }
-    else { if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data); openMenu(); takeResume(); iapInit(); syncRanking(); startWebPay(); setTimeout(() => checkAppUpdate(), 1200); }
+    else { if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data); welcomeHold = LR.welcomeDue(save, localDay()); openMenu(); takeResume(); iapInit(); const synced = syncRanking(); startWebPay(); if (welcomeHold) maybeWelcome(synced); else setTimeout(() => checkAppUpdate(), 1200); }
     requestAnimationFrame(frame);
   }
   $('loadingTxt').textContent = T('loading');
