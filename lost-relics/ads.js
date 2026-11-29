@@ -9,7 +9,9 @@
 //
 // Onde aparece (Lost Relics): nunca durante a fase.
 //  - recompensado: +5 movimentos ao perder (campanha/corrida), +1 energia, 2x moedas na vitória normal e no baú 12h
-//  - intersticial: a partir da fase 4, em transições naturais (vitória, derrota, corrida), com cooldown de 90s e folga de 45s após premiado
+//  - recompensado na loja (29/11): moedas, até 3 por dia
+//  - intersticial: a partir da fase 4, em transições naturais (vitória, derrota, corrida), com cooldown de 90s e folga de 45s após premiado;
+//    nunca no 1º dia de um jogador novo nem para quem já fez uma compra (29/11)
 (function (root) {
   const cfg = root.ADS_CONFIG || {};
   const provider = cfg.provider || (cfg.client ? 'adsense' : 'mock');
@@ -168,10 +170,38 @@
     testing: cfg.testing != null ? !!cfg.testing : !cfg.interstitialId,
   };
   let am = null, amInter = false, amReward = false, amDone = null, amGranted = false;
+  // sem anúncio disponível, espera cada vez mais (até 10 min). Antes pedia a cada 30 s sem parar, o que enchia o AdMob de pedidos sem resposta.
+  const AM_RETRY_S = [30, 60, 120, 300, 600];
+  const amQueue = { inter: { busy: false, fails: 0 }, reward: { busy: false, fails: 0 } };
   const amLoad = (kind) => {
-    if (!am) return;
+    const q = amQueue[kind];
+    if (!am || q.busy) return; // já tem um pedido em andamento ou esperando a vez
+    q.busy = true;
     const p = kind === 'reward' ? am.prepareRewardVideoAd({ adId: AM.reward, isTesting: AM.testing }) : am.prepareInterstitial({ adId: AM.inter, isTesting: AM.testing });
-    p.then(() => { if (kind === 'reward') amReward = true; else amInter = true; }, () => setTimeout(() => amLoad(kind), 30000));
+    p.then(() => { q.busy = false; q.fails = 0; if (kind === 'reward') { amReward = true; amServeWaiting(); } else amInter = true; }, () => {
+      const wait = AM_RETRY_S[Math.min(q.fails++, AM_RETRY_S.length - 1)];
+      setTimeout(() => { q.busy = false; amLoad(kind); }, wait * 1000);
+    });
+  };
+  // premiado que carrega depois da tela aberta: o botão aparece, desde que a mesma tela ainda esteja lá (anchor)
+  let amWaiting = null;
+  const amShowOffer = ({ onAvailable, onReward, onSkip }) => onAvailable(() => {
+    if (!amReward) { if (onSkip) onSkip(); return; }
+    amReward = false; amGranted = false; hooks.pause();
+    amDone = (ok) => (ok ? onReward() : onSkip && onSkip());
+    am.showRewardVideoAd().catch(() => amEnd('reward'));
+  });
+  const amServeWaiting = () => {
+    const o = amWaiting; amWaiting = null;
+    if (o && o.anchor && o.anchor.isConnected) amShowOffer(o);
+  };
+  // regra europeia: quem viu o aviso de consentimento precisa poder rever a escolha
+  let amPrivacy = false;
+  const amNotePrivacy = (i) => {
+    if (!i || !i.privacyOptionsRequirementStatus) return i;
+    amPrivacy = i.privacyOptionsRequirementStatus === 'REQUIRED';
+    try { root.dispatchEvent(new root.Event('lr:adprivacy')); } catch (e) {}
+    return i;
   };
   const amEnd = (kind, ok) => { hooks.resume(); const d = amDone; amDone = null; if (d) d(kind === 'reward' ? amGranted : ok !== false); amLoad(kind); };
   const admob = {
@@ -187,7 +217,7 @@
       am.addListener('onRewardedVideoAdFailedToShow', () => amEnd('reward'));
       // consentimento (Europa/LGPD): o próprio AdMob decide se precisa mostrar o formulário
       am.initialize({ initializeForTesting: AM.testing })
-        .then(() => am.requestConsentInfo().then((i) => (i.isConsentFormAvailable && i.status === 'REQUIRED' ? am.showConsentForm() : null)).catch(() => {}))
+        .then(() => am.requestConsentInfo().then(amNotePrivacy).then((i) => (i.isConsentFormAvailable && i.status === 'REQUIRED' ? am.showConsentForm().then(amNotePrivacy) : null)).catch(() => {}))
         .then(() => { amLoad('inter'); amLoad('reward'); }, () => {});
     },
     interstitial(cb) {
@@ -195,15 +225,14 @@
       amInter = false; amDone = (ok) => cb(ok !== false); hooks.pause();
       am.showInterstitial().catch(() => amEnd('inter', false));
     },
-    offerReward({ onAvailable, onReward, onSkip }) {
-      if (!am || !amReward) return;
-      onAvailable(() => {
-        if (!amReward) { if (onSkip) onSkip(); return; }
-        amReward = false; amGranted = false; hooks.pause();
-        amDone = (ok) => (ok ? onReward() : onSkip && onSkip());
-        am.showRewardVideoAd().catch(() => amEnd('reward'));
-      });
+    offerReward(o) {
+      if (!am) return;
+      amWaiting = null; // só a oferta da tela mais recente pode esperar
+      if (!amReward) { if (o.anchor) amWaiting = o; amLoad('reward'); return; }
+      amShowOffer(o);
     },
+    privacyRequired: () => amPrivacy,
+    showPrivacy() { return am ? am.showPrivacyOptionsForm().catch(() => {}) : Promise.resolve(); },
   };
 
   // ---------- simulação / desligado ----------
@@ -235,6 +264,7 @@
       if (
         provider === 'none' ||
         (level > 0 && level < MIN_INTERSTITIAL_LEVEL) ||
+        (hooks.quiet && hooks.quiet()) || // 1º dia de jogador novo e quem já comprou
         now - adState.lastInterstitialAt < INTERSTITIAL_COOLDOWN_MS ||
         now - (adState.lastRewardedAt || 0) < REWARD_GRACE_MS
       ) { cb(); return; }
@@ -254,6 +284,7 @@
     offerReward(o) {
       const level = Math.floor(+((o && o.level) || 0)), placement = (o && o.placement) || 'reward';
       impl.offerReward({
+        anchor: o && o.anchor,
         onAvailable(show) {
           track('ad_offer', { mode: 'rewarded', level, placement });
           o.onAvailable(() => { track('ad_result', { mode: 'rewarded', level, placement, result: 'started' }); show(); });
@@ -262,6 +293,8 @@
         onSkip() { track('ad_result', { mode: 'rewarded', level, placement, result: 'skipped' }); if (o.onSkip) o.onSkip(); },
       });
     },
+    privacyRequired: () => !!(impl.privacyRequired && impl.privacyRequired()),
+    showPrivacy() { return impl.showPrivacy ? impl.showPrivacy() : Promise.resolve(); },
     // partida rodando (true) ou parada (false): a CrazyGames usa nas métricas
     gameplay(on) { if (impl.gameplay) impl.gameplay(on); },
     loading(on) { if (impl.loading) impl.loading(on); },

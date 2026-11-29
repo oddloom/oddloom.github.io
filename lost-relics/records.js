@@ -150,7 +150,9 @@
     if (!API) return localLevelRows(key, id);
     try {
       const r = await request('/level-leaderboard?week=' + encodeURIComponent(key) + '&level=' + id);
-      return r.rows || [];
+      const rows = r.rows || [];
+      rows.prize = r.prize === true; // o servidor diz se esta semana vale prêmio
+      return rows;
     } catch (e) { return localLevelRows(key, id); }
   }
   // Ranking total da fase: melhor placar de cada jogador somando todas as semanas.

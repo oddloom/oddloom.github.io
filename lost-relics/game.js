@@ -51,6 +51,8 @@
   }
   // skins compradas no Códice (16/10): owned = ids comprados; skins = a que está em uso em cada aba (null = a de fábrica)
   save.owned = save.owned || [];
+  // quando este jogador começou (para não mostrar anúncio de tela cheia no 1º dia). 0 = já jogava antes
+  if (save.adSince == null) save.adSince = save.unlocked > 1 || save.wins ? 0 : Date.now();
   save.diamonds = Math.max(0, Math.floor(+save.diamonds || 0));
   save.skins = Object.assign({ gem: null, word: null, trail: null, board: null }, save.skins);
   // O modo normal abre a jornada; vencer uma fase libera a versão difícil competitiva dela.
@@ -366,6 +368,7 @@
     Ads.offerReward({
       level: 0,
       placement: 'energy_refill',
+      anchor: card.querySelector('#mEnAd'),
       onAvailable(show) { const b = card.querySelector('#mEnAd'); if (!b) return; b.hidden = false; b.onclick = () => { Sound.play('click'); show(); }; },
       onReward() { track('energy_buy', { via: 'ad' }); grant(); },
     });
@@ -538,6 +541,7 @@
       Ads.offerReward({
         level: 0,
         placement: 'daily_reward_recover',
+        anchor: card.querySelector('#mDrRecover'),
         onAvailable(show) {
           const b = card.querySelector('#mDrRecover');
           if (!b) return;
@@ -584,6 +588,7 @@
           Ads.offerReward({
             level: 0,
             placement: 'chest_double_coins',
+            anchor: card.querySelector('#mDrDouble'),
             onAvailable(show) {
               const b = card.querySelector('#mDrDouble');
               if (!b || doubled) return;
@@ -697,6 +702,7 @@
     Object.assign(save, merged);
     save.diamonds = Math.max(0, Math.floor(+save.diamonds || 0));
     try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+    queuePrizeNotice();
     if (progressOf(save) === before && save.coins === coins && save.diamonds === diamonds) return;
     if (modalOpen()) return;
     if (scene === 'menu') paintMenu(); else if (scene === 'map') openMap();
@@ -3091,6 +3097,7 @@
       Ads.offerReward({
         level: id,
         placement: 'win_double_coins',
+        anchor: card.querySelector('#mDouble'),
         onAvailable(show) {
           const b = card.querySelector('#mDouble');
           if (!b || doubled) return;
@@ -3233,6 +3240,7 @@
       Ads.offerReward({
         level: id,
         placement: 'lose_extra_moves',
+        anchor: card.querySelector('#mExtra'),
         onAvailable(show) {
           const b = card.querySelector('#mExtra');
           if (!b) return;
@@ -3390,10 +3398,11 @@
         // a página de diamantes não tem aba: abre pelo saldo no topo (aqui e em Desafios) ou quando falta saldo
         (tab === 'diamonds' ? '' : '<nav class="sp-tabs">' + CODEX_TABS.map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + art(t.icon) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>') +
         '<p class="sp-help' + (short ? ' short' : '') + '">' + (short ? T('shop.short.' + (tab === 'coins' ? 'coins' : 'gems'), { n: short }) : T('shop.help.' + tab)) + '</p>' +
-        '<div class="sp-list" data-tab="' + tab + '">' + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
+        '<div class="sp-list" data-tab="' + tab + '">' + ((tab === 'items' || tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
         (tab === 'diamonds' ? '<p class="sp-earn sp-free">' + gemIc() + '<span>' + T('shop.gems.free') + '</span></p>'
           : tab === 'coins' ? '' : '<p class="sp-earn">' + coin(48) + T('shop.earn') + '</p>') + '</div>');
       const openBank = (to, missing) => { if (tab === to) return; if (!ret) ret = tab; tab = to; short = missing || null; render(); };
+      offerAdCoins(card, () => { if (shopOpen()) render(); });
       card.querySelector('.sp-gems').onclick = () => { Sound.play('click'); openBank('diamonds'); };
       card.querySelector('.sp-coins').onclick = () => { Sound.play('click'); openBank('coins'); };
       card.classList.add('shop-page');
@@ -3432,6 +3441,30 @@
     render();
     // prévias das skins vêm no pacote extra: se a loja abriu antes dele chegar, redesenha quando chegar
     if (!EXTRA.done) extraReady().then(() => { if (shopOpen()) render(); });
+  }
+  const AD_COINS = 40, AD_COINS_PER_DAY = 3;
+  const adCoinsLeft = () => AD_COINS_PER_DAY - (save.adCoins && String(save.adCoins.day) === String(drDayKey(new Date())) ? +save.adCoins.n || 0 : 0);
+  const adCoinsHTML = () => (adCoinsLeft() > 0 ? '<button type="button" class="sp-adcoins" id="mAdCoins" hidden><img alt="" src="' + COIN_IMG + '"><span><b>' + T('shop.adcoins', { n: AD_COINS }) +
+    '</b><small>' + T('shop.adcoins.sub', { left: adCoinsLeft() }) + '</small></span><i aria-hidden="true">▶</i></button>' : '');
+  // o botão só aparece quando há anúncio carregado; no site não há anúncio, então ele nunca aparece
+  function offerAdCoins(card, redraw) {
+    const b = card.querySelector('#mAdCoins');
+    if (!b) return;
+    Ads.offerReward({
+      level: 0,
+      placement: 'shop_coins',
+      anchor: b,
+      onAvailable(show) { if (!b.isConnected) return; b.hidden = false; b.onclick = () => { Sound.play('click'); b.disabled = true; show(); }; },
+      onReward() {
+        if (adCoinsLeft() <= 0) return;
+        const day = drDayKey(new Date()), used = AD_COINS_PER_DAY - adCoinsLeft();
+        save.adCoins = { day, n: used + 1 };
+        save.coins += AD_COINS;
+        persist(); paintWallet(); Sound.play('chest'); redraw();
+        showPraise(T('shop.adcoins.got', { n: AD_COINS }), 'info');
+      },
+      onSkip() { b.disabled = false; },
+    });
   }
   const shopOpen = () => modalOpen() && $('modalCard').classList.contains('shop-page') && !$('modalCard').classList.contains('champ-page') && !$('modalCard').classList.contains('exp-page');
   const pageOpen = () => modalOpen() && $('modalCard').classList.contains('shop-page'); // loja ou campeões: voltar do Android
@@ -3671,7 +3704,7 @@
     // e só a lista troca. Assim a chegada do ranking Total não refaz a animação da lista Semanal.
     box.innerHTML = '<div class="rank-tabs" data-on="week" role="tablist"><span class="rk-pill" aria-hidden="true"></span>' +
       '<button type="button" role="tab" data-tab="week" class="on" aria-selected="true">' + T('records.tabWeek') + '</button>' +
-      '<button type="button" role="tab" data-tab="all" aria-selected="false">' + T('records.tabAll') + '</button></div><div class="rk-body"></div>';
+      '<button type="button" role="tab" data-tab="all" aria-selected="false">' + T('records.tabAll') + '</button></div><p class="rk-prize" hidden></p><div class="rk-body"></div>';
     const tabsEl = box.querySelector('.rank-tabs'), body = box.querySelector('.rk-body');
     let shown = '';
     const render = () => {
@@ -3683,6 +3716,7 @@
       shown = key;
       // 24/11: a linha "Recordista da fase" saiu; o 1º lugar agora já é a linha dourada com medalha, no topo da lista
       const holder = '';
+      paintPrizeRule(box.querySelector('.rk-prize'), tab === 'week' && !!(r && r.prize) && shownWeek === Records.week(), shownWeek);
       body.scrollTop = 0;
       body.innerHTML = r ? holder + weeklyRowsHTML(r, tab === 'all' ? 'records.allEmpty' : 'weekly.empty') : '<div class="weekly-status">' + SPIN + T('weekly.loading') + '</div>';
     };
@@ -3692,6 +3726,38 @@
     // sem nome válido o envio é recusado: ainda assim busca a lista no servidor
     weeklyPromise.catch(() => Records.listLevel(id, shownWeek)).catch(() => []).then((r) => { rows.week = r || []; render(); return Records.listLevelAll(id); })
       .catch(() => []).then((r) => { rows.all = r || []; render(); });
+  }
+  // ---------- prêmio semanal: regra junto do ranking e aviso quando os diamantes chegam ----------
+  function paintPrizeRule(el, on, week) {
+    if (!el) return;
+    el.hidden = !(on && CLOUD_ON);
+    if (el.hidden) return;
+    // a semana fecha na segunda 00:00 UTC; o texto mostra no horário do aparelho (domingo 21:00 em Brasília)
+    const close = new Date(Date.parse(week + 'T00:00:00Z') + 7 * 86400000);
+    const when = close.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : I18N.lang, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+    el.textContent = T('prize.rule', { when }) + (cloud ? '' : ' ' + T('prize.login'));
+  }
+  let prizeTimer = null;
+  // só no menu e sem outra janela aberta; só vira "visto" quando o jogador toca no botão
+  function queuePrizeNotice() {
+    clearTimeout(prizeTimer);
+    if (!LR.prizePending(save).diamonds) return;
+    prizeTimer = setTimeout(() => {
+      if (scene !== 'menu' || $('screen-menu').hidden) return;
+      if (modalOpen()) return queuePrizeNotice();
+      showPrizeNotice();
+    }, 900);
+  }
+  function showPrizeNotice() {
+    const p = LR.prizePending(save);
+    if (!p.diamonds) return;
+    const one = p.diamonds === 1;
+    const card = openModal('<h2 class="metal">' + T('prize.title') + '</h2><div class="orn"><i></i></div>' +
+      '<p class="save-summary">' + T(one ? 'prize.msg.one' : 'prize.msg', { n: p.diamonds }) + '</p>' +
+      '<p class="prize-got">' + T(one ? 'prize.got.one' : 'prize.got', { n: p.diamonds }) + '</p>' +
+      '<div class="btns"><button class="btn" id="mPrizeOk" type="button">' + T('prize.ok') + '</button></div>');
+    card.classList.add('energy-card', 'prize-card');
+    card.querySelector('#mPrizeOk').onclick = () => { Sound.play('click'); save.prizeSeen = p.week; persist(); closeModal(); };
   }
   function askWeeklyName(back, next) {
     const card = openModal(
@@ -3877,6 +3943,8 @@
   // ---------- menu ----------
   function paintMenu() {
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T(el.dataset.t); });
+    const adPrivacy = $('adPrivacy');
+    if (adPrivacy) { adPrivacy.hidden = !Ads.privacyRequired(); adPrivacy.onclick = () => { Sound.play('click'); Ads.showPrivacy(); }; }
     const going = save.unlocked > 1; // botão principal: maior, com seta e, para quem já começou, a fase em que parou
     $('btnPlay').innerHTML = '<span class="play-main"><i class="play-tri" aria-hidden="true"></i>' + T(going ? 'menu.continue' : 'menu.play') + '</span>' +
       (going ? '<span class="sub">' + T('level') + ' ' + save.unlocked + '</span>' : '');
@@ -4173,6 +4241,7 @@
     if (!run.extra && !state.cursed) Ads.offerReward({ // 1 vez por corrida
       level: 0,
       placement: 'run_extra_moves',
+      anchor: card.querySelector('#mExtra'),
       onAvailable(show) { const b = card.querySelector('#mExtra'); if (!b) return; b.hidden = false; b.onclick = () => { Sound.play('click'); show(); }; },
       onReward() { run.extra = true; state.moves += 5; closeModal(); renderHUD(); Ads.gameplay(true); busy = false; },
     });
@@ -4349,6 +4418,7 @@
     paintMenu();
     syncMapAttention();
     if (!menuReadySent) { menuReadySent = true; track('menu_ready'); }
+    queuePrizeNotice();
     if (!dailyAutoShown && save.unlocked > 1 && dailyRewardState().ready) {
       dailyAutoShown = true;
       setTimeout(() => { if (scene === 'menu' && $('modal').hidden && dailyRewardState().ready) openDailyReward(true); }, 350);
@@ -4817,7 +4887,8 @@
     }
     if (e.key === 'Escape') { if (modalOpen() && $('modalCard').querySelector('#mResume')) closeModal(); else openPause(); }
   });
-  Ads.setHooks({ pause: () => Sound.pause(), resume: () => Sound.resume() });
+  Ads.setHooks({ pause: () => Sound.pause(), resume: () => Sound.resume(), quiet: () => LR.adsQuiet(save, Date.now()) });
+  window.addEventListener('lr:adprivacy', () => { if (scene === 'menu') paintMenu(); });
 
   // atalho de teste automático: avança o relógio do jogo sem depender da tela (aba escondida não anima)
   window.__lr = {

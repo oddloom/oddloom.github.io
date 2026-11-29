@@ -1306,6 +1306,28 @@
     out.diamonds = Math.max(0, total);
   }
 
+  // Prêmio semanal que já está na carteira e o jogador ainda não viu ('wk:<semana>' em iapDone, creditado pelo servidor)
+  function prizePending(save) {
+    const seen = String((save && save.prizeSeen) || '');
+    let diamonds = 0, week = seen;
+    for (const k in (save && save.iapDone) || {}) {
+      const e = save.iapDone[k], w = k.slice(3);
+      if (k.slice(0, 3) !== 'wk:' || w <= seen || !e || e.r) continue;
+      diamonds += Math.max(0, Math.floor(+e.d || 0));
+      if (w > week) week = w;
+    }
+    return { diamonds, week };
+  }
+
+  // Sem anúncio de tela cheia: primeiras 24 h de um jogador novo (adSince = quando começou; 0 = já jogava antes)
+  // e quem já fez alguma compra de verdade que não foi estornada. Prêmio semanal e saldo de teste não contam como compra.
+  function adsQuiet(save, now) {
+    const since = +(save && save.adSince) || 0;
+    if (since && now - since < 24 * 3600000) return true;
+    const done = (save && save.iapDone) || {};
+    return Object.keys(done).some((k) => k.slice(0, 3) !== 'wk:' && k.slice(0, 8) !== 'mp:teste' && done[k] && !done[k].r);
+  }
+
   // Junta dois saves da mesma conta (celular + site): progresso nunca volta; o resto (moedas, itens, skins em uso) fica do mais recente
   function mergeSaves(a, b) {
     if (!a) return b; if (!b) return a;
@@ -1320,6 +1342,15 @@
     mergeWallet(out, older, newer);
     if (older.missions || newer.missions) out.missions = mergeMissions(older.missions, newer.missions);
     if (older.curseWeek && (!newer.curseWeek || String(older.curseWeek) > String(newer.curseWeek))) out.curseWeek = older.curseWeek;
+    if (older.adSince != null || newer.adSince != null) { // o começo mais antigo vale; 0 (veterano) ganha de qualquer data
+      const all = [older.adSince, newer.adSince].filter((v) => v != null).map((v) => +v || 0);
+      out.adSince = Math.min(...all);
+    }
+    if (older.adCoins && newer.adCoins) { // limite diário de anúncios por moedas vale para a conta, não por aparelho
+      const a = older.adCoins, b = newer.adCoins;
+      out.adCoins = String(a.day) === String(b.day) ? { day: b.day, n: Math.max(+a.n || 0, +b.n || 0) } : String(a.day) > String(b.day) ? a : b;
+    } else if (older.adCoins && !newer.adCoins) out.adCoins = older.adCoins;
+    if (older.prizeSeen && (!newer.prizeSeen || String(older.prizeSeen) > String(newer.prizeSeen))) out.prizeSeen = older.prizeSeen;
     if (older.daily && newer.daily) out.daily = (+older.daily.date || 0) > (+newer.daily.date || 0) ? older.daily : newer.daily;
     if (older.dailyReward && newer.dailyReward) out.dailyReward = (+older.dailyReward.last || 0) > (+newer.dailyReward.last || 0) ? older.dailyReward : newer.dailyReward;
     if (newer.avatar == null && older.avatar != null) out.avatar = older.avatar;
@@ -1328,7 +1359,7 @@
   }
 
   const api = {
-    mergeSaves, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
+    mergeSaves, prizePending, adsQuiet, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, doSwap, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isExit, bossPos, bossCells, countKind, countCocoons,
   };
