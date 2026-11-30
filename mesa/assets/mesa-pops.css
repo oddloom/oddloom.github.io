@@ -1,0 +1,22 @@
+/* Mesa: pop-ups raros (avaliar o app e remover anúncios). */
+dialog.mpop{border:0;padding:0;width:min(90vw,380px);border-radius:26px;background:linear-gradient(180deg,#ffffff 0%,#eef4ff 100%);color:#15305c;box-shadow:0 22px 60px rgba(10,28,64,.45);font-family:inherit;overflow:visible}
+dialog.mpop::backdrop{background:rgba(10,24,52,.55);backdrop-filter:blur(2px)}
+dialog.mpop[open]{animation:mpop-entra .28s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes mpop-entra{from{transform:translateY(18px) scale(.94);opacity:0}to{transform:none;opacity:1}}
+.mpop-corpo{position:relative;padding:72px 22px 18px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.mpop-arte{position:absolute;left:50%;top:-62px;width:132px;height:132px;transform:translateX(-50%);object-fit:contain;filter:drop-shadow(0 10px 16px rgba(30,40,110,.3));pointer-events:none}
+.mpop-fechar{position:absolute;right:10px;top:10px;width:34px;height:34px;border:0;border-radius:50%;background:#e3ecfb;color:#3a5482;font-size:20px;line-height:1;cursor:pointer}
+.mpop h2{margin:4px 0 0;font-size:22px;font-weight:900;letter-spacing:-.01em}
+.mpop p{margin:0;font-size:14.5px;line-height:1.4;color:#3b5279}
+.mpop-estrelas{font-size:26px;letter-spacing:4px;color:#f5b301;text-shadow:0 2px 0 #d48f00;margin:2px 0}
+.mpop-preco{display:inline-flex;align-items:center;gap:6px;margin:4px 0;padding:6px 14px;border-radius:999px;background:#fff;color:#3b1d8f;font-weight:900;font-size:17px;box-shadow:0 2px 8px rgba(80,50,180,.18)}
+.mpop-acoes{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:8px}
+.mpop-acoes button:not(.botao){border:0;border-radius:16px;padding:13px 16px;font:inherit;font-size:16px;font-weight:800;cursor:pointer}
+.mpop-primario{background:linear-gradient(180deg,#3d8bff,#2167e8);color:#fff;box-shadow:0 4px 0 #154fb8}
+.mpop-secundario{background:#e3ecfb;color:#15305c}
+.mpop-depois{background:none!important;color:#5d7399;font-weight:700!important;font-size:14px!important;padding:6px!important}
+.mpop.sa{background:linear-gradient(180deg,#ffffff 0%,#f3edff 100%)}
+.mpop button:focus{outline:none}.mpop button:focus-visible{outline:3px solid #8fb6ff;outline-offset:2px}
+.mpop .mpop-comprar{width:100%;margin:0;background:linear-gradient(135deg,#6d3cf5,#9b4dff);color:#fff}
+.mpop.sa .mpop-corpo{padding-top:78px}
+.mpop.sa .mpop-arte{width:140px;height:140px;top:-70px;filter:drop-shadow(0 12px 18px rgba(200,30,50,.28))}

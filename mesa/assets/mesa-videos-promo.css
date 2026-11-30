@@ -1,0 +1,31 @@
+/* Vídeos de divulgação (Mesa e Lost Relics) na aba Vídeos: botão de som. */
+.item-video-promo .video-som {
+  position: absolute;
+  z-index: 5;
+  right: 14px;
+  bottom: calc(170px + env(safe-area-inset-bottom, 0px));
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: #0006;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
+.item-video-promo .video-som svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.item-video-promo .video-som svg path:first-child {
+  fill: currentColor;
+}
