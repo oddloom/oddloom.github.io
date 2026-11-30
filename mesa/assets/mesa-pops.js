@@ -144,7 +144,7 @@
     d.addEventListener('close', function () { inaugAberto = false; if (!logado) { s.inaugPend = 1; gravar(s); } });
     return d;
   }
-  window.__mesaInaugEsperando = function () { return !s.inaugVisto && Date.now() - inaugT0 < 15000 || inaugAberto; };
+  window.__mesaInaugEsperando = function () { return !s.inaugVisto && Date.now() - inaugT0 < 15000 || inaugAberto || festaEsperando(); };
   function passoInauguracao() {
     var agora = Date.now();
     if (!s.inaugVisto) {
@@ -162,6 +162,50 @@
     }
     return false;
   }
+
+  /* Aviso da Lumi (Festa de Inauguracao): em toda entrada no app enquanto a festa estiver ativa, depois do presente
+     de 1o acesso e antes da fenix (a fila do bundle espera por __mesaInaugEsperando). Sem "Ocultar por hoje".
+     Arte, texto ou "Juntar a festa" abrem a festa (window.__mesaEvento.abrir); o x so fecha o aviso. */
+  var FESTA_FIM = 1798772399000, festaT0 = Date.now(), festaFeito = false, festaAberto = false, festaTimer = 0;
+  var TF = {
+    pt: { tit: 'Festa de Inauguração!', txt: 'A Lumi preparou missões especiais.', btn: 'Juntar a festa' },
+    es: { tit: '¡Fiesta de Inauguración!', txt: 'Lumi preparó misiones especiales.', btn: 'Únete a la fiesta' },
+    en: { tit: 'Grand Opening Party!', txt: 'Lumi prepared special missions.', btn: 'Join the party' }
+  };
+  function tf() { var l = (document.documentElement.lang || 'pt').slice(0, 2); return TF[l] || TF.pt; }
+  function emSala() { try { var p = new URLSearchParams(location.search); return p.has('mesa') || p.has('sala'); } catch (e) { return false; } }
+  function festaEsperando() { return !festaFeito && Date.now() - festaT0 < 25000 || festaAberto; }
+  function festaFim() { festaFeito = true; clearInterval(festaTimer); }
+  function mostrarFesta() {
+    var T = tf(), d = el('dialog', 'mfesta'), palco = el('div', 'mfesta-palco');
+    festaFim(); festaAberto = true;
+    var x = el('button', 'mfesta-fechar', '×'); x.type = 'button'; x.setAttribute('aria-label', tx().fechar);
+    x.onclick = function (e) { e.stopPropagation(); d.close(); };
+    var img = el('img', 'mfesta-arte'); img.src = BASE + 'arte/evento/lumi-aviso-festa.webp?v=1'; img.alt = ''; img.decoding = 'async'; img.draggable = false;
+    var bt = el('button', 'mfesta-btn', T.btn); bt.type = 'button';
+    palco.appendChild(x); palco.appendChild(img); palco.appendChild(el('h2', '', T.tit)); palco.appendChild(el('p', '', T.txt)); palco.appendChild(bt);
+    d.appendChild(palco);
+    function abrirFesta() { d.close(); try { window.__mesaEvento && window.__mesaEvento.abrir && window.__mesaEvento.abrir(); } catch (e) {} }
+    palco.addEventListener('click', function (e) { if (e.target !== x) abrirFesta(); });
+    d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+    d.addEventListener('close', function () { festaAberto = false; d.remove(); });
+    document.body.appendChild(d); d.showModal();
+    try { x.blur(); bt.blur(); } catch (e) {}
+    return d;
+  }
+  function passoFesta() {
+    if (festaFeito) return festaFim();
+    var agora = Date.now();
+    if (emSala()) return festaFim();
+    if (!s.inaugVisto || inaugAberto) { festaT0 = agora; return; } /* presente de 1o acesso primeiro */
+    if (agora - festaT0 >= 25000) return festaFim(); /* nao segura a fila pra sempre */
+    if (agora - inaugT0 < 2500 || !telaLivre()) return;
+    var e = estado(); if (!e || !e.beneficios) return; /* espera o estado da conta */
+    var ev = e.beneficios.evento;
+    if (ev ? !ev.ativo : agora > FESTA_FIM) return festaFim();
+    mostrarFesta();
+  }
+  festaTimer = setInterval(passoFesta, 400);
 
   function passo() {
     var agora = Date.now();
@@ -186,5 +230,5 @@
     else if (podeSemAnuncios(agora)) { pendente = 0; mostrarSemAnuncios(); }
   }
   setInterval(passo, 5000); setTimeout(passo, 2600); setTimeout(passo, 4000);
-  window.__mesaPops = { mostrar: function (t) { return t === 'sa' ? mostrarSemAnuncios() : t === 'inaug' ? mostrarInauguracao() : mostrarAvaliacao(); }, estado: function () { return JSON.parse(JSON.stringify(s)); } };
+  window.__mesaPops = { mostrar: function (t) { return t === 'sa' ? mostrarSemAnuncios() : t === 'inaug' ? mostrarInauguracao() : t === 'festa' ? mostrarFesta() : mostrarAvaliacao(); }, estado: function () { return JSON.parse(JSON.stringify(s)); } };
 })();
