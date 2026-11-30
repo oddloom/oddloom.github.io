@@ -54,13 +54,13 @@
   var TX = {
     pt: { fechar: 'Fechar', avaliar: '⭐ Avaliar na Google Play', fb: '💬 Sugestão ou bug', depois: 'Agora não', avTit: 'Que partida! 🏆',
       avTxt: 'Sua nota na Google Play ajuda muita gente a encontrar a Mesa e leva só alguns segundos. Achou um bug ou tem uma ideia? Conta pra gente também.',
-      saTit: 'Jogue sem anúncios', saTxt: 'Tire os banners de todas as abas e salas, pra sempre nesta conta. Pagamento único.', saBtn: 'Comprar por 💎 1200' },
+      saTit: 'Jogue sem anúncios', saTxt: 'Tire os banners de todas as abas e salas, pra sempre nesta conta. Pagamento único.', saBtn: 'Remover anúncios' },
     es: { fechar: 'Cerrar', avaliar: '⭐ Calificar en Google Play', fb: '💬 Sugerencia o error', depois: 'Ahora no', avTit: '¡Qué partida! 🏆',
       avTxt: 'Tu calificación en Google Play ayuda a mucha gente a encontrar Mesa y solo toma unos segundos. ¿Encontraste un error o tienes una idea? Cuéntanos también.',
-      saTit: 'Juega sin anuncios', saTxt: 'Quita los banners de todas las pestañas y salas, para siempre en esta cuenta. Pago único.', saBtn: 'Comprar por 💎 1200' },
+      saTit: 'Juega sin anuncios', saTxt: 'Quita los banners de todas las pestañas y salas, para siempre en esta cuenta. Pago único.', saBtn: 'Quitar anuncios' },
     en: { fechar: 'Close', avaliar: '⭐ Rate on Google Play', fb: '💬 Suggestion or bug', depois: 'Not now', avTit: 'What a match! 🏆',
       avTxt: 'Your rating on Google Play helps lots of people find Mesa and takes just a few seconds. Found a bug or have an idea? Tell us too.',
-      saTit: 'Play without ads', saTxt: 'Remove the banners from every tab and room, forever on this account. One-time payment.', saBtn: 'Buy for 💎 1200' }
+      saTit: 'Play without ads', saTxt: 'Remove the banners from every tab and room, forever on this account. One-time payment.', saBtn: 'Remove ads' }
   };
   function tx() { var l = (document.documentElement.lang || 'pt').slice(0, 2); return TX[l] || TX.pt; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -103,8 +103,8 @@
   }
   function mostrarSemAnuncios() {
     s.saEm = Date.now(); s.saVezes = (s.saVezes || 0) + 1; gravar(s); mostrouNestaSessao = true;
-    var T = tx();
-    return janela('sa', BASE + 'assets/mesa-sem-anuncios-3d.webp?v=1', T.saTit, T.saTxt, null,
+    var T = tx(), preco = el('div', 'mpop-preco', '💎 1200');
+    return janela('sa', BASE + 'assets/mesa-sem-anuncios-3d.webp?v=2', T.saTit, T.saTxt, preco,
       [['botao mpop-comprar', T.saBtn, function () { var c = conta(); c && c.comprarSemAnuncios && c.comprarSemAnuncios(); }],
        ['mpop-depois', T.depois, null]]);
   }
