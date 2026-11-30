@@ -115,12 +115,12 @@
   /* Presente de inauguracao: 1x por aparelho (popup) e 1x por conta Google (diamantes, o servidor garante). */
   var INAUG = 500, inaugT0 = Date.now(), inaugAberto = false;
   var TI = {
-    pt: { tit: 'Presente de lançamento! 🎉', txt: 'Pra comemorar o lançamento do app, a Lumi está dando um presente para os primeiros usuários!',
-      vip: '👑 1 mês de VIP', btn: 'Pegar meu presente 🎁', semConta: 'Entre com sua conta Google pra receber.', ok: 'Bora jogar!' },
-    es: { tit: '¡Regalo de lanzamiento! 🎉', txt: 'Para celebrar el lanzamiento de la app, ¡Lumi está dando un regalo a los primeros usuarios!',
-      vip: '👑 1 mes de VIP', btn: 'Tomar mi regalo 🎁', semConta: 'Entra con tu cuenta de Google para recibirlo.', ok: '¡A jugar!' },
-    en: { tit: 'Launch gift! 🎉', txt: 'To celebrate the app launch, Lumi is giving a gift to the first players!',
-      vip: '👑 1 month of VIP', btn: 'Get my gift 🎁', semConta: 'Sign in with Google to receive it.', ok: "Let's play!" }
+    pt: { tit: 'Presente de inauguração! 🎉', txt: 'Pra comemorar a inauguração do app, a Lumi está dando um presente para os primeiros usuários!',
+      vip: '1 mês', btn: 'Pegar meu presente 🎁', semConta: 'Entre com sua conta Google pra receber.', ok: 'Bora jogar!' },
+    es: { tit: '¡Regalo de inauguración! 🎉', txt: 'Para celebrar la inauguración de la app, ¡Lumi está dando un regalo a los primeros usuarios!',
+      vip: '1 mes', btn: 'Tomar mi regalo 🎁', semConta: 'Entra con tu cuenta de Google para recibirlo.', ok: '¡A jugar!' },
+    en: { tit: 'Grand opening gift! 🎉', txt: 'To celebrate the app’s grand opening, Lumi is giving a gift to the first players!',
+      vip: '1 month', btn: 'Get my gift 🎁', semConta: 'Sign in with Google to receive it.', ok: "Let's play!" }
   };
   function ti() { var l = (document.documentElement.lang || 'pt').slice(0, 2); return TI[l] || TI.pt; }
   function inaugInfo() { var e = estado(); return e && e.beneficios && e.beneficios.inauguracao || null; }
@@ -134,7 +134,7 @@
     var T = ti(), logado = logadoGoogle(), info = inaugInfo();
     s.inaugVisto = Date.now(); gravar(s); inaugAberto = true;
     var preco = el('div', 'mpop-presentes');
-    preco.appendChild(el('span', 'mpop-preco', '💎 ' + INAUG)); preco.appendChild(el('span', 'mpop-preco mpop-vip', T.vip));
+    preco.appendChild(el('span', 'mpop-preco', '💎 ' + INAUG)); var pv = el('span', 'mpop-preco mpop-vip'); pv.appendChild(el('b', 'mpop-vip-selo', 'VIP')); pv.appendChild(document.createTextNode(T.vip)); preco.appendChild(pv);
     var d = janela('inaug', BASE + 'arte/nubo/nubopresente.webp', T.tit, T.txt, preco,
       [['botao mpop-comprar', logado ? T.btn : T.ok, function () {
         if (logado && info && info.disponivel) { if (!resgatar()) { s.inaugPend = 1; gravar(s); } }

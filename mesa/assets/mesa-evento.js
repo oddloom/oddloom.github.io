@@ -2,20 +2,20 @@
 (function () {
   var BASE = ((document.currentScript && document.currentScript.src) || '').replace(/assets\/mesa-evento\.js.*$/, '') || '/';
   var TX = {
-    pt: { tit: 'Festa de Lançamento!', sub: 'Missões especiais por tempo limitado. Complete e ganhe prêmios que não voltam depois da festa!',
+    pt: { tit: 'Festa de Inauguração!', sub: 'Pra comemorar a inauguração do app, a Lumi preparou missões especiais! Complete e ganhe prêmios exclusivos.',
       ate: function (d) { return 'Até ' + d; }, fim: 'O evento terminou. Valeu por comemorar com a gente!', fechar: 'Fechar',
       coletar: 'Coletar', coletado: 'Coletado ✓', jogar: 'Jogar', entrar: 'Entre com sua conta Google para participar.',
-      exclusivo: 'Ícone exclusivo', limitado: 'LIMITADO', erro: 'Não deu certo agora. Tente de novo.', ok: 'Prêmio recebido! 🎉',
+      exclusivo: 'Presente exclusivo', limitado: 'LIMITADO', erro: 'Não deu certo agora. Tente de novo.', ok: 'Prêmio recebido! 🎉',
       m: { 'ev-jogar': 'Conclua 10 partidas', 'ev-vencer': 'Vença 5 partidas', 'ev-amigos': 'Jogue 3 partidas com amigos', 'ev-explorar': 'Jogue 5 jogos diferentes' } },
-    es: { tit: '¡Fiesta de Lanzamiento!', sub: 'Misiones especiales por tiempo limitado. ¡Complétalas y gana premios que no vuelven después de la fiesta!',
+    es: { tit: '¡Fiesta de Inauguración!', sub: '¡Para celebrar la inauguración de la app, Lumi preparó misiones especiales! Complétalas y gana premios exclusivos.',
       ate: function (d) { return 'Hasta ' + d; }, fim: 'El evento terminó. ¡Gracias por celebrar con nosotros!', fechar: 'Cerrar',
       coletar: 'Reclamar', coletado: 'Reclamado ✓', jogar: 'Jugar', entrar: 'Entra con tu cuenta de Google para participar.',
-      exclusivo: 'Icono exclusivo', limitado: 'LIMITADO', erro: 'No funcionó ahora. Intenta de nuevo.', ok: '¡Premio recibido! 🎉',
+      exclusivo: 'Regalo exclusivo', limitado: 'LIMITADO', erro: 'No funcionó ahora. Intenta de nuevo.', ok: '¡Premio recibido! 🎉',
       m: { 'ev-jogar': 'Completa 10 partidas', 'ev-vencer': 'Gana 5 partidas', 'ev-amigos': 'Juega 3 partidas con amigos', 'ev-explorar': 'Juega 5 juegos diferentes' } },
-    en: { tit: 'Launch Party!', sub: 'Limited-time special missions. Complete them and win prizes that won’t come back after the party!',
+    en: { tit: 'Grand Opening Party!', sub: 'To celebrate the app’s grand opening, Lumi prepared special missions! Complete them and win exclusive prizes.',
       ate: function (d) { return 'Until ' + d; }, fim: 'The event is over. Thanks for celebrating with us!', fechar: 'Close',
       coletar: 'Claim', coletado: 'Claimed ✓', jogar: 'Play', entrar: 'Sign in with Google to join.',
-      exclusivo: 'Exclusive icon', limitado: 'LIMITED', erro: 'That didn’t work. Try again.', ok: 'Prize received! 🎉',
+      exclusivo: 'Exclusive gift', limitado: 'LIMITED', erro: 'That didn’t work. Try again.', ok: 'Prize received! 🎉',
       m: { 'ev-jogar': 'Finish 10 matches', 'ev-vencer': 'Win 5 matches', 'ev-amigos': 'Play 3 matches with friends', 'ev-explorar': 'Play 5 different games' } }
   };
   function tx() { var l = (document.documentElement.lang || 'pt').slice(0, 2); return TX[l] || TX.pt; }
@@ -41,12 +41,9 @@
   function premio(m) {
     var T = tx(), c = conta(), box = el('div', 'mev-premio');
     if (m.item && !m.temItem) {
-      var id = m.item.split(':')[1], ic = null;
-      try { ic = c && c.iconeAvatar ? c.iconeAvatar(id) : null; } catch (x) {}
-      if (ic) { ic.classList.add('mev-avatar'); box.appendChild(ic); }
+      var ic = el('img', 'mev-presente'); ic.src = BASE + 'arte/evento/presente-evento.webp'; ic.alt = ''; box.appendChild(ic);
       var t = el('span', 'mev-premio-txt'); t.appendChild(el('b', 'mev-limitado', T.limitado));
-      var nome = id; try { nome = c.nomeAvatar(id); } catch (x) {}
-      t.appendChild(el('span', '', T.exclusivo + ' ' + nome)); box.appendChild(t);
+      t.appendChild(el('span', '', T.exclusivo)); box.appendChild(t);
     } else box.appendChild(el('span', 'mev-diam', '💎 ' + m.diamantes));
     return box;
   }
