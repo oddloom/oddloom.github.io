@@ -81,7 +81,7 @@
     var arte = el('img', 'mev-arte'); arte.src = BASE + 'arte/evento/lumi-lancamento.webp'; arte.alt = ''; arte.decoding = 'async';
     topo.appendChild(el('div', 'mev-raios')); topo.appendChild(arte);
     var corpo = el('div', 'mev-corpo');
-    corpo.appendChild(el('h2', '', T.tit + ' 🎉'));
+    corpo.appendChild(el('h2', '', T.tit));
     corpo.appendChild(el('div', 'mev-data', '⏳ ' + T.ate(dataFim(ev ? ev.fim : 1798772399000))));
     corpo.appendChild(el('p', 'mev-sub', T.sub));
     lista = el('div', 'mev-lista'); status = el('p', 'mev-status'); status.setAttribute('role', 'status');

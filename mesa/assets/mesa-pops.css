@@ -36,7 +36,7 @@ dialog.bn-roleta>.nao-hoje{color:#7d8aa3;margin:4px auto 6px 16px}
 dialog.bn-destaque>.nao-hoje{color:rgba(255,255,255,.88);text-shadow:0 1px 3px rgba(0,0,0,.6)}
 /* presente de inauguracao */
 .mpop.inaug{background:linear-gradient(180deg,#fff 0%,#eef4ff 60%,#f4ecff 100%)}
-.mpop.inaug .mpop-arte{width:150px;height:150px;top:-80px}
+.mpop.inaug .mpop-arte{width:184px;height:184px;top:-120px}
 .mpop .mpop-nota{font-size:12.5px;color:#6a7c9c;margin-top:-2px}
 
 .mpop.sa .mpop-comprar{border-radius:14px}
