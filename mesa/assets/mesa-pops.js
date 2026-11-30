@@ -47,7 +47,6 @@
   }
   function podeSemAnuncios(agora) {
     var r = REGRAS.sa, c = conta();
-    if (naoHoje('sa')) return false;
     if (!c || !c.logado || !c.logado() || !c.semAnuncios || c.semAnuncios() || !c.comprarSemAnuncios) return false;
     if ((s.saVezes || 0) >= r.max || s.dias.length < r.dias || agora - s.primeiro < r.idade) return false;
     if (s.anuncioMin < r.anuncioMin) return false;
@@ -56,13 +55,13 @@
   }
 
   var TX = {
-    pt: { fechar: 'Fechar', avaliar: '⭐ Avaliar na Google Play', fb: '💬 Sugestão ou bug', depois: 'Agora não', avTit: 'Que partida! 🏆',
+    pt: { fechar: 'Fechar', avaliar: '⭐ Avaliar na Google Play', fb: '💬 Sugestão ou bug', depois: 'Agora não', avTit: 'Que partida!',
       avTxt: 'Sua nota na Google Play ajuda muita gente a encontrar a Mesa e leva só alguns segundos. Achou um bug ou tem uma ideia? Conta pra gente também.',
       saTit: 'Jogue sem anúncios', saTxt: 'Tire os banners de todas as abas e salas, pra sempre nesta conta. Pagamento único.', saBtn: 'Remover anúncios' },
-    es: { fechar: 'Cerrar', avaliar: '⭐ Calificar en Google Play', fb: '💬 Sugerencia o error', depois: 'Ahora no', avTit: '¡Qué partida! 🏆',
+    es: { fechar: 'Cerrar', avaliar: '⭐ Calificar en Google Play', fb: '💬 Sugerencia o error', depois: 'Ahora no', avTit: '¡Qué partida!',
       avTxt: 'Tu calificación en Google Play ayuda a mucha gente a encontrar Mesa y solo toma unos segundos. ¿Encontraste un error o tienes una idea? Cuéntanos también.',
       saTit: 'Juega sin anuncios', saTxt: 'Quita los banners de todas las pestañas y salas, para siempre en esta cuenta. Pago único.', saBtn: 'Quitar anuncios' },
-    en: { fechar: 'Close', avaliar: '⭐ Rate on Google Play', fb: '💬 Suggestion or bug', depois: 'Not now', avTit: 'What a match! 🏆',
+    en: { fechar: 'Close', avaliar: '⭐ Rate on Google Play', fb: '💬 Suggestion or bug', depois: 'Not now', avTit: 'What a match!',
       avTxt: 'Your rating on Google Play helps lots of people find Mesa and takes just a few seconds. Found a bug or have an idea? Tell us too.',
       saTit: 'Play without ads', saTxt: 'Remove the banners from every tab and room, forever on this account. One-time payment.', saBtn: 'Remove ads' }
   };
@@ -108,42 +107,34 @@
   function mostrarSemAnuncios() {
     s.saEm = Date.now(); s.saVezes = (s.saVezes || 0) + 1; gravar(s); mostrouNestaSessao = true;
     var T = tx(), preco = el('div', 'mpop-preco', '💎 1200');
-    return marcarNaoHoje(janela('sa', BASE + 'assets/mesa-sem-anuncios-3d.webp?v=2', T.saTit, T.saTxt, preco,
+    return janela('sa', BASE + 'assets/mesa-sem-anuncios-3d.webp?v=2', T.saTit, T.saTxt, preco,
       [['botao mpop-comprar', T.saBtn, function () { var c = conta(); c && c.comprarSemAnuncios && c.comprarSemAnuncios(); }],
-       ['mpop-depois', T.depois, null]]), 'sa');
+       ['mpop-depois', T.depois, null]]);
   }
 
   /* Presente de inauguracao: 1x por aparelho (popup) e 1x por conta Google (diamantes, o servidor garante). */
   var INAUG = 500, inaugT0 = Date.now(), inaugAberto = false;
   var TI = {
-    pt: { tit: 'A Mesa chegou no seu celular! 🎉', txt: 'Valeu por baixar o app! Pra comemorar a inauguração, a Lumi preparou um presente: 💎 ' + INAUG + ' diamantes. Dá pra levar um piloto do Gun Arena na Loja!',
-      btn: 'Pegar meu presente 🎁', semConta: 'Entre com sua conta Google e o presente cai na hora.', ok: 'Bora jogar!',
-      okTit: 'Presente entregue! 💎', okTxt: 'Os 💎 ' + INAUG + ' já estão na sua conta. Corre na Loja e escolhe seu piloto do Gun Arena!', jaTxt: 'Esta conta já recebeu o presente de inauguração. Divirta-se!' },
-    es: { tit: '¡Mesa llegó a tu celular! 🎉', txt: '¡Gracias por descargar la app! Para celebrar la inauguración, Lumi preparó un regalo: 💎 ' + INAUG + ' diamantes. ¡Alcanza para un piloto de Gun Arena en la Tienda!',
-      btn: 'Tomar mi regalo 🎁', semConta: 'Entra con tu cuenta de Google y el regalo llega al instante.', ok: '¡A jugar!',
-      okTit: '¡Regalo entregado! 💎', okTxt: 'Los 💎 ' + INAUG + ' ya están en tu cuenta. ¡Ve a la Tienda y elige tu piloto de Gun Arena!', jaTxt: 'Esta cuenta ya recibió el regalo de inauguración. ¡Diviértete!' },
-    en: { tit: 'Mesa is on your phone! 🎉', txt: 'Thanks for downloading the app! To celebrate the launch, Lumi has a gift for you: 💎 ' + INAUG + ' diamonds. Enough for a Gun Arena pilot in the Shop!',
-      btn: 'Get my gift 🎁', semConta: 'Sign in with Google and the gift lands right away.', ok: "Let's play!",
-      okTit: 'Gift delivered! 💎', okTxt: 'Your 💎 ' + INAUG + ' are in your account. Head to the Shop and pick your Gun Arena pilot!', jaTxt: 'This account already got the launch gift. Have fun!' }
+    pt: { tit: 'Presente de lançamento! 🎉', txt: 'Pra comemorar o lançamento do app, a Lumi está dando um presente para os primeiros usuários!',
+      vip: '👑 1 mês de VIP', btn: 'Pegar meu presente 🎁', semConta: 'Entre com sua conta Google pra receber.', ok: 'Bora jogar!' },
+    es: { tit: '¡Regalo de lanzamiento! 🎉', txt: 'Para celebrar el lanzamiento de la app, ¡Lumi está dando un regalo a los primeros usuarios!',
+      vip: '👑 1 mes de VIP', btn: 'Tomar mi regalo 🎁', semConta: 'Entra con tu cuenta de Google para recibirlo.', ok: '¡A jugar!' },
+    en: { tit: 'Launch gift! 🎉', txt: 'To celebrate the app launch, Lumi is giving a gift to the first players!',
+      vip: '👑 1 month of VIP', btn: 'Get my gift 🎁', semConta: 'Sign in with Google to receive it.', ok: "Let's play!" }
   };
   function ti() { var l = (document.documentElement.lang || 'pt').slice(0, 2); return TI[l] || TI.pt; }
   function inaugInfo() { var e = estado(); return e && e.beneficios && e.beneficios.inauguracao || null; }
   function logadoGoogle() { var c = conta(); try { return !!(c && c.logado && c.logado()); } catch (e) { return false; } }
   function resgatar() { var c = conta(); return !!(c && c.resgatarInauguracao && c.resgatarInauguracao() !== false); }
-  function mostrarInauguracaoOk(ja) {
-    var T = ti();
-    return janela('inaug inaug-ok', BASE + 'arte/beneficios-v2/diamantes.webp', ja ? T.tit : T.okTit, ja ? T.jaTxt : T.okTxt,
-      ja ? null : el('div', 'mpop-preco', '💎 +' + INAUG), [['botao mpop-comprar', T.ok, null]]);
-  }
   window.__mesaInaug = function (r) {
     if (!r) return;
-    s.inaugPend = 0; s.inaugFeito = Date.now(); gravar(s);
-    if (r.ganho > 0) setTimeout(function esperar() { if (!telaLivre()) return setTimeout(esperar, 800); mostrarInauguracaoOk(false); }, 300);
+    s.inaugPend = 0; s.inaugFeito = Date.now(); gravar(s); /* o presente aparece em Notificacoes (bundle) */
   };
   function mostrarInauguracao() {
     var T = ti(), logado = logadoGoogle(), info = inaugInfo();
     s.inaugVisto = Date.now(); gravar(s); inaugAberto = true;
-    var preco = el('div', 'mpop-preco', '💎 ' + INAUG);
+    var preco = el('div', 'mpop-presentes');
+    preco.appendChild(el('span', 'mpop-preco', '💎 ' + INAUG)); preco.appendChild(el('span', 'mpop-preco mpop-vip', T.vip));
     var d = janela('inaug', BASE + 'arte/nubo/nubopresente.webp', T.tit, T.txt, preco,
       [['botao mpop-comprar', logado ? T.btn : T.ok, function () {
         if (logado && info && info.disponivel) { if (!resgatar()) { s.inaugPend = 1; gravar(s); } }
@@ -195,5 +186,5 @@
     else if (podeSemAnuncios(agora)) { pendente = 0; mostrarSemAnuncios(); }
   }
   setInterval(passo, 5000); setTimeout(passo, 2600); setTimeout(passo, 4000);
-  window.__mesaPops = { mostrar: function (t) { return t === 'sa' ? mostrarSemAnuncios() : t === 'inaug' ? mostrarInauguracao() : t === 'inaug-ok' ? mostrarInauguracaoOk(false) : mostrarAvaliacao(); }, estado: function () { return JSON.parse(JSON.stringify(s)); } };
+  window.__mesaPops = { mostrar: function (t) { return t === 'sa' ? mostrarSemAnuncios() : t === 'inaug' ? mostrarInauguracao() : mostrarAvaliacao(); }, estado: function () { return JSON.parse(JSON.stringify(s)); } };
 })();

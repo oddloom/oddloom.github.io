@@ -28,14 +28,18 @@ dialog.notificacoes>.notif-fechar{position:absolute;right:10px;top:10px;z-index:
 dialog.notificacoes>.notif-fechar:focus{outline:none}dialog.notificacoes>.notif-fechar:focus-visible{outline:3px solid #8fb6ff;outline-offset:2px}
 
 /* nao ver isso mais hoje (popups automaticos) */
-.nao-hoje{display:flex;align-items:center;gap:5px;align-self:flex-end;margin:8px 2px 0 auto;width:max-content;font-size:11px;font-weight:600;color:#8a97ad;opacity:.85;cursor:pointer;user-select:none;-webkit-user-select:none}
+.nao-hoje{display:flex;align-items:center;gap:5px;align-self:flex-start;margin:8px auto 0 2px;width:max-content;font-size:11px;font-weight:600;color:#8a97ad;opacity:.85;cursor:pointer;user-select:none;-webkit-user-select:none}
 .nao-hoje input{-webkit-appearance:none;appearance:none;flex:none;width:13px;height:13px;min-height:0;margin:0;padding:0;border:1.5px solid #a9b4c8;border-radius:3px;background:#fff;box-shadow:none;cursor:pointer}
 .nao-hoje input:checked{background:#7a5af5;border-color:#7a5af5}
-dialog.bn-janela>.nao-hoje{position:relative;z-index:2;margin:6px 10px 2px auto}
-dialog.bn-roleta>.nao-hoje{color:#7d8aa3;margin:4px 14px 6px auto}
+dialog.bn-janela>.nao-hoje{position:relative;z-index:2;margin:6px auto 2px 12px}
+dialog.bn-roleta>.nao-hoje{color:#7d8aa3;margin:4px auto 6px 16px}
 dialog.bn-destaque>.nao-hoje{color:rgba(255,255,255,.88);text-shadow:0 1px 3px rgba(0,0,0,.6)}
 /* presente de inauguracao */
 .mpop.inaug{background:linear-gradient(180deg,#fff 0%,#eef4ff 60%,#f4ecff 100%)}
 .mpop.inaug .mpop-arte{width:150px;height:150px;top:-80px}
-.mpop.inaug-ok .mpop-arte{width:190px;height:127px;top:-66px}
 .mpop .mpop-nota{font-size:12.5px;color:#6a7c9c;margin-top:-2px}
+
+.mpop.sa .mpop-comprar{border-radius:14px}
+.mpop-presentes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:2px 0}
+.mpop-presentes .mpop-preco{margin:0}
+.mpop-vip{color:#8a5a00;background:linear-gradient(180deg,#fff7d6,#ffe9a8)}
