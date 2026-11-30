@@ -75,7 +75,7 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
 /* ---------- telas ---------- */
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; z-index: 10; }
 
-#screen-menu { justify-content: center; gap: 18px; padding: max(28px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom)); text-align: center; }
+#screen-menu { justify-content: center; gap: 18px; padding: max(28px, var(--safe-top)) 16px max(28px, var(--safe-bottom)); text-align: center; }
 .logo-wrap { margin: 0; width: min(640px, 100%); }
 #logo { display: block; width: 100%; height: auto; max-width: 100%; filter: drop-shadow(0 18px 30px rgba(0,0,0,.75)) drop-shadow(0 0 40px rgba(240,190,90,.18)); animation: logoIn 1.6s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes logoIn { from { opacity: 0; transform: scale(.86); filter: blur(6px) brightness(.4); } }
@@ -110,7 +110,7 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
 .map-head {
   position: absolute; top: 0; left: 0; z-index: 40 !important;
   width: 100%; display: flex; align-items: flex-start; gap: 12px;
-  padding: max(12px, env(safe-area-inset-top)) 14px 18px;
+  padding: max(12px, var(--safe-top)) 14px 18px;
   background: linear-gradient(180deg, rgba(8,7,5,.95), rgba(8,7,5,.7) 70%, transparent);
 }
 .map-title { flex: 1; min-width: 0; text-align: center; display: grid; gap: 2px; padding-inline: 44px; }
@@ -120,7 +120,7 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
 .map-stars { display: inline-flex; align-items: center; justify-content: center; gap: 4px; margin-top: 4px; font-family: var(--f-display); font-size: 13px; font-weight: 700; color: var(--bone-dim); font-variant-numeric: tabular-nums; }
 .map-stars img { width: 16px; height: 16px; }
 .coin-pill {
-  position: absolute; right: 12px; top: max(12px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 3px; padding: 4px 6px 4px 4px; border: 0; border-radius: 999px;
+  position: absolute; right: 12px; top: max(12px, var(--safe-top)); display: flex; align-items: center; gap: 3px; padding: 4px 6px 4px 4px; border: 0; border-radius: 999px;
   background: linear-gradient(180deg, #2b251c, #120f0b); box-shadow: inset 0 0 0 1.5px rgba(212,168,75,.7), 0 4px 12px rgba(0,0,0,.6);
   font-family: var(--f-display); font-weight: 900; font-size: 14px; color: var(--gold-hi); font-variant-numeric: tabular-nums;
 }
@@ -200,7 +200,7 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
 .boost b { position: absolute; top: 4px; right: 6px; font-family: var(--f-display); font-size: 11px; color: var(--gold-hi); }
 .boost.on { background: rgba(127,199,154,.18); box-shadow: inset 0 0 0 2px var(--jade), 0 0 14px rgba(127,199,154,.35); color: var(--bone); }
 .link-btn { align-self: center; border: 0; background: none; font-family: var(--f-body); font-size: 12px; letter-spacing: .12em; color: var(--gold); text-decoration: underline; text-underline-offset: 4px; padding: 6px; }
-.tool-btn { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 4px; padding: 6px 14px 6px 8px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #2b251c, #120f0b); box-shadow: inset 0 0 0 1.5px rgba(212,168,75,.75), 0 6px 16px rgba(0,0,0,.7); font-family: var(--f-display); font-weight: 900; color: var(--gold-hi); }
+.tool-btn { position: fixed; left: 50%; bottom: max(16px, var(--safe-bottom)); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 4px; padding: 6px 14px 6px 8px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #2b251c, #120f0b); box-shadow: inset 0 0 0 1.5px rgba(212,168,75,.75), 0 6px 16px rgba(0,0,0,.7); font-family: var(--f-display); font-weight: 900; color: var(--gold-hi); }
 .tool-btn img { width: 40px; height: 40px; }
 .tool-btn.on { box-shadow: inset 0 0 0 2px var(--jade), 0 0 22px rgba(127,199,154,.6); animation: nodeGlow 1.2s ease-in-out infinite; }
 /* martelo pintado (15/10): botão de pedra redondo + martelo + selo com o número; armado = martelo aceso pulsando */
@@ -216,7 +216,7 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
 #hud {
   position: fixed; left: 0; right: 0; top: 0; z-index: 5;
   display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 12px;
-  padding: max(12px, env(safe-area-inset-top)) 14px 16px;
+  padding: max(12px, var(--safe-top)) 14px 16px;
   background: linear-gradient(180deg, rgba(6,5,4,.94) 0%, rgba(6,5,4,.78) 70%, transparent);
   max-width: 660px; margin: 0 auto;
 }
@@ -568,7 +568,7 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 .map-fog .c3 { bottom: 160px; opacity: .45; animation-duration: 52s; }
 @keyframes fogDrift { from { transform: translateX(0); } to { transform: translateX(22%); } }
 @media (prefers-reduced-motion: reduce) { .map-fog, .map-fog i { transition: none; animation: none; } }
-.map-head { padding-top: max(10px, env(safe-area-inset-top)); }
+.map-head { padding-top: max(10px, var(--safe-top)); }
 .map-head .map-title strong { font-size: clamp(17px, 5vw, 30px); }
 .coin-pill { top: auto; bottom: -26px; right: 12px; }
 .map-head { padding-bottom: 30px; }
@@ -585,7 +585,7 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 @media (prefers-reduced-motion: reduce) { .tool-btn.painted { animation: none; } }
 /* setas de fase em fase no mapa (15/10): seta pintada do Códice girada.
    16/10: único jeito de andar no mapa (sem deslizar); discretas, menores, separadas e meio apagadas */
-#mapNav { position: absolute; right: 10px; bottom: calc(56px + env(safe-area-inset-bottom, 0px)); z-index: 3; display: flex; flex-direction: column; gap: 28px; }
+#mapNav { position: absolute; right: 10px; bottom: calc(56px + var(--safe-bottom)); z-index: 3; display: flex; flex-direction: column; gap: 28px; }
 #mapNav button { width: 46px; height: 38px; border: 0; padding: 0; background: center / contain no-repeat; cursor: pointer; opacity: .72; filter: drop-shadow(0 2px 4px rgba(0,0,0,.65)); transition: transform .12s, opacity .2s; }
 #mapNav button:not(:disabled):active { opacity: 1; }
 #mapNav .up { transform: rotate(-90deg); }
@@ -650,7 +650,7 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 .streak-lost { color: var(--ember) !important; }
 .cx-buy.use { font-size: 18px; letter-spacing: .1em; }
 /* mapa (16/10): rolagem nativa; botão discreto que volta pra fase atual (só aparece quando ela sai da tela) */
-#mapBack { position: absolute; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 3; width: 54px; height: 54px; border: 0; padding: 0; background: none; cursor: pointer;
+#mapBack { position: absolute; right: 12px; bottom: calc(64px + var(--safe-bottom)); z-index: 3; width: 54px; height: 54px; border: 0; padding: 0; background: none; cursor: pointer;
   opacity: 0; pointer-events: none; transform: scale(.85); transition: opacity .25s, transform .25s; filter: drop-shadow(0 3px 6px rgba(0,0,0,.6)); }
 #mapBack.on { opacity: .85; pointer-events: auto; transform: none; }
 #mapBack:active { transform: scale(.92); }
@@ -717,7 +717,7 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
    O movimento só roda no mapa visível, sem janela aberta; Leve e Reduce Motion ficam estáticos. */
 .map-head { left: 50%; transform: translateX(-50%); width: min(100%, var(--map-controls-width, 640px)); }
 .map-title { padding-left: 8px; padding-right: 88px; }
-.map-shop { position: absolute; top: max(6px, env(safe-area-inset-top)); right: 7px; width: 88px; min-height: 102px; display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; isolation: isolate; }
+.map-shop { position: absolute; top: max(6px, var(--safe-top)); right: 7px; width: 88px; min-height: 102px; display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; isolation: isolate; }
 .map-shop .shop-merchant { width: 70px; height: 66px; object-fit: contain; transform-origin: 50% 92%; }
 .map-shop-plaque { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 88px; height: 42px; margin-top: -7px; background: var(--ui-btn2) center / 100% 100% no-repeat; }
 .map-shop-plaque strong { font-family: var(--f-display); color: var(--gold-hi); font-size: 14px; line-height: 16px; text-shadow: 0 1px 2px #000; }
@@ -1214,7 +1214,7 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
   position: fixed; inset: 0; z-index: 25;
   display: flex; flex-direction: column; justify-content: space-between;
   height: 100dvh; max-height: 100dvh; overflow: hidden;
-  padding: calc(max(10px, env(safe-area-inset-top, 0px)) + 2px) clamp(12px, 4vw, 24px) calc(max(12px, env(safe-area-inset-bottom, 0px)) + 4px);
+  padding: calc(max(10px, var(--safe-top)) + 2px) clamp(12px, 4vw, 24px) calc(max(12px, var(--safe-bottom)) + 4px);
   background: radial-gradient(ellipse 92% 72% at 50% 42%, rgba(9, 20, 15, .36), rgba(5, 8, 7, .82));
 }
 #screen-tutorial[hidden] { display: none !important; }
@@ -1304,7 +1304,7 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 }
 .tut-done[hidden], .tut-nav[hidden] { display: none !important; }
 @media (max-height: 600px), (max-width: 340px) {
-  #screen-tutorial { padding: calc(max(6px, env(safe-area-inset-top, 0px))) 10px calc(max(8px, env(safe-area-inset-bottom, 0px))); }
+  #screen-tutorial { padding: calc(max(6px, var(--safe-top))) 10px calc(max(8px, var(--safe-bottom))); }
   .tut-head { grid-template-columns: 42px minmax(0, 1fr) auto; }
   .ui-kit .tut-head .icon-btn, .tut-head .icon-btn { width: 42px; height: 42px; }
   .tut-stage { gap: 5px; padding: 3px 0; }
@@ -1330,7 +1330,7 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 /* ===== 28/11 Loja em página inteira (substitui a janela .tshop) ===== */
 .modal:has(.card.shop-page) { padding: 0; background: #0b0f0e; }
 .ui-kit .card.shop-page, .card.shop-page { --cw: 100vw; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; border-image: none; border-radius: 0; box-shadow: none; filter: none; animation: none; overflow: hidden; display: flex; flex-direction: column; gap: 0;
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(12px, env(safe-area-inset-left, 0px));
+  padding: calc(var(--safe-top) + 10px) max(12px, var(--safe-right)) var(--safe-bottom) max(12px, var(--safe-left));
   background: var(--tex-dark) 0 0 / 220px, radial-gradient(ellipse at 50% 0%, #1d3a31, #0b0f0e 70%); background-blend-mode: soft-light, normal; }
 .shop-page > * { width: 100%; max-width: 520px; margin-inline: auto; flex: none; }
 .sp-head { display: grid; grid-template-columns: 76px minmax(0, 1fr) 76px; align-items: center; gap: 4px; }
@@ -1777,7 +1777,7 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
 #screen-menu { touch-action: pan-y; }
 #screen-menu > * { flex-shrink: 0; }
 @media (max-height: 860px) { .menu-buttons { gap: 8px; } }
-@media (max-height: 760px) { #screen-menu { gap: 10px; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); } .menu-buttons { gap: 5px; margin-top: 0; } #screen-menu .logo-wrap { width: min(250px, 78%); } }
+@media (max-height: 760px) { #screen-menu { gap: 10px; padding-top: max(10px, var(--safe-top)); padding-bottom: max(10px, var(--safe-bottom)); } .menu-buttons { gap: 5px; margin-top: 0; } #screen-menu .logo-wrap { width: min(250px, 78%); } }
 
 /* 29/11: venda ligada: texto claro no atalho para a Play (escuro na pedra parecia desativado) */
 .ui-kit .btn.sp-playbtn, .btn.sp-playbtn { color: #fff6d6; text-shadow: 0 2px 0 #1a1205, 0 0 4px #000, 0 0 12px rgba(255,205,90,.6); }
@@ -1785,7 +1785,7 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
 /* ===== 29/11: Recompensa Diária, "trilha da expedição" (tela cheia, arte assets/ui-lr/dr-*.webp) ===== */
 .modal:has(.card.dr-page) { padding: 0; background: #07110e; }
 .card.dr-page, .ui-kit .card.dr-page, .ui-kit .modal .card.dr-page { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; border-image: none; border-radius: 0; box-shadow: none; filter: none; animation: none; display: flex; flex-direction: column; justify-content: space-between; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; scrollbar-width: none;
-  padding: calc(env(safe-area-inset-top, 0px) + 6px) max(10px, calc((100% - 430px) / 2)) calc(env(safe-area-inset-bottom, 0px) + 8px);
+  padding: calc(var(--safe-top) + 6px) max(10px, calc((100% - 430px) / 2)) calc(var(--safe-bottom) + 8px);
   background: linear-gradient(180deg, rgba(5,12,10,.5) 0%, rgba(5,14,11,.8) 26%, rgba(5,14,11,.84) 72%, rgba(4,8,7,.95) 100%), url('assets/ui-lr/dr-fundo.webp') center top / cover, #07110e; }
 .dr-page > * { flex: none; width: 100%; }
 .dr-fit { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; }
@@ -1880,7 +1880,7 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
 .dr-page.broken .dr-prizes .dr-p img { width: 38px; height: 38px; }
 /* tela baixa (ex.: 320x568): pedras menores e o baú deitado ao lado dos prêmios */
 @media (max-height: 700px) {
-  .card.dr-page, .ui-kit .card.dr-page, .ui-kit .modal .card.dr-page { padding-top: calc(env(safe-area-inset-top, 0px) + 3px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5px); }
+  .card.dr-page, .ui-kit .card.dr-page, .ui-kit .modal .card.dr-page { padding-top: calc(var(--safe-top) + 3px); padding-bottom: calc(var(--safe-bottom) + 5px); }
   .dr-eyebrow { font-size: 9px; }
   .card.dr-page h2.dr-title, .ui-kit .card.dr-page h2.dr-title { margin-top: 6px; padding-block: 0 1px; font-size: 20px; }
   .dr-top { margin-bottom: 0; }
@@ -2025,3 +2025,539 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
   .upd-news span { font-size: 13px; }
   .ui-kit .modal:has(.card.upd-card) { padding-block: 12px; }
 }
+
+/* ---------- onça mascote (29/11) ---------- */
+/* faixa grande: oncinha à esquerda, balão à direita (diária, loja, missões) */
+.mc-hero { flex: none; display: flex; align-items: flex-end; gap: 10px; width: 100%; max-width: 440px; margin: 6px auto 4px; text-align: left; }
+.mc-hero > img { flex: none; width: min(31vw, 17vh, 132px); height: min(32vw, 17.5vh, 136px); object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 8px rgba(0,0,0,.7)) drop-shadow(0 0 14px rgba(255,200,90,.28)); }
+.mc-say { position: relative; flex: 1 1 auto; min-width: 0; align-self: center; padding: 11px 34px 11px 13px; border: 2px solid #c7943a; border-radius: 16px; background: linear-gradient(180deg, #18322a, #0c1c16); box-shadow: 0 0 0 1px #1d1405, 0 6px 14px rgba(0,0,0,.55); }
+.mc-say::before, .mc-say::after { content: ''; position: absolute; top: calc(50% - 9px); border: 9px solid transparent; border-left: 0; }
+.mc-say::before { left: -11px; border-right: 11px solid #c7943a; }
+.mc-say::after { left: -8px; border-right: 11px solid #142a22; }
+.mc-say > p, .card .mc-say > p, .ui-kit .card .mc-say > p { margin: 0; font: 700 clamp(13px, 3.9vw, 16px)/1.3 var(--f-body); letter-spacing: 0; text-transform: none; text-align: left; text-shadow: 0 1px 2px #000; text-wrap: balance; color: #fff3cf; overflow-wrap: anywhere; }
+/* ✕ pequeno no canto do balão (área de toque de 44 px), para não confundir com o ✕ que fecha a janela */
+.mc-x, .ui-kit .card .mc-x { position: absolute; top: -12px; right: -10px; z-index: 3; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: radial-gradient(circle, rgba(12,10,6,.88) 0 11px, rgba(199,148,58,.8) 11.5px 12.5px, transparent 13px); font: 700 10px var(--f-body); color: #e6dcc0; cursor: pointer; }
+
+/* loja e missões: a faixa fica no topo da lista e rola junto, sem ocupar espaço fixo */
+.shop-page .sp-list > .mc-hero { margin: 12px auto 6px; padding: 0 6px; }
+
+/* recompensa diária: o balão entrega o prêmio de hoje */
+.card.dr-page .mc-say p.dr-today, .ui-kit .card.dr-page .mc-say p.dr-today { justify-content: flex-start; margin: 5px 0 0; font-size: 18px; }
+.dr-page.mc-on .dr-cub { display: none; }
+.dr-page.mc-on .dr-eyebrow { visibility: hidden; }
+.card.dr-page.mc-on h2.dr-title, .ui-kit .card.dr-page.mc-on h2.dr-title { margin-top: -34px; padding-inline: 46px; font-size: 23px; white-space: nowrap; }
+.mc-hero.mc-daily { margin: 8px auto 2px; }
+.mc-hero.mc-daily .mc-x { top: auto; bottom: -14px; }
+/* com a faixa aberta o painel do Dia 7 deita em qualquer altura, liberando espaço para a oncinha */
+.dr-page.mc-on .dr-grand { flex-direction: row; gap: 6px; margin-top: 22px; padding: 14px 8px 10px; }
+.dr-page.mc-on .dr-body img.dr-chest { flex: none; width: 96px; margin-top: 2px; }
+.dr-page.mc-on .dr-prizes .dr-p img { width: 40px; height: 40px; }
+.dr-page.mc-on .dr-grand > em.dr-flag { left: 16%; top: auto; bottom: -9px; }
+.dr-page.mc-on .dr-body .dr-grand > img.dr-seal { width: 40px; top: 16px; right: 4px; }
+
+/* tutorial: oncinha grande ao lado do balão; "Próxima"/"Jogar agora" é a única ação em destaque */
+#screen-tutorial .tut-copy.mc-bubble { position: relative; display: grid; grid-template-columns: min(30vw, 17vh, 132px) minmax(0, 1fr); column-gap: 8px; align-content: center; width: 100%; max-width: 480px; margin-inline: auto; }
+#screen-tutorial .tut-copy.mc-bubble::before { content: ''; grid-column: 2; grid-row: 1 / 4; align-self: stretch; justify-self: stretch; width: auto; height: auto; margin: 0; border: 2px solid #c7943a; border-radius: 16px; background: linear-gradient(180deg, #18322a, #0c1c16); }
+#screen-tutorial .tut-copy.mc-bubble > .mc-tut-img { grid-column: 1; grid-row: 1 / 4; align-self: end; width: 100%; height: auto; max-height: 150px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 8px rgba(0,0,0,.7)) drop-shadow(0 0 14px rgba(255,200,90,.28)); }
+#screen-tutorial .tut-copy.mc-bubble > #tutPageTitle { grid-column: 2; grid-row: 1; z-index: 1; margin: 0; padding: 9px 38px 0 12px; text-align: left; }
+#screen-tutorial .tut-copy.mc-bubble > #tutPageBody { grid-column: 2; grid-row: 2; z-index: 1; margin: 0; padding: 3px 10px 10px 12px; text-align: left; }
+#screen-tutorial .tut-copy.mc-bubble > .tut-fb { grid-column: 2; grid-row: 3; z-index: 1; margin: 0 8px 8px; }
+
+/* botão principal dourado (boas-vindas e tutorial) */
+.btn.mc-cta, .ui-kit .btn.mc-cta, .ui-kit .card .btns .btn.mc-cta, #screen-tutorial #btnTutNext.btn.tut-text, #screen-tutorial #btnTutDone.btn.tut-text, .ui-kit #screen-tutorial #btnTutNext.btn.tut-text, .ui-kit #screen-tutorial #btnTutDone.btn.tut-text { border: 0; border-image: none; border-radius: 12px; clip-path: none; background: var(--gold-metal); box-shadow: inset 0 0 0 2px rgba(255,245,210,.75), 0 0 0 2px #3a2708, 0 4px 0 2px #6b4a12, 0 10px 18px rgba(0,0,0,.55), 0 0 20px rgba(240,190,90,.35); filter: none; font-weight: 800; color: #2a1a06; text-shadow: 0 1px 0 rgba(255,244,210,.7); }
+
+/* boas-vindas do primeiro acesso */
+.mc-w-art { display: block; flex: none; align-self: center; height: min(27vh, 210px); width: auto; max-width: 70%; object-fit: contain; filter: drop-shadow(0 8px 10px rgba(0,0,0,.7)) drop-shadow(0 0 28px rgba(255,200,90,.4)); }
+.card.welcome-card h2.metal, .ui-kit .card.welcome-card h2.metal { margin: -4px 4px 0; }
+.card p.mc-w-say, .ui-kit .card p.mc-w-say { position: relative; margin: 0 4px; padding: 9px 12px; border: 2px solid #c7943a; border-radius: 16px; background: linear-gradient(180deg, #18322a, #0c1c16); font: 700 16px/1.3 var(--f-body); letter-spacing: 0; text-align: center; text-wrap: balance; color: #fff3cf; }
+.card.welcome-card .w-gift { margin-block: 2px 6px; }
+.ui-kit .card.welcome-card .btns .btn.mc-cta, .card.welcome-card .btns .btn.mc-cta { min-height: 54px; font-size: 15px; white-space: normal; line-height: 1.2; }
+
+@media (max-height: 640px) {
+  .mc-say { padding: 7px 30px 7px 11px; }
+  .mc-say > p, .card .mc-say > p, .ui-kit .card .mc-say > p { font-size: 12.5px; line-height: 1.25; }
+  .shop-page .sp-list > .mc-hero { margin-top: 10px; }
+  .card.dr-page .mc-say p.dr-today, .ui-kit .card.dr-page .mc-say p.dr-today { margin-top: 2px; font-size: 15px; }
+  .card.dr-page .mc-say p.dr-today img, .card.dr-page .mc-say p.dr-today svg { max-height: 26px; }
+  .card.dr-page.mc-on h2.dr-title, .ui-kit .card.dr-page.mc-on h2.dr-title { margin-top: -36px; font-size: 17px; }
+  .mc-hero.mc-daily { margin: 19px auto 0; }
+  .mc-hero.mc-daily > img { width: 80px; height: 80px; }
+  .dr-page.mc-on .dr-body ol.dr-row + ol.dr-row { margin-top: 12px; }
+  .dr-page.mc-on .dr-grand { margin-top: 18px; padding: 8px 6px 6px; }
+  .dr-page.mc-on .dr-body img.dr-chest { width: 68px; }
+  .dr-page.mc-on .dr-prizes .dr-p img { width: 30px; height: 30px; }
+  #screen-tutorial .tut-copy.mc-bubble { grid-template-columns: 88px minmax(0, 1fr); column-gap: 6px; }
+  #screen-tutorial .tut-copy.mc-bubble > #tutPageTitle { padding-top: 6px; }
+  #screen-tutorial .tut-copy.mc-bubble > #tutPageBody { padding-bottom: 7px; }
+  .mc-w-art { height: 21.5vh; }
+  .card p.mc-w-say, .ui-kit .card p.mc-w-say { padding: 6px 10px; font-size: 13.5px; }
+}
+/* boas-vindas: moldura fina em qualquer altura (a pintada apertava o conteúdo e criava rolagem) */
+.card.welcome-card, .ui-kit .card.welcome-card, .ui-kit .modal .card.welcome-card { --cw: min(380px, calc(100vw - 28px)); width: var(--cw); box-sizing: border-box; gap: 10px; padding: 14px 16px 16px; border: 2px solid rgba(227,181,63,.8); border-image: none; border-radius: 20px; background: linear-gradient(180deg, #17231c, #0b0f0c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.6), 0 24px 50px rgba(0,0,0,.8); filter: none; }
+.card.welcome-card::before { display: none; }
+.card.welcome-card .btns, .ui-kit .card.welcome-card .btns { width: 100%; margin: 0; gap: 8px; }
+.card.welcome-card .btns .btn, .ui-kit .card.welcome-card .btns .btn { box-sizing: border-box; width: calc(100% - 8px); max-width: none; margin-inline: auto; }
+
+/* ---------- botão de fechar do Lost Relics: medalhão de pedra, aro de ouro, gema jade e X de duas lâminas douradas ----------
+   Mesmo botão em todo fechar em "X" (boas-vindas, recompensa diária, saída do tutorial) e versão menor nos balões da oncinha. */
+:root { --lr-x: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23c4bca4%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%237d7662%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233f3a2c%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff3c4%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%23d7a644%22%2F%3E%3Cstop%20offset%3D%22.7%22%20stop-color%3D%22%238e6420%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23f0cf7a%22%2F%3E%3C%2FlinearGradient%3E%3CradialGradient%20id%3D%22j%22%20cx%3D%22.42%22%20cy%3D%22.34%22%20r%3D%22.75%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232c8d70%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%2311503f%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23052019%22%2F%3E%3C%2FradialGradient%3E%3ClinearGradient%20id%3D%22x%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fffbe6%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23ffe08a%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e0a83c%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%2248%22%20fill%3D%22url(%23s)%22%20stroke%3D%22%23161006%22%20stroke-width%3D%223%22%2F%3E%3Cg%20stroke%3D%22%232e291d%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M33%209.5l2.5%206M67%209.5l-2.5%206M90.500%2033l-6%202.5M90.500%2067l-6-2.5M67%2090.500l-2.5-6M33%2090.500l2.5-6M9.500%2067l6-2.500M9.500%2033l6%202.500%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22url(%23g)%22%20stroke%3D%22%232a1d06%22%20stroke-width%3D%221.4%22%3E%3Cpath%20d%3D%22M50%203.500l4.500%205-4.500%205-4.500-5zM96.500%2050l-5%204.500-5-4.500%205-4.500zM50%2096.500l-4.500-5%204.500-5%204.500%205zM3.500%2050l5-4.500%205%204.500-5%204.500z%22%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%2238%22%20fill%3D%22url(%23g)%22%20stroke%3D%22%232a1d06%22%20stroke-width%3D%221.8%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%2233%22%20fill%3D%22url(%23j)%22%20stroke%3D%22%234a320a%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M27%2042c4-11%2013-17%2023-17s19%206%2023%2017c-9-5-16-7-23-7s-14%202-23%207z%22%20fill%3D%22%23bff5df%22%20opacity%3D%22.16%22%2F%3E%3Cg%20fill%3D%22url(%23x)%22%20stroke%3D%22%231d1102%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20transform%3D%22rotate(45%2050%2050)%22%20d%3D%22M21%2050l9-5.8h40l9%205.8-9%205.8H30z%22%2F%3E%3Cpath%20transform%3D%22rotate(-45%2050%2050)%22%20d%3D%22M21%2050l9-5.8h40l9%205.8-9%205.8H30z%22%2F%3E%3C%2Fg%3E%3Cpath%20transform%3D%22rotate(45%2050%2050)%22%20fill%3D%22%23fff4cc%22%20d%3D%22M24%2050l7-4.2h38l7%204.2-7%204.2H31z%22%2F%3E%3Cg%20stroke%3D%22%23b9852a%22%20stroke-width%3D%221.2%22%3E%3Cpath%20d%3D%22M33%2033l34%2034M67%2033L33%2067%22%20opacity%3D%22.55%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M50%2044.500l5.500%205.500-5.500%205.500-5.500-5.500z%22%20fill%3D%22%233fd8b0%22%20stroke%3D%22%231d1102%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"); }
+html .card .w-x, html.ui-kit .card .w-x, html.ui-kit .card.dr-page button.dr-x, html .dr-page button.dr-x, html #screen-tutorial #btnTutExit.icon-btn, html.ui-kit #screen-tutorial #btnTutExit.icon-btn, html .mc-x, html.ui-kit .card .mc-x {
+  --lr-x-size: 46px; width: 46px; height: 46px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-image: none; border-radius: 50%; box-shadow: none; clip-path: none; background: var(--lr-x) center / var(--lr-x-size) var(--lr-x-size) no-repeat; font-size: 0; color: transparent; text-shadow: none; filter: drop-shadow(0 4px 5px rgba(0,0,0,.65)); cursor: pointer; transition: transform .1s ease, filter .1s ease; }
+html .card .w-x svg, html #screen-tutorial #btnTutExit.icon-btn svg { display: none; }
+html .mc-x, html.ui-kit .card .mc-x { --lr-x-size: 30px; width: 44px; height: 44px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+html .card .w-x:active, html.ui-kit .card .w-x:active, html.ui-kit .card.dr-page button.dr-x:active, html .dr-page button.dr-x:active, html #screen-tutorial #btnTutExit.icon-btn:active, html.ui-kit #screen-tutorial #btnTutExit.icon-btn:active, html .mc-x:active, html.ui-kit .card .mc-x:active { transform: translateY(2px) scale(.88); filter: brightness(.72) saturate(1.2) drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+html .card .w-x:focus-visible, html.ui-kit .card .w-x:focus-visible, html.ui-kit .card.dr-page button.dr-x:focus-visible, html #screen-tutorial #btnTutExit.icon-btn:focus-visible, html .mc-x:focus-visible, html.ui-kit .card .mc-x:focus-visible { outline: 2px solid #fff3c4; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { html .card .w-x, html .dr-page button.dr-x, html #btnTutExit.icon-btn, html .mc-x { transition: none; } }
+
+/* boas-vindas: moldura de pedra e ouro (a mesma do aviso de versão nova); o medalhão se encaixa no canto sem cortar */
+html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card { --cw: min(372px, calc(100vw - 32px)); width: var(--cw); max-height: none; overflow: visible; padding: 12px 14px 14px; border: 9px solid transparent; border-radius: 20px; background: linear-gradient(180deg, #1c2a21, #0b0f0c) padding-box, linear-gradient(155deg, #aaa28c 0%, #5d574a 28%, #8d8672 55%, #4a4539 78%, #7d7663 100%) border-box; box-shadow: inset 0 0 0 2px #d4a84b, inset 0 0 0 5px #0c0a06, inset 0 0 0 6px rgba(212,168,75,.45), 0 0 0 2px #c7943a, 0 0 0 4px #251a07, 0 20px 50px rgba(0,0,0,.8); }
+html .card.welcome-card .w-x, html.ui-kit .card.welcome-card .w-x { --lr-x-size: 50px; width: 50px; height: 50px; top: -18px; right: -15px; }
+html .card.welcome-card h2.metal, html.ui-kit .card.welcome-card h2.metal { margin: -4px 4px 0; font-size: clamp(22px, 6.6vw, 28px); }
+html .card.welcome-card .w-gift { margin: 0 2px 4px; border: 1.5px solid #c7943a; background: linear-gradient(180deg, rgba(40,110,88,.28), rgba(8,28,22,.85)); box-shadow: inset 0 0 0 3px rgba(0,0,0,.45); }
+html .card.welcome-card .w-gift img { width: 46px; height: 46px; }
+html .card.welcome-card .w-gift b { font-size: 21px; color: #ffe9a6; }
+html .card.welcome-card .btns #mWelcomePlay.btn, html.ui-kit .card.welcome-card .btns #mWelcomePlay.btn { min-height: 46px; border: 0; border-image: none; border-radius: 12px; clip-path: none; background: linear-gradient(180deg, #2b3a30, #151d18); box-shadow: inset 0 0 0 1.5px rgba(212,168,75,.7), inset 0 0 0 4px rgba(0,0,0,.4); filter: none; font-size: 13px; color: #f7e2a1; text-shadow: 0 1px 2px #000; }
+@media (max-height: 640px) {
+  html .card.welcome-card .w-gift img { width: 32px; height: 32px; }
+  html .card.welcome-card .w-gift b { font-size: 17px; }
+  html .card.welcome-card h2.metal, html.ui-kit .card.welcome-card h2.metal { font-size: 20px; }
+}
+
+#screen-tutorial .tut-copy.mc-bubble > .mc-x { right: 3px; }
+
+/* o visual do jogo pinta um disco de pedra por cima dos botões redondos: aqui ele cobriria o X */
+html.ui-kit #screen-tutorial #btnTutExit.icon-btn::before, html #screen-tutorial #btnTutExit.icon-btn::before { content: none; }
+
+/* 30/11: boas-vindas: "acabamos de lançar" como selo pequeno e convite ao feedback em uma linha discreta */
+.card p.mc-w-new, .ui-kit .card p.mc-w-new { align-self: center; max-width: 100%; margin: -6px 0 0; padding: 3px 12px; border: 1px solid rgba(212,168,75,.75); border-radius: 99px; background: rgba(10,30,24,.9); font: 700 12px/1.3 var(--f-body); letter-spacing: .02em; text-transform: none; text-align: center; color: #ffe9a8; }
+.card p.mc-w-fb, .ui-kit .card p.mc-w-fb { margin: -4px 4px 0; font: 600 13px/1.3 var(--f-body); letter-spacing: 0; text-transform: none; text-align: center; text-wrap: balance; color: var(--bone-dim); }
+@media (max-height: 640px) {
+  .card p.mc-w-new, .ui-kit .card p.mc-w-new { margin-top: -8px; padding-block: 1px; font-size: 11px; }
+  .card p.mc-w-fb, .ui-kit .card p.mc-w-fb { margin-top: -6px; font-size: 11.5px; line-height: 1.25; }
+  .mc-w-art { height: 18vh; }
+}
+@media (max-height: 600px) {
+  html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card { gap: 7px; padding-block: 8px 10px; }
+  .mc-w-art { height: 15vh; }
+  .card p.mc-w-fb, .ui-kit .card p.mc-w-fb { margin-top: -5px; }
+}
+
+/* ========== kit pintado do Lost Relics (30/11): botões e molduras das telas da oncinha ==========
+   Peças em 9 fatias (cantos e pontas não distorcem; o texto continua texto, nos 8 idiomas).
+   Principal e preço = placa de ouro do "Resgatar" · secundário = pedra com cipós do "Voltar" · redondos = pedra, ouro e cipó
+   · balão = pergaminho · janelas = tábua com cantos de ouro e jade · abas e prêmios = medalhas. */
+:root { --lr-x: url('assets/ui-lr/btn-fechar.webp'); }
+
+/* ---------- principal: placa de ouro ---------- */
+html #mWelcomeTut.btn.mc-cta, html.ui-kit .card.welcome-card .btns #mWelcomeTut.btn.mc-cta,
+html .card.upd-card .btns #mUpdGo, html.ui-kit .card.upd-card .btns #mUpdGo,
+html #screen-tutorial #btnTutNext.btn.tut-text, html.ui-kit #screen-tutorial #btnTutNext.btn.tut-text,
+html #screen-tutorial #btnTutDone.btn.tut-text, html.ui-kit #screen-tutorial #btnTutDone.btn.tut-text {
+  box-sizing: border-box; min-height: 58px; padding: 0; clip-path: none; border-radius: 0; border-style: solid; border-color: transparent; border-width: 12px 28px;
+  border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 12px 32px stretch; background: none; box-shadow: none;
+  font-family: var(--f-body); font-weight: 900; font-size: 16px; line-height: 1.12; letter-spacing: .04em; text-transform: uppercase; white-space: normal; text-align: center;
+  color: #fff3cb; text-shadow: 0 2px 0 #1a1204, 0 0 4px #000, 0 0 12px rgba(255,205,90,.65); filter: drop-shadow(0 0 7px rgba(255,205,90,.55)) drop-shadow(0 6px 8px rgba(0,0,0,.65)); }
+html #screen-tutorial #btnTutNext.btn.tut-text, html.ui-kit #screen-tutorial #btnTutNext.btn.tut-text, html #screen-tutorial #btnTutDone.btn.tut-text, html.ui-kit #screen-tutorial #btnTutDone.btn.tut-text { width: 100%; max-width: 190px; min-height: 52px; border-width: 10px 20px; border-image-width: 11px 25px; font-size: 13.5px; letter-spacing: .02em; }
+
+/* ---------- secundário: pedra com cipós ---------- */
+html .card.welcome-card .btns #mWelcomePlay.btn, html.ui-kit .card.welcome-card .btns #mWelcomePlay.btn,
+html .card.upd-card .btns #mUpdLater.upd-later, html.ui-kit .card.upd-card .btns #mUpdLater.upd-later,
+html .card.dr-page button.dr-close, html.ui-kit .card.dr-page button.dr-close, html .card.dr-page button.dr-close.link, html.ui-kit .card.dr-page button.dr-close.link,
+html #screen-tutorial #btnTutSkip.btn.tut-text, html.ui-kit #screen-tutorial #btnTutSkip.btn.tut-text {
+  --be2: 36px; box-sizing: border-box; width: min(100%, 250px); height: auto; min-width: 0; min-height: 46px; margin-inline: auto; padding: 0 var(--be2); clip-path: none; border: 0; border-radius: 0;
+  background: none; border-image: var(--ui-btn2) 0 24% 0 24% fill / 0 var(--be2) 0 var(--be2) stretch; box-shadow: none;
+  font-family: var(--f-body); font-weight: 800; font-size: 14px; line-height: 1.15; letter-spacing: .07em; text-transform: uppercase; text-decoration: none; white-space: normal; text-align: center;
+  color: #f7e2a1; text-shadow: 0 0 10px rgba(63,216,204,.4), 0 2px 0 #000, 0 0 4px #000; filter: drop-shadow(0 5px 7px rgba(0,0,0,.65)); }
+html .card.upd-card .btns #mUpdLater.upd-later, html.ui-kit .card.upd-card .btns #mUpdLater.upd-later { width: min(78%, 210px); margin-top: 6px; font-size: 13px; }
+html .card.welcome-card .btns #mWelcomePlay.btn, html.ui-kit .card.welcome-card .btns #mWelcomePlay.btn { width: min(88%, 250px); }
+
+/* ---------- estados (principal e secundário) ---------- */
+html #mWelcomeTut.btn:active, html #mWelcomePlay.btn:active, html #mUpdGo.btn:active, html #mUpdLater.upd-later:active, html .card.dr-page button.dr-close:active, html #screen-tutorial .btn.tut-text:active,
+html.ui-kit .card.welcome-card .btns .btn:active, html.ui-kit .card.upd-card .btns button:active, html.ui-kit .card.dr-page button.dr-close:active, html.ui-kit #screen-tutorial .btn.tut-text:active { transform: translateY(2px) scale(.975); filter: brightness(.76) saturate(1.1) drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+html #screen-tutorial .btn.tut-text:disabled, html.ui-kit #screen-tutorial .btn.tut-text:disabled { filter: grayscale(.9) brightness(.6); }
+html #mWelcomeTut:focus-visible, html #mUpdGo:focus-visible, html #mWelcomePlay:focus-visible, html #mUpdLater:focus-visible { outline: none; filter: drop-shadow(0 0 10px rgba(63,216,204,.95)) drop-shadow(0 5px 7px rgba(0,0,0,.65)); }
+
+/* ---------- redondos pintados: fechar e voltar ---------- */
+html .card .w-x, html.ui-kit .card .w-x, html.ui-kit .card.dr-page button.dr-x, html .dr-page button.dr-x, html #screen-tutorial #btnTutExit.icon-btn, html.ui-kit #screen-tutorial #btnTutExit.icon-btn, html .mc-x, html.ui-kit .card .mc-x { filter: drop-shadow(0 3px 4px rgba(0,0,0,.7)); }
+html .card .w-x, html.ui-kit .card .w-x, html.ui-kit .card.dr-page button.dr-x, html .dr-page button.dr-x, html #screen-tutorial #btnTutExit.icon-btn, html.ui-kit #screen-tutorial #btnTutExit.icon-btn { --lr-x-size: 48px; width: 48px; height: 48px; }
+html .mc-x, html.ui-kit .card .mc-x { --lr-x-size: 32px; }
+html .card.welcome-card .w-x, html.ui-kit .card.welcome-card .w-x { --lr-x-size: 52px; width: 52px; height: 52px; top: -27px; right: -22px; }
+html .sp-back, html.ui-kit .card .sp-back, html.ui-kit .card.shop-page .sp-back { width: 50px; height: 50px; padding: 0; border: 0; border-radius: 50%; box-shadow: none; background: url('assets/ui-lr/btn-voltar.webp') center / 50px 50px no-repeat; filter: drop-shadow(0 4px 5px rgba(0,0,0,.65)); transition: transform .1s ease, filter .1s ease; }
+html .sp-back svg, html.ui-kit .card .sp-back svg { display: none; }
+html .sp-back::before, html.ui-kit .card .sp-back::before { content: none; }
+html .sp-back:active, html.ui-kit .card .sp-back:active, html.ui-kit .card.shop-page .sp-back:active { transform: translateY(2px) scale(.9); filter: brightness(.74) drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+html .sp-back:focus-visible { outline: 2px solid #fff3c4; outline-offset: 2px; }
+
+/* ---------- "usar": plaquinha de pedra ---------- */
+html .sp-use, html.ui-kit .card .sp-use, html.ui-kit .card.shop-page .sp-use {
+  box-sizing: border-box; min-height: 50px; padding: 0; border-style: solid; border-color: transparent; border-width: 9px 15px; border-radius: 0; background: none; box-shadow: none;
+  border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 10px 21px stretch; color: #fff0bd; text-shadow: 0 2px 0 #140d02, 0 0 4px #000; filter: drop-shadow(0 4px 5px rgba(0,0,0,.6)); transition: transform .1s ease, filter .1s ease; }
+
+html .sp-use, html.ui-kit .card .sp-use { border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 10px 21px stretch; color: #d9fff0; }
+html .sp-use:active, html.ui-kit .card .sp-use:active { transform: translateY(2px) scale(.96); box-shadow: none; filter: brightness(.76) drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+
+/* ---------- faixa "Ganhe moedas": tábua de jade ---------- */
+html .sp-adcoins, html.ui-kit .card .sp-adcoins { box-sizing: border-box; min-height: 62px; padding: 0 2px; border-style: solid; border-color: transparent; border-width: 12px 16px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/dz-tabua-rara.webp') 46 52 fill / 16px 20px stretch; filter: drop-shadow(0 4px 6px rgba(0,0,0,.55)); }
+html .sp-adcoins i { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding-left: 3px; background: url('assets/ui-lr/medalha-ouro.webp') center / contain no-repeat; font-size: 12px; color: #8ff5dc; text-shadow: 0 0 6px rgba(63,216,204,.9); }
+html .sp-adcoins:active { transform: scale(.975); filter: brightness(.8); }
+
+/* ---------- abas da loja: ícone dentro de uma medalha (pedra; ouro = escolhida) ---------- */
+html .sp-tabs button, html.ui-kit .card.shop-page .sp-tabs button { position: relative; gap: 1px; min-height: 76px; padding: 0 1px 3px; border: 0; background: none; }
+html .sp-tabs button::before, html.ui-kit .card.shop-page .sp-tabs button::before { content: ''; position: absolute; top: 0; left: 50%; width: 54px; height: 54px; transform: translateX(-50%); background: url('assets/ui-lr/medalha-pedra.webp') center / contain no-repeat; filter: brightness(.82) saturate(.85); }
+html .sp-tabs button.on::before, html.ui-kit .card.shop-page .sp-tabs button.on::before { background-image: url('assets/ui-lr/medalha-ouro.webp'); filter: drop-shadow(0 0 7px rgba(255,205,90,.75)); }
+html .sp-tabs button img, html.ui-kit .card.shop-page .sp-tabs button img { position: relative; z-index: 1; width: 27px; height: 27px; margin: 14px 0 13px; }
+html .sp-tabs button.on, html.ui-kit .card.shop-page .sp-tabs button.on { background: none; border: 0; color: #ffe9a6; }
+html .sp-tabs button:active::before { transform: translateX(-50%) scale(.92); }
+
+/* ---------- contador de páginas: plaquinha de pedra ---------- */
+html #screen-tutorial #tutCounter, html.ui-kit #screen-tutorial #tutCounter { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 62px; height: 34px; padding: 0; border-style: solid; border-color: transparent; border-width: 5px 12px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 7px 17px stretch; font: 900 12.5px/1 var(--f-body); color: #f7e2a1; text-shadow: 0 1px 2px #000; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+
+/* ---------- recompensa diária: selos e faixa do Dia 7 em plaquinhas ---------- */
+html .dr-body em.dr-flag, html.ui-kit .card.dr-page .dr-body em.dr-flag { padding: 0 2px; border-style: solid; border-color: transparent; border-width: 3px 10px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 6px 14px stretch; color: #fff0bd; text-shadow: 0 1px 2px #000, 0 0 3px #000; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+html .dr-body .next > em.dr-flag, html.ui-kit .card.dr-page .dr-body .next > em.dr-flag { border-image-source: url('assets/ui-lr/placa-pedra.webp'); color: #c9fff0; }
+html .card.dr-page .dr-day { padding: 0 1px; border-style: solid; border-color: transparent; border-width: 2px 9px; border-radius: 0; background: none; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 5px 12px stretch; color: #e8dfc4; text-shadow: 0 1px 2px #000; }
+html .card.dr-page .dr-st.now .dr-day { border-image-source: url('assets/ui-lr/placa-ouro.webp'); background: none; color: #fff0bd; }
+html .card.dr-page .dr-st.done .dr-day { color: #8fe3c8; }
+html .card.dr-page .dr-ribbon { top: -19px; padding: 0 4px; border-style: solid; border-color: transparent; border-width: 6px 26px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 10px 30px stretch; color: #fff0bd; text-shadow: 0 2px 0 #140d02, 0 0 4px #000; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+
+/* ---------- missões: selo "mais difícil" ---------- */
+html .ms-flag, html.ui-kit .card .ms-flag { padding: 0 2px; border-style: solid; border-color: transparent; border-width: 4px 14px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 7px 17px stretch; color: #fff0bd; text-shadow: 0 1px 2px #000; }
+
+/* ---------- janelas (boas-vindas e aviso de versão): tábua com cantos de ouro e jade ---------- */
+html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card,
+html .card.upd-card, html.ui-kit .card.upd-card, html.ui-kit .modal .card.upd-card {
+  padding: 4px 4px 6px; border-style: solid; border-color: transparent; border-width: 20px 18px; border-radius: 0; box-sizing: border-box;
+  border-image: url('assets/ui-lr/dz-tabua-rara.webp') 46 52 fill / 24px 27px round; background: none; box-shadow: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 18px 30px rgba(0,0,0,.85)); }
+
+/* boas-vindas */
+html .card.welcome-card .mc-w-new, html.ui-kit .card.welcome-card p.mc-w-new { margin: -4px 0 0; padding: 1px 6px; border-style: solid; border-color: transparent; border-width: 5px 18px; border-radius: 0; background: none; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 8px 21px stretch; color: #b9f5e2; text-shadow: 0 1px 2px #000; }
+html .card.welcome-card .w-gift, html.ui-kit .card.welcome-card .w-gift { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html .card.welcome-card .w-gift small { margin: 0 0 3px; color: #cdece0; }
+html .card.welcome-card .w-gift > div { gap: 26px; }
+html .card.welcome-card .w-gift span { position: relative; min-width: 78px; }
+html .card.welcome-card .w-gift span::before { content: ''; position: absolute; top: 0; left: 50%; width: 62px; height: 60px; transform: translateX(-50%); background: url('assets/ui-lr/medalha-ouro.webp') center / contain no-repeat; }
+html .card.welcome-card .w-gift span img { position: relative; width: 32px; height: 32px; margin: 14px 0; }
+
+/* aviso de versão nova */
+html .upd-medalha { position: relative; width: clamp(92px, 15vh, 128px); margin-top: -2px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+html .upd-medalha span { position: absolute; inset: 20%; width: auto; height: auto; }
+html .upd-medalha span img { width: 96%; height: 96%; }
+html .upd-medalha::after { content: ''; position: absolute; inset: 0; background: url('assets/ui-lr/aro.webp') center / contain no-repeat; filter: drop-shadow(0 4px 6px rgba(0,0,0,.65)); }
+html .upd-news li { gap: 9px; padding: 0 2px; border-style: solid; border-color: transparent; border-width: 6px 10px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/dz-tabua.webp') 40 48 fill / 12px 15px stretch; }
+html .upd-news span { color: #2f1d06; font-weight: 600; text-shadow: 0 1px 0 rgba(255,244,214,.45); }
+
+@media (max-height: 640px) {
+  html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card, html .card.upd-card, html.ui-kit .card.upd-card, html.ui-kit .modal .card.upd-card { border-width: 15px 15px; border-image-width: 19px 22px; padding: 0 2px 2px; gap: 6px; }
+  html #mWelcomeTut.btn.mc-cta, html.ui-kit .card.welcome-card .btns #mWelcomeTut.btn.mc-cta, html .card.upd-card .btns #mUpdGo, html.ui-kit .card.upd-card .btns #mUpdGo { min-height: 50px; border-width: 9px 24px; border-image-width: 10px 28px; font-size: 14.5px; }
+  html .card.welcome-card .w-gift span::before { width: 44px; height: 43px; }
+  html .card.welcome-card .w-gift span img { width: 23px; height: 23px; margin: 10px 0; }
+  html .card.welcome-card .w-gift b { font-size: 15px; line-height: 1.1; }
+  html .card.welcome-card .w-gift i { line-height: 1.1; }
+  html .card.welcome-card .w-x, html.ui-kit .card.welcome-card .w-x { --lr-x-size: 48px; width: 48px; height: 48px; top: -22px; right: -19px; }
+  html .upd-medalha { width: 76px; }
+  html .sp-tabs button, html.ui-kit .card.shop-page .sp-tabs button { min-height: 68px; }
+  html .sp-tabs button::before, html.ui-kit .card.shop-page .sp-tabs button::before { width: 48px; height: 48px; }
+  html .sp-tabs button img, html.ui-kit .card.shop-page .sp-tabs button img { width: 24px; height: 24px; margin: 12px 0; }
+  html .card.dr-page button.dr-close, html.ui-kit .card.dr-page button.dr-close, html .card.dr-page button.dr-close.link, html.ui-kit .card.dr-page button.dr-close.link { min-height: 44px; width: min(72%, 220px); font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) { html .sp-back, html .sp-use { transition: none; } }
+
+/* ---------- acabamento: respiro dentro das bordas pintadas ---------- */
+html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card, html .card.upd-card, html.ui-kit .card.upd-card, html.ui-kit .modal .card.upd-card { border-image-repeat: stretch; }
+
+html .sp-use, html.ui-kit .card .sp-use, html.ui-kit .card.shop-page .sp-use { border-width: 9px 17px; border-image-width: 10px 18px; }
+@media (max-height: 640px) {
+  
+}
+
+@media (max-height: 640px) {  }
+/* "usar": placa de pedra, mais larga para o texto não pisar nas pontas */
+html .sp-use, html.ui-kit .card .sp-use, html.ui-kit .card.shop-page .sp-use, html.ui-kit .card.shop-page button.sp-use { min-width: 96px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 10px 18px stretch; color: #d9fff0; }
+@media (max-width: 340px) { html #screen-tutorial #btnTutDone.btn.tut-text, html.ui-kit #screen-tutorial #btnTutDone.btn.tut-text, html #screen-tutorial #btnTutNext.btn.tut-text, html.ui-kit #screen-tutorial #btnTutNext.btn.tut-text { border-width: 10px 18px; border-image-width: 10px 20px; font-size: 12.5px; letter-spacing: 0; } }
+
+/* ========== ajustes do Moa (30/11) ========== */
+/* boas-vindas: selo e título em cima; a fala fica logo abaixo da onça, com o bico apontando para ela */
+html .card.welcome-card .mc-w-new { order: -3; }
+html .card.welcome-card h2.metal { order: -2; }
+html .card.welcome-card .mc-w-art { order: -1; }
+html .card.welcome-card .mc-w-say { order: -1; }
+html .card p.mc-w-say, html.ui-kit .card p.mc-w-say { position: relative; margin: 2px 6px 0; }
+html .card p.mc-w-say::before { content: ''; position: absolute; top: -11px; left: 50%; width: 20px; height: 10px; transform: translateX(-50%); background: #c7943a; clip-path: polygon(50% 0, 0 100%, 100% 100%); }
+
+/* abas da loja: a medalha é o fundo do próprio ícone, então o centro coincide por construção */
+html .sp-tabs button::before, html.ui-kit .card.shop-page .sp-tabs button::before { content: none; }
+html .sp-tabs button, html.ui-kit .card.shop-page .sp-tabs button { justify-content: flex-start; gap: 2px; min-height: 76px; padding: 0 1px 3px; }
+html .sp-tabs button img, html.ui-kit .card.shop-page .sp-tabs button img { box-sizing: border-box; flex: none; width: 56px; height: 56px; margin: 0; padding: 15px; object-fit: contain; object-position: center; background: url('assets/ui-lr/medalha-pedra.webp') center / 56px 56px no-repeat; }
+html .sp-tabs button.on img, html.ui-kit .card.shop-page .sp-tabs button.on img { padding: 16px; background-image: url('assets/ui-lr/medalha-ouro.webp'); filter: drop-shadow(0 0 7px rgba(255,205,90,.75)); }
+html .sp-tabs button:not(.on) img, html.ui-kit .card.shop-page .sp-tabs button:not(.on) img { filter: brightness(.9) saturate(.9); }
+html .sp-tabs button:active img { transform: scale(.92); }
+
+/* presentes das boas-vindas: mesma técnica */
+html .card.welcome-card .w-gift span::before { content: none; }
+html .card.welcome-card .w-gift span img, html.ui-kit .card.welcome-card .w-gift span img { box-sizing: border-box; width: 64px; height: 64px; margin: 0; padding: 17px; object-fit: contain; background: url('assets/ui-lr/medalha-ouro.webp') center / 64px 64px no-repeat; }
+
+/* aviso de versão: onça no centro do furo do aro (o furo mede 53% do aro e fica no meio da arte) */
+html .upd-medalha span { position: absolute; inset: 23.3%; display: block; width: auto; height: auto; overflow: hidden; border-radius: 50%; }
+html .upd-medalha span img { position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; margin: 0; object-fit: contain; object-position: center; transform: translate(-51%, -50%); }
+
+@media (max-height: 640px) {
+  html .sp-tabs button, html.ui-kit .card.shop-page .sp-tabs button { min-height: 68px; }
+  html .sp-tabs button img, html.ui-kit .card.shop-page .sp-tabs button img { width: 50px; height: 50px; padding: 13px; background-size: 50px 50px; }
+  html .sp-tabs button.on img, html.ui-kit .card.shop-page .sp-tabs button.on img { padding: 14px; }
+  html .card.welcome-card .w-gift span img, html.ui-kit .card.welcome-card .w-gift span img { width: 46px; height: 46px; padding: 12px; background-size: 46px 46px; }
+  html .card p.mc-w-say, html.ui-kit .card p.mc-w-say { padding: 5px 10px; font-size: 13.5px; }
+  html .card p.mc-w-say::before { top: -9px; height: 8px; width: 16px; }
+  
+}
+
+/* os rótulos de baixo da ilustração passam um pouco da arte: respiro para o balão não cobrir */
+#screen-tutorial .tut-copy.mc-bubble { margin-top: 13px; }
+
+/* ========== balões em pergaminho (escolha final do Moa, 30/11) ========== */
+html .mc-say, html.ui-kit .card .mc-say { padding: 0 24px 0 2px; border-style: solid; border-color: transparent; border-width: 12px 14px; border-radius: 0; border-image: url('assets/ui-lr/dz-tabua.webp') 40 48 fill / 17px 20px stretch; background: none; box-shadow: none; filter: drop-shadow(0 5px 7px rgba(0,0,0,.6)); min-height: 56px; display: flex; flex-direction: column; justify-content: center; }
+html .mc-say::before, html .mc-say::after { content: ''; position: absolute; top: calc(50% - 9px); left: -22px; width: 12px; height: 18px; border: 0; background: #d9b47c; clip-path: polygon(100% 0, 0 55%, 100% 100%); }
+html .mc-say::after { content: none; }
+html .mc-say > p, html .card .mc-say > p, html.ui-kit .card .mc-say > p { color: #3a2305; text-shadow: 0 1px 0 rgba(255,244,214,.55); }
+html .card.dr-page .mc-say p.dr-today, html.ui-kit .card.dr-page .mc-say p.dr-today { color: #3a2305; text-shadow: 0 1px 0 rgba(255,244,214,.55); }
+html .card.dr-page .mc-say p.dr-today .dr-gotlbl { color: #17603f; }
+html .card.dr-page .mc-say p.dr-today .dr-got { color: #3a2305; }
+#screen-tutorial .tut-copy.mc-bubble::before { border-style: solid; border-color: transparent; border-width: 14px 16px; border-radius: 0; border-image: url('assets/ui-lr/dz-tabua.webp') 40 48 fill / 18px 21px stretch; background: none; box-shadow: none; filter: drop-shadow(0 5px 7px rgba(0,0,0,.6)); }
+html #screen-tutorial .tut-copy.mc-bubble > #tutPageTitle { padding: 10px 38px 0 15px; color: #4a2a03; background: none; -webkit-text-fill-color: #4a2a03; text-shadow: 0 1px 0 rgba(255,244,214,.6); filter: none; }
+html #screen-tutorial .tut-copy.mc-bubble > #tutPageBody { padding: 3px 14px 13px 15px; color: #2f1d06; text-shadow: 0 1px 0 rgba(255,244,214,.45); }
+html #screen-tutorial .tut-copy.mc-bubble > .tut-fb { margin: 0 12px 12px; border: 1px solid #8a6226; background: rgba(90,56,12,.12); color: #2f1d06; text-shadow: none; }
+html .card p.mc-w-say, html.ui-kit .card p.mc-w-say { margin: 0; padding: 1px 6px; border-style: solid; border-color: transparent; border-width: 8px 14px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/dz-tabua.webp') 40 48 fill / 14px 18px stretch; color: #3a2305; text-shadow: 0 1px 0 rgba(255,244,214,.55); filter: drop-shadow(0 4px 5px rgba(0,0,0,.55)); }
+html .mc-say, html.ui-kit .card .mc-say { padding: 1px 22px 1px 2px; border-width: 13px 15px; border-image-width: 13px 16px; }
+#screen-tutorial .tut-copy.mc-bubble::before { border-image-width: 13px 16px; }
+html #screen-tutorial .tut-copy.mc-bubble > #tutPageTitle { padding: 15px 38px 0 19px; }
+html #screen-tutorial .tut-copy.mc-bubble > #tutPageBody { padding: 3px 18px 17px 19px; }
+@media (max-height: 640px) {
+  html .mc-say, html.ui-kit .card .mc-say { border-width: 8px 12px; min-height: 50px; }
+  #screen-tutorial .tut-copy.mc-bubble::before { border-image-width: 15px 18px; }
+  html #screen-tutorial .tut-copy.mc-bubble > #tutPageTitle { padding-top: 7px; padding-left: 12px; }
+  html #screen-tutorial .tut-copy.mc-bubble > #tutPageBody { padding: 2px 10px 9px 12px; }
+  html .mc-say, html.ui-kit .card .mc-say { padding: 0 20px 0 1px; border-width: 10px 13px; border-image-width: 11px 14px; }
+  #screen-tutorial .tut-copy.mc-bubble::before { border-image-width: 11px 14px; }
+  html #screen-tutorial .tut-copy.mc-bubble > #tutPageTitle { padding: 12px 36px 0 16px; }
+  html #screen-tutorial .tut-copy.mc-bubble > #tutPageBody { padding: 2px 14px 13px 16px; }
+}
+/* bicos do pergaminho, sempre apontando para a oncinha */
+#screen-tutorial .tut-copy.mc-bubble::after { content: ''; grid-column: 2; grid-row: 1 / 4; justify-self: start; align-self: end; z-index: 2; width: 12px; height: 19px; margin: 0 0 28px -9px; background: #d9b47c; clip-path: polygon(100% 0, 0 55%, 100% 100%); filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+html .card.welcome-card p.mc-w-say, html.ui-kit .card.welcome-card p.mc-w-say { position: relative; margin: 2px 6px 0; }
+html .card p.mc-w-say::before { content: ''; position: absolute; top: -17px; left: 50%; width: 22px; height: 12px; transform: translateX(-50%); background: #d9b47c; clip-path: polygon(50% 0, 0 100%, 100% 100%); }
+@media (max-height: 640px) {
+  #screen-tutorial .tut-copy.mc-bubble::after { height: 15px; margin-bottom: 20px; }
+  html .card p.mc-w-say::before { top: -14px; height: 9px; width: 17px; }
+}
+
+/* ========== aviso de versão nova: só a oncinha, sem aro nem medalhão ========== */
+html .upd-medalha { position: relative; align-self: center; width: clamp(128px, 23vh, 188px); height: auto; aspect-ratio: 300 / 327; margin: 0 auto -2px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+html .upd-medalha::after { content: none; }
+html .upd-medalha span { position: absolute; inset: 0; display: block; width: auto; height: auto; overflow: visible; border-radius: 0; background: none; }
+html .upd-medalha span::before { content: ''; position: absolute; inset: 4% -14%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,206,100,.26), rgba(63,216,190,.1) 60%, transparent); }
+html .upd-medalha span img { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; object-fit: contain; object-position: center; transform: none; filter: drop-shadow(0 7px 8px rgba(0,0,0,.7)); }
+@media (max-height: 700px) { html .upd-medalha { width: 112px; } }
+@media (max-height: 600px) { html .upd-medalha { width: 94px; } }
+
+/* ========== missões: "Mais difícil" só em texto, dentro do cartão ========== */
+html .exp-page .ms-row .ms-flag, html.ui-kit .card.exp-page .ms-row em.ms-flag { position: static; grid-column: 1 / -1; justify-self: start; transform: none; margin: -3px 0 3px; padding: 0; border: 0; border-image: none; border-radius: 0; background: none; box-shadow: none; filter: none; font: 900 12px/1.3 var(--f-body); font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: #ffd96a; text-shadow: 0 1px 0 #000, 0 0 4px #000, 0 0 10px rgba(255,190,60,.45); }
+
+/* título da última página: "Salve seu progresso" cabe entre o fechar e o contador */
+html #screen-tutorial #tutScreenTitle.mc-save { min-width: 0; padding: 0 4px; font-size: clamp(14px, 4.6vw, 20px); line-height: 1.15; letter-spacing: 0; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+
+/* ========== cabeçalho de Desafios/Missões: saldo com uma moldura só e ícone contido ========== */
+/* causa: a regra dos botões de saldo da LOJA também pegava o botão de diamantes daqui (moldura em dobro e ícone de 33 px estourando) */
+html .card.shop-page.exp-page .sp-wallet > button.exp-gems, html.ui-kit .card.shop-page.exp-page .sp-wallet > button.exp-gems { display: grid; align-content: center; width: 100%; min-height: 44px; padding: 0; border: 0; border-image: none; background: none; filter: none; }
+html .card.shop-page.exp-page .sp-wallet .exp-purse, html.ui-kit .card.shop-page.exp-page .sp-wallet .exp-purse { box-sizing: border-box; width: 100%; min-height: 34px; gap: 3px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 5px 13px stretch; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+html .card.shop-page.exp-page .sp-wallet .exp-purse img.coin, html.ui-kit .card.shop-page.exp-page .sp-wallet > button.exp-gems .exp-purse img.coin { flex: none; width: 24px; height: 24px; margin: 0 0 0 -8px; object-fit: contain; filter: drop-shadow(0 2px 2px #000); }
+html .card.shop-page.exp-page .sp-wallet .exp-purse b { min-width: 0; line-height: 1; white-space: nowrap; }
+/* mesma ideia no saldo da loja: ícone inteiro dentro da plaquinha */
+html .card.shop-page:not(.exp-page) .sp-wallet > button img.coin, html.ui-kit .card.shop-page:not(.exp-page) .sp-wallet > button img.coin { flex: none; width: 24px; height: 24px; margin: 0 0 0 -8px; filter: drop-shadow(0 2px 2px #000); }
+html .card.shop-page .sp-wallet > button b { min-width: 0; line-height: 1; white-space: nowrap; }
+
+/* cabeçalho em tela estreita: coluna do voltar com o tamanho do botão novo e saldo largo o bastante para números grandes */
+@media (max-width: 359px) {
+  html .card.shop-page .sp-head, html.ui-kit .card.shop-page .sp-head, html .card.shop-page.exp-page .sp-head, html.ui-kit .card.shop-page.exp-page .sp-head { grid-template-columns: 50px minmax(0, 1fr) 100px; gap: 3px; }
+  html .card.shop-page.champ-page .sp-head, html.ui-kit .card.shop-page.champ-page .sp-head { grid-template-columns: 50px minmax(0, 1fr) 50px; }
+  html .card.shop-page .sp-wallet, html.ui-kit .card.shop-page .sp-wallet { width: 100px; }
+  html .card.shop-page .sp-wallet b, html.ui-kit .card.shop-page .sp-wallet b { font-size: 12.5px; letter-spacing: -.02em; }
+  html .card.shop-page .sp-wallet > button, html.ui-kit .card.shop-page .sp-wallet > button, html .card.shop-page.exp-page .sp-wallet .exp-purse, html.ui-kit .card.shop-page.exp-page .sp-wallet .exp-purse { border-left-width: 11px; border-right-width: 9px; gap: 1px; }
+}
+html .card.shop-page .sp-head h2, html.ui-kit .card.shop-page .sp-head h2 { min-width: 0; }
+html .card.shop-page .sp-head h2.ch-title, html.ui-kit .card.shop-page .sp-head h2.ch-title { max-width: min(200px, 100%); }
+
+/* ========== recompensa diária já resgatada ========== */
+/* "Próxima recompensa em": quadro pintado de jade e ouro (informação, não botão), com o relógio em destaque */
+html .card.dr-page p.dr-count, html.ui-kit .card.dr-page p.dr-count { box-sizing: border-box; min-width: min(250px, 100%); padding: 0 6px 1px; border-style: solid; border-color: transparent; border-width: 12px 18px; border-radius: 0; border-image: url('assets/ui-lr/dz-tabua-rara.webp') 46 52 fill / 15px 20px stretch; background: none; box-shadow: none; font: 700 12.5px/1.25 var(--f-body); letter-spacing: .03em; color: #c4f0e2; text-shadow: 0 1px 3px #000; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+html .card.dr-page p.dr-count b, html.ui-kit .card.dr-page p.dr-count b { display: block; font: 900 22px/1.15 var(--f-body); letter-spacing: .04em; font-variant-numeric: lining-nums tabular-nums; color: #ffe39a; text-shadow: 0 2px 0 #140d02, 0 0 10px rgba(255,200,90,.45); }
+/* "2x moedas": prêmio grande em cima, aviso de anúncio legível embaixo */
+html .card.dr-page button.dr-plate.double, html.ui-kit .card.dr-page button.dr-plate.double { min-height: 66px; gap: 1px; border-width: 8px 30px; border-image-width: 11px 36px; }
+html .card.dr-page button.dr-plate.double span, html.ui-kit .card.dr-page button.dr-plate.double span { font: 900 20px/1.15 var(--f-body); letter-spacing: .02em; color: #fff; text-shadow: 0 2px 0 #0b0f18, 0 0 6px #000; }
+html .card.dr-page button.dr-plate.double small, html.ui-kit .card.dr-page button.dr-plate.double small { font: 800 13.5px/1.2 var(--f-body); letter-spacing: .01em; color: #8ff5dc; text-shadow: 0 1px 2px #000, 0 0 5px #000; }
+html .card.dr-page button.dr-plate.double:active, html.ui-kit .card.dr-page button.dr-plate.double:active { transform: translateY(2px) scale(.975); filter: brightness(.78); }
+html .card.dr-page button.dr-plate.double:disabled, html.ui-kit .card.dr-page button.dr-plate.double:disabled { filter: grayscale(.8) brightness(.65); }
+@media (max-height: 700px) {
+  html .card.dr-page p.dr-count, html.ui-kit .card.dr-page p.dr-count { padding: 0 4px; border-width: 7px 16px; border-image-width: 11px 18px; font-size: 11.5px; line-height: 1.15; }
+  html .card.dr-page p.dr-count b, html.ui-kit .card.dr-page p.dr-count b { display: inline; margin-left: 6px; font-size: 16px; }
+  html .card.dr-page button.dr-plate.double, html.ui-kit .card.dr-page button.dr-plate.double { min-height: 52px; gap: 0; border-width: 4px 24px; border-image-width: 8px 28px; }
+  html .card.dr-page button.dr-plate.double span, html.ui-kit .card.dr-page button.dr-plate.double span { font-size: 17px; line-height: 1.12; }
+  html .card.dr-page button.dr-plate.double small, html.ui-kit .card.dr-page button.dr-plate.double small { font-size: 12px; line-height: 1.15; }
+  html .card.dr-page .dr-foot p.dr-today.got { margin-block: 0; }
+}
+/* telas muito baixas: a trilha e o Dia 7 cedem alguns pixels para o "Fechar" continuar na tela */
+@media (max-height: 600px) {
+  html .card.dr-page.mc-on .dr-body .dr-disc { height: 61px; }
+  html .card.dr-page.mc-on .dr-body ol.dr-row + ol.dr-row { margin-top: 8px; }
+  html .card.dr-page.mc-on .dr-grand { margin-top: 16px; padding-block: 5px 4px; }
+  html .card.dr-page.mc-on .dr-body img.dr-chest { width: 60px; margin-top: 2px; }
+  html .card.dr-page.mc-on .dr-foot { gap: 2px; }
+  html .card.dr-page.mc-on button.dr-plate.double, html.ui-kit .card.dr-page.mc-on button.dr-plate.double { min-height: 50px; }
+}
+
+/* ========== PREÇOS em moedas/diamantes sem moldura (30/11) — bloco independente ==========
+   Só ícone + número. Vale para: loja (todas as abas, [data-k]), loja em lista ([data-id]) e desbloqueio de desafio.
+   Botões de dinheiro real (data-pack, data-noads, data-mp) NÃO entram: continuam como estão no jogo. */
+html .sp-buy[data-k], html.ui-kit .card.shop-page button.sp-buy[data-k],
+html .btn.small.buy[data-id], html.ui-kit .card button.btn.small.buy[data-id],
+html .card.exp-page button.chal-go.buy, html.ui-kit .card.exp-page button.chal-go.buy {
+  display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 0; box-sizing: border-box; width: auto; min-width: 78px; min-height: 48px; margin: 0; padding: 0 4px;
+  border: 0; border-image: none; border-radius: 24px; clip-path: none; background: transparent; box-shadow: none; filter: none; cursor: pointer;
+  color: #ffeeb5; text-shadow: 0 2px 0 #140d02, 0 0 5px #000; transition: transform .1s ease, filter .1s ease, background-color .1s ease; }
+html .sp-buy.gems[data-k], html.ui-kit .card.shop-page button.sp-buy.gems[data-k] { background: transparent; border: 0; box-shadow: none; color: #dff6ff; }
+html .sp-buy[data-k] b, html.ui-kit .card .sp-buy[data-k] b { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-family: var(--f-body); font-weight: 900; font-size: 19px; line-height: 26px; letter-spacing: 0; font-variant-numeric: lining-nums tabular-nums; }
+html .btn.small.buy[data-id], html.ui-kit .card button.btn.small.buy[data-id], html .card.exp-page button.chal-go.buy, html.ui-kit .card.exp-page button.chal-go.buy { gap: 6px; font-family: var(--f-body); font-weight: 900; font-size: 19px; line-height: 26px; letter-spacing: 0; }
+html .sp-buy[data-k] img.coin, html .sp-buy[data-k] img.gem-ic, html.ui-kit .card .sp-buy[data-k] img.coin, html.ui-kit .card .sp-buy[data-k] img.gem-ic,
+html .btn.small.buy[data-id] img.coin, html .card.exp-page button.chal-go.buy img.coin { display: block; flex: none; width: 26px; height: 26px; margin: 0; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,.7)); }
+/* tocando: encolhe e acende um clarão suave atrás, sem desenhar borda */
+html .sp-buy[data-k]:active, html.ui-kit .card.shop-page button.sp-buy[data-k]:active, html .btn.small.buy[data-id]:not(:disabled):active, html.ui-kit .card.exp-page button.chal-go.buy:not(:disabled):active {
+  transform: scale(.9); box-shadow: none; filter: brightness(1.2); background: radial-gradient(closest-side, rgba(255,214,110,.34), rgba(255,214,110,0)); }
+html .sp-buy[data-k]:focus-visible, html .btn.small.buy[data-id]:focus-visible, html .card.exp-page button.chal-go.buy:focus-visible { outline: none; background: radial-gradient(closest-side, rgba(63,216,204,.34), rgba(63,216,204,0)); }
+/* sem saldo: moeda sem cor e número apagado (o toque continua levando para onde levava) */
+html .sp-buy[data-k][data-short], html .sp-buy[data-k]:disabled, html.ui-kit .card.shop-page button.sp-buy[data-k][data-short], html.ui-kit .card.shop-page button.sp-buy[data-k]:disabled,
+html .btn.small.buy[data-id]:disabled, html.ui-kit .card.exp-page button.chal-go.buy:disabled { background: transparent; border: 0; box-shadow: none; filter: grayscale(1); color: #9c988c; opacity: .72; }
+html .sp-buy[data-k]:disabled, html .btn.small.buy[data-id]:disabled, html .card.exp-page button.chal-go.buy:disabled { cursor: default; }
+@media (max-height: 640px) {
+  html .sp-buy[data-k], html.ui-kit .card.shop-page button.sp-buy[data-k] { min-width: 70px; }
+  html .sp-buy[data-k] b, html.ui-kit .card .sp-buy[data-k] b { gap: 5px; font-size: 17px; }
+  html .sp-buy[data-k] img.coin, html .sp-buy[data-k] img.gem-ic, html.ui-kit .card .sp-buy[data-k] img.coin, html.ui-kit .card .sp-buy[data-k] img.gem-ic { width: 23px; height: 23px; }
+}
+@media (prefers-reduced-motion: reduce) { html .sp-buy[data-k], html .btn.small.buy[data-id], html .card.exp-page button.chal-go.buy { transition: none; } }
+
+/* ========== tela cheia: áreas das barras do sistema (30/11) ==========
+   O fundo vai até as bordas; botões e textos respeitam estas variáveis. Padrão = env(); no Android, onde env() pode vir zero,
+   o app pode preencher em document.documentElement.style ('--safe-top' etc., em px) e depois disparar o evento 'resize'. */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px); }
+#safeProbe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+/* janelas comuns: não entram por baixo das barras */
+.modal { padding: max(16px, var(--safe-top)) max(16px, var(--safe-right)) max(16px, var(--safe-bottom)) max(16px, var(--safe-left)); }
+.ui-kit .modal { padding-top: max(28px, calc(var(--safe-top) + 8px)); padding-bottom: max(28px, calc(var(--safe-bottom) + 8px)); }
+html .card.pre { max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); }
+@media (max-height: 600px) { html.ui-kit .modal:has(.card.upd-card) { padding-top: max(12px, var(--safe-top)); padding-bottom: max(12px, var(--safe-bottom)); } }
+html .modal:has(.card.shop-page), html .modal:has(.card.dr-page), html.ui-kit .modal:has(.card.shop-page), html.ui-kit .modal:has(.card.dr-page) { padding: 0; }
+
+/* ========== menu (30/11) ========== */
+/* botão principal: só o nome, centrado, com a MESMA letra dos outros botões do menu (pedido do Moa, 30/11) */
+html .menu-buttons .btn#btnPlay, html.ui-kit .menu-buttons .btn#btnPlay { flex-direction: row; align-items: center; justify-content: center; gap: 0; padding-top: 0; padding-bottom: 0; font-family: var(--f-body); font-weight: 600; font-size: clamp(12px, calc(var(--cw, 440px) * .037), 16px); letter-spacing: .06em; text-indent: 0; text-transform: uppercase; color: #f7e2a1; text-shadow: 0 0 10px rgba(63,216,204,.35), 0 2px 0 #000, 0 0 4px #000; }
+html .menu-buttons .btn#btnPlay .play-main { display: block; text-align: center; }
+/* dois botões a menos: um pouco mais de respiro */
+html .menu-buttons { gap: 14px; }
+@media (max-height: 860px) { html .menu-buttons { gap: 12px; } }
+@media (max-height: 760px) { html .menu-buttons { gap: 9px; } }
+@media (max-height: 600px) { html .menu-buttons { gap: 6px; } }
+html .menu-buttons .btn#btnChallenges.prize-ready, html.ui-kit .menu-buttons .btn#btnChallenges.prize-ready { filter: drop-shadow(0 0 9px rgba(46,224,128,.65)) drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
+
+/* ========== Missões: barra da Recompensa Diária ========== */
+html .card .hoje-card, html.ui-kit .card.shop-page .hoje-card { position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; width: calc(100% - 12px); min-height: 66px; margin: 12px auto 2px; padding: 0 4px; border-style: solid; border-color: transparent; border-width: 11px 15px; border-image: url('assets/ui-lr/dz-tabua-rara.webp') 46 52 fill / 14px 19px stretch; background: none; box-shadow: none; cursor: pointer; color: #eafff8; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); transition: transform .1s ease, filter .1s ease; }
+.hoje-card img { flex: none; width: 52px; height: 42px; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0,0,0,.7)); }
+.hoje-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; text-align: left; }
+.hoje-txt b { font: 900 14px/1.15 var(--f-body); letter-spacing: .03em; text-transform: uppercase; color: #ffe9a6; text-shadow: 0 1px 3px #000; overflow-wrap: anywhere; }
+.hoje-txt small { font: 700 12.5px/1.2 var(--f-body); color: #b7efe0; text-shadow: 0 1px 2px #000; }
+html .card .hoje-card.ready, html.ui-kit .card.shop-page .hoje-card.ready { filter: drop-shadow(0 0 9px rgba(255,205,90,.75)) drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+.hoje-card.ready .hoje-txt small { color: #fff3b0; }
+.hoje-card.got img { filter: saturate(.7) brightness(.85) drop-shadow(0 3px 3px rgba(0,0,0,.7)); }
+.hoje-dot { position: absolute; top: -13px; right: -13px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #ffe9a0, #d9941c 70%); box-shadow: 0 0 0 2px #3a2708, 0 0 10px rgba(255,205,90,.9); font: 900 14px/1 var(--f-body); font-style: normal; color: #2a1900; }
+html .card .hoje-card:active, html.ui-kit .card.shop-page .hoje-card:active { transform: scale(.97); filter: brightness(.8); }
+.shop-page .sp-list > .hoje-card + .mc-hero { margin-top: 8px; }
+/* cartão da Jogada do Dia: o assunto da pintura fica à direita */
+.chal-daily .chal-scene { background-position: right center; }
+
+/* ========== saldo de Missões/Desafios: duas caixas iguais, ícones na mesma coluna e números alinhados ========== */
+html .card.shop-page.exp-page .sp-wallet, html.ui-kit .card.shop-page.exp-page .sp-wallet { align-items: stretch; gap: 5px; }
+html .card.shop-page.exp-page .sp-wallet > .exp-purse, html .card.shop-page.exp-page .sp-wallet > button.exp-gems .exp-purse, html.ui-kit .card.shop-page.exp-page .sp-wallet > .exp-purse, html.ui-kit .card.shop-page.exp-page .sp-wallet > button.exp-gems .exp-purse { box-sizing: border-box; display: flex; align-items: center; width: 100%; height: 34px; min-height: 34px; }
+html .card.shop-page.exp-page .sp-wallet > button.exp-gems, html.ui-kit .card.shop-page.exp-page .sp-wallet > button.exp-gems { position: relative; display: block; box-sizing: border-box; width: 100%; height: 34px; min-height: 34px; }
+html .card.shop-page.exp-page .sp-wallet > button.exp-gems::after { content: ''; position: absolute; left: 0; right: 0; top: -3px; bottom: -10px; }
+html .card.shop-page.exp-page .sp-wallet .exp-purse img.coin, html.ui-kit .card.shop-page.exp-page .sp-wallet > button.exp-gems .exp-purse img.coin { box-sizing: border-box; width: 24px; height: 24px; margin: 0 0 0 -8px; padding: 0; object-fit: contain; object-position: center; }
+html .card.shop-page.exp-page .sp-wallet .exp-purse b { flex: 1 1 auto; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .hoje-card { transition: none; } }
+
+/* moeda e diamante com o mesmo peso visual, na mesma coluna: espaço de 25 px para os dois; a moeda (que enche a arte) fica com 23 px
+   e o diamante (losango mais largo que alto) com 24,5 px. Vale para Loja, Missões e Desafios. */
+html .card.shop-page.exp-page .sp-wallet .exp-purse img.coin, html.ui-kit .card.shop-page.exp-page .sp-wallet > .exp-purse img.coin,
+html .card.shop-page:not(.exp-page) .sp-wallet > button.sp-coins img.coin, html.ui-kit .card.shop-page:not(.exp-page) .sp-wallet > button.sp-coins img.coin { box-sizing: border-box; width: 25px; height: 25px; margin: 0 0 0 -8px; padding: 1px; object-fit: contain; object-position: center; }
+html .card.shop-page.exp-page .sp-wallet > button.exp-gems .exp-purse img.coin, html.ui-kit .card.shop-page.exp-page .sp-wallet > button.exp-gems .exp-purse img.coin,
+html .card.shop-page:not(.exp-page) .sp-wallet > button.sp-gems img.coin, html.ui-kit .card.shop-page:not(.exp-page) .sp-wallet > button.sp-gems img.coin { box-sizing: border-box; width: 25px; height: 25px; margin: 0 0 0 -8px; padding: .25px; object-fit: contain; object-position: center; }
+
+/* telas baixas: o menu inteiro cabe sem rolar */
+@media (max-height: 660px) {
+  html #screen-menu { gap: 6px; padding-top: max(6px, var(--safe-top)); padding-bottom: max(6px, var(--safe-bottom)); }
+  html #screen-menu .logo-wrap { width: min(224px, 68%); }
+  html .menu-buttons { gap: 6px; margin-top: 0; }
+  html .menu-buttons .btn, html.ui-kit .menu-buttons .btn { min-height: 48px; }
+  html .menu-buttons .btn#btnPlay, html.ui-kit .menu-buttons .btn#btnPlay { min-height: 54px; }
+  html .menu-toggles .icon-btn.toggle, html.ui-kit .menu-toggles .icon-btn.toggle { width: 48px; height: 48px; }
+  html .menu-toggles .icon-btn.toggle svg { width: 24px; height: 24px; }
+  html .menu-toggles .btn, html.ui-kit .menu-toggles .btn { min-height: 46px; }
+  html .menu-foot { margin-top: 0; }
+}
+@media (max-height: 600px) {
+  html #screen-menu { gap: 4px; }
+  html #screen-menu .logo-wrap { width: min(188px, 60%); }
+  html .menu-buttons { gap: 4px; }
+  html .menu-buttons .btn, html.ui-kit .menu-buttons .btn { min-height: 46px; }
+  html .menu-buttons .btn#btnPlay, html.ui-kit .menu-buttons .btn#btnPlay { min-height: 50px; }
+}
+
+/* ---------- a área que rola termina antes das barras; o escurecido continua até as bordas ---------- */
+html .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)), html.ui-kit .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)) { top: var(--safe-top); bottom: var(--safe-bottom); padding: 16px; box-shadow: 0 0 0 100vmax rgba(4,3,2,.82); }
+html.ui-kit .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)) { padding-top: 28px; padding-bottom: 28px; }
+@media (max-height: 600px) { html.ui-kit .modal:has(.card.upd-card), html.ui-kit .modal:has(.card.welcome-card) { padding-top: 12px; padding-bottom: 12px; } }
+html.lr-short.ui-kit .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)) { padding-top: 10px; padding-bottom: 10px; }
+html #screen-menu { top: var(--safe-top); bottom: var(--safe-bottom); padding-top: 28px; padding-bottom: 28px; }
+@media (max-height: 760px) { html #screen-menu { padding-top: 10px; padding-bottom: 10px; } }
+@media (max-height: 660px) { html #screen-menu { padding-top: 6px; padding-bottom: 6px; } }
+html.lr-short #screen-menu { gap: 3px; padding-top: 2px; padding-bottom: 2px; }
+html.lr-short #screen-menu .logo-wrap { width: min(150px, 48%); }
+html.lr-short .menu-buttons { gap: 3px; }
+html.lr-short .menu-buttons .btn, html.lr-short.ui-kit .menu-buttons .btn { min-height: 44px; }
+
+/* ---------- quando as barras deixam a tela útil baixa (classe lr-short, ligada pelo jogo) ---------- */
+html.lr-short #screen-tutorial .tut-copy.mc-bubble { grid-template-columns: 66px minmax(0, 1fr); column-gap: 4px; margin-top: 10px; }
+html.lr-short #screen-tutorial .tut-copy.mc-bubble > .mc-tut-img { max-height: 64px; }
+html.lr-short #screen-tutorial .tut-copy.mc-bubble > #tutPageTitle { padding: 8px 34px 0 12px; font-size: 13.5px; }
+html.lr-short #screen-tutorial .tut-copy.mc-bubble > #tutPageBody { padding: 1px 10px 8px 12px; font-size: 11px; line-height: 1.22; }
+html.lr-short #screen-tutorial .tut-copy.mc-bubble > .tut-fb { display: none; }
+html.lr-short #screen-tutorial .tut-skip .btn { min-height: 44px; }
+html.lr-short .card.dr-page .dr-eyebrow { display: none; }
+html.lr-short .card.dr-page.mc-on h2.dr-title, html.lr-short.ui-kit .card.dr-page.mc-on h2.dr-title { margin-top: 2px; font-size: 16px; }
+html.lr-short .card.dr-page .mc-hero.mc-daily { margin-top: 12px; }
+html.lr-short .card.dr-page .mc-hero.mc-daily > img { width: 56px; height: 56px; }
+html.lr-short .card.dr-page .mc-say { min-height: 0; border-width: 7px 12px; }
+html.lr-short .card.dr-page.mc-on .dr-body .dr-disc { height: 46px; width: 66px; }
+html.lr-short .card.dr-page .dr-body .dr-day { font-size: 9px; margin-top: 0; }
+html.lr-short .card.dr-page.mc-on .dr-body ol.dr-row + ol.dr-row { margin-top: 5px; }
+html.lr-short .card.dr-page.mc-on .dr-grand { margin-top: 13px; padding-block: 2px; }
+html.lr-short .card.dr-page.mc-on .dr-body img.dr-chest { width: 46px; margin-top: 0; }
+html.lr-short .card.dr-page.mc-on .dr-prizes .dr-p img { width: 24px; height: 24px; }
+html.lr-short .card.dr-page .dr-foot { gap: 1px; }
+html.lr-short .card.dr-page button.dr-claim, html.lr-short.ui-kit .card.dr-page button.dr-claim { height: 46px; }
+html.lr-short .card.dr-page button.dr-close, html.lr-short.ui-kit .card.dr-page button.dr-close, html.lr-short.ui-kit .card.dr-page button.dr-close.link { min-height: 44px; height: 44px; }
+/* barras em aparelho de altura média (classe lr-snug): a recompensa diária cede um pouco de respiro */
+html.lr-snug:not(.lr-short) .card.dr-page.mc-on .dr-body ol.dr-row + ol.dr-row { margin-top: 18px; }
+html.lr-snug:not(.lr-short) .card.dr-page.mc-on .dr-grand { margin-top: 16px; padding-block: 9px 7px; }
+html.lr-snug:not(.lr-short) .card.dr-page .mc-hero.mc-daily > img { width: 100px; height: 100px; }
+html.lr-snug:not(.lr-short) .card.dr-page button.dr-claim, html.lr-snug.ui-kit:not(.lr-short) .card.dr-page button.dr-claim { height: 58px; }
+
+/* rodapé do menu: legível sobre o chão claro (antes cinza a 60%, quase sumia com o menu mais curto) */
+.menu-foot { color: #f1e6c8; text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 8px rgba(0,0,0,.9); }
+/* 360x780 com barras: faltavam 3 px para o "Fechar" ficar inteiro acima da barra */
+html.lr-snug:not(.lr-short) .card.dr-page.mc-on .dr-foot { gap: 4px; }
+@media (max-height: 790px) { html.lr-snug:not(.lr-short) .card.dr-page.mc-on .dr-body ol.dr-row + ol.dr-row { margin-top: 12px; } html.lr-snug:not(.lr-short) .card.dr-page .mc-hero.mc-daily > img { width: 90px; height: 90px; } }

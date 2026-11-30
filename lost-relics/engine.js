@@ -1390,8 +1390,65 @@
     return out;
   }
 
+  // 30/11: LOGIN. Um aparelho zerado que gravava algo antes de entrar virava o "save mais recente" e trocava as moedas e os
+  // itens da conta, também na nuvem. owner diz de quem é o save do aparelho: 'same' = já é desta conta; 'other' = de outra
+  // conta; '' = convidado ou desconhecido. Quando não é desta conta e ela já tem progresso:
+  //   - progresso, estrelas, skins compradas e compras com dinheiro somam como sempre;
+  //   - moedas, itens, diamantes, skins em uso, recompensa diária e missões são os DA CONTA;
+  //   - exceção: convidado que passou da fase 10 ou comprou com dinheiro, ou que está à frente da conta: moedas, itens,
+  //     energia e diamantes ficam com o MAIOR dos dois lados (nunca a soma);
+  //   - diamantes comprados sem conta e ainda não gastos entram junto.
+  // O resultado sai marcado como o mais recente, para o servidor (que usa mergeSaves) guardar o mesmo.
+  const GUEST_KEEP_UNLOCKED = 11; // passou da fase 10, a mesma do convite de login
+  const whole = (v) => Math.max(0, Math.floor(+v || 0));
+  const serverEntry = (k) => k.indexOf('mp:') === 0 || k.indexOf('wk:') === 0;
+  const paidWithMoney = (s) => Object.keys(s.iapDone || {}).some((k) => !serverEntry(k)) || Object.values(s.noAds || {}).some((v) => v === 1);
+  function loginMerge(device, account, owner, now) {
+    if (!account) return device; // conta nova: o progresso do aparelho vai inteiro para ela
+    if (!device || owner === 'same') return mergeSaves(device, account);
+    const at = Math.max(now || Date.now(), (+account.savedAt || 0) + 1, (+device.savedAt || 0) + 1);
+    const out = mergeSaves(device, Object.assign({}, account, { savedAt: at })); // a conta entra como o save mais recente
+
+    // diamantes: o saldo da conta mais o que o aparelho comprou sem conta e não gastou (nunca o saldo de outra conta)
+    const mine = whole(device.diamonds), accIap = account.iapDone || {};
+    let bought = 0, wasLinked = false;
+    for (const [k, e] of Object.entries(device.iapDone || {})) {
+      if (serverEntry(k) || (e && e.seen)) {
+        wasLinked = true; // esse saldo já pertenceu a uma conta
+        // registro de diamantes de outra conta não fica no aparelho: nas próximas junções ele somaria de novo nesta
+        if (!accIap[k] && e && typeof e === 'object') delete out.iapDone[k];
+      } else if (e && typeof e === 'object' && !e.r && !accIap[k]) bought += whole(e.d);
+    }
+    out.diamonds = whole(account.diamonds) + Math.min(bought, mine);
+
+    const guest = owner !== 'other';
+    const real = guest && ((+device.unlocked || 1) >= GUEST_KEEP_UNLOCKED || paidWithMoney(device));
+    const keepAccount = !guest || (!real && (+account.unlocked || 1) >= (+device.unlocked || 1));
+    if (keepAccount) {
+      // o que foi resgatado no aparelho foi descartado junto com as moedas: vale o estado da conta (nada é pago duas vezes)
+      out.dailyReward = Object.assign({}, account.dailyReward || { day: 0, last: 0, streak: 0 });
+      out.missions = account.missions || null;
+    } else {
+      if (account.coins != null || device.coins != null) out.coins = Math.max(whole(out.coins), whole(device.coins));
+      const items = Object.assign({}, out.items);
+      for (const k in device.items || {}) items[k] = Math.max(whole(items[k]), whole(device.items[k]));
+      out.items = items;
+      if (device.energy && (!out.energy || whole(device.energy.n) > whole(out.energy.n))) out.energy = Object.assign({}, device.energy);
+      if (!wasLinked) out.diamonds = Math.max(out.diamonds, mine);
+      // missão já resgatada em qualquer um dos lados (no mesmo dia ou semana) continua resgatada
+      for (const side of ['d', 'w']) {
+        const kept = out.missions && out.missions[side];
+        for (const m of [device.missions && device.missions[side], account.missions && account.missions[side]]) {
+          if (kept && m && String(m.key) === String(kept.key)) out.missions = Object.assign({}, out.missions, { [side]: Object.assign({}, out.missions[side], { c: Object.assign({}, out.missions[side].c, m.c) }) });
+        }
+      }
+    }
+    out.savedAt = at;
+    return out;
+  }
+
   const api = {
-    mergeSaves, prizePending, adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
+    mergeSaves, loginMerge,prizePending, adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, doSwap, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isExit, bossPos, bossCells, countKind, countCocoons,
   };

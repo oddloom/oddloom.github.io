@@ -536,8 +536,38 @@
     cub.style.left = Math.round(deitado ? painel.x + painel.w - w : Math.min(body.clientWidth - w + 5, t.x + t.w - w * (grande ? .12 : .5))) + 'px';
     cub.style.top = Math.round(deitado ? painel.y - w * .86 : t.y + (grande ? t.h - w * 1.05 : -w * .42)) + 'px';
   }
+  // ---------- onça mascote (29/11) ----------
+  // fica dentro do layout (nunca flutua sobre botão ou tabuleiro); o ✕ esconde naquela tela e fica salvo no aparelho
+  const MC_KEY = 'lr.mascot.off';
+  const mcOff = () => { try { return JSON.parse(lsGet(MC_KEY)) || {}; } catch (e) { return {}; } };
+  const mcHide = (where) => { const o = mcOff(); o[where] = 1; lsSet(MC_KEY, JSON.stringify(o)); };
+  const mcSrc = (pose) => 'assets/ui-lr/' + (pose === 'ola' ? 'dr-onca-guia' : 'onca-' + pose) + '.webp';
+  const mcClose = () => '<button type="button" class="mc-x" aria-label="' + T('mc.hide') + '">✕</button>';
+  const mcHero = (where, pose, text, extra) => (mcOff()[where] ? '' : '<div class="mc-hero mc-' + where + '"><img alt="" decoding="async" src="' + mcSrc(pose) + '"><div class="mc-say"><p>' + text + '</p>' + (extra || '') + mcClose() + '</div></div>');
+  function mcBind(root, where, after) {
+    const hero = root.querySelector('.mc-hero.mc-' + where);
+    if (hero) hero.querySelector('.mc-x').onclick = () => { Sound.play('click'); mcHide(where); if (after) after(hero); else hero.remove(); };
+  }
+  // tutorial: o texto da página vira o balão da oncinha
+  function mcTutorial(page, total) {
+    const copy = document.querySelector('#screen-tutorial .tut-copy');
+    if (!copy) return;
+    let img = copy.querySelector('.mc-tut-img'), x = copy.querySelector('.mc-x');
+    const on = !mcOff().tutorial;
+    copy.classList.toggle('mc-bubble', on);
+    if (!on) { if (img) img.remove(); if (x) x.remove(); return; }
+    if (!img) {
+      img = document.createElement('img'); img.className = 'mc-tut-img'; img.alt = ''; img.decoding = 'async'; copy.prepend(img);
+      copy.insertAdjacentHTML('beforeend', mcClose()); x = copy.querySelector('.mc-x');
+      x.onclick = () => { Sound.play('click'); mcHide('tutorial'); mcTutorial(page, total); };
+    }
+    x.setAttribute('aria-label', T('mc.hide'));
+    img.src = mcSrc(page === 0 ? 'ola' : page === total - 1 ? 'comemorando' : 'apontando');
+  }
   let dailyAutoShown = false;
-  function openDailyReward(auto) {
+  let drBack = null; // para onde voltar ao fechar (null = fica no menu)
+  function openDailyReward(auto, back) {
+    if (back !== undefined) drBack = back; else if (!auto) drBack = null;
     if (!auto) { Sound.init(); Sound.play('click'); }
     const st = dailyRewardState();
     const today = drDayKey(new Date()), yest = drDayKey(new Date(Date.now() - 864e5));
@@ -546,13 +576,16 @@
       : { done: st.claimedUntil, now: 0, next: nextOf(st.claimedUntil), lost: 0 };
     let walked = st.ready ? st.currentDay - 1 : st.claimedUntil;
     const prize = DAILY_REWARDS[st.currentDay - 1];
+    const drSub = '<p class="dr-sub' + (st.ready && st.broken ? ' warn' : '') + '">' + (st.ready ? (st.broken ? T('dr.broken', { n: st.lostDay }) : T('dr.sub')) : T('dr.back')) + '</p>';
+    const drToday = '<p class="dr-today' + (st.ready ? '' : ' got') + '">' + (st.ready ? '' : '<span class="dr-gotlbl">' + T('dr.got') + '</span>') + drPrizeLine(prize) + '</p>';
+    const drHero = st.ready && st.broken ? '' : mcHero('daily', 'bau', T(st.ready ? 'mc.daily' : 'mc.dailyDone'), drToday);
     const card = openModal(
       '<header class="dr-head"><div class="dr-top"><span class="dr-eyebrow dr-fit">' + T('dr.eyebrow') + '</span><button class="dr-x" id="mDrX" type="button" aria-label="' + T('close') + '">✕</button></div>' +
         '<h2 class="dr-title dr-fit">' + T('dr.title') + '</h2>' +
-        '<p class="dr-sub' + (st.ready && st.broken ? ' warn' : '') + '">' + (st.ready ? (st.broken ? T('dr.broken', { n: st.lostDay }) : T('dr.sub')) : T('dr.back')) + '</p></header>' +
+        (drHero || drSub) + '</header>' +
       '<section class="dr-body">' + drTrailHTML(view) + '</section>' +
       '<footer class="dr-foot">' +
-        '<p class="dr-today' + (st.ready ? '' : ' got') + '">' + (st.ready ? '' : '<span class="dr-gotlbl">' + T('dr.got') + '</span>') + drPrizeLine(prize) + '</p>' +
+        (drHero ? '' : drToday) +
         '<p class="dr-count" id="drNext" hidden></p>' +
         (st.ready ? '<button class="dr-claim" id="mDrClaim" type="button"><span class="dr-fit">' + T('dr.claim', { n: st.currentDay }) + '</span></button>' : '') +
         (st.ready && st.broken ? '<button class="dr-plate recover" id="mDrRecover" type="button" hidden><span class="dr-fit">' + T('dr.recover', { n: st.lostDay + 1 }) + '</span><small class="dr-fit">▶ ' + T('dr.adSub') + '</small></button>' : '') +
@@ -561,25 +594,34 @@
       '</footer>'
     );
     card.classList.add('dr-page');
+    card.classList.toggle('mc-on', !!drHero);
     card.classList.toggle('broken', st.ready && st.broken);
     const relayout = () => drLayout(card, walked);
     relayout();
+    mcBind(card, 'daily', (hero) => {
+      card.querySelector('.dr-foot').prepend(hero.querySelector('.dr-today'));
+      hero.insertAdjacentHTML('afterend', drSub); hero.remove(); card.classList.remove('mc-on');
+      if (claimedNow) { const s = card.querySelector('.dr-sub'); s.classList.remove('warn'); s.textContent = T('dr.back'); }
+      relayout();
+    });
     if (window.ResizeObserver) new ResizeObserver(relayout).observe(card.querySelector('.dr-body'));
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
-    let iv = null;
+    let iv = null, claimedNow = false;
     const countdown = (nextAt) => {
       const el = card.querySelector('#drNext');
       const paintCd = () => {
         if ($('modal').hidden || !card.isConnected || !el.isConnected) return clearInterval(iv);
         const left = nextAt - Date.now();
         if (left <= 0) { clearInterval(iv); return openDailyReward(true); }
-        el.textContent = T('dr.next', { t: clock(left) });
+        const parts = T('dr.next', { t: '|' }).split('|'), time = document.createElement('b');
+        time.textContent = clock(left);
+        el.replaceChildren(parts[0].trim() + ' ', time, (parts[1] || '').trim());
       };
       el.hidden = false;
       iv = setInterval(paintCd, 1000); paintCd();
     };
     if (!st.ready) countdown(st.nextAt);
-    const close = () => { Sound.play('click'); if (iv) clearInterval(iv); closeModal(); };
+    const close = () => { Sound.play('click'); if (iv) clearInterval(iv); closeModal(); const back = drBack; drBack = null; if (back) back(); };
     card.querySelector('#mDrClose').onclick = close;
     card.querySelector('#mDrX').onclick = close;
     if (st.ready && st.broken) {
@@ -625,7 +667,9 @@
         walked = r.day;
         card.querySelector('.dr-body').innerHTML = drTrailHTML({ done: r.day, now: 0, next: nextOf(r.day), lost: 0 });
         const line = card.querySelector('.dr-today'); line.classList.add('got'); line.insertAdjacentHTML('afterbegin', '<span class="dr-gotlbl">' + T('dr.got') + '</span>');
-        const subEl = card.querySelector('.dr-sub'); subEl.classList.remove('warn'); subEl.textContent = T('dr.back');
+        claimedNow = true;
+        const subEl = card.querySelector('.dr-sub'); if (subEl) { subEl.classList.remove('warn'); subEl.textContent = T('dr.back'); }
+        const mcText = card.querySelector('.mc-daily .mc-say > p'); if (mcText) mcText.textContent = T('mc.dailyDone');
         card.querySelector('#mDrClose').classList.remove('link');
         countdown(drNextMidnight());
         relayout();
@@ -724,7 +768,21 @@
       if (!r.ok) return;
       const d = await r.json();
       if (!d || !(d.latestVersionCode > window.LR_VERSION_CODE)) return;
-      if (modalOpen()) return;
+      whenMenuFree(() => showUpdateNotice(d));
+    } catch (e) {}
+  }
+  // 30/11: com outra janela aberta (ex.: a Recompensa Diária que abre sozinha) o aviso não se perde nem empilha:
+  // espera o jogador estar no menu, sem janela, em duas olhadas seguidas
+  function whenMenuFree(show) {
+    let free = 0;
+    const look = () => {
+      free = !welcomeHold && scene === 'menu' && !$('screen-menu').hidden && !modalOpen() ? free + 1 : 0;
+      if (free >= 2) return show();
+      setTimeout(look, 400);
+    };
+    look();
+  }
+  function showUpdateNotice(d) {
       const storeUrl = d.storeUrl || 'https://play.google.com/store/apps/details?id=io.github.oddloom.lostrelics';
       const items = updateNews(d.news);
       const card = openModal(
@@ -743,7 +801,6 @@
         closeModal();
       };
       card.querySelector('#mUpdLater').onclick = () => { Sound.play('click'); closeModal(); };
-    } catch (e) {}
   }
   let cloudTimer = null, socialReady = null;
   const progressOf = (s) => (s.unlocked || 0) * 1000 + Object.values(s.stars || {}).reduce((a, b) => a + (+b || 0), 0);
@@ -760,9 +817,9 @@
     if (now) return go(); else cloudTimer = setTimeout(go, 4000);
   }
   // a resposta do servidor já vem juntada com o outro aparelho: entra aqui sem recarregar a página
-  function applyCloud(data) {
+  function applyCloud(data, join) {
     if (!data || typeof data !== 'object') return;
-    const merged = LR.mergeSaves(save, data), before = progressOf(save), coins = save.coins, diamonds = save.diamonds || 0;
+    const merged = (join || LR.mergeSaves)(save, data), before = progressOf(save), coins = save.coins, diamonds = save.diamonds || 0;
     Object.assign(save, merged);
     save.diamonds = Math.max(0, Math.floor(+save.diamonds || 0));
     try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
@@ -771,14 +828,29 @@
     if (modalOpen()) return;
     if (scene === 'menu') paintMenu(); else if (scene === 'map') openMap();
   }
+  // de que conta é o save deste aparelho: um resumo do identificador que já vem no login do Google; fica só no aparelho
+  const OWNER_KEY = 'lr.cloudOwner';
+  function ownerTag(idToken) {
+    try {
+      const b = String(idToken).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const sub = String(JSON.parse(atob(b + '='.repeat((4 - (b.length % 4)) % 4))).sub || '');
+      let a = 2166136261, z = 5381;
+      for (let i = 0; i < sub.length; i++) { a = Math.imul(a ^ sub.charCodeAt(i), 16777619) >>> 0; z = (Math.imul(z, 33) + sub.charCodeAt(i)) >>> 0; }
+      return sub ? 'o' + a.toString(36) + '-' + z.toString(36) : '';
+    } catch (e) { return ''; }
+  }
   async function finishLogin(idToken, auto) {
     if (!idToken) throw new Error('no_token');
     const r = await cloudCall('/cloud/login', { idToken });
+    const who = ownerTag(idToken), had = lsGet(OWNER_KEY) || '';
+    const owner = !who || !had ? '' : had === who ? 'same' : 'other';
+    // antes de ligar a nuvem: junta pelo critério do login (LR.loginMerge); o resultado sobe logo abaixo
+    if (r.data) applyCloud(r.data, (mine, account) => LR.loginMerge(mine, account, owner));
+    if (who) lsSet(OWNER_KEY, who);
     cloud = { session: r.session, name: r.name || '' };
     lsSet(CLOUD_KEY, JSON.stringify(cloud));
     track('login', { result: 'ok', via: auto ? 'auto' : 'menu' });
     if (auto) track('login_prompt', { result: 'ok' });
-    if (r.data) applyCloud(r.data); // o que a nuvem tem a mais vem pra cá; o que este aparelho tem a mais sobe logo abaixo
     syncRanking();
   }
   // site: botão oficial do Google (a janela de login é dele); o token volta pelo callback
@@ -952,13 +1024,23 @@
     dpr = Math.min(window.devicePixelRatio || 1, APP ? 2 : 2.5);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     backdrop = ART.drawBackdrop(canvas.width, canvas.height);
+    // barras do sistema deixando pouca altura útil: telas altas (tutorial, recompensa, menu) usam a versão compacta
+    const safeV = safeInset('top') + safeInset('bottom');
+    document.documentElement.classList.toggle('lr-short', safeV > 0 && H - safeV < 570);
+    document.documentElement.classList.toggle('lr-snug', safeV > 0 && H - safeV < 800);
     if (state) fitBoard();
     initFlies();
+  }
+  // área ocupada pelas barras do sistema (--safe-*): lida por um elemento invisível, porque a variável pode ser env() ou um valor do Android
+  function safeInset(side) {
+    let p = $('safeProbe');
+    if (!p) { p = document.createElement('i'); p.id = 'safeProbe'; p.setAttribute('aria-hidden', 'true'); document.body.appendChild(p); }
+    return parseFloat(getComputedStyle(p).getPropertyValue('padding-' + side)) || 0;
   }
   function fitBoard() {
     const hud = $('hud');
     const top = hud.hidden ? 12 : hud.getBoundingClientRect().bottom + 6;
-    const availH = H - top - 18, availW = Math.min(W, 640) - 20;
+    const availH = H - top - 18 - safeInset('bottom'), availW = Math.min(W, 640) - 20;
     const G = window.ART_DATA && ART_DATA.boardGrid;
     if (ART.board && G && state.W === 8 && state.H === 8) {
       // tabuleiro pintado: a moldura ocupa casas extras em volta da grade
@@ -3457,17 +3539,18 @@
       const card = openModal(
         '<header class="sp-head">' +
           '<button type="button" class="sp-back" id="mBack" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
-          '<h2 style="background-image:url(' + ART.nodeImg('cxplate') + ')"><span' + (tab === 'diamonds' ? ' class="long"' : '') + '>' + T(tab === 'diamonds' ? 'shop.tab.diamonds' : 'shop.title') + '</span></h2>' +
+          '<h2 style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span' + (tab === 'diamonds' ? ' class="long"' : '') + '>' + T(tab === 'diamonds' ? 'shop.tab.diamonds' : 'shop.title') + '</span></h2>' +
           '<div class="sp-wallet"><button type="button" class="sp-coins" aria-label="' + T('shop.tab.coins') + ': ' + save.coins + '">' + coin(64) + '<b>' + save.coins.toLocaleString() + '</b></button>' +
             '<button type="button" class="sp-gems" aria-label="' + T('shop.tab.diamonds') + ': ' + diamonds + '">' + gemIc(64) + '<b>' + diamonds.toLocaleString() + '</b></button></div></header>' +
         // a página de diamantes não tem aba: abre pelo saldo no topo (aqui e em Desafios) ou quando falta saldo
         (tab === 'diamonds' ? '' : '<nav class="sp-tabs">' + CODEX_TABS.map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + art(t.icon) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>') +
-        '<p class="sp-help' + (short ? ' short' : '') + '">' + (short ? T('shop.short.' + (tab === 'coins' ? 'coins' : 'gems'), { n: short }) : T('shop.help.' + tab)) + '</p>' +
-        '<div class="sp-list" data-tab="' + tab + '">' + ((tab === 'items' || tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
+        (!short && tab === 'items' && !mcOff().shop ? '' : '<p class="sp-help' + (short ? ' short' : '') + '">' + (short ? T('shop.short.' + (tab === 'coins' ? 'coins' : 'gems'), { n: short }) : T('shop.help.' + tab)) + '</p>') +
+        '<div class="sp-list" data-tab="' + tab + '">' + (!short && tab === 'items' ? mcHero('shop', 'bau', T('shop.help.items')) : '') + ((tab === 'items' || tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
         (tab === 'diamonds' ? '<p class="sp-earn sp-free">' + gemIc() + '<span>' + T('shop.gems.free') + '</span></p>' + noAdsHTML()
           : tab === 'coins' ? '' : '<p class="sp-earn">' + coin(48) + T('shop.earn') + '</p>') + '</div>');
       const openBank = (to, missing) => { if (tab === to) return; if (!ret) ret = tab; tab = to; short = missing || null; render(); };
       offerAdCoins(card, () => { if (shopOpen()) render(); });
+      mcBind(card, 'shop', (hero) => { card.querySelector('.sp-list').insertAdjacentHTML('beforebegin', '<p class="sp-help">' + T('shop.help.items') + '</p>'); hero.remove(); });
       card.querySelector('.sp-gems').onclick = () => { Sound.play('click'); openBank('diamonds'); };
       card.querySelector('.sp-coins').onclick = () => { Sound.play('click'); openBank('coins'); };
       card.classList.add('shop-page');
@@ -3832,12 +3915,12 @@
     track('welcome', { result: 'shown' });
     const hammer = SHOP.find((x) => x.id === 'hammer');
     const card = openModal('<button type="button" class="w-x" id="mWelcomeX" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 3 10 8.4 15.4 3 17 4.6 11.6 10 17 15.4 15.4 17 10 11.6 4.6 17 3 15.4 8.4 10 3 4.6z"/></svg></button>' +
-      '<h2 class="metal">' + T('welcome.title') + '</h2><div class="orn"><i></i></div>' +
-      '<p class="w-text">' + T('welcome.new') + '</p>' +
+      '<img class="mc-w-art" alt="" src="' + mcSrc('ola') + '"><p class="mc-w-new">' + T('welcome.new') + '</p><h2 class="metal">' + T('welcome.title') + '</h2>' +
+      '<p class="mc-w-say">' + T('mc.welcome') + '</p>' +
       '<div class="w-gift"><small>' + T('welcome.gift') + '</small><div><span><img alt="" src="' + COIN_IMG + '"><b>+' + LR.WELCOME.coins + '</b><i>' + T('shop.coins') + '</i></span>' +
       '<span><img alt="" src="' + itemImg(hammer, 64) + '"><b>+' + LR.WELCOME.hammer + '</b><i>' + T('welcome.hammers') + '</i></span></div></div>' +
-      '<p class="w-text">' + T('welcome.feedback') + '</p>' +
-      '<div class="btns"><button class="btn" id="mWelcomeTut" type="button">' + T('welcome.tutorial') + '</button>' +
+      '<p class="mc-w-fb">' + T('welcome.feedback') + '</p>' +
+      '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T('welcome.tutorial') + '</button>' +
       '<button class="btn dark small" id="mWelcomePlay" type="button">' + T('welcome.play') + '</button></div>');
     card.classList.add('welcome-card');
     const done = (how) => { welcomeHold = false; track('welcome', { result: how }); closeModal(); paintMenu(); };
@@ -3963,7 +4046,7 @@
       const card = openModal(
         '<header class="sp-head">' +
           '<button type="button" class="sp-back" id="mBack" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
-          '<h2 class="ch-title" style="background-image:url(' + ART.nodeImg('cxplate') + ')"><span>' + title + '</span></h2><i></i></header>' +
+          '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span>' + title + '</span></h2><i></i></header>' +
         (tabbed ? '<nav class="ch-tabs">' + ['top', 'levels'].map((k) => '<button type="button" data-v="' + k + '"' + (view.k === k ? ' class="on"' : '') + '>' + T(k === 'top' ? 'champ.rank' : 'champ.levels') + '</button>').join('') + '</nav>' +
           '<p class="sp-help">' + T(view.k === 'top' ? 'champ.help' : 'champ.levels.help') + '</p>' +
           (view.k === 'top' ? '<div class="ch-legend">' + [1, 2, 3, 4, 5].map((n) => '<span>' + medalHTML(n) + champPoints(n) + ' ' + T('champ.pt') + '</span>').join('') + '</div>' : '') : '') +
@@ -4065,8 +4148,7 @@
     const adPrivacy = $('adPrivacy');
     if (adPrivacy) { adPrivacy.hidden = !Ads.privacyRequired(); adPrivacy.onclick = () => { Sound.play('click'); Ads.showPrivacy(); }; }
     const going = save.unlocked > 1; // botão principal: maior, com seta e, para quem já começou, a fase em que parou
-    $('btnPlay').innerHTML = '<span class="play-main"><i class="play-tri" aria-hidden="true"></i>' + T(going ? 'menu.continue' : 'menu.play') + '</span>' +
-      (going ? '<span class="sub">' + T('level') + ' ' + save.unlocked + '</span>' : '');
+    $('btnPlay').innerHTML = '<span class="play-main">' + T(going ? 'menu.continue' : 'menu.play') + '</span>'; // 30/11: só o nome, centrado
     const drBtn = $('btnDailyReward');
     if (drBtn) {
       const drSt = dailyRewardState();
@@ -4074,14 +4156,16 @@
       drBtn.textContent = T('dr.btn') + (drSt.ready ? ' !' : '');
     }
     $('btnWeekly').textContent = T('weekly.btn');
-    $('btnDaily').textContent = (save.daily && save.daily.date === todayKey() ? '✓ ' : '') + T('daily.btn');
     for (const [id, on, key] of [['btnSfx', Sound.sfx, 'menu.sound'], ['btnMusic', Sound.music, 'menu.music']]) {
       const b = $(id); b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', T(key) + ': ' + T(on ? 'on' : 'off')); b.title = T(key);
     }
     $('btnLang').textContent = T('lang');
     $('btnPause').setAttribute('aria-label', T('pause'));
     paintAccount();
-    $('btnChallenges').textContent = T('chal.btn') + (relicPending().coins || missionsReady() ? ' !' : '');
+    // 30/11: a Recompensa Diária e a Jogada do Dia moram aqui dentro; o botão avisa quando há prêmio
+    const drOpen = dailyRewardState().ready, chBtn = $('btnChallenges');
+    chBtn.textContent = T('chal.btn') + (drOpen || relicPending().coins || missionsReady() ? ' !' : '');
+    chBtn.classList.toggle('prize-ready', drOpen);
     $('btnFeedback').textContent = T('fb.btn') + (save.feedbackRewarded ? '' : ' +' + FEEDBACK_COINS);
     if ($('btnTutorial')) $('btnTutorial').textContent = T('guide.btn');
     const storeBtn = $('btnPlayStore');
@@ -4210,6 +4294,21 @@
     Sound.play('chest'); showPraise(drRewardLabel(r), 'info');
   }
   const CHAL_ART = { curse: 'faixa-maldicao', exp: 'faixa-expedicao', rush: 'faixa-chefes' };
+  const DAILY_PRIZE = { coins: 20, diamonds: 1 }; // o mesmo que showDaily() dá na primeira conclusão do dia
+  function rewardBarHTML() {
+    const ready = dailyRewardState().ready;
+    return '<button type="button" class="hoje-card ' + (ready ? 'ready' : 'got') + '" data-hoje="reward"><img alt="" src="assets/ui-lr/dr-bau-grande.webp">' +
+      '<span class="hoje-txt"><b>' + T('dr.btn') + '</b><small>' + T(ready ? 'hoje.ready' : 'hoje.claimed') + '</small></span>' + (ready ? '<i class="hoje-dot" aria-hidden="true">!</i>' : '') + '</button>';
+  }
+  // Jogada do Dia: sem bloqueio e sem prêmio novo; dá para repetir, como antes pelo menu
+  function dailyCardHTML() {
+    const done = !!(save.daily && save.daily.date === todayKey());
+    const status = done ? '✓ ' + T('hoje.done') + ' · ' + T('chal.daily.score', { n: (+save.daily.best || 0).toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') })
+      : T('chal.daily.prize', { c: DAILY_PRIZE.coins }) + ' · +' + DAILY_PRIZE.diamonds + ' <img class="gem-ic" alt="' + T('shop.tab.diamonds') + '" src="' + DIAMOND_IMG + '">';
+    return '<li class="chal chal-daily' + (done ? ' done' : '') + '"><div class="chal-scene" style="background-image:url(' + dz('faixa-diaria') + ')"></div>' +
+      '<div class="chal-txt"><b>' + T('daily.btn') + '</b><span>' + T('chal.daily.desc') + '</span></div>' +
+      '<div class="chal-foot"><small>' + status + '</small><button class="chal-go" type="button" data-hoje="move">' + T('play') + '</button></div></li>';
+  }
   function openChallenges() {
     const pend = relicPending(), withMissions = !!window.LRMissions, tab = withMissions ? chalTab : 'chal', ready = missionsReady();
     const old = $('modalCard').querySelector('.sp-list[data-chtab="' + tab + '"]'), keep = old && !$('modal').hidden ? old.scrollTop : 0;
@@ -4226,11 +4325,11 @@
     }).join('');
     const purse = (img, n, name) => '<span class="exp-purse"><img class="coin" alt="' + name + '" src="' + img + '"><b>' + n.toLocaleString() + '</b></span>';
     const card = openModal('<header class="sp-head"><button type="button" class="sp-back" id="mBack" aria-label="' + T('menu.back') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
-      '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || '') + ')"><span class="fit">' + T('chal.title') + '</span></h2>' +
+      '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span class="fit">' + T('chal.title') + '</span></h2>' +
       '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '<button type="button" class="exp-gems" id="mGems" aria-label="' + T('shop.tab.diamonds') + ': ' + (save.diamonds || 0) + '">' + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</button></div></header>' +
-      (withMissions ? '<nav class="ch-tabs ms-tabs"><button type="button" data-ctab="missions"' + (tab === 'missions' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('ms.tab') + '</span>' + (ready ? '<i class="ms-dot">' + ready + '</i>' : '') + '</button><button type="button" data-ctab="chal"' + (tab === 'chal' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('chal.title') + '</span></button></nav>' : '') +
-      '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? missionsHTML()
-        : '<ul class="chal-list">' + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
+      (withMissions ? '<nav class="ch-tabs ms-tabs"><button type="button" data-ctab="missions"' + (tab === 'missions' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('ms.tab') + '</span>' + (ready || dailyRewardState().ready ? '<i class="ms-dot">' + (ready + (dailyRewardState().ready ? 1 : 0)) + '</i>' : '') + '</button><button type="button" data-ctab="chal"' + (tab === 'chal' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('chal.title') + '</span></button></nav>' : '') +
+      '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? rewardBarHTML() + mcHero('missions', 'missoes', T('mc.missions')) + missionsHTML()
+        : '<ul class="chal-list">' + dailyCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
     card.classList.add('shop-page', 'exp-page');
     // textos longos (alemão, francês) encolhem até caber na placa
     const fit = () => card.querySelectorAll('.fit').forEach((el) => {
@@ -4241,6 +4340,10 @@
     fit(); if (document.fonts) document.fonts.ready.then(fit);
     if (!EXTRA.done) extraReady().then(() => { if (card.querySelector('.ms-tabs') && card.classList.contains('exp-page') && !$('modal').hidden) openChallenges(); });
     if (keep) card.querySelector('.sp-list').scrollTop = keep;
+    mcBind(card, 'missions');
+    const hojeR = card.querySelector('[data-hoje="reward"]'), hojeM = card.querySelector('[data-hoje="move"]');
+    if (hojeR) hojeR.onclick = () => openDailyReward(false, () => openChallenges());
+    if (hojeM) hojeM.onclick = () => { Sound.init(); Sound.play('click'); closeModal(); wipe(() => startLevel('daily')); };
     card.querySelectorAll('[data-ctab]').forEach((b) => { b.onclick = () => { if (chalTab === b.dataset.ctab) return; Sound.play('click'); chalTab = b.dataset.ctab; openChallenges(); }; });
     card.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => {
       b.disabled = true; claimMission(b.dataset.ms); paintMenu();
@@ -4395,7 +4498,7 @@
     [[22.5,48.2,'tgl.coins',41],[77.5,48.2,'tgl.chest12',41],[50,84.2,'tgl.trail',90]],
     [[21.5,89.2,'mode.normal',30],[78.5,89.2,'mode.hard',30]],
     [[50.2,86.3,'tgl.records',88]],
-    [[75.5,53.5,'tgl.cloud',49]],
+    [[50,96.2,'tgl.cloud',80]],
   ];
   const tutState = { open: false, page: 0, completed: false, pushed: false, uiBound: false, preloaded: false, swipeX: 0, swipeY: 0, swiping: false };
   const tutImgSrc = (i) => 'assets/tutorial/p' + (i + 1 < 10 ? '0' : '') + (i + 1) + '.webp';
@@ -4466,10 +4569,12 @@
     $('btnTutNext').textContent = T('guide.fwd');
     $('btnTutDone').textContent = T('guide.play');
     $('tutCounter').textContent = n + '/' + TUT_TOTAL;
-    $('tutScreenTitle').textContent = T(n >= TUT_OPTIONAL ? 'guide.optional' : 'guide.title');
+    $('tutScreenTitle').textContent = T(n === TUT_TOTAL ? 'guide.save' : n >= TUT_OPTIONAL ? 'guide.optional' : 'guide.title');
+    $('tutScreenTitle').classList.toggle('mc-save', n === TUT_TOTAL);
     $('tutLabels').innerHTML = TUT_LABELS[p].map(([x, y, k, w]) => '<span style="left:' + x + '%;top:' + y + '%;width:' + (w || 20) + '%">' + T(k) + '</span>').join('');
     $('tutPageTitle').textContent = T('tg.' + n + '.t');
     $('tutPageBody').textContent = T('tg.' + n + '.d');
+    mcTutorial(p, TUT_TOTAL);
     const imgEl = $('tutImg');
     imgEl.alt = T('tg.' + n + '.t');
     imgEl.src = tutImgSrc(p);
@@ -4543,7 +4648,7 @@
     queuePrizeNotice();
     if (!welcomeHold && !dailyAutoShown && save.unlocked > 1 && dailyRewardState().ready) {
       dailyAutoShown = true;
-      setTimeout(() => { if (scene === 'menu' && $('modal').hidden && dailyRewardState().ready) openDailyReward(true); }, 350);
+      setTimeout(() => { if (scene === 'menu' && $('modal').hidden && dailyRewardState().ready) openDailyReward(true, null); }, 350);
     }
   }
   if ($('btnDailyReward')) $('btnDailyReward').onclick = () => openDailyReward(false);
@@ -4552,10 +4657,9 @@
     track('play_tap', { level: save.unlocked || 1 });
     wipe(() => { openMap(); if (save.unlocked === 1 && !save.stars[1]) openPre(1); });
   };
-  $('btnDaily').onclick = () => { Sound.init(); Sound.play('click'); wipe(() => startLevel('daily')); };
   $('btnWeekly').onclick = () => { Sound.init(); Sound.play('click'); openChampions(); };
   $('btnAccount').onclick = () => { Sound.init(); Sound.play('click'); openAccount(); };
-  $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); openChallenges(); };
+  $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); if (dailyRewardState().ready) chalTab = 'missions'; openChallenges(); };
   if ($('btnTutorial')) $('btnTutorial').onclick = () => { Sound.init(); Sound.play('click'); openTutorial(); };
   $('btnFeedback').onclick = () => { Sound.init(); Sound.play('click'); openFeedback(); };
   $('btnSfx').onclick = () => { Sound.init(); Sound.setSfx(!Sound.sfx); paintMenu(); Sound.play('click'); };
@@ -5128,7 +5232,7 @@
     else if (location.hash === '#derrotademo') { startLevel(1); setTimeout(() => { showLose(); const x = document.getElementById('mExtra'); if (x) x.hidden = false; }, 900); }
     else if (location.hash === '#pontosdemo') { startLevel(1); setTimeout(() => { state.score = 1290; renderHUD(); floats.push({ x: cellX(3), y: cellY(4), text: '+90', num: 90, color: '#ffe08a', t: 0, hold: true }); }, 900); }
     else if (location.hash === '#vitoriademo') { startLevel(1); setTimeout(() => { state.score = 16900; showWin(); }, 1200); setTimeout(() => document.querySelectorAll('.stars-big img').forEach((im, i) => { if (i < 2) { im.src = ART.nodeImg('vstar') || im.src; im.classList.add('on'); } }), 2600); }
-    else { if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data); welcomeHold = LR.welcomeDue(save, localDay()); openMenu(); takeResume(); iapInit(); const synced = syncRanking(); startWebPay(); if (welcomeHold) maybeWelcome(synced); else setTimeout(() => checkAppUpdate(), 1200); }
+    else { if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data); welcomeHold = LR.welcomeDue(save, localDay()); openMenu(); takeResume(); iapInit(); const synced = syncRanking(); startWebPay(); if (welcomeHold) maybeWelcome(synced); setTimeout(() => checkAppUpdate(), 1200); }
     requestAnimationFrame(frame);
   }
   $('loadingTxt').textContent = T('loading');
