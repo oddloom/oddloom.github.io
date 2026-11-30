@@ -20,3 +20,9 @@ dialog.mpop[open]{animation:mpop-entra .28s cubic-bezier(.2,.9,.3,1.2)}
 .mpop .mpop-comprar{width:100%;margin:0;background:linear-gradient(135deg,#6d3cf5,#9b4dff);color:#fff}
 .mpop.sa .mpop-corpo{padding-top:78px}
 .mpop.sa .mpop-arte{width:140px;height:140px;top:-70px;filter:drop-shadow(0 12px 18px rgba(200,30,50,.28))}
+
+/* notificacoes: X no topo direito no lugar do Pronto */
+dialog.notificacoes{position:fixed}
+dialog.notificacoes>h2{padding-right:44px}
+dialog.notificacoes>.notif-fechar{position:absolute;right:10px;top:10px;z-index:2;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:#e3ecfb;color:#3a5482;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
+dialog.notificacoes>.notif-fechar:focus{outline:none}dialog.notificacoes>.notif-fechar:focus-visible{outline:3px solid #8fb6ff;outline-offset:2px}
