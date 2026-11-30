@@ -29,3 +29,21 @@
 .item-video-promo .video-som svg path:first-child {
   fill: currentColor;
 }
+
+/* Aba Vídeos: card banner (imagem estática no lugar do vídeo). */
+.item-video .video-banner {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: banner-respira 12s ease-in-out infinite alternate;
+}
+@keyframes banner-respira {
+  from { transform: scale(1); }
+  to { transform: scale(1.045); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .item-video .video-banner { animation: none; }
+}

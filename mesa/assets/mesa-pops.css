@@ -34,10 +34,46 @@ dialog.notificacoes>.notif-fechar:focus{outline:none}dialog.notificacoes>.notif-
 dialog.bn-janela>.nao-hoje{position:relative;z-index:2;margin:6px auto 2px 12px}
 dialog.bn-roleta>.nao-hoje{color:#7d8aa3;margin:4px auto 6px 16px}
 dialog.bn-destaque>.nao-hoje{color:rgba(255,255,255,.88);text-shadow:0 1px 3px rgba(0,0,0,.6)}
-/* presente de inauguracao */
-.mpop.inaug{background:linear-gradient(180deg,#fff 0%,#eef4ff 60%,#f4ecff 100%)}
-.mpop.inaug .mpop-arte{width:184px;height:184px;top:-120px}
+/* presente de inauguracao: tela cheia */
 .mpop .mpop-nota{font-size:12.5px;color:#6a7c9c;margin-top:-2px}
+dialog.mpop.inaug{
+  position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;
+  margin:0;border-radius:0;overflow:hidden;box-shadow:none;
+  background:
+    radial-gradient(ellipse 90% 48% at 50% 18%, #ffffff 0%, transparent 72%),
+    linear-gradient(180deg,#d7e6ff 0%,#eef4ff 42%,#f4ecff 100%);
+}
+dialog.mpop.inaug::backdrop{background:#d7e6ff}
+dialog.mpop.inaug[open]{animation:mpop-inaug-entra .34s ease}
+@keyframes mpop-inaug-entra{from{opacity:0}to{opacity:1}}
+.mpop.inaug .mpop-corpo{
+  box-sizing:border-box;min-height:100%;height:100%;
+  padding:calc(28px + env(safe-area-inset-top, 0px)) 24px calc(22px + env(safe-area-inset-bottom, 0px));
+  justify-content:flex-start;gap:10px;
+}
+.mpop.inaug .mpop-arte{
+  position:relative;left:auto;top:auto;transform:none;
+  width:min(86vw,340px);height:auto;max-height:46dvh;aspect-ratio:1;object-fit:contain;
+  margin:4px 0 0;flex:1 1 auto;min-height:140px;
+  filter:drop-shadow(0 16px 28px rgba(50,40,140,.28));
+}
+.mpop.inaug .mpop-fechar{
+  top:calc(10px + env(safe-area-inset-top, 0px));
+  right:calc(12px + env(safe-area-inset-right, 0px));
+  z-index:2;background:#ffffffd9;box-shadow:0 2px 8px rgba(20,40,80,.12);
+}
+.mpop.inaug h2{margin:4px 0 0;font-size:clamp(22px,6.4vw,28px)}
+.mpop.inaug p{font-size:15.5px;line-height:1.45;max-width:22em}
+.mpop.inaug .mpop-nota{font-size:13px;margin-top:0}
+.mpop.inaug .mpop-presentes{margin:6px 0}
+.mpop.inaug .mpop-acoes{width:100%;max-width:420px;margin-top:auto;padding-top:12px}
+.mpop.inaug .mpop-comprar{width:100%;padding:16px 18px;font-size:18px;font-weight:800;border-radius:18px}
+@media (max-height:700px){
+  .mpop.inaug .mpop-arte{max-height:38dvh;min-height:110px}
+  .mpop.inaug h2{font-size:22px}
+  .mpop.inaug .mpop-corpo{gap:8px;padding-left:20px;padding-right:20px}
+  .mpop.inaug .mpop-comprar{padding:14px 16px;font-size:17px}
+}
 
 .mpop.sa .mpop-comprar{border-radius:14px}
 .mpop-presentes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:2px 0}
