@@ -8,7 +8,6 @@
     // do dia: moedas ou item
     win2: { goal: 2, reward: { coins: 40 } },
     stars5: { goal: 5, reward: { coins: 60 } },
-    daily1: { goal: 1, reward: { coins: 30 } },
     special8: { goal: 8, reward: { item: 'hammer', qty: 1 } },
     // da semana
     wwin10: { goal: 10, reward: { coins: 200, item: 'moves', qty: 1 } },
@@ -16,7 +15,7 @@
     whard3: { goal: 3, reward: { diamonds: 3 }, distinct: true, hardest: true },
   };
   const DAILY_ALWAYS = 'win2';
-  const DAILY_ROTATION = ['stars5', 'daily1', 'special8'];
+  const DAILY_ROTATION = ['stars5', 'special8'];
   const WEEKLY_ALWAYS = 'wwin10';
   const WEEKLY_HARDEST = ['wthree5', 'whard3'];
 
@@ -52,7 +51,7 @@
     };
     return dailyIds(m.d.key).map(row('day')).concat(weeklyIds(m.w.key).map(row('week')));
   }
-  // ev: { type: 'win', stars, hard, level, specials } | { type: 'daily' }
+  // ev: { type: 'win', stars, hard, level, specials }
   function record(save, ev, dayKey, weekKey) {
     const m = sync(save, dayKey, weekKey);
     for (const id of dailyIds(m.d.key).concat(weeklyIds(m.w.key))) {
@@ -64,7 +63,7 @@
         else if (id === 'special8') add = +ev.specials || 0;
         else if (id === 'wthree5') mark = ev.stars === 3;
         else if (id === 'whard3') mark = !!ev.hard;
-      } else if (ev.type === 'daily' && id === 'daily1') add = 1;
+      }
       if (add) box.p[id] = Math.min(DEFS[id].goal, (+box.p[id] || 0) + add);
       if (mark) { box.s[id] = box.s[id] || {}; box.s[id][ev.level] = 1; }
     }

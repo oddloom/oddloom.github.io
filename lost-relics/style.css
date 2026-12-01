@@ -743,10 +743,8 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 @keyframes merchantNudge { 0%, 18%, 100% { transform: rotate(0) translateY(0); } 3% { transform: rotate(-5deg) translateY(-3px); } 6% { transform: rotate(4deg) translateY(-3px); } 9% { transform: rotate(-2deg) translateY(-1px); } 12% { transform: rotate(0) translateY(0); } }
 .gfx-lite .map-shop .shop-merchant, .gfx-lite #mapWorlds .world-next-arrow, .gfx-lite #mapWorlds .world-next-light { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .map-shop .shop-merchant, #mapWorlds .world-next-arrow, #mapWorlds .world-next-light { animation: none !important; } }
-/* Jogada do Dia (18/10) */
+/* resultado do Recorde semanal (o .daily-score nasceu na Jogada do Dia, que saiu em 01/12) */
 .daily-score { font-family: var(--f-display); font-weight: 900; font-size: 44px; color: var(--gold-hi, #f3d27a); text-shadow: 0 3px 0 #000, 0 0 20px rgba(255,190,90,.5); }
-.daily-stars { font-size: 34px; letter-spacing: .15em; color: #ffd76a; text-shadow: 0 2px 0 #000, 0 0 14px rgba(255,200,80,.7); }
-.daily-stars span { color: rgba(255,255,255,.15); text-shadow: none; }
 
 /* Recorde semanal: competição limpa, sem boosters; a moldura continua usando o kit pintado do jogo. */
 .weekly-rules { margin: 8px 0 12px; color: var(--bone-dim); font-size: 14px; line-height: 1.35; }
@@ -2477,8 +2475,6 @@ html .card .hoje-card.ready, html.ui-kit .card.shop-page .hoje-card.ready { filt
 .hoje-dot { position: absolute; top: -13px; right: -13px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #ffe9a0, #d9941c 70%); box-shadow: 0 0 0 2px #3a2708, 0 0 10px rgba(255,205,90,.9); font: 900 14px/1 var(--f-body); font-style: normal; color: #2a1900; }
 html .card .hoje-card:active, html.ui-kit .card.shop-page .hoje-card:active { transform: scale(.97); filter: brightness(.8); }
 .shop-page .sp-list > .hoje-card + .mc-hero { margin-top: 8px; }
-/* cartão da Jogada do Dia: o assunto da pintura fica à direita */
-.chal-daily .chal-scene { background-position: right center; }
 
 /* ========== saldo de Missões/Desafios: duas caixas iguais, ícones na mesma coluna e números alinhados ========== */
 html .card.shop-page.exp-page .sp-wallet, html.ui-kit .card.shop-page.exp-page .sp-wallet { align-items: stretch; gap: 5px; }
@@ -2773,3 +2769,143 @@ html .card.rg-card .btns #rgGo.btn:active, html.ui-kit .card.rg-card .btns #rgGo
 .chal-rescue .chal-scene { background-position: left 62%; }
 .exp-page .chal-rescue .chal-scene { background-position: left 62%; }
 @media (prefers-reduced-motion: reduce) { .rg-bars i b, .rg-sea, .rg-gate, .rg-sand, .rg-glow, .rg-embers { transition: none; } .rg-sea i, .rg-glow, .rg-cub > img, .rg-alarm, .rg-lava small, .rg-note, html .card.rg-card .btns #rgGo.btn { animation: none !important; } .rg-embers { display: none; } .rg-rocks.gone.falling > .rg-shard { animation: none; } }
+
+/* ===== 01/12 (Design) v132: vitória, ranking, tutorial, mapa, medalhas por fase e banner no menu ===== */
+
+/* título da vitória numa placa dourada centrada sobre a placa do topo da moldura (as 8 línguas) */
+.win-plate { margin: 0; text-align: center; }
+.win-plate span { display: block; width: 100%; overflow: hidden; white-space: nowrap; font: 900 18px/1.45 Georgia, 'Noto Serif', 'Times New Roman', serif; font-variant-numeric: lining-nums; letter-spacing: .03em; text-transform: uppercase; color: #ffe6a0; text-shadow: 0 2px 0 #2a1903, 0 0 3px #000, 0 0 10px rgba(255,190,70,.55); }
+html:lang(ja) .win-plate span { font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Noto Serif CJK JP', serif; }
+html.ui-kit .card h2.win-plate { position: absolute; z-index: 2; left: 50%; top: calc(var(--cw) * .06); transform: translate(-50%, -50%); box-sizing: border-box; width: calc(var(--cw) * .68); height: calc(var(--cw) * .13); display: flex; align-items: center; border-style: solid; border-color: transparent; border-width: 0 calc(var(--cw) * .085); border-image: url('assets/ui-lr/placa-ouro.webp') 0 104 fill / 0 calc(var(--cw) * .085) stretch; filter: drop-shadow(0 4px 5px rgba(0,0,0,.7)); }
+html.ui-kit .card h2.win-plate span { font-size: calc(var(--cw) * .052); line-height: 1.5; }
+
+/* pontuação: os dígitos ocupam exatamente a janela escura da placa da moeda */
+html .final-score.painted { position: relative; box-sizing: border-box; width: min(230px, 100%); height: auto; aspect-ratio: 381 / 145; padding: 0; }
+html .final-score.painted > .digits { position: absolute; left: 34%; right: 6.5%; top: 20%; bottom: 20%; height: auto; display: flex; align-items: center; justify-content: center; }
+html .final-score.painted > .digits img { flex: 0 1 auto; min-width: 0; margin: 0 -2px; height: 100%; max-height: 48px; object-fit: contain; }
+
+/* ranking da fase: linhas em pedra/metal pintado e a do jogador em moldura própria (jade, ouro e sóis) */
+html .rk-board .rk-row { overflow: visible; border-style: solid; border-color: transparent; border-width: 0 24px; border-image: url('assets/ui-lr/placa-pedra.webp') 0 104 fill / 0 24px stretch; border-radius: 0; background: none; box-shadow: none; min-height: 46px; padding: 5px 0; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+html .rk-board .rk-row.t1 { border-image-source: url('assets/ui-lr/placa-ouro.webp'); }
+html .rk-board .rk-row.t2 { border-image-source: url('assets/ui-lr/placa-prata.webp'); }
+html .rk-board .rk-row.t3 { border-image-source: url('assets/ui-lr/placa-bronze.webp'); }
+html .rk-board .rk-row.t1::after { display: none; }
+html .rk-board .rk-row.me { position: relative; margin-inline: -8px; height: 54px; min-height: 54px; padding: 0 1px 0 0; grid-template-columns: 2px minmax(0, 1fr) auto; gap: 0 5px; border-width: 0 37px; border-image: url('assets/ui-lr/linha-voce.webp') 0 86 fill / 0 37px stretch; filter: drop-shadow(0 0 7px rgba(255,205,90,.42)) drop-shadow(0 4px 5px rgba(0,0,0,.6)); }
+html .rk-board .rk-row.me.has-sub { height: 62px; border-width: 0 43px; border-image-width: 0 43px; }
+/* a posição vai dentro do sol da esquerda */
+html .rk-board .rk-row.me .rk-pos { position: absolute; left: -29px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; background: radial-gradient(circle, rgba(3,34,30,.82) 0 55%, rgba(3,34,30,0) 74%); box-shadow: none; color: #fff6cf; font-size: 13px; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+html .rk-board .rk-row.me.has-sub .rk-pos { left: -33px; }
+/* nome na largura toda; VOCÊ e pontos na 2ª linha (nome comprido não some em tela estreita) */
+html .rk-board .rk-row.me { grid-template-areas: none; grid-template-rows: 20px 15px; align-content: center; }
+html .rk-board .rk-row.me .rk-name { grid-column: 2 / 4; grid-row: 1 / 3; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 20px 15px; align-content: center; justify-items: start; gap: 0; min-width: 0; }
+html .rk-board .rk-row.me .rk-name b { font-family: var(--f-display); font-size: 15px; line-height: 20px; color: #fff0bd; text-shadow: 0 2px 0 #1a1204, 0 0 6px rgba(0,0,0,.9); }
+html .rk-board .rk-row.me .rk-you { padding: 0; border-radius: 0; background: none; font-size: 9px; line-height: 15px; letter-spacing: .16em; color: #8ff2df; text-shadow: 0 1px 2px #000; }
+html .rk-board .rk-row.me .rk-val { grid-column: 3; grid-row: 2; justify-self: end; align-self: center; line-height: 15px; color: #fff0bd; text-shadow: 0 2px 2px #000; }
+html .rk-board .rk-row.me.has-sub { height: 74px; grid-template-rows: 20px 15px 16px; }
+html .rk-board .rk-row.me.has-sub .rk-sub { grid-column: 2 / 4; grid-row: 3; }
+
+/* compartilhar: placa de ouro com o miolo liso, sem cipó atrás das letras */
+html .card .btns #mShare.btn, html.ui-kit .card .btns #mShare.btn { box-sizing: border-box; min-height: 56px; padding: 0; clip-path: none; border-radius: 0; border-style: solid; border-color: transparent; border-width: 0 40px; border-image: url('assets/ui-lr/placa-ouro.webp') 0 104 fill / 0 40px stretch; background: none; box-shadow: none; font-family: var(--f-body); font-weight: 900; font-size: clamp(12px, calc(var(--cw, 440px) * .041), 16px); line-height: 1.15; letter-spacing: .03em; text-transform: uppercase; white-space: normal; text-wrap: balance; color: #fff3cb; text-shadow: 0 2px 0 #1a1204, 0 0 4px #000; filter: drop-shadow(0 0 6px rgba(255,205,90,.4)) drop-shadow(0 6px 8px rgba(0,0,0,.65)); }
+html .card .btns #mShare.btn:active, html.ui-kit .card .btns #mShare.btn:active { transform: translateY(2px) scale(.975); filter: brightness(.8); }
+
+/* tutorial: o destaque dourado é o JOGAR AGORA; Voltar e Próxima têm o mesmo botão de pedra */
+html #screen-tutorial .tut-foot #btnTutPrev.btn.tut-text, html.ui-kit #screen-tutorial .tut-foot #btnTutPrev.btn.tut-text,
+html #screen-tutorial .tut-foot #btnTutNext.btn.tut-text, html.ui-kit #screen-tutorial .tut-foot #btnTutNext.btn.tut-text {
+  --be2: 24px; box-sizing: border-box; width: 100%; max-width: 190px; height: 52px; min-height: 52px; padding: 0 20px; clip-path: none; border: 0; border-radius: 0;
+  background: none; border-image: var(--ui-btn2) 0 24% 0 24% fill / 0 var(--be2) 0 var(--be2) stretch; box-shadow: none;
+  font-family: var(--f-body); font-weight: 800; font-size: 13.5px; line-height: 1.15; letter-spacing: .05em; text-transform: uppercase; white-space: normal;
+  color: #f7e2a1; text-shadow: 0 0 10px rgba(63,216,204,.4), 0 2px 0 #000, 0 0 4px #000; filter: drop-shadow(0 5px 7px rgba(0,0,0,.65)); }
+html #screen-tutorial .tut-foot #btnTutPrev.btn.tut-text:disabled, html.ui-kit #screen-tutorial .tut-foot #btnTutPrev.btn.tut-text:disabled { filter: grayscale(.9) brightness(.6); }
+html #screen-tutorial .tut-foot [hidden].btn { display: none; }
+html #screen-tutorial #btnTutSkip.btn.tut-text, html.ui-kit #screen-tutorial #btnTutSkip.btn.tut-text,
+html #screen-tutorial #btnTutDone.btn.tut-text, html.ui-kit #screen-tutorial #btnTutDone.btn.tut-text {
+  box-sizing: border-box; height: auto; min-height: 54px; padding: 0; clip-path: none; border-radius: 0; border-style: solid; border-color: transparent; border-width: 10px 30px;
+  border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 12px 34px stretch; background: none; box-shadow: none;
+  font-family: var(--f-body); font-weight: 900; line-height: 1.12; letter-spacing: .04em; text-transform: uppercase; white-space: normal; text-align: center;
+  color: #fff3cb; text-shadow: 0 2px 0 #1a1204, 0 0 4px #000, 0 0 12px rgba(255,205,90,.65); filter: drop-shadow(0 0 7px rgba(255,205,90,.55)) drop-shadow(0 6px 8px rgba(0,0,0,.65)); }
+html #screen-tutorial #btnTutSkip.btn.tut-text, html.ui-kit #screen-tutorial #btnTutSkip.btn.tut-text { width: min(100%, 290px); max-width: 290px; margin-inline: auto; font-size: 16px; }
+html #screen-tutorial #btnTutDone.btn.tut-text, html.ui-kit #screen-tutorial #btnTutDone.btn.tut-text { width: 100%; max-width: 190px; min-height: 52px; border-width: 10px 20px; border-image-width: 11px 25px; font-size: 13.5px; letter-spacing: .02em; }
+html #screen-tutorial .tut-skip #btnTutSkip.btn[hidden] { display: none; }
+
+/* mapa: energia em moldura própria */
+html .map-head .coin-pill.energy-pill { box-sizing: border-box; left: 8px; width: 136px; height: 44px; bottom: -30px; padding: 0 12px 0 55px; justify-content: center; gap: 0; border: 0; border-radius: 0; background: url('assets/ui-lr/mapa-energia.webp') center / 100% 100% no-repeat; box-shadow: none; filter: drop-shadow(0 4px 5px rgba(0,0,0,.65)); }
+html .map-head .coin-pill.energy-pill[hidden] { display: none; }
+html .map-head .coin-pill.energy-pill img { position: absolute; left: 15px; top: 50%; width: 27px; height: 27px; margin: 0; transform: translateY(-50%); }
+html .map-head .coin-pill.energy-pill span { font-size: 15px; line-height: 1; white-space: nowrap; }
+html .map-head .coin-pill.energy-pill small { margin-left: 4px; font-size: 10px; line-height: 1; color: #d9ceb0; white-space: nowrap; }
+html .map-head .coin-pill.energy-pill small:empty { display: none; }
+
+/* mapa: próximo mapa pequeno e discreto, numa placa-seta bem recortada */
+html #mapWorlds { top: calc(var(--map-head-height, 112px) + 34px); }
+html #mapWorlds .wprev, html #mapWorlds .wnext { box-sizing: border-box; width: 56px; height: 36px; padding: 0; border-style: solid; border-color: transparent; border-width: 0 26px 0 12px; border-image: url('assets/ui-lr/mapa-proximo.webp') 0 90 0 42 fill / 0 26px 0 12px stretch; background: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+html #mapWorlds .wprev { transform: scaleX(-1); }
+html #mapWorlds .wprev[hidden] { display: none; }
+html #mapWorlds .wprev:not([hidden]) + .wnext { margin-left: auto; }
+html #mapWorlds .wnext { margin-right: 92px; }
+html #mapWorlds .wnext:disabled { opacity: .45; filter: grayscale(.85) brightness(.75); }
+html #mapWorlds .wnext[hidden] { display: none; }
+html #mapWorlds .wnext.next-open { display: flex; align-items: center; justify-content: center; width: auto; min-width: 118px; max-width: min(158px, calc(100% - 66px)); height: 36px; padding: 0 1px 0 0; opacity: .96; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); isolation: isolate; }
+html #mapWorlds .wnext.next-open .world-next-copy { width: 100%; min-width: 0; }
+html #mapWorlds .wnext.next-open .world-next-copy strong { display: block; overflow: hidden; white-space: nowrap; font: 800 11.5px/16px var(--f-body); letter-spacing: .01em; color: #fff0bd; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+html #mapWorlds .wnext.next-open .world-next-light { inset: 8px 0 8px 0; }
+.map-attention-active #mapWorlds .needs-visit .world-next-copy { animation: mapNextNudge 2.8s ease-in-out infinite; }
+@keyframes mapNextNudge { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(3px); } 90% { transform: translateX(0); } }
+.gfx-lite #mapWorlds .world-next-copy { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { #mapWorlds .world-next-copy { animation: none !important; } }
+
+/* mapa: atalho de Missões na coluna da direita, entre a Loja e o baú */
+.map-missions { position: absolute; top: calc(max(6px, var(--safe-top)) + 108px); right: 7px; width: 88px; height: 76px; display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; cursor: pointer; isolation: isolate; z-index: 3; }
+.map-missions[hidden] { display: none; }
+.map-missions-ic { width: 50px; height: 56px; object-fit: contain; filter: drop-shadow(0 4px 5px rgba(0,0,0,.65)); }
+.map-missions-plaque { position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 88px; height: 28px; margin-top: -8px; padding: 0 6px; background: var(--ui-btn2) center / 100% 100% no-repeat; }
+.map-missions-plaque strong { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; font-family: var(--f-display); font-size: 12px; line-height: 15px; color: var(--gold-hi); text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+html:lang(es) .map-missions-plaque strong, html:lang(fr) .map-missions-plaque strong { font-size: 11px; }
+html:lang(de) .map-missions-plaque strong { font-size: 10px; letter-spacing: -.02em; }
+.map-missions-badge { position: absolute; top: -2px; right: 14px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #ffe9a0, #d9941c 70%); box-shadow: 0 0 0 2px #3a2708, 0 0 10px rgba(255,205,90,.9); font: 900 13px/1 var(--f-body); font-style: normal; color: #2a1900; }
+.map-missions-badge[hidden] { display: none; }
+.map-missions:active .map-missions-ic { transform: scale(.93); }
+html .map-head .chest-btn { top: calc(max(var(--map-head-height, 112px) + 128px, max(6px, var(--safe-top)) + 200px)); }
+
+/* Campeões > Fases: sub-abas Semanal/Total e a engrenagem na cor da posição do próprio jogador */
+.champ-page .ch-sub { display: flex; justify-content: center; gap: 8px; margin: 6px auto 0; width: min(100%, 300px); flex: none; }
+html .champ-page .ch-sub button, html.ui-kit .card.champ-page .ch-sub button { flex: 1 1 0; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 0; border-style: solid; border-color: transparent; border-width: 6px 18px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 6px 20px stretch; border-radius: 0; background: none; box-shadow: none; font: 800 11.5px/1.2 var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: #bdb8a2; filter: brightness(.76); cursor: pointer; }
+html .champ-page .ch-sub button.on, html.ui-kit .card.champ-page .ch-sub button.on { border-image-source: url('assets/ui-lr/placa-ouro.webp'); color: #ffe9a6; text-shadow: 0 1px 2px #000, 0 0 8px rgba(255,205,90,.5); filter: none; }
+html .champ-page .ch-grid button.p1 { background-image: url('assets/ui-lr/medalha-ouro.webp'); filter: drop-shadow(0 0 7px rgba(255,200,70,.75)); }
+html .champ-page .ch-grid button.p2 { background-image: url('assets/ui-lr/medalha-prata.webp'); filter: drop-shadow(0 0 6px rgba(220,232,255,.55)); }
+html .champ-page .ch-grid button.p3 { background-image: url('assets/ui-lr/medalha-bronze.webp'); filter: drop-shadow(0 0 6px rgba(230,135,60,.55)); }
+html .champ-page .ch-grid button.p1 b { color: #ffe48f; }
+html .champ-page .ch-grid button.p2 b { color: #fff; }
+html .champ-page .ch-grid button.p3 b { color: #ffc79a; }
+html .champ-page .ch-grid b { line-height: 1; text-align: center; }
+
+/* banner no menu inicial: o menu termina acima do anúncio e se compacta para nada ficar por baixo dele */
+html #screen-menu { bottom: max(var(--safe-bottom), var(--ad-space)); }
+html.lr-ad-1 #screen-menu { gap: 8px; padding-top: 8px; padding-bottom: 6px; }
+html.lr-ad-1 #screen-menu .logo-wrap { width: min(250px, 72%); }
+html.lr-ad-1 .menu-buttons { gap: 8px; margin-top: 0; }
+html.lr-ad-1 .menu-buttons .btn, html.lr-ad-1.ui-kit .menu-buttons .btn { min-height: 48px; }
+html.lr-ad-1 .menu-buttons .btn#btnPlay, html.lr-ad-1.ui-kit .menu-buttons .btn#btnPlay { min-height: 56px; }
+html.lr-ad-1 .menu-foot { margin-top: 0; }
+html.lr-ad-2 #screen-menu { gap: 5px; padding-top: 4px; padding-bottom: 3px; }
+html.lr-ad-2 #screen-menu .logo-wrap { width: min(196px, 58%); }
+html.lr-ad-2 .menu-buttons { gap: 4px; }
+html.lr-ad-2 .menu-buttons .btn, html.lr-ad-2.ui-kit .menu-buttons .btn { min-height: 44px; }
+html.lr-ad-2 .menu-buttons .btn#btnPlay, html.lr-ad-2.ui-kit .menu-buttons .btn#btnPlay { min-height: 48px; }
+html.lr-ad-2 .menu-toggles .icon-btn.toggle, html.lr-ad-2.ui-kit .menu-toggles .icon-btn.toggle { width: 44px; height: 44px; }
+html.lr-ad-2 .menu-toggles .btn, html.lr-ad-2.ui-kit .menu-toggles .btn { min-height: 44px; }
+html.lr-ad-3 #screen-menu { gap: 2px; padding-top: 1px; padding-bottom: 1px; }
+html.lr-ad-3 #screen-menu .logo-wrap { width: min(112px, 36%); }
+html.lr-ad-3 .menu-buttons { gap: 2px; }
+html.lr-ad-3 .menu-buttons .btn, html.lr-ad-3.ui-kit .menu-buttons .btn { min-height: 40px; padding-top: 0; padding-bottom: 0; font-size: 12.5px; line-height: 1.05; }
+html.lr-ad-3 .menu-buttons .btn#btnPlay, html.lr-ad-3.ui-kit .menu-buttons .btn#btnPlay { min-height: 44px; }
+html.lr-ad-3 .menu-toggles .icon-btn.toggle, html.lr-ad-3.ui-kit .menu-toggles .icon-btn.toggle { width: 40px; height: 40px; }
+html.lr-ad-3 .menu-toggles .btn, html.lr-ad-3.ui-kit .menu-toggles .btn { min-height: 40px; }
+html.lr-ad-3 .menu-foot { line-height: 1.1; }
+@media (max-width: 359px) { html .rk-board .rk-row.me { margin-inline: -16px; border-width: 0 31px; border-image-width: 0 31px; } html .rk-board .rk-row.me .rk-pos { left: -25px; width: 20px; height: 20px; font-size: 12px; } html .rk-board .rk-row.me .rk-name b { font-size: 14px; } }
+
+/* faixa "FASE N": letreiro pintado numa peça só */
+html .announce.plaque .an-board:has(canvas) { background: none; }
+html .announce.plaque .ann-art { width: 100%; justify-content: center; }
+html .announce.plaque .ann-art .ann-word { display: block; flex: none; max-width: none; height: auto; }
+html:lang(it) .rank-tabs button { font-size: 10px; letter-spacing: .03em; }
+html.lr-ad-1 .menu-toggles, html.lr-ad-2 .menu-toggles, html.lr-ad-3 .menu-toggles { flex-wrap: nowrap; max-width: 100%; } html.lr-ad-1 .menu-toggles .btn, html.lr-ad-2 .menu-toggles .btn, html.lr-ad-3 .menu-toggles .btn { flex: 0 1 auto; min-width: 0; white-space: nowrap; } html.lr-ad-3 .menu-toggles { gap: 8px; } html.lr-ad-3 .menu-toggles .btn, html.lr-ad-3.ui-kit .menu-toggles .btn { padding-inline: 8px; font-size: 12.5px; }

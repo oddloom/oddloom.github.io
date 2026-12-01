@@ -1,4 +1,4 @@
-// Cartão compartilhável para Jogada do Dia e recordes Difíceis.
+// Cartão compartilhável dos recordes Difíceis.
 (function (root) {
   'use strict';
   // endereço fixo do site: no app Android a página é local (capacitor://localhost) e o link não abria em lugar nenhum
@@ -8,8 +8,8 @@
   const isCrazy = () => root.LR_PLATFORM === 'crazygames';
   const shareUrl = (kind, id) => {
     if (isCrazy()) return '';
-    const campaign = kind === 'daily' ? 'daily_' + new Date().toISOString().slice(0, 10) : 'hard_weekly';
-    const hash = kind === 'daily' ? '#diario' : '#dificil' + id;
+    const campaign = 'hard_weekly';
+    const hash = '#dificil' + id;
     return SITE + '?utm_source=' + (isApp() ? 'android' : 'player_share') + '&utm_medium=organic&utm_campaign=' + encodeURIComponent(campaign) + '&utm_content=' + encodeURIComponent(kind + (id || '')) + hash;
   };
   function wrap(ctx, text, x, y, max, lineHeight) {

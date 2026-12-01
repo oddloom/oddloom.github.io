@@ -199,6 +199,15 @@
     try { return await request('/champion?id=' + encodeURIComponent(id)); }
     catch (e) { return null; }
   }
+  // Campeões > Fases: onde ESTE jogador está em 1º, 2º ou 3º -> { weekly: { fase: posição }, all: {...} }. null = não carregou.
+  async function levelMedals() {
+    if (!API) return null;
+    if (!data.playerId) return { week: {}, all: {} };
+    try {
+      const r = await request('/level-medals?player=' + encodeURIComponent(data.playerId));
+      return { week: r.weekly || {}, all: r.all || {} };
+    } catch (e) { return null; }
+  }
   // ícone do ranking: guardado aqui até o servidor aceitar
   async function pushAvatar() {
     if (!data.avatarDirty) return true;
@@ -246,5 +255,5 @@
     } else status('local');
     return listLevel(id, w);
   }
-  root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, setAvatar };
+  root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar };
 })(window);

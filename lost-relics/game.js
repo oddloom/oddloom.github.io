@@ -212,7 +212,7 @@
 
   // ---------- energia + baú do explorador (30/10, só no app) ----------
   // 5 energias; a fase normal da 11 em diante cobra 1 ao começar e devolve se vencer (perder ou desistir gasta).
-  // Volta 1 a cada 30 min. Sem energia: anúncio premiado (+1), 60 moedas (+1) ou esperar. Fases 1-10, Jogada do Dia,
+  // Volta 1 a cada 30 min. Sem energia: anúncio premiado (+1), 60 moedas (+1) ou esperar. Fases 1-10,
   // Difícil e Desafio semanal não gastam. Baú a cada 12 h: moedas que crescem com dias seguidos + energia extra
   // (pode passar de 5). Notificações locais avisam baú pronto e energia cheia (plugin LocalNotifications, se existir).
   // No site fica desligado; pra testar no navegador: ?energia=1
@@ -806,7 +806,12 @@
   // ---------- mapa: energia (esquerda) e recompensa diária (abaixo das moedas) ----------
   let mapTick = null;
   function paintEnergy() {
-    const b = $('btnEnergy'), ch = $('btnChest');
+    const b = $('btnEnergy'), ch = $('btnChest'), ms = $('btnMapMissions');
+    if (ms) { // atalho de Missões no mapa, abaixo da Loja; o "!" é prêmio de missão esperando
+      ms.hidden = !window.LRMissions;
+      $('mapMissionsName').textContent = T('ms.tab');
+      $('mapMissionsBadge').hidden = !missionsReady();
+    }
     if (b) {
       b.hidden = !ENERGY_ON;
       if (ENERGY_ON) {
@@ -1043,9 +1048,9 @@
 
   // ---------- avaliação na Play + "Sua opinião" (30/10) ----------
   // A janela de estrelas da Play aparece sozinha depois de vencer um chefe (app, 5+ vitórias, no máx. 1x a cada
-  // 30 dias). Política da Play: sem recompensa e sem pergunta antes ("está gostando?"). A recompensa (50 moedas,
-  // uma vez) é por mandar a opinião dentro do jogo, que vai pro servidor de forma anônima.
-  const REVIEW_EVERY = 30 * 864e5, FEEDBACK_COINS = 50;
+  // 30 dias). Política da Play: sem recompensa e sem pergunta antes ("está gostando?"). A opinião mandada dentro
+  // do jogo vai pro servidor de forma anônima e, desde 01/12, não dá mais moedas.
+  const REVIEW_EVERY = 30 * 864e5;
   function maybeReview() {
     const ir = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.InAppReview;
     if (!APP || !ir || (save.wins || 0) < 5 || Date.now() - (save.reviewAt || 0) < REVIEW_EVERY) return;
@@ -1063,7 +1068,7 @@
       '<div class="fb-cats">' + cats.map(([k, label]) => '<button type="button" class="fb-cat' + (k === cat ? ' on' : '') + '" data-cat="' + k + '">' + label + '</button>').join('') + '</div>' +
       '<div class="fb-stars">' + [1, 2, 3, 4, 5].map((n) => '<button type="button" data-n="' + n + '" aria-label="' + n + '"><img alt="" src="' + off + '"></button>').join('') + '</div>' +
       '<textarea id="fbText" class="save-code fb-text" maxlength="460" placeholder="' + T('fb.placeholder') + '"></textarea>' +
-      '<div class="btns"><button class="btn stack" id="mFbSend" type="button" disabled>' + T('fb.send') + (save.feedbackRewarded ? '' : '<span class="sub">' + T('fb.reward', { n: FEEDBACK_COINS }) + '</span>') + '</button>' +
+      '<div class="btns"><button class="btn" id="mFbSend" type="button" disabled>' + T('fb.send') + '</button>' +
       '<button class="btn dark small" id="mFbBack" type="button">' + T(auto ? 'fb.later' : 'menu.back') + '</button></div>');
     card.classList.add('energy-card');
     card.querySelectorAll('.fb-cat').forEach((b) => {
@@ -1092,12 +1097,10 @@
           body: JSON.stringify({ stars, text: fullText, platform: APP ? 'android' : 'web', build: window.LR_BUILD || 'web', lang: I18N.lang, level: scene === 'play' && level && Number.isInteger(level.id) ? level.id : save.unlocked }) });
         if (!r.ok) throw new Error('http_' + r.status);
         track('feedback_send', { value: stars });
-        let msg = T('fb.thanks');
-        if (!save.feedbackRewarded) { save.feedbackRewarded = 1; save.coins += FEEDBACK_COINS; persist(); paintWallet(); msg = T('fb.thanksCoins', { n: FEEDBACK_COINS }); }
-        const paid = msg !== T('fb.thanks'), from = paid ? rectOf(b) : null;
-        closeModal(); paintMenu(); showPraise(msg, 'info');
+        // o nome do campo é antigo: hoje só marca "já mandou opinião", para o lembrete não aparecer depois
+        if (!save.feedbackRewarded) { save.feedbackRewarded = 1; persist(); }
+        closeModal(); paintMenu(); showPraise(T('fb.thanks'), 'info');
         if (auto && onBack) onBack();
-        if (paid) gainFx('coins', FEEDBACK_COINS, from, 250);
       } catch (e) { b.disabled = false; showPraise(T('fb.fail'), 'info'); }
     };
   }
@@ -1133,6 +1136,7 @@
     const safeV = safeInset('top') + safeInset('bottom');
     document.documentElement.classList.toggle('lr-short', safeV > 0 && H - safeV < 570);
     document.documentElement.classList.toggle('lr-snug', safeV > 0 && H - safeV < 800);
+    fitMenuAd();
     if (state) fitBoard();
     initFlies();
   }
@@ -1179,7 +1183,7 @@
   function syncMapAttention() {
     $('screen-map').classList.toggle('map-attention-active', scene === 'map' && !modalOpen() && !document.hidden);
   }
-  const runMode = () => level && (level.rescue ? 'rescue' : level.daily ? 'daily' : level.weekly ? 'weekly' : level.hard ? 'hard' : 'normal');
+  const runMode = () => level && (level.rescue ? 'rescue' : level.weekly ? 'weekly' : level.hard ? 'hard' : 'normal');
   function finishRun(result, extra) {
     if (runEnded || !level || !state) return;
     runEnded = true;
@@ -1215,15 +1219,15 @@
     if (save.skins.gem === 'solar' || save.skins.board === 'forest') await withSpin(skinsReady());
     runCharged = !!charged;
     const hardAllowed = Number.isInteger(id) && !!hard && !!save.stars[id];
-    const Ld = id === 'resgate' ? LR.rescueLevel() : id === 'daily' ? dailyLevel() : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : levelMode(id, hardAllowed);
+    const Ld = id === 'resgate' ? LR.rescueLevel() : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : levelMode(id, hardAllowed);
     if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river) && !EXTRA.done) await withSpin(extraReady());
     level = Ld;
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
     weeklyReplay = level.weekly || level.hard ? [] : weeklyReplay;
-    state = level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : level.daily ? dailyState(level) : LR.createState(level, level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
+    state = level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : LR.createState(level, level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
     runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0, specials: 0 };
     if (level.run) applyBoosts(boosts || {}); // desafio: só o poder escolhido entre as etapas
-    else if (!level.rescue && !level.daily && !level.weekly && !level.hard && !level.puzzle) { applyBoosts(boosts || {}); applyStreak(); applyRelicPower(); } // modos competitivos são iguais pra todos: sem loja nem trilha
+    else if (!level.rescue && !level.weekly && !level.hard && !level.puzzle) { applyBoosts(boosts || {}); applyStreak(); applyRelicPower(); } // modos competitivos são iguais pra todos: sem loja nem trilha
     hammerMode = false;
     RUIN_KEYS.forEach(nodeImgObj);
     if (level.portals) { nodeImgObj('portal0'); nodeImgObj('portal1'); }
@@ -1240,7 +1244,7 @@
     syncMapAttention();
     $('screen-map').hidden = true; $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; tutState.open = false; $('hud').hidden = false;
     buildGoalChips();
-    if (level.daily || level.weekly || level.rescue) { $('goals').innerHTML = ''; chipEls = []; }
+    if (level.weekly || level.rescue) { $('goals').innerHTML = ''; chipEls = []; }
     $('hud').classList.toggle('rg', !!level.rescue);
     if (level.rescue) rgReset();
     renderHUD();
@@ -1256,7 +1260,6 @@
       proms.push(tween(v, { y }, 0.42, 'in', x * 0.025 + (state.H - y) * 0.035).then(() => { v.sq = 0.1; tween(v, { sq: 0 }, 0.14); }));
     }
     if (level.rescue) {} // sem aviso: a entrada tem a própria janela
-    else if (level.daily) showPraise(T('daily.hint'), 'info');
     else if (level.weekly) showPraise(T('weekly.hint'), 'info');
     else announceLevel(level);
     intro = null;
@@ -1267,7 +1270,7 @@
     // resumo de 3 s quando o tabuleiro fica pronto (depois da entrada do chefe, pra não brigar com ela)
     // 29/10 (pedido dele): fase 1 sem tutorial; o jogo é intuitivo e a trava "mexa só a que pisca" atrapalhava
     if (level.rescue) { if (rgAskIntro && scene === 'play' && level === Ld) rgIntro(); }
-    else if (!level.daily && !level.weekly && scene === 'play' && level === Ld) briefLevel(level);
+    else if (!level.weekly && scene === 'play' && level === Ld) briefLevel(level);
   }
 
   // Trilha do Explorador: 1 vitória seguida = 1 Joia Flecha grátis; 2 = + Joia Selo; 3 = + Orbe Solar
@@ -1280,7 +1283,7 @@
     if (n >= 2 && l.length) take().special = 'barrel';
     if (n >= 3 && l.length) { const p = take(); p.special = 'idol'; p.color = null; }
   }
-  const breakStreak = () => { if (!(level && (level.daily || level.weekly || level.hard || level.rescue)) && save.streak) { save.streak = 0; persist(); } };
+  const breakStreak = () => { if (!(level && (level.weekly || level.hard || level.rescue)) && save.streak) { save.streak = 0; persist(); } };
   // fileira da trilha na janela antes da fase: 3 vantagens, acesas até a sequência atual
   const streakHTML = () => {
     const n = Math.min(3, save.streak || 0);
@@ -1314,6 +1317,70 @@
   }
   function hideTutorialTip() { if (tutTip) { tutTip.remove(); tutTip = null; } }
 
+  // encolhe a letra até o texto caber numa linha (títulos em línguas compridas)
+  function fitText(el, min) {
+    if (!el) return;
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 1 && px > min) el.style.fontSize = (px -= 0.5) + 'px';
+  }
+  // 01/12: as letras pintadas (ainda mais as raras) têm sobras transparentes desiguais e podiam passar da placa,
+  // deixando "FASE 20" torto. Aqui as peças viram uma imagem só, medida pela tinta, que cabe e fica no meio.
+  const inkCache = {};
+  function inkBox(img) {
+    if (inkCache[img.src]) return inkCache[img.src];
+    const h = 120, w = Math.max(1, Math.round(img.naturalWidth * h / img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data;
+    let l = w, r = -1, t = h, b = -1;
+    const cols = new Uint16Array(w), rows = new Uint16Array(h);
+    for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) if (d[(v * w + u) * 4 + 3] > 205) { cols[u]++; rows[v]++; }
+    // fileiras com só um ou outro ponto (as faíscas da pintura rara) não contam como letra
+    for (let u = 0; u < w; u++) if (cols[u] >= 5) { if (u < l) l = u; r = u; }
+    for (let v = 0; v < h; v++) if (rows[v] >= Math.max(4, w * 0.05)) { if (v < t) t = v; b = v; }
+    const box = r < 0 ? { l: 0, r: 1, t: 0, b: 1 } : { l: l / w, r: (r + 1) / w, t: t / h, b: (b + 1) / h };
+    return (inkCache[img.src] = box);
+  }
+  async function centerAnnWord(art) {
+    if (!art) return;
+    art.style.visibility = 'hidden';
+    try {
+      const imgs = [...art.querySelectorAll('img')];
+      await Promise.all(imgs.map((i) => i.decode()));
+      const L = 100;
+      let x = 0, top = 1e9, bot = -1e9;
+      const pieces = imgs.map((img, i) => {
+        const word = i === 0, H2 = L * (word ? 2.33 : 2), W2 = img.naturalWidth * H2 / img.naturalHeight, k = inkBox(img);
+        if (i) x += L * (i === 1 ? 0.4 : 0.05);
+        const y = -H2 / 2 + (word ? 0 : L * 0.14), p = { img, dx: x - k.l * W2, y, W2, H2 };
+        x += (k.r - k.l) * W2;
+        top = Math.min(top, y + k.t * H2); bot = Math.max(bot, y + k.b * H2);
+        return p;
+      });
+      const pad = L * 0.3, c = document.createElement('canvas');
+      c.width = Math.ceil(x + pad * 2); c.height = Math.ceil(bot - top + pad * 2);
+      const g2 = c.getContext('2d');
+      for (const p of pieces) g2.drawImage(p.img, p.dx + pad, p.y - top + pad, p.W2, p.H2);
+      c.className = 'ann-word';
+      // a letra mira a mesma altura em qualquer pintura; número comprido encolhe até caber na janela da placa.
+      // A sobra do brilho (pad) fica fora da conta de largura, com margem negativa igual dos dois lados.
+      const room = art.parentElement.clientWidth || Math.min(260, window.innerWidth * 0.66);
+      const unit = Math.min(Math.min(50, window.innerWidth * 0.128) / (bot - top), room * 0.95 / x);
+      c.style.width = (c.width * unit).toFixed(1) + 'px';
+      c.style.margin = (-pad * unit * 0.7).toFixed(1) + 'px ' + (-pad * unit).toFixed(1) + 'px';
+      art.textContent = '';
+      art.appendChild(c);
+    } catch (e) {}
+    art.style.visibility = '';
+  }
+  // com banner no menu: aperta o menu só o quanto for preciso (3 degraus) para tudo caber acima do anúncio, sem rolar
+  function fitMenuAd() {
+    const root = document.documentElement, sc = $('screen-menu'), steps = ['lr-ad-1', 'lr-ad-2', 'lr-ad-3'];
+    if (!sc) return;
+    root.classList.remove(...steps);
+    if (sc.hidden || !(parseFloat(getComputedStyle(root).getPropertyValue('--ad-banner-h')) > 0)) return;
+    for (const c of steps) { if (sc.scrollHeight <= sc.clientHeight + 1) break; root.classList.add(c); }
+  }
   // FASE N na tela + locutor (estrondo, gongo e a voz grave dizendo a fase)
   function announceLevel(L) {
     announcedAt = performance.now();
@@ -1329,6 +1396,7 @@
     el.innerHTML = '<div class="an-board"><i class="an-sun"></i>' + word + '</div>' + (L.boss ? '<div class="an-sub">' + T('boss') + '</div>' : '');
     if (painted) el.setAttribute('aria-label', T('announce', { n: L.id }));
     document.body.appendChild(el);
+    if (painted) centerAnnWord(el.querySelector('.ann-art'));
     // texto comprido em tela estreita: encolhe até caber na placa
     el.querySelectorAll('.an-title b, .an-sub').forEach((t) => { let px = parseFloat(getComputedStyle(t).fontSize); while (t.scrollWidth > t.clientWidth + 1 && px > 11) t.style.fontSize = (px -= 1) + 'px'; });
     setTimeout(() => el.remove(), 2300);
@@ -3575,7 +3643,6 @@
   async function showWin() {
     if (level.rescue) return rescueEnd(true);
     if (level.run) return runStageWon();
-    if (level.daily) return showDaily();
     Ads.gameplay(false);
     finishRun('win');
     refundEnergy();
@@ -3602,8 +3669,7 @@
     setTimeout(() => Sound.voice('win', I18N.lang), 350);
     const last = id === LEVELS.length;
     const card = openModal(
-      (ART.nodeImg('vtitle') && I18N.lang === 'pt' ? '' : '<div class="eyebrow">' + T('level') + ' ' + id + '</div>') +
-      (ART.nodeImg('vtitle') && I18N.lang === 'pt' ? '<h2 class="win-word"><img alt="' + T('win.title') + '" src="' + ART.nodeImg('vtitle') + '"></h2>' : '<h2 class="metal">' + T('win.title') + '</h2><div class="orn"><i></i></div>') +
+      '<h2 class="win-plate"><span>' + T('win.title') + '</span></h2>' +
       '<div class="stars-big"><img alt=""><img alt=""><img alt=""></div>' +
       // moedas ganhas: mesma placa de moeda pintada do placar, número em dígitos Solar
       (ART.uiImages().coinbar && ART.nodeImg('s0')
@@ -3616,6 +3682,7 @@
       '<div class="btns">' + (!hardMode && earned > 0 ? '<button class="btn stack" id="mDouble" type="button" hidden>' + T('win.double', { n: earned }) + '<span class="sub">' + T('win.doubleAd') + '</span></button>' : '') + (last || hardMode ? '' : '<button class="btn" id="mNext" type="button">' + T('next') + '</button>') +
       (hardMode ? '<button class="btn" id="mShare" type="button">' + T('records.share') + '</button>' : '') +
       '<button class="btn dark small" id="mMap" type="button">' + T('map') + '</button></div>');
+    fitText(card.querySelector('.win-plate span'), 10);
     winBurst(hardMode ? 14 : 10 + stars * 6);
     const imgs = card.querySelectorAll('.stars-big img');
     // estrelas pintadas: começa no encaixe de pedra vazio e troca pela estrela Solar ao acender
@@ -4034,6 +4101,26 @@
   }
   const shopOpen = () => modalOpen() && $('modalCard').classList.contains('shop-page') && !$('modalCard').classList.contains('champ-page') && !$('modalCard').classList.contains('exp-page');
   const pageOpen = () => modalOpen() && $('modalCard').classList.contains('shop-page'); // loja ou campeões: voltar do Android
+  // ---------- botão Voltar do Android (01/12) ----------
+  // Nunca fecha o jogo nem perde a partida: tutorial e janelas fecham; partida abre a pausa; mapa volta ao menu; no menu
+  // o app só vai para o segundo plano (quem decide é o ouvinte, quando recebe 'menu'). Devolve o que fez, para o teste.
+  const BACK_CLOSERS = ['mBack', 'mDrX', 'mWelcomeX', 'rgBack', 'mResume', 'mFbBack', 'mEnBack', 'mFbnLater', 'mAcSkip', 'mUpdLater', 'mDrClose', 'mPrizeOk', 'mMap'];
+  function androidBack() {
+    if (document.hidden || document.getElementById('loading')) return 'ignorado';
+    if (tutState.open) { closeTutorial(false); return 'tutorial'; }
+    if (modalOpen()) {
+      const card = $('modalCard');
+      for (const id of BACK_CLOSERS) {
+        const b = card.querySelector('#' + id);
+        if (b && !b.disabled && !b.hidden && b.offsetParent !== null) { b.click(); return id; }
+      }
+      return 'janela';
+    }
+    if (scene === 'play') { openPause(); return 'pausa'; }
+    if (scene === 'map') { const b = $('btnMapBack'); if (b) b.click(); return 'mapa'; }
+    return scene === 'menu' ? 'menu' : 'ignorado';
+  }
+  window.__lrBack = androidBack; // teste no navegador/emulador: o mesmo caminho do botão
   // loja antiga em lista (reserva se a arte do Códice não carregar)
   function openShopList(back) {
     Sound.play('click');
@@ -4082,7 +4169,7 @@
   }
   function updateHammerBtn() {
     const b = $('btnHammer'); if (!b) return;
-    b.hidden = scene !== 'play' || (level && (level.daily || level.weekly || level.hard || level.run || level.rescue)) || !(save.items.hammer > 0);
+    b.hidden = scene !== 'play' || (level && (level.weekly || level.hard || level.run || level.rescue)) || !(save.items.hammer > 0);
     b.classList.toggle('on', hammerMode);
     const n = save.items.hammer || 0, hc = $('hammerCount');
     if (b.classList.contains('painted')) {
@@ -4108,91 +4195,6 @@
     if (r !== 'copied' || !btn) return;
     const label = btn.textContent; btn.textContent = T('daily.copied');
     setTimeout(() => { btn.textContent = label; }, 2000);
-  }
-
-  // ---------- Jogada do Dia (18/10) ----------
-  // Tabuleiro fixo pela data (semente = AAAAMMDD) com 2 joias especiais, 1 movimento só. O jogo calcula a melhor jogada possível
-  // (testa todas) e compara: 100% = achou. Dá estrelas, 20 moedas na 1ª vez do dia e um texto pra compartilhar (TikTok/WhatsApp).
-  const todayKey = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
-  const dailyCache = {};
-  function dailyState(L) {
-    const s = LR.createState(L, L.seed);
-    const plain = [];
-    for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) { const p = s.grid[y][x]; if (p && p.kind === 'gem' && !p.special) plain.push(p); }
-    const kinds = ['lineH', 'lineV', 'barrel', 'idol'];
-    for (let k = 0; k < 2 && plain.length; k++) {
-      const p = plain.splice(Math.floor(LR.rand(s) * plain.length), 1)[0], sp = kinds[Math.floor(LR.rand(s) * kinds.length)];
-      p.special = sp; if (sp === 'idol') p.color = null;
-    }
-    if (!LR.findMove(s)) LR.shuffle(s);
-    return s;
-  }
-  function dailyBest(L) {
-    const s0 = dailyState(L); let best = 0;
-    for (const m of LR.allMoves(s0)) {
-      const c = LR.cloneState(s0), st = LR.doSwap(c, m[0], m[1]);
-      if (!st) continue;
-      LR.runAll(LR.resolve(c, st));
-      // 22/10: o jogo roda a corrida do tesouro depois da jogada (especiais que sobraram explodem); sem isso a "melhor" ficava abaixo do real
-      if (LR.isWon(c)) LR.runAll(LR.treasureRush(c));
-      best = Math.max(best, c.score);
-    }
-    return Math.max(best, 1);
-  }
-  function dailyLevel() {
-    const date = todayKey();
-    if (dailyCache.date === date) return dailyCache.L;
-    // dentre 12 tabuleiros da data (todo mundo gera os mesmos), fica o que tem a jogada mais valiosa: o desafio precisa ter uma jogada "uau"
-    let L = null;
-    for (let k = 0; k < 12; k++) {
-      const c = { id: 'daily', daily: true, date, seed: (date * 7 + 13 + k * 977) >>> 0, moves: 1, colors: 6, goals: [{ type: 'score', target: 1 }], layout: Array(8).fill('........'), stars: [1, 2, 3] };
-      c.best = dailyBest(c);
-      if (!L || c.best > L.best) L = c;
-    }
-    L.stars = [Math.round(L.best * 0.5), Math.round(L.best * 0.8), L.best];
-    dailyCache.date = date; dailyCache.L = L;
-    return L;
-  }
-  function showDaily() {
-    Ads.gameplay(false);
-    finishRun('win', { value: state.score });
-    const best = level.best, sc = state.score, p = Math.min(100, Math.round((100 * sc) / best));
-    const DAILY_DIAMONDS = 1;
-    const first = !save.daily || save.daily.date !== level.date;
-    if (first) { save.coins += 20; save.diamonds = (save.diamonds || 0) + DAILY_DIAMONDS; save.daily = { date: level.date, best: sc, tries: 1 }; }
-    else { save.daily.best = Math.max(save.daily.best, sc); save.daily.tries++; }
-    missionEvent({ type: 'daily' });
-    persist();
-    Sound.play('win'); buzz([30, 60, 30]);
-    const n = (v) => v.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US');
-    const dd = String(level.date % 100).padStart(2, '0') + '/' + String(Math.floor(level.date / 100) % 100).padStart(2, '0');
-    const msg = p >= 100 ? 'daily.perfect' : p >= 80 ? 'daily.close' : 'daily.low';
-    const stars = p >= 100 ? 3 : p >= 80 ? 2 : 1;
-    const card = openModal(
-      '<div class="eyebrow">' + dd + '</div><h2 class="metal">' + T('daily.title') + '</h2><div class="orn"><i></i></div>' +
-      '<div class="daily-score">' + n(sc) + '</div>' +
-      '<div class="daily-stars">' + '★'.repeat(stars) + '<span>' + '★'.repeat(3 - stars) + '</span></div>' +
-      '<p>' + T(msg) + '</p><div class="moves-line">' + T('daily.pct', { p }) + ' · ' + T('daily.best', { n: n(best) }) + '</div>' +
-      (first ? '<div class="moves-line streak-up">' + T('daily.coins', { n: 20 }) + ' · +' + DAILY_DIAMONDS + ' 💎</div>' : '') +
-      '<div class="btns"><button class="btn" id="mShare" type="button">' + T('daily.shareBtn') + '</button>' +
-      '<button class="btn dark small" id="mRetry" type="button">' + T('daily.retry') + '</button>' +
-      '<button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
-    if (first) { const line = card.querySelector('.streak-up'); gainFx('coins', 20, line, 700); gainFx('diamonds', DAILY_DIAMONDS, line, 950); }
-    const shareBtn = card.querySelector('#mShare');
-    shareBtn.onclick = async () => {
-      Sound.play('click');
-      const txt = T('daily.share', { d: dd, n: n(sc), p });
-      try {
-        const r = await ShareCard.share({
-          kind: 'daily', score: n(sc), title: T('daily.title'), subtitle: dd + ' · ' + T('daily.pct', { p }),
-          scoreLabel: T('records.points'), call: T('records.shareCall'), text: txt, copyHint: T('share.copyHint'),
-        });
-        shareDone(shareBtn, r);
-        track('share_result', { mode: 'daily', result: r === 'shared' ? 'ok' : r, score: sc, value: p });
-      } catch (e) { track('share_result', { mode: 'daily', result: 'cancel' }); }
-    };
-    card.querySelector('#mRetry').onclick = () => { Sound.play('click'); closeModal(); wipe(() => startLevel('daily')); };
-    card.querySelector('#mMap').onclick = () => { Sound.play('click'); closeModal(); wipe(openMenu); };
   }
 
   // ---------- Recorde semanal ----------
@@ -4516,6 +4518,7 @@
   function openChampions(start) {
     track('leaderboard_open', { mode: 'champions' });
     let view = start && start.k === 'me' ? start : { k: 'top' };
+    let period = 'week'; // sub-abas dos recordes de fase: 'week' (semana atual) ou 'all' (total)
     const stack = view.k === 'me' ? [{ k: 'top' }] : [];
     const forward = (v) => { Sound.play('click'); stack.push(view); view = v; render(); };
     const render = () => {
@@ -4528,8 +4531,9 @@
         '<header class="sp-head">' +
           '<button type="button" class="sp-back" id="mBack" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
           '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span>' + title + '</span></h2><i></i></header>' +
-        (tabbed ? '<nav class="ch-tabs">' + ['top', 'levels'].map((k) => '<button type="button" data-v="' + k + '"' + (view.k === k ? ' class="on"' : '') + '>' + T(k === 'top' ? 'champ.rank' : 'champ.levels') + '</button>').join('') + '</nav>' +
-          '<p class="sp-help">' + T(view.k === 'top' ? 'champ.help' : 'champ.levels.help') + '</p>' +
+        (tabbed ? '<nav class="ch-tabs">' + ['top', 'levels'].map((k) => '<button type="button" data-v="' + k + '"' + (view.k === k ? ' class="on"' : '') + '>' + T(k === 'top' ? 'champ.rank' : 'champ.levels') + '</button>').join('') + '</nav>' : '') +
+        (view.k === 'levels' || view.k === 'level' ? '<nav class="ch-sub">' + ['week', 'all'].map((p) => '<button type="button" data-p="' + p + '"' + (period === p ? ' class="on"' : '') + ' aria-pressed="' + (period === p) + '">' + T(p === 'week' ? 'records.tabWeek' : 'records.tabAll') + '</button>').join('') + '</nav>' : '') +
+        (tabbed ? '<p class="sp-help">' + T(view.k === 'top' ? 'champ.help' : 'champ.levels.help') + '</p>' +
           (view.k === 'top' ? '<div class="ch-legend">' + [1, 2, 3, 4, 5].map((n) => '<span>' + medalHTML(n) + champPoints(n) + ' ' + T('champ.pt') + '</span>').join('') + '</div>' : '') : '') +
         '<div class="sp-list ch-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' +
         (view.k === 'top' ? '<div class="ch-foot"><button class="btn dark small" id="mProfile" type="button">' + T('champ.me') + '</button></div>' : ''));
@@ -4539,6 +4543,13 @@
       const box = card.querySelector('.ch-list'), mine = view;
       const alive = () => box.isConnected && view === mine;
       const empty = (k) => { box.innerHTML = rankEmptyHTML(k); };
+      let onPeriod = () => {};
+      card.querySelectorAll('.ch-sub button').forEach((b) => { b.onclick = () => {
+        if (period === b.dataset.p) return;
+        Sound.play('click'); period = b.dataset.p;
+        card.querySelectorAll('.ch-sub button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+        onPeriod();
+      }; });
       if (view.k === 'top') {
         card.querySelector('#mProfile').onclick = () => forward({ k: 'me' });
         Records.champions().then((rows) => {
@@ -4556,18 +4567,31 @@
         const ids = LEVELS.map((L) => L.id).filter((id) => id <= (save.unlocked || 1));
         box.innerHTML = '<div class="ch-grid">' + ids.map((id) => '<button type="button" data-id="' + id + '"><small>' + T('level') + '</small><b>' + id + '</b></button>').join('') + '</div>';
         box.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => forward({ k: 'level', id: +b.dataset.id }); });
+        // p1 ouro, p2 prata, p3 bronze: posição DESTE jogador na fase; do 4º em diante fica a pedra comum
+        let medals = null;
+        onPeriod = () => box.querySelectorAll('.ch-grid button').forEach((b) => {
+          const pos = medals ? medals[period][b.dataset.id] : 0;
+          [1, 2, 3].forEach((n) => b.classList.toggle('p' + n, pos === n));
+          b.setAttribute('aria-label', T('level') + ' ' + b.dataset.id + (pos >= 1 && pos <= 3 ? ' · #' + pos : ''));
+        });
+        Records.levelMedals().then((m) => { if (!alive()) return; medals = m; onPeriod(); });
       } else if (view.k === 'level') {
-        Records.listLevelAll(view.id).then((rows) => {
-          if (!alive()) return;
+        onPeriod = () => {
+          const asked = period;
+          box.innerHTML = '<div class="weekly-status">' + SPIN + T('weekly.loading') + '</div>';
+          (asked === 'week' ? Records.listLevel(view.id) : Records.listLevelAll(view.id)).then((rows) => {
+          if (!alive() || asked !== period) return;
           const me = Records.getName().toLocaleLowerCase();
-          if (!rows || !rows.length) empty('records.allEmpty');
+          if (!rows || !rows.length) empty(asked === 'week' ? 'weekly.empty' : 'records.allEmpty');
           else box.innerHTML = '<ol>' + rows.slice(0, 10).map((p, i) => '<li><div class="ch-row av' + (i < 3 ? ' t' + (i + 1) : '') + (isMeRow(p, me) ? ' me' : '') + '">' + posHTML(i) +
             avatarHTML(isMeRow(p, me) ? save.avatar || p.avatar : p.avatar, p.name, 'ch-av') + '<span class="ch-name"><b>' + esc(p.name) + '</b></span><span class="ch-n"><strong>' + nf(p.score) + '</strong></span></div></li>').join('') + '</ol>' + rankOpenHTML(rows.length);
           if (save.stars[mine.id]) {
             box.insertAdjacentHTML('beforeend', '<button type="button" class="btn small ch-play">' + T('champ.play') + '</button>');
             box.querySelector('.ch-play').onclick = () => { Sound.play('click'); closeModal(); wipe(() => { openMap(); openPre(mine.id, true); }); };
           }
-        });
+          });
+        };
+        onPeriod();
       } else if (view.k === 'me') {
         const owned = (set) => set === 'classic' || save.owned.includes('gem.' + set), cur = save.avatar || '', myName = Records.getName();
         const setName = (set) => T(set === 'classic' ? 'champ.standard' : 'codex.gem.' + set);
@@ -4597,7 +4621,7 @@
             '<div class="pf-count">' + [1, 2, 3, 4, 5].map((n) => '<span>' + medalHTML(n) + recs.filter((x) => x.pos === n).length + '</span>').join('') + '</div></div>' +
             '<ol>' + shown.map((x) => '<li><button type="button" class="ch-row t' + x.pos + '" data-id="' + x.level + '">' + medalHTML(x.pos) + '<span class="ch-name"><b>' + T('level') + ' ' + x.level + '</b></span><span class="ch-n"><strong>' + nf(x.score) + '</strong><small>+' + champPoints(x.pos) + ' ' + T('champ.pt') + '</small></span></button></li>').join('') + '</ol>' +
             (hidden ? '<p class="ch-empty small">' + T('champ.hidden', { n: hidden }) + '</p>' : '');
-          box.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => forward({ k: 'level', id: +b.dataset.id }); });
+          box.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { period = 'all'; forward({ k: 'level', id: +b.dataset.id }); }; });
         });
       }
     };
@@ -4643,11 +4667,11 @@
     $('btnLang').textContent = T('lang');
     $('btnPause').setAttribute('aria-label', T('pause'));
     paintAccount();
-    // 30/11: a Recompensa Diária e a Jogada do Dia moram aqui dentro; o botão avisa quando há prêmio
+    // 30/11: a Recompensa Diária mora aqui dentro (a Jogada do Dia saiu em 01/12); o botão avisa quando há prêmio
     const drOpen = dailyRewardState().ready, chBtn = $('btnChallenges');
     chBtn.textContent = T('chal.btn') + (drOpen || relicPending().coins || missionsReady() ? ' !' : '');
     chBtn.classList.toggle('prize-ready', drOpen);
-    $('btnFeedback').textContent = T('fb.btn') + (save.feedbackRewarded ? '' : ' +' + FEEDBACK_COINS);
+    $('btnFeedback').textContent = T('fb.btn');
     if ($('btnTutorial')) $('btnTutorial').textContent = T('guide.btn');
     const storeBtn = $('btnPlayStore');
     if (storeBtn) {
@@ -4779,20 +4803,10 @@
     Sound.play('chest'); showPraise(drRewardLabel(r), 'info');
   }
   const CHAL_ART = { curse: 'faixa-maldicao', exp: 'faixa-expedicao', rush: 'faixa-chefes' };
-  const DAILY_PRIZE = { coins: 20, diamonds: 1 }; // o mesmo que showDaily() dá na primeira conclusão do dia
   function rewardBarHTML() {
     const ready = dailyRewardState().ready;
     return '<button type="button" class="hoje-card ' + (ready ? 'ready' : 'got') + '" data-hoje="reward"><img alt="" src="assets/ui-lr/dr-bau-grande.webp">' +
       '<span class="hoje-txt"><b>' + T('dr.btn') + '</b><small>' + T(ready ? 'hoje.ready' : 'hoje.claimed') + '</small></span>' + (ready ? '<i class="hoje-dot" aria-hidden="true">!</i>' : '') + '</button>';
-  }
-  // Jogada do Dia: sem bloqueio e sem prêmio novo; dá para repetir, como antes pelo menu
-  function dailyCardHTML() {
-    const done = !!(save.daily && save.daily.date === todayKey());
-    const status = done ? '✓ ' + T('hoje.done') + ' · ' + T('chal.daily.score', { n: (+save.daily.best || 0).toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') })
-      : T('chal.daily.prize', { c: DAILY_PRIZE.coins }) + ' · +' + DAILY_PRIZE.diamonds + ' <img class="gem-ic" alt="' + T('shop.tab.diamonds') + '" src="' + DIAMOND_IMG + '">';
-    return '<li class="chal chal-daily' + (done ? ' done' : '') + '"><div class="chal-scene" style="background-image:url(' + dz('faixa-diaria') + ')"></div>' +
-      '<div class="chal-txt"><b>' + T('daily.btn') + '</b><span>' + T('chal.daily.desc') + '</span></div>' +
-      '<div class="chal-foot"><small>' + status + '</small><button class="chal-go" type="button" data-hoje="move">' + T('play') + '</button></div></li>';
   }
   function rescueCardHTML() {
     return '<li class="chal chal-rescue"><div class="chal-scene" style="background-image:url(' + RG_ART('inicio') + ')"></div>' +
@@ -4819,7 +4833,7 @@
       '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '<button type="button" class="exp-gems" id="mGems" aria-label="' + T('shop.tab.diamonds') + ': ' + (save.diamonds || 0) + '">' + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</button></div></header>' +
       (withMissions ? '<nav class="ch-tabs ms-tabs"><button type="button" data-ctab="missions"' + (tab === 'missions' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('ms.tab') + '</span>' + (ready || dailyRewardState().ready ? '<i class="ms-dot">' + (ready + (dailyRewardState().ready ? 1 : 0)) + '</i>' : '') + '</button><button type="button" data-ctab="chal"' + (tab === 'chal' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('chal.title') + '</span></button></nav>' : '') +
       '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? rewardBarHTML() + mcHero('missions', 'missoes', T('mc.missions')) + missionsHTML()
-        : '<ul class="chal-list">' + dailyCardHTML() + rescueCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
+        : '<ul class="chal-list">' + rescueCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
     card.classList.add('shop-page', 'exp-page');
     // textos longos (alemão, francês) encolhem até caber na placa
     const fit = () => card.querySelectorAll('.fit').forEach((el) => {
@@ -4831,9 +4845,8 @@
     if (!EXTRA.done) extraReady().then(() => { if (card.querySelector('.ms-tabs') && card.classList.contains('exp-page') && !$('modal').hidden) openChallenges(); });
     if (keep) card.querySelector('.sp-list').scrollTop = keep;
     mcBind(card, 'missions');
-    const hojeR = card.querySelector('[data-hoje="reward"]'), hojeM = card.querySelector('[data-hoje="move"]');
+    const hojeR = card.querySelector('[data-hoje="reward"]');
     if (hojeR) hojeR.onclick = () => openDailyReward(false, () => openChallenges());
-    if (hojeM) hojeM.onclick = () => { Sound.init(); Sound.play('click'); closeModal(); wipe(() => startLevel('daily')); };
     const rgGo = card.querySelector('[data-rescue]');
     if (rgGo) rgGo.onclick = () => { Sound.init(); Sound.play('click'); startRescue(true); };
     card.querySelectorAll('[data-ctab]').forEach((b) => { b.onclick = () => { if (chalTab === b.dataset.ctab) return; Sound.play('click'); chalTab = b.dataset.ctab; openChallenges(); }; });
@@ -5136,6 +5149,8 @@
     scene = 'menu'; state = null; updateHammerBtn();
     $('hud').hidden = true; $('screen-map').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; $('screen-menu').hidden = false;
     paintMenu();
+    fitMenuAd();
+    setTimeout(fitMenuAd, 700);
     syncMapAttention();
     if (!menuReadySent) { menuReadySent = true; track('menu_ready'); }
     menuPops();
@@ -5521,7 +5536,7 @@
     let wn = $('mapWorlds');
     if (!wn) { wn = document.createElement('div'); wn.id = 'mapWorlds'; wn.innerHTML = '<button type="button" class="wprev"></button><button type="button" class="wnext"></button>'; $('screen-map').appendChild(wn); }
     const [wp, wx] = wn.querySelectorAll('button'), arw = ART.nodeImg('navarrow');
-    [wp, wx].forEach((b) => { if (arw) b.style.backgroundImage = 'url(' + arw + ')'; });
+    // 01/12: as setas usam a placa-seta pintada (a navarrow antiga é um JPEG sem recorte)
     const nextOpen = Boolean(WI + 1 < WORLDS.length && save.unlocked >= WORLDS[WI + 1].from && NEW3 && D[WORLDS[WI + 1].map]);
     wp.hidden = WI === 0; wx.hidden = WI + 1 >= WORLDS.length; wx.disabled = !nextOpen;
     // A passagem para outro mundo deve parecer continuação da expedição, não fim do jogo.
@@ -5535,12 +5550,12 @@
     wp.innerHTML = ''; wx.innerHTML = '';
     if (nextOpen) {
       const nome = T('map.title' + (WI + 2));
-      wx.innerHTML = '<span class="world-next-copy"><small>' + T('map.next') + '</small><strong>' + nome + '</strong></span><img class="world-next-arrow" alt="" src="' + arw + '"><i class="world-next-light" aria-hidden="true"></i>';
-      wx.style.backgroundImage = '';
+      wx.innerHTML = '<span class="world-next-copy"><strong>' + T('map.next') + '</strong></span><i class="world-next-light" aria-hidden="true"></i>';
       wx.title = T('map.next.label', { world: nome });
     } else {
       wx.title = T('map.next.locked', { level: Wd.to });
     }
+    if (nextOpen) fitText(wx.querySelector('strong'), 9);
     wp.setAttribute('aria-label', T('map.world' + (WI > 1 ? WI : ''))); wx.setAttribute('aria-label', T('map.world' + (WI + 2)));
     if (nextOpen) wx.setAttribute('aria-label', T('map.next.label', { world: T('map.title' + (WI + 2)) }));
     const goWorld = (k) => { Sound.play('click'); mapWorld = k; wipe(buildMap); };
@@ -5560,6 +5575,7 @@
   $('btnShop').onclick = () => { Sound.init(); openShop(); };
   $('btnEnergy').onclick = () => { Sound.init(); Sound.play('click'); openEnergy(() => {}, () => {}); };
   $('btnChest').onclick = openChest;
+  if ($('btnMapMissions')) $('btnMapMissions').onclick = () => { Sound.init(); Sound.play('click'); chalTab = 'missions'; openChallenges(); };
   // ---------- laço principal ----------
   let last = performance.now(), lastDt = 0.016;
   function frame(t) {
@@ -5584,7 +5600,7 @@
     const pre = modalOpen() && $('modalCard').classList.contains('pre') && preOpen;
     if (pre) at = { pre: preOpen.id, hard: preOpen.hard };
     else if (scene === 'map') at = {};
-    else if (scene === 'play' && level && Number.isInteger(level.id) && !level.run && !level.daily) at = { pre: level.id, hard: !!level.hard };
+    else if (scene === 'play' && level && Number.isInteger(level.id) && !level.run) at = { pre: level.id, hard: !!level.hard };
     if (at) { at.t = Date.now(); lsSet(RESUME_KEY, JSON.stringify(at)); } else lsSet(RESUME_KEY, '');
   }
   function takeResume() {
@@ -5609,7 +5625,7 @@
     }
     if (e.key === 'Escape') { if (modalOpen() && $('modalCard').querySelector('#mResume')) closeModal(); else openPause(); }
   });
-  Ads.setHooks({ pause: () => Sound.pause(), resume: () => Sound.resume(), quiet: () => LR.adsQuiet(save, Date.now()) });
+  Ads.setHooks({ pause: () => Sound.pause(), resume: () => Sound.resume(), quiet: () => LR.adsQuiet(save, Date.now()), holdMenu: () => welcomeHold });
   window.addEventListener('lr:adprivacy', () => { if (scene === 'menu') paintMenu(); });
 
   // atalho de teste automático: avança o relógio do jogo sem depender da tela (aba escondida não anima)
@@ -5648,7 +5664,10 @@
     else document.querySelectorAll('.tut-nav').forEach((b) => b.classList.add('no-art'));
     try {
       const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-      if (capApp && capApp.addListener) capApp.addListener('backButton', () => { if (tutState.open) closeTutorial(false); else if (pageOpen()) $('mBack').click(); else if (modalOpen() && $('modalCard').classList.contains('dr-page')) $('mDrX').click(); else if (modalOpen() && $('modalCard').classList.contains('welcome-card')) $('mWelcomeX').click(); else if (modalOpen() && $('modalCard').classList.contains('rg-card') && $('rgBack')) $('rgBack').click(); });
+      if (capApp && capApp.addListener) capApp.addListener('backButton', () => {
+        const feito = androidBack();
+        if (feito === 'menu' && capApp.minimizeApp) capApp.minimizeApp(); // no menu: segundo plano, sem fechar nem perder nada
+      });
     } catch (e) {}
     UIART.applyCorners();
     // martelo pintado (15/10): botão de pedra redondo, martelo (aceso quando armado) e selo de pedra com o contador
@@ -5708,8 +5727,6 @@
     }
     // #novademo: Supernova, gosma e Joia de Tempo no tabuleiro; #sapodemo: fase 18 com o sapo (sprites provisórios)
     else if (location.hash === '#novademo') { startLevel(3); setTimeout(() => { const g = state.grid; g[3][3].special = 'nova'; g[5][2].vine = true; g[5][2].slime = 2; g[2][5].vine = true; g[2][5].slime = 1; g[6][5].clock = true; g[1][1].clock = true; }, 700); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 50) clearInterval(iv); }, 50); }
-    else if (location.hash === '#diario') { startLevel('daily'); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 60) clearInterval(iv); }, 50); }
-    else if (location.hash === '#diarioresultado') { startLevel('daily').then(() => { state.score = Math.round(level.best * 0.87); setTimeout(() => showDaily(), 300); }); }
     else if (location.hash === '#aranhademo') { startLevel(20); setTimeout(() => { state.grid[3][2] = { id: 9001, kind: 'rock', hp: 1, cocoon: 3 }; state.grid[5][5] = { id: 9002, kind: 'rock', hp: 1, cocoon: 1 }; }, 800); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
     else if (location.hash === '#fracodemo') { startLevel(+(location.search.slice(1)) || 21); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
     else if (location.hash === '#oncademo') { startLevel(6); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }

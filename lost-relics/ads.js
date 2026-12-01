@@ -208,7 +208,8 @@
   const amEnd = (kind, ok) => { hooks.resume(); const d = amDone; amDone = null; if (d) d(kind === 'reward' ? amGranted : ok !== false); amLoad(kind); };
 
   // ---------- banner embaixo (v1.30, só no app) ----------
-  // Só no mapa e nas telas de página inteira: Loja (e diamantes), Campeões, Missões e Desafios. Nunca na partida, no
+  // No menu inicial (desde 01/12), no mapa e nas telas de página inteira: Loja (e diamantes), Campeões, Missões e
+  // Desafios. No menu, espera a fila de janelas do dia acabar (hooks.holdMenu) para não piscar. Nunca na partida, no
   // tutorial, com popup, carregando ou digitando. Quem não vê anúncio de tela cheia (1º dia, "remover anúncios",
   // comprador antigo) também não vê banner.
   // Contrato com o visual: --ad-banner-h no :root = altura do banner em px CSS (0 sem banner ou se falhar) + 'resize'.
@@ -237,7 +238,7 @@
     if (focus && /^(INPUT|TEXTAREA)$/.test(focus.tagName)) return '';
     // janela aberta: só vale se for uma página inteira (loja, campeões, desafios têm a classe shop-page)
     if (open('modal')) { const card = el('modalCard'); return card && card.classList.contains('shop-page') ? 'pagina' : ''; }
-    return open('screen-map') ? 'mapa' : '';
+    return open('screen-map') ? 'mapa' : open('screen-menu') ? 'menu' : '';
   }
   function createBanner(o) {
     const doc = o.doc, win = o.win;
@@ -249,7 +250,10 @@
       doc.documentElement.style.setProperty('--ad-banner-h', h + 'px');
       win.dispatchEvent(new win.Event('resize'));
     };
-    const want = () => !!(o.ready() && bannerPlace(doc) && o.allowed()) && Date.now() >= retryAt;
+    const want = () => {
+      const place = o.ready() ? bannerPlace(doc) : '';
+      return !!place && !(place === 'menu' && o.hold && o.hold()) && !!o.allowed() && Date.now() >= retryAt;
+    };
     const reset = () => {
       win.clearTimeout(showTimer); showTimer = 0;
       const had = state !== 'none'; state = 'none'; apply(0);
@@ -321,6 +325,7 @@
           plugin: am, doc: root.document, win: root, adId: bannerId, testing: AM.testing,
           ready: () => amCanRequest,
           allowed: () => bannerAllowed(BANNER_RULE),
+          hold: () => !!(hooks.holdMenu && hooks.holdMenu()),
         });
       }
       // consentimento (Europa/LGPD): o próprio AdMob decide se precisa mostrar o formulário
