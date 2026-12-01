@@ -47,3 +47,9 @@
 @media (prefers-reduced-motion: reduce) {
   .item-video .video-banner { animation: none; }
 }
+
+/* Trailers do Ludo e do Bomb: botão de som abaixo das legendas e do aviso de IA. */
+.item-video-promo.promo-ludo .video-som,
+.item-video-promo.promo-bomb .video-som {
+  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+}
