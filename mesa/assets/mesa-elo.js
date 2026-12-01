@@ -469,7 +469,7 @@
     });
     card.appendChild(btnContinuar);
 
-    var durAuto = typeof opts.duracaoAutoMs === 'number' ? opts.duracaoAutoMs : 4200;
+    var durAuto = typeof opts.duracaoAutoMs === 'number' ? opts.duracaoAutoMs : 10000;
     if (durAuto > 0) {
       var timerBar = document.createElement('div');
       timerBar.className = 'mesa-elo-timer';
@@ -477,7 +477,9 @@
       card.appendChild(timerBar);
       requestAnimationFrame(function () {
         requestAnimationFrame(function () {
+          if (overlayAtivo !== backdrop) return;
           timerBar.style.transform = 'scaleX(0)';
+          timerAuto = setTimeout(fechar, durAuto);
         });
       });
     }
@@ -496,7 +498,7 @@
       setTimeout(function () { elValor.classList.remove('pulso'); }, 260);
     }
 
-    // Mantém o popup visível até clicar em ×, Continuar ou apertar Esc
+    // Fecha em ×, Continuar, Esc ou quando a barrinha acaba
 
     listenerTecla = function (ev) {
       if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') {
@@ -534,8 +536,6 @@
     }
     rafContador = requestAnimationFrame(passo);
     timerGarantia = setTimeout(concluirContagem, durContagem + 120);
-
-    // Não fecha automaticamente — só quando o jogador clicar em × ou Continuar
   }
 
   // ---- Integração automática com todos os 11 minigames ranqueados ----

@@ -1,0 +1,61 @@
+/* Tela "Preparando a mesa": preenchimento real (--mc-p de 0 a 1) e dados sem transparência cruzada. */
+
+/* Cada camada fica transparente como um todo: o dado da frente esconde a quina do de trás. */
+.carregando .mesa-load-base {
+  color: #fff;
+  opacity: .22;
+}
+
+/* O brilho fica fora do recorte: assim acompanha o desenho, sem retângulo de bordas retas. */
+.carregando .mesa-load-brilho {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, .45));
+}
+.carregando .mesa-load-brilho > .mesa-load-encher {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+
+/* 80% = base dos dados; 10% = topo. Vale também com "reduzir movimento" e gráfico leve. */
+html .carregando .mesa-load-icone .mesa-load-encher {
+  animation: none !important;
+  filter: none;
+  will-change: auto;
+  clip-path: inset(calc(80% - var(--mc-p, 0) * 70%) 0 0 0) !important;
+  transition: clip-path .3s ease-out;
+}
+html .carregando:not(.mc-camada) .mesa-load-encher { --mc-p: 0; }
+
+.carregando.mc-camada {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+}
+.carregando .mc-demora {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 0 24px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+}
+.carregando .mc-demora p { margin: 0; opacity: .8; }
+.carregando .mc-demora button {
+  min-height: 44px;
+  padding: 10px 22px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 700 14px/1.2 Inter, sans-serif;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .carregando .mesa-load-icone .mesa-load-encher { transition: none; }
+}
