@@ -35,7 +35,7 @@
     const s = {
       W, H, mask: [], grid: [], sand: [],
       colors: level.colors, seed: (level.fixedSeed != null ? level.fixedSeed : seed) >>> 0, nextId: 1,
-      score: 0, moves: level.moves, cascade: 0,
+      score: 0, moves: level.moves, cascade: 0, rescue: level.rescue ? { power: 0 } : null,
       goals: level.goals.map((g) => Object.assign({ count: 0 }, g)),
       artifactsLeft: level.artifacts || 0, artifactMax: level.artifactMax || 1,
       sandTotal: 0, level,
@@ -264,6 +264,7 @@
     c.bosses = (s.bosses || []).map((b) => Object.assign({}, b));
     c.plates = (s.plates || []).map((q) => Object.assign({}, q));
     if (s.lit) c.lit = s.lit.map((row) => row.slice());
+    if (s.rescue) c.rescue = Object.assign({}, s.rescue);
     return c;
   }
 
@@ -402,7 +403,40 @@
     }
   }
   function sandLeft(s) { let n = 0; for (const row of s.sand) for (const v of row) n += v; return n; }
+  // ---------- Resgate da Oncinha (01/12) ----------
+  // Desafio fora das fases: cada limpeza do tabuleiro enche a barra da barreira da vez (areia, pedras, portão).
+  // Combinação de 3 vale pouco; joia especial criada ou disparada e cascata valem bem mais. A lava sobe 1 nível a cada
+  // `every` jogadas (previsível); chegou ao último nível sem abrir as três, perdeu. Não usa nada do save.
+  // calibrado com tools/simular-resgate.js (01/12, 800 partidas por jogador): vitória 24% no palpite, 68% casual, 80% atento
+  const RESCUE = { parts: [65, 85, 110], every: 4, levels: 5, colors: 6, help: 2 };
+  const RESCUE_MADE = { lineH: 8, lineV: 8, barrel: 10, idol: 16, nova: 22 }, RESCUE_BLAST = 6;
+  function rescuePower(res, cascade) {
+    let p = res.removed.length + RESCUE_BLAST * res.blasts.length;
+    for (const c of res.created) p += RESCUE_MADE[c.piece && c.piece.special] || 0;
+    return Math.round(p * Math.min(3, 1 + 0.5 * Math.max(0, (cascade || 1) - 1)));
+  }
+  function rescueLevel(tune) {
+    const R = Object.assign({}, RESCUE, tune || {}), row = '........';
+    return { id: 'resgate', rescue: R, moves: R.every * R.levels, colors: R.colors, stars: [1e9, 1e9 + 1, 1e9 + 2], layout: [row, row, row, row, row, row, row, row],
+      goals: [{ type: 'rescue', target: R.parts[0] + R.parts[1] + R.parts[2] }] };
+  }
+  // tabuleiro do resgate: já começa com `help` joias de linha, para o azar não decidir sozinho
+  function rescueState(level, seed) {
+    const s = createState(level, seed), free = [];
+    for (let y = 1; y < s.H - 1; y++) for (let x = 1; x < s.W - 1; x++) { const p = s.grid[y][x]; if (p && p.kind === 'gem' && !p.special) free.push(p); }
+    for (let i = 0; i < level.rescue.help && free.length; i++) free.splice(Math.floor(rand(s) * free.length), 1)[0].special = i % 2 ? 'lineV' : 'lineH';
+    return s;
+  }
+  function rescueInfo(s) {
+    const R = s.level.rescue;
+    let left = s.rescue.power;
+    const bars = R.parts.map((t) => { const f = Math.max(0, Math.min(1, left / t)); left -= t; return f; });
+    const current = bars.findIndex((f) => f < 1), used = Math.max(0, s.level.moves - s.moves), lava = Math.min(R.levels, Math.floor(used / R.every));
+    return { bars, current, won: current < 0, lava, levels: R.levels, toRise: lava >= R.levels ? 0 : R.every - (used % R.every) };
+  }
+
   function goalDone(s, g) {
+    if (g.type === 'rescue') return !!s.rescue && s.rescue.power >= g.target;
     if (g.type === 'score') return s.score >= g.target;
     if (g.type === 'sand') return sandLeft(s) === 0;
     if (g.type === 'moss') return countKind(s, 'moss') === 0;
@@ -798,6 +832,7 @@
       s.cascade++;
       const res = applyHits(s, hits, creates);
       res.kind = kind; res.cascade = s.cascade;
+      if (s.rescue) { res.rescue = rescuePower(res, s.cascade); s.rescue.power += res.rescue; }
       yield Object.assign({ type: 'clear' }, res);
       if (res.gates) yield { type: 'gates', cells: res.gates };
       if (res.phase2) yield { type: 'phase2' };
@@ -1448,7 +1483,7 @@
   }
 
   const api = {
-    mergeSaves, loginMerge,prizePending, adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
+    mergeSaves, loginMerge, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, doSwap, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isExit, bossPos, bossCells, countKind, countCocoons,
   };

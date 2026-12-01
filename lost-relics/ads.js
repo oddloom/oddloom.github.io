@@ -197,13 +197,112 @@
   };
   // regra europeia: quem viu o aviso de consentimento precisa poder rever a escolha
   let amPrivacy = false;
+  let amCanRequest = false; // o Google (consentimento) liberou pedir anúncio; sem essa resposta o banner não é pedido
   const amNotePrivacy = (i) => {
+    if (i && typeof i.canRequestAds === 'boolean') amCanRequest = i.canRequestAds;
     if (!i || !i.privacyOptionsRequirementStatus) return i;
     amPrivacy = i.privacyOptionsRequirementStatus === 'REQUIRED';
     try { root.dispatchEvent(new root.Event('lr:adprivacy')); } catch (e) {}
     return i;
   };
   const amEnd = (kind, ok) => { hooks.resume(); const d = amDone; amDone = null; if (d) d(kind === 'reward' ? amGranted : ok !== false); amLoad(kind); };
+
+  // ---------- banner embaixo (v1.30, só no app) ----------
+  // Só no mapa e nas telas de página inteira: Loja (e diamantes), Campeões, Missões e Desafios. Nunca na partida, no
+  // tutorial, com popup, carregando ou digitando. Quem não vê anúncio de tela cheia (1º dia, "remover anúncios",
+  // comprador antigo) também não vê banner.
+  // Contrato com o visual: --ad-banner-h no :root = altura do banner em px CSS (0 sem banner ou se falhar) + 'resize'.
+  // O banner é uma camada do Android por cima da página, logo acima da barra do sistema: o CSS reserva o espaço.
+  // QUEM VÊ O BANNER (01/12: decisão do Moa pendente; vale a recomendada). Para trocar, mude só BANNER_RULE:
+  //   'como-tela-cheia'  não vê: quem comprou "remover anúncios", comprador antigo e jogador no 1º dia (recomendada)
+  //   'sem-pagantes'     além desses, não vê quem já pagou qualquer coisa com dinheiro
+  //   'todos'            todos veem, menos no 1º dia
+  const BANNER_RULE = cfg.bannerRule || 'como-tela-cheia';
+  function bannerAllowed(rule) {
+    if (!hooks.quiet) return false; // sem a resposta do jogo, não mostra
+    if (rule !== 'sem-pagantes' && rule !== 'todos') return !hooks.quiet();
+    let save = {};
+    try { save = JSON.parse(LRStorage.getItem('lostrelics.save.v1')) || {}; } catch (e) {}
+    if (rule === 'todos') return !root.LR.adsQuiet({ adSince: save.adSince }, Date.now());
+    return !hooks.quiet() && !root.LR.legacyBuyer({ iapDone: save.iapDone }); // sem 'adsRule', legacyBuyer olha qualquer compra
+  }
+  const BANNER_TEST_ID = 'ca-app-pub-3940256099942544/6300978111'; // bloco de TESTE do Google
+  const BANNER_DELAY_MS = 450; // só entra com a tela parada: não aparece debaixo do dedo no meio de uma troca
+  const BANNER_RETRY_S = [60, 120, 300, 600];
+  function bannerPlace(doc) {
+    const el = (id) => doc.getElementById(id);
+    const open = (id) => { const e = el(id); return !!e && !e.hidden; };
+    if (doc.hidden || el('loading') || open('hud') || open('screen-tutorial') || doc.querySelector('.mock-ad, .lr-wait')) return '';
+    const focus = doc.activeElement;
+    if (focus && /^(INPUT|TEXTAREA)$/.test(focus.tagName)) return '';
+    // janela aberta: só vale se for uma página inteira (loja, campeões, desafios têm a classe shop-page)
+    if (open('modal')) { const card = el('modalCard'); return card && card.classList.contains('shop-page') ? 'pagina' : ''; }
+    return open('screen-map') ? 'mapa' : '';
+  }
+  function createBanner(o) {
+    const doc = o.doc, win = o.win;
+    let state = 'none'; // none (sem banner) | loading | shown | hidden (carregado, escondido)
+    let height = 0, applied = -1, fails = 0, retryAt = 0, showTimer = 0, retryTimer = 0, queued = 0;
+    const apply = (h) => {
+      if (h === applied) return;
+      applied = h;
+      doc.documentElement.style.setProperty('--ad-banner-h', h + 'px');
+      win.dispatchEvent(new win.Event('resize'));
+    };
+    const want = () => !!(o.ready() && bannerPlace(doc) && o.allowed()) && Date.now() >= retryAt;
+    const reset = () => {
+      win.clearTimeout(showTimer); showTimer = 0;
+      const had = state !== 'none'; state = 'none'; apply(0);
+      return had ? Promise.resolve(o.plugin.removeBanner()).catch(() => {}) : Promise.resolve();
+    };
+    const fail = () => {
+      state = 'none'; apply(0);
+      const s = BANNER_RETRY_S[Math.min(fails++, BANNER_RETRY_S.length - 1)];
+      retryAt = Date.now() + s * 1000;
+      win.clearTimeout(retryTimer); retryTimer = win.setTimeout(sync, s * 1000 + 50);
+    };
+    const show = () => {
+      showTimer = 0;
+      if (!want() || state === 'loading' || state === 'shown') return;
+      if (state === 'hidden') {
+        state = 'shown';
+        Promise.resolve(o.plugin.resumeBanner()).catch(() => { state = 'none'; apply(0); sync(); });
+        return;
+      }
+      state = 'loading';
+      Promise.resolve(o.plugin.showBanner({ adId: o.adId, adSize: 'ADAPTIVE_BANNER', position: 'BOTTOM_CENTER', margin: 0, isTesting: o.testing }))
+        .catch(() => { if (state !== 'none') fail(); });
+    };
+    function sync() {
+      if (!want()) {
+        win.clearTimeout(showTimer); showTimer = 0;
+        if (state === 'shown' || state === 'loading') {
+          state = 'hidden'; // esconder em vez de destruir: não faz um pedido novo a cada troca de tela
+          Promise.resolve(o.plugin.hideBanner()).catch(() => { state = 'none'; });
+        }
+        apply(0);
+        return;
+      }
+      if (height) apply(height); // altura já conhecida: reserva o lugar antes, para a tela não pular quando o banner entrar
+      else if (applied < 0) apply(0);
+      if ((state === 'none' || state === 'hidden') && !showTimer) showTimer = win.setTimeout(show, BANNER_DELAY_MS);
+    }
+    const later = () => { if (!queued) queued = win.setTimeout(() => { queued = 0; sync(); }, 40); };
+    o.plugin.addListener('bannerAdSizeChanged', (e) => {
+      const h = Math.max(0, Math.round(Number(e && e.height) || 0));
+      if (!h || state === 'none') return; // 0 = escondido ou removido: quem decide o 0 é o sync
+      height = h; fails = 0;
+      if (state === 'loading') state = 'shown';
+      if (state === 'shown' && want()) apply(h);
+    });
+    o.plugin.addListener('bannerAdFailedToLoad', () => { if (state !== 'none') fail(); });
+    new win.MutationObserver(later).observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    ['visibilitychange', 'focusin', 'focusout'].forEach((n) => doc.addEventListener(n, later));
+    apply(0);
+    return { sync, reset, state: () => state };
+  }
+  let banner = null;
+
   const admob = {
     init() {
       const C = root.Capacitor;
@@ -215,10 +314,19 @@
       am.addListener('onRewardedVideoAdReward', () => { amGranted = true; });
       am.addListener('onRewardedVideoAdDismissed', () => amEnd('reward'));
       am.addListener('onRewardedVideoAdFailedToShow', () => amEnd('reward'));
+      // banner: no app de verdade só com o bloco próprio; em teste, sempre o bloco de teste do Google
+      const bannerId = AM.testing ? BANNER_TEST_ID : cfg.bannerId;
+      if (bannerId && root.document && root.MutationObserver) {
+        banner = createBanner({
+          plugin: am, doc: root.document, win: root, adId: bannerId, testing: AM.testing,
+          ready: () => amCanRequest,
+          allowed: () => bannerAllowed(BANNER_RULE),
+        });
+      }
       // consentimento (Europa/LGPD): o próprio AdMob decide se precisa mostrar o formulário
       am.initialize({ initializeForTesting: AM.testing })
         .then(() => am.requestConsentInfo().then(amNotePrivacy).then((i) => (i.isConsentFormAvailable && i.status === 'REQUIRED' ? am.showConsentForm().then(amNotePrivacy) : null)).catch(() => {}))
-        .then(() => { amLoad('inter'); amLoad('reward'); }, () => {});
+        .then(() => { amLoad('inter'); amLoad('reward'); if (banner) banner.sync(); }, () => {});
     },
     interstitial(cb) {
       if (!am || !amInter) { if (am && !amInter) amLoad('inter'); cb(false); return; }
@@ -232,7 +340,13 @@
       amShowOffer(o);
     },
     privacyRequired: () => amPrivacy,
-    showPrivacy() { return am ? am.showPrivacyOptionsForm().catch(() => {}) : Promise.resolve(); },
+    // ao rever a escolha de privacidade, o banner atual sai e o próximo pedido já segue a escolha nova
+    showPrivacy() {
+      if (!am) return Promise.resolve();
+      const before = banner ? (amCanRequest = false, banner.reset()) : Promise.resolve();
+      return before.then(() => am.showPrivacyOptionsForm()).catch(() => {})
+        .then(() => (banner ? am.requestConsentInfo().then(amNotePrivacy).then(() => banner.sync()).catch(() => {}) : null));
+    },
   };
 
   // ---------- simulação / desligado ----------

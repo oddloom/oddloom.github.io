@@ -309,7 +309,7 @@
     const sk = IAP_SKINS[sku];
     if (sk && !save.owned.includes(sk.id)) { save.owned.push(sk.id); save.skins[sk.slot] = sk.value; applySkins(); }
     persist(); paintWallet(); paintEnergy(); scheduleNotes();
-    if (IAP_DIAMONDS[sku]) cloudPush(true);
+    if (IAP_DIAMONDS[sku]) { cloudPush(true); if (typeof gainFx === 'function') setTimeout(() => gainFx('diamonds', IAP_DIAMONDS[sku], null, 0), 60); }
     track(IAP_DIAMONDS[sku] ? 'diamonds_buy' : 'energy_buy', { via: 'iap', result: sku });
     return true;
   }
@@ -417,6 +417,107 @@
       onAvailable(show) { const b = card.querySelector('#mEnAd'); if (!b) return; b.hidden = false; b.onclick = () => { Sound.play('click'); show(); }; },
       onReward() { track('energy_buy', { via: 'ad' }); grant(); },
     });
+  }
+  // ---------- ganho voando até o saldo (30/11; como no Mesa: "+N" e pulo no saldo, aqui com moedas/diamantes voando e contagem) ----------
+  // Só visual: o saldo já foi creditado e gravado antes. Sincronização/login da conta não passam por aqui.
+  // O número mostrado é sempre "saldo real menos o que ainda está voando", então gastar no meio não desencontra.
+  const GAIN_SEL = {
+    coins: ['#modalCard .sp-wallet .sp-coins b', '#modalCard .sp-wallet > .exp-purse b', '#modalCard .best .wallet-row .digits', '#mapCoins'],
+    diamonds: ['#modalCard .sp-wallet .sp-gems b', '#mGems b'],
+  };
+  const gains = {};
+  const gainBal = (kind) => (kind === 'coins' ? save.coins : save.diamonds || 0);
+  const rectOf = (el) => { if (!el || !el.isConnected) return null; const r = el.getBoundingClientRect(); return r.width && r.height ? r : null; };
+  const calm = () => REDUCED || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function gainTarget(kind) {
+    for (const q of GAIN_SEL[kind]) {
+      const el = document.querySelector(q);
+      if (!el || (modalOpen() ? !$('modal').contains(el) : $('modal').contains(el))) continue;
+      const r = rectOf(el);
+      if (r && r.top >= 0 && r.bottom <= window.innerHeight) return el;
+    }
+    return null;
+  }
+  function gainLayer() {
+    let l = $('gainLayer');
+    if (!l) { l = document.createElement('div'); l.id = 'gainLayer'; l.setAttribute('aria-hidden', 'true'); l.innerHTML = '<div class="gain-pills"></div>'; document.body.appendChild(l); }
+    return l;
+  }
+  function gainPaint(el, v) {
+    if (el.classList.contains('digits')) { el.innerHTML = digitsHTML(v); el.setAttribute('aria-label', String(v)); } else el.textContent = v.toLocaleString();
+  }
+  // onde o número aparece agora: o saldo da própria tela; se ela não mostra saldo, uma plaquinha no topo
+  function gainSpot(kind, g) {
+    const el = gainTarget(kind);
+    if (el) { if (g.pill) { g.pill.remove(); g.pill = null; } return { num: el, icon: (el.parentElement && el.parentElement.querySelector('img')) || el, box: el.closest('button, .exp-purse, .wallet-row, .map-shop-wallet') || el }; }
+    if (!g.pill) {
+      g.pill = document.createElement('span'); g.pill.className = 'gain-pill ' + kind;
+      g.pill.innerHTML = '<img alt="" src="' + (kind === 'coins' ? COIN_IMG : DIAMOND_IMG) + '"><b></b>';
+      gainLayer().firstChild.appendChild(g.pill);
+    }
+    return { num: g.pill.lastChild, icon: g.pill.firstChild, box: g.pill };
+  }
+  function gainChip(cls, kind, n, x, y) {
+    const c = document.createElement('span');
+    c.className = cls + ' ' + kind;
+    c.innerHTML = '<img alt="" src="' + (kind === 'coins' ? COIN_IMG : DIAMOND_IMG) + '"><b>+' + n.toLocaleString() + '</b>';
+    c.style.left = Math.max(48, Math.min(window.innerWidth - 48, x)) + 'px'; c.style.top = y + 'px';
+    gainLayer().appendChild(c);
+    setTimeout(() => c.remove(), 1600);
+  }
+  function gainTick(kind) {
+    const g = gains[kind];
+    if (!g) return;
+    const want = gainBal(kind) - g.hidden, d = want - g.shown;
+    g.shown = Math.abs(d) <= 1 ? want : g.shown + Math.sign(d) * Math.max(1, Math.round(Math.abs(d) * 0.28));
+    gainPaint(gainSpot(kind, g).num, g.shown);
+    if (g.hidden <= 0 && g.shown === want) {
+      if (!g.doneAt) g.doneAt = Date.now();
+      if (Date.now() - g.doneAt > 1100) { clearInterval(g.iv); if (g.pill) { const p = g.pill; p.classList.add('out'); setTimeout(() => p.remove(), 260); } delete gains[kind]; }
+    } else g.doneAt = 0;
+  }
+  function gainFx(kind, n, from, wait) {
+    n = Math.floor(+n || 0);
+    if (n <= 0) return;
+    let g = gains[kind];
+    if (g) g.hidden += n;
+    else { g = gains[kind] = { hidden: n, shown: gainBal(kind) - n, pill: null, doneAt: 0 }; g.iv = setInterval(() => gainTick(kind), 40); }
+    gainTick(kind);
+    const src = from && from.width ? from : rectOf(from);
+    let left = n;
+    const arrive = (part) => {
+      const take = Math.min(left, part);
+      if (take <= 0) return;
+      left -= take; g.hidden = Math.max(0, g.hidden - take);
+      const box = gainSpot(kind, g).box;
+      if (box.animate && !calm()) box.animate([{ scale: '1' }, { scale: '1.14' }, { scale: '1' }], { duration: 220, easing: 'cubic-bezier(.34,1.35,.64,1)' });
+      if (!left) { const r = rectOf(gainSpot(kind, g).box); if (r) gainChip('gain-delta', kind, n, r.left + r.width / 2, r.bottom + 4); }
+    };
+    setTimeout(() => {
+      if (calm()) return arrive(n);
+      const sx = src ? src.left + src.width / 2 : window.innerWidth / 2, sy = src ? src.top + src.height / 2 : window.innerHeight * 0.55;
+      gainChip('gain-pop', kind, n, sx, Math.max(40, sy) + (kind === 'diamonds' && gains.coins ? 40 : 0));
+      const k = kind === 'coins' ? Math.max(5, Math.min(9, n)) : Math.max(1, Math.min(6, n)), part = Math.ceil(n / k);
+      for (let i = 0; i < k; i++) {
+        const dst = rectOf(gainSpot(kind, g).icon);
+        const f = document.createElement('img');
+        f.className = 'gain-fly ' + kind; f.alt = ''; f.src = kind === 'coins' ? COIN_IMG : DIAMOND_IMG;
+        gainLayer().appendChild(f);
+        const tx = dst ? dst.left + dst.width / 2 : sx, ty = dst ? dst.top + dst.height / 2 : 24;
+        const a = (i / k) * Math.PI * 2 + 0.6, bx = sx + Math.cos(a) * (26 + (i % 3) * 12), by = sy + Math.sin(a) * (18 + (i % 3) * 8);
+        const at = (x, y, s) => 'translate(' + (x - 16).toFixed(1) + 'px,' + (y - 16).toFixed(1) + 'px) scale(' + s + ')';
+        const end = () => { if (!f.isConnected) return; f.remove(); arrive(part); };
+        if (!f.animate) { end(); continue; }
+        const an = f.animate([
+          { transform: at(sx, sy, 0.4), opacity: 0 },
+          { transform: at(bx, by, 1.15), opacity: 1, offset: 0.28 },
+          { transform: at(tx, ty, 0.62), opacity: 1 },
+        ], { duration: 780, delay: i * 75, easing: 'cubic-bezier(.5,.05,.35,1)', fill: 'both' });
+        an.onfinish = end;
+        setTimeout(end, 1100 + i * 75); // app em segundo plano pode não avisar o fim da animação
+      }
+    }, wait || 0);
+    setTimeout(() => arrive(left), (wait || 0) + 2400);
   }
   // ---------- recompensa diária de 7 dias (Expedição Diária) ----------
   const drDayKey = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
@@ -653,7 +754,7 @@
         claimed = true;
         Sound.init(); Sound.play('win'); buzz([20, 40, 60]);
         const r = DAILY_REWARDS[st.currentDay - 1];
-        const dr = save.dailyReward;
+        const dr = save.dailyReward, from = rectOf(claimBtn), dem0 = save.diamonds || 0;
         dr.day = st.currentDay;
         dr.last = today;
         dr.streak = st.broken ? 1 : (dr.streak || 0) + 1;
@@ -673,6 +774,7 @@
         card.querySelector('#mDrClose').classList.remove('link');
         countdown(drNextMidnight());
         relayout();
+        gainFx('coins', coinsGot, from, 150); gainFx('diamonds', (save.diamonds || 0) - dem0, from, 350);
         if (coinsGot > 0) {
           Ads.offerReward({
             level: 0,
@@ -690,7 +792,8 @@
               if (doubled) return;
               doubled = true;
               save.coins += coinsGot; persist(); paintWallet();
-              const b = card.querySelector('#mDrDouble'); if (b) b.remove();
+              const b = card.querySelector('#mDrDouble'), from = rectOf(b); if (b) b.remove();
+              gainFx('coins', coinsGot, from, 150);
               showPraise(T('chest.doubled', { n: coinsGot }), 'info');
             },
             onSkip() { const b = card.querySelector('#mDrDouble'); if (b && !doubled) b.disabled = false; },
@@ -991,8 +1094,10 @@
         track('feedback_send', { value: stars });
         let msg = T('fb.thanks');
         if (!save.feedbackRewarded) { save.feedbackRewarded = 1; save.coins += FEEDBACK_COINS; persist(); paintWallet(); msg = T('fb.thanksCoins', { n: FEEDBACK_COINS }); }
+        const paid = msg !== T('fb.thanks'), from = paid ? rectOf(b) : null;
         closeModal(); paintMenu(); showPraise(msg, 'info');
         if (auto && onBack) onBack();
+        if (paid) gainFx('coins', FEEDBACK_COINS, from, 250);
       } catch (e) { b.disabled = false; showPraise(T('fb.fail'), 'info'); }
     };
   }
@@ -1039,6 +1144,7 @@
   }
   function fitBoard() {
     const hud = $('hud');
+    if (scene === 'play' && level && level.rescue && state && !hud.hidden) rgLayout();
     const top = hud.hidden ? 12 : hud.getBoundingClientRect().bottom + 6;
     const availH = H - top - 18 - safeInset('bottom'), availW = Math.min(W, 640) - 20;
     const G = window.ART_DATA && ART_DATA.boardGrid;
@@ -1049,7 +1155,7 @@
       // em tela estreita a moldura pode passar um pouco da borda (até 0,7 casa de cada lado); em cima ela entra por baixo do painel
       // fase de chefe: um pouco mais de espaço em cima pra barra de vida
       const barH = level && (level.boss || level.scarab || level.bossKind) && ART.nodeImg('hpbar') ? 0.45 : 0;
-      const needH = 8 + T * 0.45 + B * 0.9 + barH;
+      const needH = 8 + T * 0.45 + B * (scene === 'play' && level && level.rescue ? 0.35 : 0.9) + barH;
       // tela estreita (celular): a pedra de fora da moldura pode sair da tela; ficam o filete de ouro e a faixa de glifos (~0,55 casa de cada lado)
       const crop = W < 560 ? Math.max(1.4, L + R - 1.1) : 1.4;
       cs = Math.max(20, Math.floor(Math.min(W / (8 + L + R - crop), availH / needH, 80)));
@@ -1073,11 +1179,11 @@
   function syncMapAttention() {
     $('screen-map').classList.toggle('map-attention-active', scene === 'map' && !modalOpen() && !document.hidden);
   }
-  const runMode = () => level && (level.daily ? 'daily' : level.weekly ? 'weekly' : level.hard ? 'hard' : 'normal');
+  const runMode = () => level && (level.rescue ? 'rescue' : level.daily ? 'daily' : level.weekly ? 'weekly' : level.hard ? 'hard' : 'normal');
   function finishRun(result, extra) {
     if (runEnded || !level || !state) return;
     runEnded = true;
-    save.matches = (save.matches || 0) + 1; // grava junto com o resultado da partida
+    if (!level.rescue) save.matches = (save.matches || 0) + 1; // grava junto com o resultado da partida
     if (window.LRRetention && Number.isInteger(level.id) && !level.puzzle && !level.run) LRRetention.recTick(save);
     track('level_end', Object.assign({
       level: Number.isInteger(level.id) ? level.id : 0,
@@ -1102,21 +1208,22 @@
   const cellX = (x) => ox + (x + 0.5) * cs, cellY = (y) => oy + (y + 0.5) * cs;
 
   let runStats = { items: false, cascade: 0, left: 0, specials: 0 };
+  let rgEl = null, rgSeen = { open: 0 }, rgOver = '', rgAskIntro = false, rgNoteT = 0; // Resgate da Oncinha (tela)
   async function startLevel(id, boosts, hard, charged) {
     loadWords(); // sem esperar: não atrasa a fase
     if (ART.whenReady) await withSpin(ART.whenReady()); // a animação só aparece se a espera passar de 300 ms
     if (save.skins.gem === 'solar' || save.skins.board === 'forest') await withSpin(skinsReady());
     runCharged = !!charged;
     const hardAllowed = Number.isInteger(id) && !!hard && !!save.stars[id];
-    const Ld = id === 'daily' ? dailyLevel() : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : levelMode(id, hardAllowed);
+    const Ld = id === 'resgate' ? LR.rescueLevel() : id === 'daily' ? dailyLevel() : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : levelMode(id, hardAllowed);
     if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river) && !EXTRA.done) await withSpin(extraReady());
     level = Ld;
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
     weeklyReplay = level.weekly || level.hard ? [] : weeklyReplay;
-    state = level.daily ? dailyState(level) : LR.createState(level, level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
+    state = level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : level.daily ? dailyState(level) : LR.createState(level, level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
     runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0, specials: 0 };
     if (level.run) applyBoosts(boosts || {}); // desafio: só o poder escolhido entre as etapas
-    else if (!level.daily && !level.weekly && !level.hard && !level.puzzle) { applyBoosts(boosts || {}); applyStreak(); applyRelicPower(); } // modos competitivos são iguais pra todos: sem loja nem trilha
+    else if (!level.rescue && !level.daily && !level.weekly && !level.hard && !level.puzzle) { applyBoosts(boosts || {}); applyStreak(); applyRelicPower(); } // modos competitivos são iguais pra todos: sem loja nem trilha
     hammerMode = false;
     RUIN_KEYS.forEach(nodeImgObj);
     if (level.portals) { nodeImgObj('portal0'); nodeImgObj('portal1'); }
@@ -1133,7 +1240,9 @@
     syncMapAttention();
     $('screen-map').hidden = true; $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; tutState.open = false; $('hud').hidden = false;
     buildGoalChips();
-    if (level.daily || level.weekly) { $('goals').innerHTML = ''; chipEls = []; }
+    if (level.daily || level.weekly || level.rescue) { $('goals').innerHTML = ''; chipEls = []; }
+    $('hud').classList.toggle('rg', !!level.rescue);
+    if (level.rescue) rgReset();
     renderHUD();
     fitBoard();
     Ads.gameplay(true);
@@ -1146,7 +1255,8 @@
       const v = V(p, x, y - state.H - 1);
       proms.push(tween(v, { y }, 0.42, 'in', x * 0.025 + (state.H - y) * 0.035).then(() => { v.sq = 0.1; tween(v, { sq: 0 }, 0.14); }));
     }
-    if (level.daily) showPraise(T('daily.hint'), 'info');
+    if (level.rescue) {} // sem aviso: a entrada tem a própria janela
+    else if (level.daily) showPraise(T('daily.hint'), 'info');
     else if (level.weekly) showPraise(T('weekly.hint'), 'info');
     else announceLevel(level);
     intro = null;
@@ -1156,7 +1266,8 @@
     busy = false;
     // resumo de 3 s quando o tabuleiro fica pronto (depois da entrada do chefe, pra não brigar com ela)
     // 29/10 (pedido dele): fase 1 sem tutorial; o jogo é intuitivo e a trava "mexa só a que pisca" atrapalhava
-    if (!level.daily && !level.weekly && scene === 'play' && level === Ld) briefLevel(level);
+    if (level.rescue) { if (rgAskIntro && scene === 'play' && level === Ld) rgIntro(); }
+    else if (!level.daily && !level.weekly && scene === 'play' && level === Ld) briefLevel(level);
   }
 
   // Trilha do Explorador: 1 vitória seguida = 1 Joia Flecha grátis; 2 = + Joia Selo; 3 = + Orbe Solar
@@ -1169,7 +1280,7 @@
     if (n >= 2 && l.length) take().special = 'barrel';
     if (n >= 3 && l.length) { const p = take(); p.special = 'idol'; p.color = null; }
   }
-  const breakStreak = () => { if (!(level && (level.daily || level.weekly || level.hard)) && save.streak) { save.streak = 0; persist(); } };
+  const breakStreak = () => { if (!(level && (level.daily || level.weekly || level.hard || level.rescue)) && save.streak) { save.streak = 0; persist(); } };
   // fileira da trilha na janela antes da fase: 3 vantagens, acesas até a sequência atual
   const streakHTML = () => {
     const n = Math.min(3, save.streak || 0);
@@ -1368,7 +1479,7 @@
       v.s = 0;
       later(ev.waves * WAVE + 0.05, () => { tween(v, { s: 1 }, 0.32, 'back'); ring(c.x, c.y, 'rgba(255,220,120,0.9)', 1.1); Sound.play('create'); });
     }
-    if (ev.score > 0 && ev.removed.length) {
+    if (ev.score > 0 && ev.removed.length && !level.rescue) {
       let sx = 0, sy = 0; const colorCount = {};
       for (const r of ev.removed) { sx += r.x; sy += r.y; if (r.piece.color != null) colorCount[r.piece.color] = (colorCount[r.piece.color] || 0) + 1; }
       const top = Object.keys(colorCount).sort((a, b) => colorCount[b] - colorCount[a])[0];
@@ -1379,6 +1490,7 @@
     for (const b of ev.bosses || []) bossHit(b);
     // ídolo: combinação comum ou golpe durante o escudo só faz o escudo de runas brilhar
     for (const im of ev.immune || []) { bossFlash[im.idx] = now; later(0.05, () => Sound.play('click')); }
+    if (level.rescue) rgCombo(ev);
     later(0.12, renderHUD);
     await wait(0.2 + ev.waves * WAVE + ((ev.bosses || []).length ? 0.35 : 0));
   }
@@ -2076,11 +2188,290 @@
     }
   }
 
+  // ---------- Resgate da Oncinha (01/12) ----------
+  // 1ª versão: desafio solto em Desafios. Sem prêmio, sem energia e nada gravado no progresso, estrelas ou recordes.
+  // As regras ficam em engine.js (rescueLevel/rescueInfo). Entradas para a animação: paintRescue (cena, barreiras e lava),
+  // rgCombo (cada limpeza) e rescueEnd (salvo/derrota).
+  const RG_ART = (k) => 'assets/ui-lr/resgate-' + k + '.webp'; // quadro parado: hoje só o cartão em Desafios
+  // 01/12 (Design): a cena é montada em camadas (assets/ui-lr/rg2-*.webp) para a lava subir nos 5 níveis em qualquer altura.
+  const rgImg = (n) => 'assets/ui-lr/rg2-' + n + '.webp';
+  const RG_PARTS = ['fundo', 'lava', 'saliencia', 'piso', 'porta', 'portao', 'pedras', 'areia', 'onca-presa', 'onca-esperanca', 'onca-medo', 'onca-salto', 'onca-triste', 'onca-festa'];
+  const RG_LAVA = [0.14, 0.20, 0.26, 0.32, 0.385, 0.525]; // altura da superfície em cada nível (fração da cena): no 4 alaga o piso, no 5 encosta na saliência
+  const RG_FLOOR = 0.43, RG_LEDGE = 0.60, RG_PERCH = 0.665;
+  const RG_CUB = { presa: [256, 288, 0.39], esperanca: [312, 300, 0.40], medo: [320, 196, 0.29], salto: [440, 376, 0.42], triste: [328, 324, 0.34], festa: [292, 412, 0.48] };
+  let rgBox = null, rgTimers = [];
+  const rgLater = (ms, fn) => { rgTimers.push(setTimeout(fn, ms)); };
+  const rgCalm = () => REDUCED || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const rgAnim = (el, frames, opt) => (el && el.animate && !rgCalm() ? el.animate(frames, opt) : null);
+  const rgLayer = (cls, n) => '<span class="rgs ' + cls + '"><img alt="" src="' + rgImg(n) + '"></span>';
+  function rgPanel() {
+    if (rgEl) return rgEl;
+    const el = document.createElement('div'); el.id = 'rgPanel';
+    el.innerHTML = '<div class="rg-scene"><div class="rg-world" aria-hidden="true">' +
+        '<i class="rg-back" style="background-image:url(' + rgImg('fundo') + ')"></i>' +
+        rgLayer('rg-perch', 'saliencia') + rgLayer('rg-ledge', 'saliencia') + rgLayer('rg-floor', 'piso') + rgLayer('rg-door', 'porta') +
+        '<span class="rgs rg-gatebox"><img class="rg-gate rg-ob" alt="" src="' + rgImg('portao') + '"></span>' +
+        '<span class="rgs rg-rocks rg-ob"><img alt="" src="' + rgImg('pedras') + '">' + [1, 2, 3, 4].map((n) => '<img class="rg-shard s' + n + '" alt="" src="' + rgImg('pedras') + '">').join('') + '</span>' +
+        rgLayer('rg-sand rg-ob', 'areia') +
+        '<span class="rgs rg-cub"><img alt="" src="' + rgImg('onca-presa') + '"></span>' +
+        '<span class="rg-sea"><i style="background-image:url(' + rgImg('lava') + ')"></i></span>' +
+        '<span class="rg-glow"></span><span class="rg-embers">' + '<i></i>'.repeat(9) + '</span><span class="rg-fx"></span></div>' +
+      '<span class="rg-alarm"></span><h2 class="rg-title"><span></span></h2><p class="rg-note" role="status" hidden></p></div>' +
+      '<div class="rg-row"><button type="button" class="rg-pause"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
+      '<ol class="rg-bars">' + '<li><span></span><i><b></b></i></li>'.repeat(3) + '</ol></div>' +
+      '<div class="rg-lava"><span class="rg-level"><b></b><span class="rg-pips" aria-hidden="true">' + '<i></i>'.repeat(5) + '</span></span><small></small></div>';
+    $('hud').appendChild(el);
+    el.querySelector('.rg-pause').onclick = () => { const back = modalOpen() && $('modalCard').classList.contains('rg-card') && $('rgBack'); if (back) back.click(); else openPause(); };
+    return (rgEl = el);
+  }
+  // posições em px a partir do tamanho da cena; a lava e os pisos seguem a altura, os objetos respeitam também a largura
+  function rgPlace() {
+    const el = rgEl, sc = el && el.querySelector('.rg-scene');
+    if (!sc || !sc.clientWidth) return;
+    const W2 = sc.clientWidth, H2 = sc.clientHeight, U = Math.min(H2, W2 * 0.6);
+    const q = (c) => el.querySelector('.' + c);
+    const set = (c, l, b, w, h) => { const e = q(c); e.style.left = Math.round(l) + 'px'; e.style.bottom = Math.round(b) + 'px'; e.style.width = Math.round(w) + 'px'; e.style.height = Math.round(h) + 'px'; };
+    const floor = RG_FLOOR * H2, ledge = RG_LEDGE * H2, perch = RG_PERCH * H2;
+    const lw = Math.min(W2 * 0.44, H2 * 0.7), lh = lw / 1.193;
+    set('rg-ledge', 0, ledge - lh * 0.73, lw, lh);
+    set('rg-perch', 0, perch - lh * 0.62 * 0.73, lw * 0.62, lh * 0.62);
+    const fw = W2 * 0.58, fh = Math.max(fw * 0.461, floor * 1.1);
+    set('rg-floor', W2 - fw, floor - fh * 0.9, fw, fh);
+    const dh = U * 0.52, dw = dh * 0.717, dl = W2 - dw - W2 * 0.015, db = floor - dh * 0.04;
+    set('rg-door', dl, db, dw, dh);
+    set('rg-gatebox', dl + dw * 0.2, db + dh * 0.04, dw * 0.62, dh * 0.8);
+    const rh = U * 0.33, rw = rh * 1.04, rl = dl + dw * 0.24 - rw * 0.86;
+    set('rg-rocks', rl, floor - rh * 0.07, rw, rh);
+    const sh = U * 0.25, sw = sh * 1.6;
+    set('rg-sand', rl + rw * 0.3 - sw * 0.86, floor - sh * 0.12, sw, sh);
+    rgBox = { W: W2, H: H2, U, lw, floor, ledge, perch, dl, dw, db };
+    const sea = q('rg-sea'), seaH = Math.round(H2 * 0.62), tile = Math.round(seaH * 5.45);
+    sea.style.height = seaH + 'px'; sea.style.setProperty('--tile', tile + 'px');
+    rgSea(+sea.dataset.level || 0, true);
+    rgCubPlace(true);
+  }
+  function rgSea(level, now) {
+    const el = rgEl, sea = el.querySelector('.rg-sea');
+    sea.dataset.level = level;
+    if (!rgBox) return;
+    const px = RG_LAVA[level] * rgBox.H, y = Math.round(rgBox.H * 0.62 * 0.84 - px);
+    if (now) sea.style.transition = 'none';
+    sea.style.transform = 'translateY(' + y + 'px)';
+    el.querySelector('.rg-embers').style.bottom = Math.round(px - 4) + 'px';
+    el.querySelector('.rg-glow').style.height = Math.round(px + rgBox.H * 0.22) + 'px';
+    if (now) { void sea.offsetHeight; sea.style.transition = ''; }
+  }
+  // onde a oncinha fica: na saliência, no alto (derrota) ou na frente da saída (salvo)
+  function rgCubSpot(where, pose) {
+    const B = rgBox, d = RG_CUB[pose], h = d[2] * B.U, w = h * d[0] / d[1];
+    if (where === 'alto') return { l: B.lw * 0.62 * 0.64 - w / 2, b: B.perch - h * 0.04, w, h };
+    if (where === 'saida') return { l: B.dl - w * 0.62, b: B.floor - h * 0.04, w, h };
+    return { l: B.lw * 0.64 - w / 2, b: B.ledge - h * 0.04, w, h };
+  }
+  function rgCubPlace(now) {
+    if (!rgBox) return;
+    const cub = rgEl.querySelector('.rg-cub'), pose = cub.dataset.pose || 'presa', p = rgCubSpot(cub.dataset.where || 'saliencia', pose);
+    cub.style.left = Math.round(p.l) + 'px'; cub.style.bottom = Math.round(p.b) + 'px'; cub.style.width = Math.round(p.w) + 'px'; cub.style.height = Math.round(p.h) + 'px';
+  }
+  function rgPose(pose, where) {
+    const cub = rgEl.querySelector('.rg-cub');
+    if (cub.dataset.pose !== pose) { cub.dataset.pose = pose; cub.firstChild.src = rgImg('onca-' + pose); }
+    if (where) cub.dataset.where = where;
+    rgCubPlace();
+  }
+  // salto em arco entre dois pontos (a posição final já fica aplicada; a animação só desenha o caminho)
+  function rgJump(where, pose, endPose, ms, lift) {
+    const cub = rgEl.querySelector('.rg-cub'), from = { l: parseFloat(cub.style.left), b: parseFloat(cub.style.bottom) };
+    rgPose(pose, where);
+    const to = { l: parseFloat(cub.style.left), b: parseFloat(cub.style.bottom) }, dx = from.l - to.l, dy = to.b - from.b;
+    rgAnim(cub, [{ translate: dx + 'px ' + dy + 'px' }, { translate: (dx * 0.5) + 'px ' + (dy * 0.5 - lift * rgBox.H) + 'px', offset: 0.5 }, { translate: '0 0' }], { duration: ms, easing: 'cubic-bezier(.3,.05,.6,1)' });
+    if (endPose) rgLater(rgCalm() ? 0 : ms, () => rgPose(endPose));
+  }
+  // faíscas e poeira dentro da cena
+  function rgDust(x, y, cls, n, spread) {
+    const fx = rgEl.querySelector('.rg-fx');
+    if (rgCalm()) return;
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement('i'); d.className = 'rg-bit ' + cls; d.style.left = x + 'px'; d.style.top = y + 'px'; fx.appendChild(d);
+      const a = Math.PI * (1.05 + 0.9 * (i / Math.max(1, n - 1))) + (i % 2) * 0.2, r = spread * (0.45 + (i % 3) * 0.28);
+      const an = d.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: 'translate(' + Math.cos(a) * r + 'px,' + Math.sin(a) * r + 'px) scale(.9)', opacity: 1, offset: 0.55 },
+        { transform: 'translate(' + Math.cos(a) * r * 1.2 + 'px,' + (Math.sin(a) * r + spread * 0.7) + 'px) scale(.4)', opacity: 0 }], { duration: 520 + (i % 4) * 90, easing: 'cubic-bezier(.2,.6,.5,1)', fill: 'forwards' });
+      an.onfinish = () => d.remove(); setTimeout(() => d.remove(), 1100);
+    }
+  }
+  const RG_OB = ['.rg-sand', '.rg-rocks', '.rg-gate'];
+  function rgMid(k) { // centro da barreira k, em px da cena
+    const s = rgEl.querySelector('.rg-scene').getBoundingClientRect(), r = (k === 2 ? rgEl.querySelector('.rg-gatebox') : rgEl.querySelector(RG_OB[k])).getBoundingClientRect();
+    return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height * 0.5, sx: r.left + r.width / 2, sy: r.top + r.height * 0.5, w: r.width };
+  }
+  function rgHit(k) {
+    const ob = rgEl.querySelector(k === 2 ? '.rg-gatebox' : RG_OB[k]);
+    rgAnim(ob, [{ translate: '0 0' }, { translate: '-4px 1px', filter: 'brightness(1.7)' }, { translate: '4px -1px' }, { translate: '-2px 0' }, { translate: '0 0', filter: 'brightness(1)' }], { duration: 300 });
+    const m = rgMid(k); rgDust(m.x, m.y, 'b' + (k + 1), 6, Math.max(14, m.w * 0.45));
+  }
+  // a barreira k caiu de vez
+  function rgFall(k) {
+    const ob = rgEl.querySelector(RG_OB[k]), m = rgMid(k);
+    ob.classList.add('gone', 'falling');
+    rgDust(m.x, m.y, 'b' + (k + 1), 14, Math.max(24, m.w * 0.9));
+    if (k === 2) rgDust(m.x, m.y, 'luz', 10, Math.max(24, m.w));
+    rgLater(900, () => ob.classList.remove('falling'));
+  }
+  function rgFit(el, box) { // textos longos (alemão, francês, indonésio) encolhem até caber
+    el.style.fontSize = '';
+    for (let px = parseFloat(getComputedStyle(el).fontSize); px > 8 && el.scrollWidth > box.clientWidth + 1;) el.style.fontSize = (px -= 0.5) + 'px';
+  }
+  function rgReset() {
+    rgPanel(); rgSeen = { open: 0, lava: 0, scene: '' }; rgOver = ''; clearTimeout(rgNoteT);
+    rgTimers.forEach(clearTimeout); rgTimers = [];
+    rgEl.querySelector('.rg-note').hidden = true; rgEl.querySelector('.rg-fx').textContent = ''; rgEl.classList.remove('over'); delete rgEl.dataset.scene;
+    RG_OB.forEach((c) => { const e = rgEl.querySelector(c); e.classList.remove('gone', 'falling'); e.style.setProperty('--p', 0); });
+    const cub = rgEl.querySelector('.rg-cub'); cub.dataset.where = 'saliencia'; if (cub.getAnimations) cub.getAnimations().forEach((a) => a.cancel());
+    rgPose('presa', 'saliencia'); rgSea(0, true);
+    RG_PARTS.forEach((n) => { new Image().src = rgImg(n); });
+  }
+  function rgNote(text, cls) {
+    const n = rgEl.querySelector('.rg-note');
+    n.textContent = text; n.className = 'rg-note' + (cls ? ' ' + cls : ''); n.hidden = true; void n.offsetWidth; n.hidden = false;
+    clearTimeout(rgNoteT); rgNoteT = setTimeout(() => { n.hidden = true; }, 1700);
+  }
+  // toda limpeza responde: faíscas saem das joias e batem na barreira da vez
+  function rgCombo(ev) {
+    const info = LR.rescueInfo(state), specials = (ev.created || []).length + (ev.blasts || []).length, gem = ev.removed || [];
+    const k = info.won ? 2 : info.current;
+    if (gem.length && !rgCalm()) {
+      let sx = 0, sy = 0; for (const r of gem) { sx += r.x; sy += r.y; }
+      const x0 = cellX(sx / gem.length), y0 = cellY(sy / gem.length), to = rgMid(k), n = Math.min(9, 3 + specials * 2 + Math.max(0, (ev.cascade || 1) - 1));
+      for (let i = 0; i < n; i++) {
+        const s = document.createElement('i'); s.className = 'rg-spark'; document.body.appendChild(s);
+        const bx = x0 + (i - n / 2) * 15, by = y0 + (to.sy - y0) * 0.4 + (i % 3) * 14 - 14;
+        const an = s.animate([{ transform: 'translate(' + x0 + 'px,' + y0 + 'px) scale(.5)', opacity: 0 }, { transform: 'translate(' + bx + 'px,' + by + 'px) scale(1.25)', opacity: 1, offset: 0.4 },
+          { transform: 'translate(' + to.sx + 'px,' + to.sy + 'px) scale(.7)', opacity: 1 }], { duration: 430, delay: i * 28, easing: 'cubic-bezier(.45,.05,.55,1)', fill: 'both' });
+        an.onfinish = () => s.remove(); setTimeout(() => s.remove(), 900);
+      }
+    }
+    if (gem.length) rgLater(rgCalm() ? 0 : 470, () => { if (scene === 'play' && level && level.rescue && !rgEl.querySelector(RG_OB[k]).classList.contains('gone')) rgHit(k); });
+    if (!info.won && (ev.cascade > 1 || specials)) rgNote(T('rg.combo') + (ev.cascade > 1 ? ' ×' + ev.cascade : '') + ' · ' + T('rg.open' + (info.current + 1)));
+  }
+  function paintRescue() {
+    const el = rgPanel(), info = LR.rescueInfo(state);
+    // a última jogada ainda pode salvar na cascata: a lava só "chega à saída" quando a derrota é confirmada
+    const lava = rgOver === 'lose' ? info.levels : Math.min(info.lava, info.levels - 1);
+    const toRise = info.lava >= info.levels ? 1 : info.toRise;
+    const danger = !info.won && lava >= info.levels - 1;
+    const title = el.querySelector('.rg-title span'); title.textContent = T('rg.title'); rgFit(title, title.parentElement);
+    el.querySelector('.rg-pause').setAttribute('aria-label', T('pause'));
+    el.querySelectorAll('.rg-bars li').forEach((li, k) => {
+      const done = info.bars[k] >= 1, name = li.firstChild;
+      li.classList.toggle('done', done); li.classList.toggle('now', !info.won && info.current === k);
+      name.textContent = T('rg.b' + (k + 1)) + (done ? ' ✓' : ''); rgFit(name, li);
+      li.querySelector('b').style.width = Math.round(100 * info.bars[k]) + '%';
+      el.querySelector(RG_OB[k]).style.setProperty('--p', info.bars[k].toFixed(3));
+    });
+    const sc = info.won ? 'salvo' : rgOver === 'lose' ? 'derrota' : danger ? 'perigo' : info.current >= 1 ? 'progresso' : 'inicio';
+    const changed = el.dataset.scene !== sc; el.dataset.scene = sc;
+    const opened = info.bars.filter((b) => b >= 1).length;
+    if (opened > rgSeen.open) { // uma barreira (ou mais) caiu
+      for (let k = rgSeen.open; k < opened; k++) rgLater((k - rgSeen.open) * 220, () => rgFall(k));
+      rgSeen.open = opened;
+      if (!info.won) {
+        rgNote(T('rg.b' + opened) + ' ✓', 'open'); Sound.play('rock'); addShake(0.6); buzz(30);
+        if (!danger) { rgPose('esperanca'); rgAnim(el.querySelector('.rg-cub'), [{ translate: '0 0' }, { translate: '0 -12px' }, { translate: '0 0' }, { translate: '0 -6px' }, { translate: '0 0' }], { duration: 620 }); }
+      }
+    }
+    if (lava > rgSeen.lava) { // a lava subiu um (ou mais) níveis
+      rgSeen.lava = lava; rgSea(lava);
+      Sound.play('barrel'); buzz(rgOver === 'lose' ? 40 : 20);
+      rgAnim(el.querySelector('.rg-scene'), [{ translate: '0 0' }, { translate: '-3px 1px' }, { translate: '3px -1px' }, { translate: '-2px 1px' }, { translate: '2px 0' }, { translate: '0 0' }], { duration: 420 });
+      const top = rgBox ? rgBox.H * (1 - RG_LAVA[lava]) : 0;
+      if (rgBox) [0.2, 0.5, 0.8].forEach((f, i) => rgLater(i * 160, () => rgDust(rgBox.W * f, top, 'fogo', 7, 26)));
+      if (!info.won && !rgOver && !(opened === info.bars.length)) rgNote(T('rg.rose'), 'hot');
+    }
+    if (changed) {
+      if (sc === 'perigo') rgPose('medo', 'saliencia');
+      else if (sc === 'inicio') rgPose('presa', 'saliencia');
+      else if (sc === 'progresso') rgPose(rgSeen.open ? 'esperanca' : 'presa', 'saliencia');
+      else if (sc === 'salvo') rgLater(520, () => { Sound.play('chest'); rgJump('saida', 'salto', 'festa', 900, 0.24); });
+      else if (sc === 'derrota') rgLater(180, () => rgJump('alto', 'salto', 'triste', 760, 0.1));
+    }
+    // contador: as casinhas são a altura da lava; a placa ao lado diz quantas jogadas faltam para a próxima subida
+    const box = el.querySelector('.rg-lava'); box.classList.toggle('danger', danger || rgOver === 'lose');
+    box.querySelector('b').textContent = T('rg.lava');
+    box.querySelectorAll('.rg-pips i').forEach((p, k) => p.classList.toggle('on', k < lava));
+    const left = box.querySelector('small');
+    const msg = info.won ? T('rg.stopped') : rgOver === 'lose' ? T('rg.reached')
+      : danger ? (toRise === 1 ? T('rg.final1') : T('rg.final', { n: '|' + toRise + '|' })) : toRise === 1 ? T('rg.rise1') : T('rg.rise', { n: '|' + toRise + '|' });
+    if (left.dataset.msg !== msg) {
+      left.dataset.msg = msg; left.textContent = '';
+      msg.split('|').forEach((part, i) => { if (i % 2) { const em = document.createElement('em'); em.textContent = part; left.appendChild(em); } else if (part) left.appendChild(document.createTextNode(part)); });
+      rgAnim(left, [{ scale: '1.12' }, { scale: '1' }], { duration: 220 });
+    }
+    rgFit(left, box);
+    el.classList.toggle('over', !!rgOver);
+    if (rgOver) el.querySelector('.rg-note').hidden = true;
+  }
+  // a cena fica com a altura que sobra sem encolher as casas do tabuleiro (importa nas telas pequenas)
+  function rgLayout() {
+    const el = rgPanel(), pic = el.querySelector('.rg-scene');
+    const G2 = window.ART_DATA && ART_DATA.boardGrid;
+    let boardH = Math.min(W - 20, 656);
+    if (ART.board && G2) {
+      const px = G2.w / 8, py = G2.h / 8;
+      const L = (G2.x - G2.visX0) / px, R = (G2.visX1 - G2.x - G2.w) / px, Tp = (G2.y - G2.visY0) / py, B = (G2.visY1 - G2.y - G2.h) / py;
+      const crop = W < 560 ? Math.max(1.4, L + R - 1.1) : 1.4;
+      boardH = Math.floor(Math.min(W / (8 + L + R - crop), 80)) * (8 + Tp * 0.45 + B * 0.35);
+    }
+    const width = Math.min(W, 640), rest = $('hud').getBoundingClientRect().height - pic.getBoundingClientRect().height;
+    const free = H - rest - 6 - 18 - safeInset('bottom') - boardH;
+    const height = Math.round(Math.max(H < 460 ? 70 : W >= 560 ? Math.min(H * 0.28, width * 0.4) : 110, Math.min(free, width * 0.75, H * 0.36)));
+    pic.style.height = height + 'px';
+    el.classList.toggle('compact', height < 200);
+    rgPlace();
+  }
+  function startRescue(intro) {
+    rgAskIntro = !!intro;
+    closeModal();
+    wipe(() => startLevel('resgate'));
+  }
+  function rgLeave() {
+    abandonRun('map');
+    closeModal();
+    wipe(() => { openMenu(); chalTab = 'chal'; openChallenges(); });
+  }
+  function rgCard(keys, go, back) {
+    document.documentElement.style.setProperty('--rg-top', Math.round($('hud').getBoundingClientRect().bottom) + 'px');
+    const card = openModal('<h2 class="rg-h">' + T(keys[0]) + '</h2><p>' + T(keys[1]) + '</p>' + (keys[4] ? '<p class="rg-tip">' + T(keys[4]) + '</p>' : '') +
+      '<div class="btns"><button class="btn" id="rgGo" type="button">' + T(keys[2]) + '</button><button class="rg-link" id="rgBack" type="button">' + T(keys[3]) + '</button></div>');
+    card.classList.add('rg-card');
+    card.querySelector('#rgGo').onclick = go;
+    card.querySelector('#rgBack').onclick = back;
+    return card;
+  }
+  function rgIntro() {
+    rgAskIntro = false; busy = false;
+    rgCard(['rg.intro.title', 'rg.intro.text', 'rg.start', 'rg.back', 'rg.intro.tip'],
+      () => { Sound.play('click'); closeModal(); },
+      () => { Sound.play('click'); rgLeave(); });
+  }
+  async function rescueEnd(won) {
+    Ads.gameplay(false);
+    finishRun(won ? 'win' : 'lose', won ? undefined : { reason: 'moves' });
+    rgOver = won ? 'win' : 'lose';
+    paintRescue();
+    Sound.play(won ? 'win' : 'lose'); buzz(won ? [30, 60, 30, 60, 90] : 40);
+    const run = state;
+    await wait(2); // dá para ver o salto (ou a lava fechando a saída) antes da janela
+    if (state !== run || scene !== 'play') return;
+    rgCard(won ? ['rg.win.title', 'rg.win.text', 'rg.next', 'rg.tochal'] : ['rg.lose.title', 'rg.lose.text', 'rg.again', 'rg.tochal'],
+      () => { Sound.play('click'); startRescue(false); },
+      () => { Sound.play('click'); rgLeave(); });
+  }
+
   async function afterMove() {
     renderHUD();
     if (state.cursed) { showLose(); return; } // ídolo amaldiçoado zerou
     if (level.weekly && state.moves <= 0) { showWeekly(); return; }
-    if (LR.isWon(state)) { runStats.left = state.moves; if (!level.run) await treasureRush(); showWin(); return; } // nos desafios as jogadas que sobram seguem pra próxima etapa
+    if (LR.isWon(state)) { runStats.left = state.moves; if (!level.run && !level.rescue) await treasureRush(); showWin(); return; } // nos desafios as jogadas que sobram seguem pra próxima etapa
     if (state.moves <= 0) { showLose(); return; }
     busy = false;
   }
@@ -2166,6 +2557,7 @@
   function showPraise(text, cls, img) {
     const el = document.createElement('div');
     el.className = 'praise' + (cls ? ' ' + cls : '');
+    if (scene === 'play' && level && level.rescue && state) { el.classList.add('rg-over'); el.style.top = Math.round(oy + cs * 3.4) + 'px'; }
     if (img) { el.innerHTML = '<img alt="" src="' + img + '">'; el.setAttribute('aria-label', text); } else el.textContent = text;
     document.body.appendChild(el);
     setTimeout(() => { if (!/^#evento-/.test(location.hash)) el.remove(); }, 1150);
@@ -2988,6 +3380,7 @@
   }
   function renderHUD() {
     if (!state) return;
+    if (level && level.rescue) { paintRescue(); updateHammerBtn(); return; }
     const mv = $('moves');
     setNum('moves', state.moves);
     mv.classList.toggle('low', state.moves <= 5 && state.moves > 0 && !LR.isWon(state));
@@ -3180,6 +3573,7 @@
   // anúncio entre fases: fases 1–3 livres (onboarding), depois elegível a cada 2 vitórias (filtrado pelo cooldown de 90s em ads.js)
   const adDue = (id) => id >= 4 && save.wins % 2 === 0;
   async function showWin() {
+    if (level.rescue) return rescueEnd(true);
     if (level.run) return runStageWon();
     if (level.daily) return showDaily();
     Ads.gameplay(false);
@@ -3238,6 +3632,7 @@
     const showScore = (n) => { if (n === shownScore) return; shownScore = n; if (paintedScore) scoreEl.innerHTML = digitsHTML(n); else scoreEl.textContent = n.toLocaleString(); };
     showScore(0);
     const iv = setInterval(() => { showScore(Math.round(sc.v)); if (sc.v >= target) clearInterval(iv); }, 40);
+    if (!hardMode && earned > 0) gainFx('coins', earned, card.querySelector('.final-score'), 1100);
     const next = card.querySelector('#mNext');
     let doubled = false;
     if (!hardMode && earned > 0) {
@@ -3255,11 +3650,12 @@
           if (doubled) return;
           doubled = true;
           save.coins += earned; persist(); paintWallet();
-          const b = card.querySelector('#mDouble'); if (b) b.remove();
+          const b = card.querySelector('#mDouble'), from = rectOf(b); if (b) b.remove();
           clearInterval(iv); showScore(earned * 2);
           const bestEl = card.querySelector('.best');
           if (bestEl) bestEl.innerHTML = (isNew ? T('win.new') + ' · ' : '') + walletHTML();
           showPraise(T('win.doubled', { n: earned }), 'info');
+          gainFx('coins', earned, from, 150);
         },
         onSkip() { const b = card.querySelector('#mDouble'); if (b && !doubled) b.disabled = false; },
       });
@@ -3280,7 +3676,7 @@
         return;
       }
       if (adDue(id)) { Ads.interstitial(after, { level: id, placement }); return; } // anúncio como antes; o aviso espera o próximo fim
-      const recId = !hardMode && window.LRRetention ? LRRetention.recDue(save, LEVELS, id) : 0;
+      const recId = !hardMode && window.LRRetention && !popHidden('recorde') ? LRRetention.recDue(save, LEVELS, id) : 0;
       if (recId) openRecordNudge(recId, after); else after();
     };
     if (next) next.onclick = () => {
@@ -3332,15 +3728,15 @@
   // convite para o ranking: "jogue no Difícil uma fase que você já venceu". Só em fim de partida; quem fecha vê cada vez menos
   function openRecordNudge(recId, after) {
     LRRetention.recShown(save); persist();
-    const card = openModal(
-      '<h2 class="plaque-title">' + T('rec.title') + '</h2><div class="orn"><i></i></div>' +
-      '<div class="rec-art" aria-hidden="true"><img alt="" src="assets/ui-lr/medalha-ouro.webp"><b>1</b></div>' +
-      '<p class="rec-text">' + T('rec.body') + '</p>' +
+    const card = popOpen('rec-pop',
+      popBanner('recorde') +
+      '<h2 class="metal">' + T('rec.title') + '</h2>' +
       '<p class="rec-level">' + T('level') + ' ' + recId + ' · ' + T('mode.hard') + '</p>' +
-      '<div class="btns"><button class="btn" id="mRecGo" type="button">' + T('rec.go') + '</button>' +
-      '<button class="btn dark small" id="mRecNo" type="button">' + T('rec.later') + '</button></div>');
-    card.classList.add('rec-card');
-    card.querySelector('#mRecGo').onclick = () => {
+      '<p class="pop-say rec-text">' + T('rec.body') + '</p>' +
+      (CLOUD_ON ? '<div class="pop-prize"><img alt="" src="' + DIAMOND_IMG + '"><span>' + prizeText(Records.week()) + '</span></div>' : '') +
+      '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T('rec.go') + '</button>' +
+      '<button class="btn dark small" id="mWelcomePlay" type="button">' + T('rec.later') + '</button></div>' + popNoHide());
+    card.querySelector('#mWelcomeTut').onclick = () => {
       Sound.play('click'); LRRetention.recAnswer(save, true); persist(); closeModal();
       wipe(() => {
         openMap();
@@ -3348,11 +3744,15 @@
         else openPre(recId, true);
       });
     };
-    card.querySelector('#mRecNo').onclick = () => { Sound.play('click'); LRRetention.recAnswer(save, false); persist(); closeModal(); after(); };
+    const no = () => { LRRetention.recAnswer(save, false); persist(); closeModal(); after(); };
+    card.querySelector('#mWelcomePlay').onclick = () => { Sound.play('click'); no(); };
+    card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); no(); };
+    popBindHide(card, 'recorde', no);
   }
 
   function showLose() {
     if (level.run) return runLost();
+    if (level.rescue) return rescueEnd(false);
     Ads.gameplay(false);
     if (level.hard || state.cursed || usedExtra) finishRun('lose', { reason: state.cursed ? 'cursed' : 'moves' });
     Sound.play('lose');
@@ -3429,6 +3829,10 @@
     card.querySelector('#mMap').onclick = () => { Sound.play('click'); abandonRun('map'); breakStreak(); closeModal(); wipe(openMap); };
     card.querySelector('#mSfx').onclick = () => { Sound.setSfx(!Sound.sfx); paint(); };
     card.querySelector('#mMusic').onclick = () => { Sound.setMusic(!Sound.music); paint(); };
+    if (level.rescue) { // sem energia no resgate: recomeçar é direto, e a saída volta para Desafios
+      card.querySelector('#mRestart').onclick = () => { Sound.play('click'); abandonRun('restart'); startRescue(false); };
+      const back = card.querySelector('#mMap'); back.textContent = T('rg.tochal'); back.onclick = () => { Sound.play('click'); rgLeave(); };
+    }
   }
   $('btnPause').onclick = openPause;
   $('modal').addEventListener('pointerdown', (e) => { e.stopPropagation(); });
@@ -3562,11 +3966,13 @@
         const o = find(b.dataset.k); if (!o) return;
         const missing = o.price - (o.gems ? save.diamonds || 0 : save.coins);
         if (missing > 0) { Sound.play('click'); openBank(o.gems ? 'diamonds' : 'coins', missing); return; }
+        const from = o.pack ? rectOf(b) : null;
         if (o.gems) save.diamonds -= o.price; else save.coins -= o.price;
         if (o.pack) save.coins += o.pack.coins;
         else if (o.it) save.items[o.it.id] = (save.items[o.it.id] || 0) + 1;
         else { save.owned.push(o.sk.id); save.skins[T0.slot] = o.sk.value; applySkins(); }
         persist(); Sound.play('chest'); render(); paintWallet();
+        if (o.pack) gainFx('coins', o.pack.coins, from, 80);
       }; });
       card.querySelectorAll('.sp-buy[data-pack]').forEach((b) => { b.onclick = async () => {
         if (!IAP_DIAMONDS_ENABLED) return;
@@ -3618,8 +4024,10 @@
         const day = drDayKey(new Date()), used = AD_COINS_PER_DAY - adCoinsLeft();
         save.adCoins = { day, n: used + 1 };
         save.coins += AD_COINS;
+        const from = rectOf(b);
         persist(); paintWallet(); Sound.play('chest'); redraw();
         showPraise(T('shop.adcoins.got', { n: AD_COINS }), 'info');
+        gainFx('coins', AD_COINS, from, 120);
       },
       onSkip() { b.disabled = false; },
     });
@@ -3674,7 +4082,7 @@
   }
   function updateHammerBtn() {
     const b = $('btnHammer'); if (!b) return;
-    b.hidden = scene !== 'play' || (level && (level.daily || level.weekly || level.hard || level.run)) || !(save.items.hammer > 0);
+    b.hidden = scene !== 'play' || (level && (level.daily || level.weekly || level.hard || level.run || level.rescue)) || !(save.items.hammer > 0);
     b.classList.toggle('on', hammerMode);
     const n = save.items.hammer || 0, hc = $('hammerCount');
     if (b.classList.contains('painted')) {
@@ -3682,7 +4090,7 @@
       hc.innerHTML = digitsHTML(n); hc.classList.add('digits');
     } else hc.textContent = '×' + n;
   }
-  $('btnHammer').onclick = () => { if (busy || scene !== 'play' || (level && level.hard) || !(save.items.hammer > 0)) return; hammerMode = !hammerMode; Sound.play('click'); updateHammerBtn(); };
+  $('btnHammer').onclick = () => { if (busy || scene !== 'play' || (level && (level.hard || level.rescue)) || !(save.items.hammer > 0)) return; hammerMode = !hammerMode; Sound.play('click'); updateHammerBtn(); };
   async function useHammer(c) {
     hammerMode = false; save.items.hammer--; runStats.items = true; persist(); updateHammerBtn();
     busy = true; praiseLevel = 0;
@@ -3769,6 +4177,7 @@
       '<div class="btns"><button class="btn" id="mShare" type="button">' + T('daily.shareBtn') + '</button>' +
       '<button class="btn dark small" id="mRetry" type="button">' + T('daily.retry') + '</button>' +
       '<button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
+    if (first) { const line = card.querySelector('.streak-up'); gainFx('coins', 20, line, 700); gainFx('diamonds', DAILY_DIAMONDS, line, 950); }
     const shareBtn = card.querySelector('#mShare');
     shareBtn.onclick = async () => {
       Sound.play('click');
@@ -3890,43 +4299,115 @@
     if (!el) return;
     el.hidden = !(on && CLOUD_ON);
     if (el.hidden) return;
-    // a semana fecha na segunda 00:00 UTC; o texto mostra no horário do aparelho (domingo 21:00 em Brasília)
+    el.textContent = prizeText(week);
+  }
+  // a semana fecha na segunda 00:00 UTC; o texto mostra no horário do aparelho (domingo 21:00 em Brasília)
+  function prizeText(week) {
     const close = new Date(Date.parse(week + 'T00:00:00Z') + 7 * 86400000);
     const when = close.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : I18N.lang, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
-    el.textContent = T('prize.rule', { when }) + (cloud ? '' : ' ' + T('prize.login'));
+    return T('prize.rule', { when }) + (cloud ? '' : ' ' + T('prize.login'));
   }
-  // ---------- boas-vindas de lançamento: antes de qualquer outro pop-up da abertura ----------
+  // ---------- popups da abertura (30/11): 1º boas-vindas + inauguração, 2º missões, um de cada vez ----------
+  // Ordem na entrada: inauguração → missões → Recompensa Diária (se não resgatada) → prêmio da semana → aviso de atualização.
+  // Quem nunca jogou vê só o 1º (com o presente). Tocar em Jogar / tutorial sai da fila na hora.
+  // 01/12 (Moa): inauguração e missões 1 vez por dia (dia do aparelho). Contam como vistas quando aparecem: se o jogo
+  // fechar antes de uma delas, ela ainda aparece no mesmo dia.
+  // welcomeHold segura os outros popups enquanto a fila está aberta.
   let welcomeHold = false;
   const localDay = () => { const d = new Date(), two = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
+  const POP_KEY = 'lr.popHide';
+  const popMap = () => { try { return JSON.parse(lsGet(POP_KEY)) || {}; } catch (e) { return {}; } };
+  const popHidden = (id) => popMap()[id] === localDay();
+  const popHide = (id) => { const m = popMap(); m[id] = localDay(); lsSet(POP_KEY, JSON.stringify(m)); };
+  const isNewPlayer = () => (save.unlocked || 1) <= 1 && !(save.stars || {})[1];
+  const festaDue = () => LR.welcomeDue(save, localDay()) || (localDay() <= LR.WELCOME.until && !popHidden('festa'));
+  const missionsPopDue = () => !!window.LRMissions && !isNewPlayer() && !popHidden('missoes') && LRMissions.list(save, missionDay(), Records.week()).some((m) => !m.claimed);
+  const popFree = () => scene === 'menu' && !$('screen-menu').hidden && !modalOpen();
+  const popX = '<button type="button" class="w-x" id="mWelcomeX" aria-label="{x}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 3 10 8.4 15.4 3 17 4.6 11.6 10 17 15.4 15.4 17 10 11.6 4.6 17 3 15.4 8.4 10 3 4.6z"/></svg></button>';
+  const popBanner = (art, ribbon) => '<div class="pop-banner pop-' + art + '"><img alt="" src="assets/ui-lr/pop-' + art + '.webp">' + (ribbon ? '<span class="pop-ribbon">' + ribbon + '</span>' : '') + '</div>';
+  const popNoHide = () => '<label class="pop-nohide"><input type="checkbox" id="mPopHide"><span>' + T('pop.nohide') + '</span></label>';
+  function popOpen(cls, html) {
+    const card = openModal(popX.replace('{x}', T('close')) + html);
+    card.classList.add('welcome-card', 'lr-pop', cls);
+    return card;
+  }
+  // marcar "não mostrar de novo hoje" guarda a escolha e fecha, como no Mesa
+  function popBindHide(card, id, close) {
+    const c = card.querySelector('#mPopHide');
+    if (c) c.onchange = () => { if (c.checked) { popHide(id); Sound.play('click'); close(); } };
+  }
   async function maybeWelcome(synced) {
-    // quem entra com Google: primeiro vê o que a nuvem sabe (já pode ter recebido em outro aparelho)
-    await Promise.race([Promise.resolve(synced).catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]);
+    // quem ainda não recebeu o presente e entra com Google: primeiro vê o que a nuvem sabe
+    if (LR.welcomeDue(save, localDay())) await Promise.race([Promise.resolve(synced).catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]);
     let tries = 0;
     const tryShow = () => {
-      if (!LR.welcomeDue(save, localDay())) { welcomeHold = false; return; }
-      if (scene === 'menu' && !$('screen-menu').hidden && !modalOpen()) return openWelcome();
+      if (!festaDue() && !missionsPopDue()) return popQueueEnd();
+      if (popFree()) return festaDue() ? openWelcome() : openMissionsPop();
       if (++tries < 40) setTimeout(tryShow, 700); else welcomeHold = false; // está jogando: fica para a próxima abertura
     };
     setTimeout(tryShow, 500);
   }
+  function popQueueEnd() {
+    welcomeHold = false;
+    if (scene === 'menu' && !$('screen-menu').hidden) menuPops();
+  }
   function openWelcome() {
-    if (!LR.claimWelcome(save, Date.now())) { welcomeHold = false; return; }
-    keepSave(); cloudPush(true); paintWallet();
+    if (!festaDue()) return popQueueEnd();
+    welcomeHold = true;
+    popHide('festa'); // vista hoje
+    const gift = LR.claimWelcome(save, Date.now()); // o presente continua o mesmo: uma vez só
+    const novo = isNewPlayer();
+    if (gift) { keepSave(); cloudPush(true); paintWallet(); }
     track('welcome', { result: 'shown' });
     const hammer = SHOP.find((x) => x.id === 'hammer');
-    const card = openModal('<button type="button" class="w-x" id="mWelcomeX" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 3 10 8.4 15.4 3 17 4.6 11.6 10 17 15.4 15.4 17 10 11.6 4.6 17 3 15.4 8.4 10 3 4.6z"/></svg></button>' +
-      '<img class="mc-w-art" alt="" src="' + mcSrc('ola') + '"><p class="mc-w-new">' + T('welcome.new') + '</p><h2 class="metal">' + T('welcome.title') + '</h2>' +
-      '<p class="mc-w-say">' + T('mc.welcome') + '</p>' +
-      '<div class="w-gift"><small>' + T('welcome.gift') + '</small><div><span><img alt="" src="' + COIN_IMG + '"><b>+' + LR.WELCOME.coins + '</b><i>' + T('shop.coins') + '</i></span>' +
-      '<span><img alt="" src="' + itemImg(hammer, 64) + '"><b>+' + LR.WELCOME.hammer + '</b><i>' + T('welcome.hammers') + '</i></span></div></div>' +
-      '<p class="mc-w-fb">' + T('welcome.feedback') + '</p>' +
-      '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T('welcome.tutorial') + '</button>' +
+    const card = popOpen('pop-inaug',
+      popBanner('festa', T('pop.ribbon')) +
+      '<h2 class="metal">' + T('welcome.title') + '</h2>' +
+      '<p class="pop-say">' + T('pop.say') + '</p>' +
+      (gift ? '<div class="w-gift"><small>' + T('welcome.gift') + '</small><div><span><img alt="" src="' + COIN_IMG + '"><b>+' + LR.WELCOME.coins + '</b><i>' + T('shop.coins') + '</i></span>' +
+        '<span><img alt="" src="' + itemImg(hammer, 64) + '"><b>+' + LR.WELCOME.hammer + '</b><i>' + T('welcome.hammers') + '</i></span></div></div>' +
+        '<p class="mc-w-fb">' + T('welcome.feedback') + '</p>' : '') +
+      '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T(novo ? 'welcome.tutorial' : 'pop.next') + '</button>' +
       '<button class="btn dark small" id="mWelcomePlay" type="button">' + T('welcome.play') + '</button></div>');
-    card.classList.add('welcome-card');
-    const done = (how) => { welcomeHold = false; track('welcome', { result: how }); closeModal(); paintMenu(); };
-    card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); done('close'); };
-    card.querySelector('#mWelcomeTut').onclick = () => { Sound.init(); Sound.play('click'); done('tutorial'); openTutorial(); };
-    card.querySelector('#mWelcomePlay').onclick = () => { done('play'); $('btnPlay').click(); };
+    // o presente voa para o saldo quando a janela fecha
+    const leave = (how) => {
+      const from = gift ? rectOf(card.querySelector('.w-gift span img')) : null;
+      track('welcome', { result: how }); closeModal(); paintMenu();
+      if (gift) gainFx('coins', LR.WELCOME.coins, from, 120);
+    };
+    const next = (how) => {
+      leave(how);
+      if (!missionsPopDue()) return popQueueEnd();
+      setTimeout(() => { if (popFree()) openMissionsPop(); else welcomeHold = false; }, gift ? 1700 : 330);
+    };
+    card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); next('close'); };
+    card.querySelector('#mWelcomeTut').onclick = () => {
+      Sound.init(); Sound.play('click');
+      if (!novo) return next('next');
+      leave('tutorial'); welcomeHold = false; openTutorial();
+    };
+    card.querySelector('#mWelcomePlay').onclick = () => { leave('play'); welcomeHold = false; $('btnPlay').click(); };
+  }
+  function openMissionsPop() {
+    if (!missionsPopDue()) return popQueueEnd();
+    welcomeHold = true;
+    popHide('missoes'); // visto hoje
+    const list = LRMissions.list(save, missionDay(), Records.week()), ready = list.some((m) => m.ready);
+    const card = popOpen('pop-ms',
+      popBanner('missoes') +
+      '<h2 class="metal">' + T('pop.ms.title') + '</h2>' +
+      '<p class="pop-say">' + T(ready ? 'pop.ms.ready' : 'pop.ms.say') + '</p>' +
+      '<ul class="pop-mslist">' + list.map((m) => '<li class="' + (m.ready ? 'ready' : m.claimed ? 'done' : '') + '"><span>' + T('ms.' + m.id) + '</span><em>' + (m.claimed ? '✓' : m.n + '/' + m.goal) + '</em><b>' + missionPrize(m.reward) + '</b></li>').join('') + '</ul>' +
+      '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T(ready ? 'pop.ms.claim' : 'pop.ms.go') + '</button>' +
+      '<button class="btn dark small" id="mWelcomePlay" type="button">' + T('rec.later') + '</button></div>');
+    const close = () => { closeModal(); paintMenu(); popQueueEnd(); };
+    card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); close(); };
+    card.querySelector('#mWelcomePlay').onclick = () => { Sound.play('click'); close(); };
+    card.querySelector('#mWelcomeTut').onclick = () => {
+      Sound.init(); Sound.play('click'); closeModal(); welcomeHold = false;
+      dailyAutoShown = true; // a Recompensa Diária está na própria aba que vai abrir
+      chalTab = 'missions'; openChallenges();
+    };
   }
   // quem pulou o tutorial recebe um único lembrete de onde deixar recado, depois de umas 3 partidas e fora da fase
   function openFeedbackNudge(after) {
@@ -3959,7 +4440,7 @@
       '<p class="prize-got">' + T(one ? 'prize.got.one' : 'prize.got', { n: p.diamonds }) + '</p>' +
       '<div class="btns"><button class="btn" id="mPrizeOk" type="button">' + T('prize.ok') + '</button></div>');
     card.classList.add('energy-card', 'prize-card');
-    card.querySelector('#mPrizeOk').onclick = () => { Sound.play('click'); save.prizeSeen = p.week; persist(); closeModal(); };
+    card.querySelector('#mPrizeOk').onclick = () => { Sound.play('click'); save.prizeSeen = p.week; persist(); const from = rectOf(card.querySelector('.prize-got')); closeModal(); gainFx('diamonds', p.diamonds, from, 120); };
   }
   function askWeeklyName(back, next) {
     const card = openModal(
@@ -4219,7 +4700,8 @@
       p.relics.forEach((L) => { save.relicsPaid[L.id] = 1; });
       save.altarPaid = (save.altarPaid || 0) + p.altars;
       save.coins += p.coins; persist();
-      Sound.play('create'); showPraise('+' + p.coins, 'info'); paintMenu(); openRelics();
+      const from = rectOf(claim);
+      Sound.play('create'); paintMenu(); openRelics(); gainFx('coins', p.coins, from, 200);
     };
     card.querySelector('#mBack').onclick = () => { Sound.play('click'); openChallenges(); };
   }
@@ -4288,7 +4770,10 @@
   function claimMission(id) {
     const r = LRMissions.claim(save, id, missionDay(), Records.week()); // só devolve a recompensa uma vez
     if (!r) return;
+    const from = rectOf(document.querySelector('[data-ms="' + id + '"]')), c0 = save.coins, dem0 = save.diamonds || 0;
     drGrant(r, 1);
+    // a tela é redesenhada logo depois: o voo começa já com o saldo novo na tela
+    setTimeout(() => { gainFx('coins', save.coins - c0, from, 60); gainFx('diamonds', (save.diamonds || 0) - dem0, from, 260); }, 0);
     persist(); paintWallet(); if (r.diamonds) cloudPush(true);
     track('mission_claim', { result: id });
     Sound.play('chest'); showPraise(drRewardLabel(r), 'info');
@@ -4308,6 +4793,11 @@
     return '<li class="chal chal-daily' + (done ? ' done' : '') + '"><div class="chal-scene" style="background-image:url(' + dz('faixa-diaria') + ')"></div>' +
       '<div class="chal-txt"><b>' + T('daily.btn') + '</b><span>' + T('chal.daily.desc') + '</span></div>' +
       '<div class="chal-foot"><small>' + status + '</small><button class="chal-go" type="button" data-hoje="move">' + T('play') + '</button></div></li>';
+  }
+  function rescueCardHTML() {
+    return '<li class="chal chal-rescue"><div class="chal-scene" style="background-image:url(' + RG_ART('inicio') + ')"></div>' +
+      '<div class="chal-txt"><b>' + T('rg.title') + '</b><span>' + T('rg.carddesc') + '</span></div>' +
+      '<div class="chal-foot"><small>' + T('rg.cardfoot') + '</small><button class="chal-go" type="button" data-rescue="1">' + T('play') + '</button></div></li>';
   }
   function openChallenges() {
     const pend = relicPending(), withMissions = !!window.LRMissions, tab = withMissions ? chalTab : 'chal', ready = missionsReady();
@@ -4329,7 +4819,7 @@
       '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '<button type="button" class="exp-gems" id="mGems" aria-label="' + T('shop.tab.diamonds') + ': ' + (save.diamonds || 0) + '">' + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</button></div></header>' +
       (withMissions ? '<nav class="ch-tabs ms-tabs"><button type="button" data-ctab="missions"' + (tab === 'missions' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('ms.tab') + '</span>' + (ready || dailyRewardState().ready ? '<i class="ms-dot">' + (ready + (dailyRewardState().ready ? 1 : 0)) + '</i>' : '') + '</button><button type="button" data-ctab="chal"' + (tab === 'chal' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('chal.title') + '</span></button></nav>' : '') +
       '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? rewardBarHTML() + mcHero('missions', 'missoes', T('mc.missions')) + missionsHTML()
-        : '<ul class="chal-list">' + dailyCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
+        : '<ul class="chal-list">' + dailyCardHTML() + rescueCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
     card.classList.add('shop-page', 'exp-page');
     // textos longos (alemão, francês) encolhem até caber na placa
     const fit = () => card.querySelectorAll('.fit').forEach((el) => {
@@ -4344,6 +4834,8 @@
     const hojeR = card.querySelector('[data-hoje="reward"]'), hojeM = card.querySelector('[data-hoje="move"]');
     if (hojeR) hojeR.onclick = () => openDailyReward(false, () => openChallenges());
     if (hojeM) hojeM.onclick = () => { Sound.init(); Sound.play('click'); closeModal(); wipe(() => startLevel('daily')); };
+    const rgGo = card.querySelector('[data-rescue]');
+    if (rgGo) rgGo.onclick = () => { Sound.init(); Sound.play('click'); startRescue(true); };
     card.querySelectorAll('[data-ctab]').forEach((b) => { b.onclick = () => { if (chalTab === b.dataset.ctab) return; Sound.play('click'); chalTab = b.dataset.ctab; openChallenges(); }; });
     card.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => {
       b.disabled = true; claimMission(b.dataset.ms); paintMenu();
@@ -4476,6 +4968,7 @@
     const card = openModal('<h2 class="plaque-title">' + T('chal.short.' + type) + '</h2><div class="orn"><i></i></div>' +
       '<p class="save-summary">' + (type === 'curse' ? T(won ? 'run.curse.won' : 'run.curse.lost') : T('run.result', { n: Math.max(0, stage) })) + (coins ? ' ' + T('run.coins', { c: coins }) : '') + (dems ? ' · +' + dems + ' 💎' : '') + '</p>' +
       '<div class="btns"><button class="btn" id="mAgain" type="button">' + T('retry') + '</button><button class="btn dark small" id="mBack" type="button">' + T('chal.btn') + '</button></div>');
+    gainFx('coins', coins, card.querySelector('.save-summary'), 600); gainFx('diamonds', dems, card.querySelector('.save-summary'), 850);
     card.querySelector('#mAgain').onclick = () => { Sound.play('click'); closeModal(); Ads.interstitial(() => startRun(type), { level: 0, placement: 'run_again' }); };
     card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); run = null; Ads.interstitial(() => wipe(() => { openMenu(); openChallenges(); }), { level: 0, placement: 'run_back' }); };
   }
@@ -4645,6 +5138,9 @@
     paintMenu();
     syncMapAttention();
     if (!menuReadySent) { menuReadySent = true; track('menu_ready'); }
+    menuPops();
+  }
+  function menuPops() {
     queuePrizeNotice();
     if (!welcomeHold && !dailyAutoShown && save.unlocked > 1 && dailyRewardState().ready) {
       dailyAutoShown = true;
@@ -5152,7 +5648,7 @@
     else document.querySelectorAll('.tut-nav').forEach((b) => b.classList.add('no-art'));
     try {
       const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-      if (capApp && capApp.addListener) capApp.addListener('backButton', () => { if (tutState.open) closeTutorial(false); else if (pageOpen()) $('mBack').click(); else if (modalOpen() && $('modalCard').classList.contains('dr-page')) $('mDrX').click(); else if (modalOpen() && $('modalCard').classList.contains('welcome-card')) $('mWelcomeX').click(); });
+      if (capApp && capApp.addListener) capApp.addListener('backButton', () => { if (tutState.open) closeTutorial(false); else if (pageOpen()) $('mBack').click(); else if (modalOpen() && $('modalCard').classList.contains('dr-page')) $('mDrX').click(); else if (modalOpen() && $('modalCard').classList.contains('welcome-card')) $('mWelcomeX').click(); else if (modalOpen() && $('modalCard').classList.contains('rg-card') && $('rgBack')) $('rgBack').click(); });
     } catch (e) {}
     UIART.applyCorners();
     // martelo pintado (15/10): botão de pedra redondo, martelo (aceso quando armado) e selo de pedra com o contador
@@ -5232,7 +5728,7 @@
     else if (location.hash === '#derrotademo') { startLevel(1); setTimeout(() => { showLose(); const x = document.getElementById('mExtra'); if (x) x.hidden = false; }, 900); }
     else if (location.hash === '#pontosdemo') { startLevel(1); setTimeout(() => { state.score = 1290; renderHUD(); floats.push({ x: cellX(3), y: cellY(4), text: '+90', num: 90, color: '#ffe08a', t: 0, hold: true }); }, 900); }
     else if (location.hash === '#vitoriademo') { startLevel(1); setTimeout(() => { state.score = 16900; showWin(); }, 1200); setTimeout(() => document.querySelectorAll('.stars-big img').forEach((im, i) => { if (i < 2) { im.src = ART.nodeImg('vstar') || im.src; im.classList.add('on'); } }), 2600); }
-    else { if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data); welcomeHold = LR.welcomeDue(save, localDay()); openMenu(); takeResume(); iapInit(); const synced = syncRanking(); startWebPay(); if (welcomeHold) maybeWelcome(synced); setTimeout(() => checkAppUpdate(), 1200); }
+    else { if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data); welcomeHold = festaDue() || missionsPopDue(); openMenu(); takeResume(); iapInit(); const synced = syncRanking(); startWebPay(); if (welcomeHold) maybeWelcome(synced); setTimeout(() => checkAppUpdate(), 1200); }
     requestAnimationFrame(frame);
   }
   $('loadingTxt').textContent = T('loading');
