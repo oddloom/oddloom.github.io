@@ -4,43 +4,46 @@
 (function () {
   'use strict';
 
+  var BASE_ARTE = location.pathname.indexOf('/mesa/') === 0 ? '/mesa/' : '/';
+
   var LIGAS = [
-    { id: 'bronze', min: 0, max: 100, img: '/mesa/arte/elo/liga-bronze.png?v=2' },
-    { id: 'prata', min: 100, max: 250, img: '/mesa/arte/elo/liga-prata.png?v=2' },
-    { id: 'ouro', min: 250, max: 450, img: '/mesa/arte/elo/liga-ouro.png?v=2' },
-    { id: 'diamante', min: 450, max: 700, img: '/mesa/arte/elo/liga-diamante.png?v=2' },
-    { id: 'mestre', min: 700, max: 1000, img: '/mesa/arte/elo/liga-mestre.png?v=2' },
+    { id: 'bronze', min: 0, max: 100, img: BASE_ARTE + 'arte/elo/liga-bronze.png?v=2' },
+    { id: 'prata', min: 100, max: 250, img: BASE_ARTE + 'arte/elo/liga-prata.png?v=2' },
+    { id: 'ouro', min: 250, max: 450, img: BASE_ARTE + 'arte/elo/liga-ouro.png?v=2' },
+    { id: 'diamante', min: 450, max: 700, img: BASE_ARTE + 'arte/elo/liga-diamante.png?v=2' },
+    { id: 'mestre', min: 700, max: 1000, img: BASE_ARTE + 'arte/elo/liga-mestre.png?v=2' },
   ];
 
   var JOGOS_ICONE = {
-    domino: '/mesa/arte/mesa-ui/jogo-domino.webp',
-    truco: '/mesa/arte/mesa-ui/jogo-truco.webp',
-    cartas: '/mesa/arte/mesa-ui/jogo-uni.webp',
-    xadrez: '/mesa/arte/mesa-ui/jogo-xadrez.webp',
-    botao: '/mesa/arte/mesa-ui/jogo-botao.webp',
-    damas: '/mesa/arte/mesa-ui/jogo-damas.webp',
-    ludo: '/mesa/arte/mesa-ui/jogo-ludo.webp',
-    gartic: '/mesa/arte/mesa-ui/jogo-gartic.webp',
-    stop: '/mesa/arte/mesa-ui/jogo-stop.webp',
-    bomb: '/mesa/arte/mesa-ui/jogo-bomb.webp',
-    artilharia: '/mesa/arte/mesa-ui/jogo-artilharia.webp',
+    domino: BASE_ARTE + 'arte/mesa-ui/jogo-domino.webp',
+    truco: BASE_ARTE + 'arte/mesa-ui/jogo-truco.webp',
+    cartas: BASE_ARTE + 'arte/mesa-ui/jogo-uni.webp',
+    xadrez: BASE_ARTE + 'arte/mesa-ui/jogo-xadrez.webp',
+    botao: BASE_ARTE + 'arte/mesa-ui/jogo-botao.webp',
+    damas: BASE_ARTE + 'arte/mesa-ui/jogo-damas.webp',
+    ludo: BASE_ARTE + 'arte/mesa-ui/jogo-ludo.webp',
+    gartic: BASE_ARTE + 'arte/mesa-ui/jogo-gartic.webp',
+    stop: BASE_ARTE + 'arte/mesa-ui/jogo-stop.webp',
+    bomb: BASE_ARTE + 'arte/mesa-ui/jogo-bomb.webp',
+    artilharia: BASE_ARTE + 'arte/mesa-ui/jogo-artilharia.webp',
+    sinuca: BASE_ARTE + 'arte/mesa-ui/jogo-sinuca.webp',
   };
 
   var JOGOS_NOMES = {
     pt: {
       domino: 'Dominó', truco: 'Truco', cartas: 'UN', xadrez: 'Xadrez',
       botao: 'Botão', damas: 'Damas', ludo: 'Ludo',
-      gartic: 'Desenho', stop: 'Stop', bomb: 'Bomb', artilharia: 'Gun Arena',
+      gartic: 'Desenho', stop: 'Stop', bomb: 'Bomb', artilharia: 'Gun Arena', sinuca: 'Sinuca',
     },
     es: {
       domino: 'Dominó', truco: 'Truco', cartas: 'UN', xadrez: 'Ajedrez',
       botao: 'Botón', damas: 'Damas', ludo: 'Ludo',
-      gartic: 'Dibujo', stop: 'Stop', bomb: 'Bomb', artilharia: 'Gun Arena',
+      gartic: 'Dibujo', stop: 'Stop', bomb: 'Bomb', artilharia: 'Gun Arena', sinuca: 'Billar',
     },
     en: {
       domino: 'Dominoes', truco: 'Truco', cartas: 'UN', xadrez: 'Chess',
       botao: 'Soccer', damas: 'Checkers', ludo: 'Ludo',
-      gartic: 'Drawing', stop: 'Stop', bomb: 'Bomb', artilharia: 'Gun Arena',
+      gartic: 'Drawing', stop: 'Stop', bomb: 'Bomb', artilharia: 'Gun Arena', sinuca: 'Pool',
     },
   };
 
@@ -337,7 +340,7 @@
     lumiImg.className = 'mesa-elo-lumi';
     lumiImg.alt = 'Lumi';
     lumiImg.draggable = false;
-    lumiImg.src = subiu ? '/mesa/arte/elo/lumi-subiu.png?v=2' : '/mesa/arte/elo/lumi-caiu.png?v=2';
+    lumiImg.src = subiu ? BASE_ARTE + 'arte/elo/lumi-subiu.png?v=2' : BASE_ARTE + 'arte/elo/lumi-caiu.png?v=2';
     lumiWrap.appendChild(lumiImg);
     palco.appendChild(lumiWrap);
 
@@ -538,20 +541,43 @@
     timerGarantia = setTimeout(concluirContagem, durContagem + 120);
   }
 
-  // ---- Integração automática com todos os 11 minigames ranqueados ----
+  // ---- Integração automática com todos os 12 minigames ranqueados (incl. Sinuca e jogos com .estado aninhado) ----
+  function detectarJogoAtivo(estado) {
+    if (!estado) return null;
+    if (estado.ludo) return 'ludo';
+    if (estado.damas) return 'damas';
+    if (estado.xadrez) return 'xadrez';
+    if (estado.botao) return 'botao';
+    if (estado.truco) return 'truco';
+    if (estado.cartas) return 'cartas';
+    if (estado.jogo) return 'domino';
+    if (estado.gartic) return 'gartic';
+    if (estado.bomb) return 'bomb';
+    if (estado.artilharia) return 'artilharia';
+    if (estado.stop) return 'stop';
+    if (estado.sinucaSite || estado.sinuca) return 'sinuca';
+    return null;
+  }
+
+  function faseDe(bloco) {
+    if (!bloco) return null;
+    return (bloco.estado && bloco.estado.fase) || bloco.fase || null;
+  }
+
   function detectarFim(estado) {
     if (!estado) return null;
     if (estado.ludo && estado.ludo.vencedor !== null && estado.ludo.vencedor !== undefined) return 'ludo';
-    if (estado.damas && estado.damas.fase === 'fim') return 'damas';
-    if (estado.xadrez && estado.xadrez.fase === 'fim') return 'xadrez';
-    if (estado.botao && estado.botao.fase === 'fim') return 'botao';
-    if (estado.truco && estado.truco.fase === 'fim') return 'truco';
-    if (estado.cartas && estado.cartas.fase === 'fim') return 'cartas';
+    if (faseDe(estado.damas) === 'fim') return 'damas';
+    if (faseDe(estado.xadrez) === 'fim') return 'xadrez';
+    if (faseDe(estado.botao) === 'fim') return 'botao';
+    if (faseDe(estado.truco) === 'fim') return 'truco';
+    if (faseDe(estado.cartas) === 'fim') return 'cartas';
     if (estado.jogo && estado.jogo.fase === 'fim-de-jogo') return 'domino';
-    if (estado.gartic && estado.gartic.fase === 'fim') return 'gartic';
-    if (estado.bomb && estado.bomb.fase === 'fim') return 'bomb';
-    if (estado.artilharia && estado.artilharia.fase === 'fim') return 'artilharia';
-    if (estado.stop && estado.stop.fase === 'fim') return 'stop';
+    if (faseDe(estado.gartic) === 'fim') return 'gartic';
+    if (faseDe(estado.bomb) === 'fim') return 'bomb';
+    if (faseDe(estado.artilharia) === 'fim') return 'artilharia';
+    if (faseDe(estado.stop) === 'fim') return 'stop';
+    if (estado.sinucaSite && estado.sinucaSite.encerrada) return 'sinuca';
     return null;
   }
 
@@ -568,10 +594,11 @@
     }
   }
 
-  function buscarSnapshotElo() {
+  function buscarSnapshotElo(jogo) {
     var c = contaAtual();
     if (!c) return Promise.resolve(null);
-    return fetch(c.base + '/ranking?jogo=rankeado&code=' + encodeURIComponent(c.code))
+    var chaveJogo = jogo ? ('rankeado:' + jogo) : 'rankeado';
+    return fetch(c.base + '/ranking?jogo=' + encodeURIComponent(chaveJogo) + '&code=' + encodeURIComponent(c.code))
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d) return null;
@@ -589,109 +616,35 @@
     if (!estado) return false;
     return !estado.ludo && !estado.damas && !estado.xadrez && !estado.botao &&
       !estado.truco && !estado.cartas && !estado.jogo && !estado.gartic &&
-      !estado.bomb && !estado.artilharia && !estado.stop && !estado.sinuca;
+      !estado.bomb && !estado.artilharia && !estado.stop && !estado.sinuca && !estado.sinucaSite;
   }
 
   var mesaAtual = '';
+  var jogoSnapshot = '';
   var promessaAntes = null;
-  var disparadoMesa = '';
+  var disparadoChave = '';
   var canceladorPoll = 0;
-  var pendenteExibicao = null; // { payload } ou { codigo, jogo, promessaAntes }
+  var pendenteExibicao = null; // { codigo, jogo, promessaAntes, payload }
 
-  function exibirQuandoSair() {
-    var pend = pendenteExibicao;
-    if (!pend) return;
-    pendenteExibicao = null;
-
-    if (pend.payload) {
-      var dado = pend.payload;
-      setTimeout(function () { mostrar(dado); }, 280);
-      return;
-    }
-
-    // Jogador saiu antes do polling terminar: resolve rápido já na sala/home
-    var tokenSaida = ++canceladorPoll;
-    var atrasos = [260, 550, 950];
-    Promise.resolve(pend.promessaAntes).then(function (antes) {
-      if (!antes || tokenSaida !== canceladorPoll) return;
-      var tentativa = 0;
-      function checarSaida() {
-        if (tokenSaida !== canceladorPoll) return;
-        buscarSnapshotElo().then(function (depois) {
-          if (tokenSaida !== canceladorPoll) return;
-          if (depois && (depois.pontos !== antes.pontos || depois.p > antes.p)) {
-            var delta = depois.pontos - antes.pontos;
-            mostrar({
-              antes: antes.pontos,
-              depois: depois.pontos,
-              delta: delta,
-              jogo: pend.jogo,
-              piso: delta === 0 && depois.p > antes.p,
-            });
-            return;
-          }
-          if (tentativa < atrasos.length) {
-            setTimeout(checarSaida, atrasos[tentativa++]);
-          }
-        });
-      }
-      setTimeout(checarSaida, atrasos[tentativa++]);
-    });
-  }
-
-  function aoSair() {
-    mesaAtual = '';
-    promessaAntes = null;
-    if (pendenteExibicao) {
-      exibirQuandoSair();
-    } else {
-      canceladorPoll++;
-    }
-  }
-
-  function aoEstado(atual, anterior, codigoMesa, modoEntrada) {
-    if (!atual || atual.espectador) return;
-
-    // Se havia Elo pendente e o jogador voltou para a sala/lobby da mesa (ex.: "Voltar à mesa"), exibe agora
-    if (pendenteExibicao && estaEmLobby(atual) && !estaEmLobby(anterior)) {
-      exibirQuandoSair();
-      return;
-    }
-
-    var modo = modoEntrada || '';
-    if (modo !== 'rankeado') return;
-    if (!contaAtual()) return;
-
-    var codigo = String(codigoMesa || '');
-    if (!codigo) return;
-
-    if (mesaAtual !== codigo) {
-      mesaAtual = codigo;
-      promessaAntes = buscarSnapshotElo();
-      canceladorPoll++;
-    }
-
-    var jogoFim = detectarFim(atual);
-    if (!jogoFim) return;
-    if (disparadoMesa === codigo) return;
-    var estavaFim = Boolean(detectarFim(anterior));
-    if (estavaFim) return;
-
-    // Guarda o resultado em segundo plano; NÃO exibe durante a partida (só ao sair para sala ou home)
-    disparadoMesa = codigo;
-    pendenteExibicao = { codigo: codigo, jogo: jogoFim, promessaAntes: promessaAntes, payload: null };
+  function iniciarCapturaFim(codigo, jogoFim) {
+    var chave = codigo + ':' + jogoFim;
+    if (disparadoChave === chave) return;
+    disparadoChave = chave;
+    var snapAntes = (promessaAntes && jogoSnapshot === jogoFim) ? promessaAntes : buscarSnapshotElo(jogoFim);
+    pendenteExibicao = { codigo: codigo, jogo: jogoFim, promessaAntes: snapAntes, payload: null };
     var tokenPoll = ++canceladorPoll;
     var atrasos = [350, 650, 1000, 1500];
 
-    Promise.resolve(promessaAntes).then(function (antes) {
+    Promise.resolve(snapAntes).then(function (antes) {
       if (!antes || tokenPoll !== canceladorPoll) return;
       var tentativa = 0;
 
       function checar() {
         if (tokenPoll !== canceladorPoll) return;
-        buscarSnapshotElo().then(function (depois) {
+        buscarSnapshotElo(jogoFim).then(function (depois) {
           if (tokenPoll !== canceladorPoll) return;
           if (depois && (depois.pontos !== antes.pontos || depois.p > antes.p)) {
+            try { window.__mesaEloCacheReset && window.__mesaEloCacheReset(); } catch (_) {}
             var delta = depois.pontos - antes.pontos;
             var payload = {
               antes: antes.pontos,
@@ -716,11 +669,116 @@
     });
   }
 
+  function exibirQuandoSair() {
+    var pend = pendenteExibicao;
+    if (!pend) return;
+    pendenteExibicao = null;
+    disparadoChave = '';
+    jogoSnapshot = '';
+    promessaAntes = null;
+    try { window.__mesaEloCacheReset && window.__mesaEloCacheReset(); } catch (_) {}
+
+    if (pend.payload) {
+      var dado = pend.payload;
+      setTimeout(function () { mostrar(dado); }, 280);
+      return;
+    }
+
+    // Jogador saiu antes do polling terminar: resolve rápido já na sala/home
+    var tokenSaida = ++canceladorPoll;
+    var atrasos = [260, 550, 950, 1400];
+    Promise.resolve(pend.promessaAntes).then(function (antes) {
+      if (!antes || tokenSaida !== canceladorPoll) return;
+      var tentativa = 0;
+      function checarSaida() {
+        if (tokenSaida !== canceladorPoll) return;
+        buscarSnapshotElo(pend.jogo).then(function (depois) {
+          if (tokenSaida !== canceladorPoll) return;
+          if (depois && (depois.pontos !== antes.pontos || depois.p > antes.p)) {
+            try { window.__mesaEloCacheReset && window.__mesaEloCacheReset(); } catch (_) {}
+            var delta = depois.pontos - antes.pontos;
+            mostrar({
+              antes: antes.pontos,
+              depois: depois.pontos,
+              delta: delta,
+              jogo: pend.jogo,
+              piso: delta === 0 && depois.p > antes.p,
+            });
+            return;
+          }
+          if (tentativa < atrasos.length) {
+            setTimeout(checarSaida, atrasos[tentativa++]);
+          }
+        });
+      }
+      setTimeout(checarSaida, atrasos[tentativa++]);
+    });
+  }
+
+  function aoSair() {
+    mesaAtual = '';
+    jogoSnapshot = '';
+    promessaAntes = null;
+    disparadoChave = '';
+    if (pendenteExibicao) {
+      exibirQuandoSair();
+    } else {
+      canceladorPoll++;
+    }
+  }
+
+  function marcarFim(codigoMesa, jogoFim, ehRank) {
+    if (ehRank === false) return;
+    if (!contaAtual()) return;
+    var codigo = String(codigoMesa || mesaAtual || '');
+    if (!codigo || !jogoFim) return;
+    iniciarCapturaFim(codigo, jogoFim);
+  }
+
+  function aoEstado(atual, anterior, codigoMesa, modoEntrada) {
+    if (!atual || atual.espectador) return;
+
+    // Se havia Elo pendente e o jogador voltou para a sala/lobby da mesa (ex.: "Voltar à mesa"), exibe agora
+    if (pendenteExibicao && estaEmLobby(atual) && !estaEmLobby(anterior)) {
+      exibirQuandoSair();
+      return;
+    }
+
+    // Se voltou ao lobby sem pendência, libera para nova partida/revanche na mesma sala
+    if (estaEmLobby(atual)) {
+      disparadoChave = '';
+    }
+
+    var modo = modoEntrada || (atual.entrada && atual.entrada.modo) || (atual.sinucaSite && atual.sinucaSite.rankeado ? 'rankeado' : '');
+    if (modo !== 'rankeado') return;
+    if (!contaAtual()) return;
+
+    var codigo = String(codigoMesa || '');
+    if (!codigo) return;
+
+    var jogoAtivo = detectarJogoAtivo(atual) || atual.jogoDaSala || '';
+    if (jogoAtivo && (mesaAtual !== codigo || jogoSnapshot !== jogoAtivo || !promessaAntes)) {
+      mesaAtual = codigo;
+      jogoSnapshot = jogoAtivo;
+      promessaAntes = buscarSnapshotElo(jogoAtivo);
+      canceladorPoll++;
+    }
+
+    var jogoFim = detectarFim(atual);
+    if (!jogoFim) return;
+    var estavaFim = Boolean(detectarFim(anterior));
+    if (estavaFim) return;
+
+    // Guarda o resultado em segundo plano; NÃO exibe durante a partida (só ao sair para sala ou home)
+    iniciarCapturaFim(codigo, jogoFim);
+  }
+
   var api = {
     mostrar: mostrar,
     fechar: fechar,
     aoEstado: aoEstado,
     aoSair: aoSair,
+    marcarFim: marcarFim,
     detectarFim: detectarFim,
     ligaDe: ligaDe,
     _pendente: function () { return pendenteExibicao; },

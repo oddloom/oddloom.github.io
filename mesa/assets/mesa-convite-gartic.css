@@ -1,0 +1,7 @@
+/* v27b: popup Convidar (Desenhe e Adivinhe) */
+dialog.convite-gartic{width:min(92vw,380px)}
+dialog.convite-gartic .convite-abas{margin:4px 0 8px}
+dialog.convite-gartic .convite-lista{max-height:46vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
+dialog.convite-gartic .convite-vazio{margin:18px 4px;text-align:center;opacity:.75;font-weight:600}
+dialog.convite-gartic .linha-amigo{border-bottom:1px dashed color-mix(in srgb,currentColor 14%,transparent)}
+dialog.convite-gartic .linha-amigo:last-child{border-bottom:0}

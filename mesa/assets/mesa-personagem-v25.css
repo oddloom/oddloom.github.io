@@ -1,54 +1,141 @@
-/* Tela "Escolha seu personagem" (v25) — Gun Arena & Bomb */
+/* Tela "Escolha seu personagem" (v27) — Tema claro por padrão (colorido/rosa) e escuro apenas em data-tema-ui="classico" */
 dialog.mp-dialogo {
+  --mp-bg: linear-gradient(165deg, #ffffff 0%, #eef5ff 100%);
+  --mp-borda: #bdd3ee;
+  --mp-ink: #112843;
+  --mp-muted: #506379;
+  --mp-card-bg: #ffffff;
+  --mp-card-borda: #cddff4;
+  --mp-card-bloq-bg: #f3f7fc;
+  --mp-sel-bg: linear-gradient(180deg, #e7fbf0 0%, #f5fdf8 100%);
+  --mp-sel-borda: #1db964;
+  --mp-sel-bloq-bg: linear-gradient(180deg, #fff6e0 0%, #fffbf0 100%);
+  --mp-sel-bloq-borda: #e89b1e;
+  --mp-saldo-bg: #e8f4ff;
+  --mp-saldo-borda: #9ecaf7;
+  --mp-saldo-ink: #0f4c8a;
+  --mp-timer-bg: #eef4fb;
+  --mp-timer-ink: #2b4a6e;
+  --mp-fechar-bg: #eaf2fb;
+  --mp-fechar-borda: #c5d9ef;
+  --mp-fechar-ink: #1b3656;
+  --mp-tag-meu-bg: #dcf8e8;
+  --mp-tag-meu-ink: #0e7a41;
+  --mp-tag-preco-bg: #e1f1ff;
+  --mp-tag-preco-ink: #0e5fa8;
+  --mp-lock-bg: #ffffff;
+  --mp-lock-borda: #f0b23a;
   width: min(94vw, 440px);
-  max-height: min(88dvh, 680px);
+  max-height: min(88dvh, 660px);
   margin: auto;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 22px;
-  background: linear-gradient(165deg, #172338 0%, #0e1626 100%);
-  color: #f4f7fb;
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+  border: 1.5px solid var(--mp-borda);
+  border-radius: 24px;
+  background: var(--mp-bg);
+  color: var(--mp-ink);
+  box-shadow: 0 22px 56px rgba(17, 40, 67, 0.24);
   overflow: hidden;
-  font-family: "Mesa Nunito", Inter, system-ui, sans-serif;
+  font-family: "Mesa Nunito", Nunito, Inter, system-ui, sans-serif;
+}
+:root[data-tema-ui="rosa"] dialog.mp-dialogo {
+  --mp-bg: linear-gradient(165deg, #ffffff 0%, #fff0f7 100%);
+  --mp-borda: #f2c4dc;
+  --mp-card-borda: #f3d2e3;
+  --mp-card-bloq-bg: #fdf4f9;
+}
+:root[data-tema-ui="classico"] dialog.mp-dialogo {
+  --mp-bg: linear-gradient(165deg, #1a2936 0%, #101b24 100%);
+  --mp-borda: rgba(118, 224, 255, 0.22);
+  --mp-ink: #f1f6f9;
+  --mp-muted: #a4bac8;
+  --mp-card-bg: rgba(255, 255, 255, 0.06);
+  --mp-card-borda: rgba(255, 255, 255, 0.14);
+  --mp-card-bloq-bg: rgba(255, 255, 255, 0.03);
+  --mp-sel-bg: linear-gradient(180deg, rgba(73, 224, 141, 0.22), rgba(73, 224, 141, 0.06));
+  --mp-sel-borda: #49e08d;
+  --mp-sel-bloq-bg: linear-gradient(180deg, rgba(255, 190, 73, 0.22), rgba(255, 190, 73, 0.06));
+  --mp-sel-bloq-borda: #ffbe49;
+  --mp-saldo-bg: rgba(255, 255, 255, 0.08);
+  --mp-saldo-borda: rgba(118, 212, 255, 0.32);
+  --mp-saldo-ink: #dff4ff;
+  --mp-timer-bg: rgba(255, 255, 255, 0.08);
+  --mp-timer-ink: #d5e6f5;
+  --mp-fechar-bg: rgba(255, 255, 255, 0.09);
+  --mp-fechar-borda: rgba(255, 255, 255, 0.18);
+  --mp-fechar-ink: #ffffff;
+  --mp-tag-meu-bg: rgba(73, 224, 141, 0.18);
+  --mp-tag-meu-ink: #82f5b4;
+  --mp-tag-preco-bg: rgba(70, 178, 255, 0.2);
+  --mp-tag-preco-ink: #9be0ff;
+  --mp-lock-bg: rgba(11, 18, 32, 0.92);
+  --mp-lock-borda: rgba(255, 190, 73, 0.65);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
 }
 dialog.mp-dialogo::backdrop {
-  background: rgba(5, 10, 20, 0.72);
+  background: rgba(12, 25, 44, 0.54);
   backdrop-filter: blur(4px);
+}
+:root[data-tema-ui="classico"] dialog.mp-dialogo::backdrop {
+  background: rgba(5, 10, 20, 0.72);
 }
 .mp-wrap {
   display: flex;
   flex-direction: column;
-  max-height: min(88dvh, 680px);
-  padding: 16px 16px 14px;
+  max-height: min(88dvh, 660px);
+  padding: 16px 16px 15px;
   gap: 12px;
 }
 .mp-topo {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 .mp-titulo-box {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 .mp-titulo-box h2 {
   margin: 0;
   font-size: 19px;
   font-weight: 900;
   letter-spacing: -0.01em;
+  color: var(--mp-ink);
 }
 .mp-sub {
   margin: 0;
-  font-size: 12px;
-  color: #9bb1cf;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mp-muted);
 }
 .mp-topo-dir {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex: none;
+}
+.mp-timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: var(--mp-timer-bg);
+  color: var(--mp-timer-ink);
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.mp-timer.urgente {
+  background: #ffe2de;
+  color: #c62828;
+}
+:root[data-tema-ui="classico"] .mp-timer.urgente {
+  background: rgba(239, 83, 80, 0.25);
+  color: #ff9e9b;
 }
 .mp-saldo {
   position: relative;
@@ -57,11 +144,11 @@ dialog.mp-dialogo::backdrop {
   gap: 5px;
   padding: 5px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(118, 212, 255, 0.3);
+  background: var(--mp-saldo-bg);
+  border: 1px solid var(--mp-saldo-borda);
   font-size: 13px;
-  font-weight: 800;
-  color: #dff4ff;
+  font-weight: 900;
+  color: var(--mp-saldo-ink);
 }
 .mp-saldo svg {
   width: 15px;
@@ -69,13 +156,16 @@ dialog.mp-dialogo::backdrop {
 }
 .mp-gasto-flutua {
   position: absolute;
-  right: 6px;
+  right: 4px;
   top: -4px;
-  color: #ff9c6b;
+  color: #e65100;
   font-weight: 900;
   font-size: 13px;
   pointer-events: none;
   animation: mpGasto 1.1s ease-out forwards;
+}
+:root[data-tema-ui="classico"] .mp-gasto-flutua {
+  color: #ff9c6b;
 }
 @keyframes mpGasto {
   0% { opacity: 1; transform: translateY(0) scale(1); }
@@ -85,9 +175,9 @@ dialog.mp-dialogo::backdrop {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  border: 1px solid var(--mp-fechar-borda);
+  background: var(--mp-fechar-bg);
+  color: var(--mp-fechar-ink);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
@@ -107,9 +197,9 @@ dialog.mp-dialogo::backdrop {
   gap: 6px;
   padding: 10px 6px 9px;
   border-radius: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #f4f7fb;
+  border: 2px solid var(--mp-card-borda);
+  background: var(--mp-card-bg);
+  color: var(--mp-ink);
   cursor: pointer;
   transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
@@ -117,17 +207,17 @@ dialog.mp-dialogo::backdrop {
   transform: scale(0.97);
 }
 .mp-card.selecionado {
-  border-color: #49e08d;
-  background: linear-gradient(180deg, rgba(73, 224, 141, 0.2), rgba(73, 224, 141, 0.06));
-  box-shadow: 0 0 0 2px rgba(73, 224, 141, 0.25);
+  border-color: var(--mp-sel-borda);
+  background: var(--mp-sel-bg);
+  box-shadow: 0 4px 14px rgba(29, 185, 100, 0.18);
 }
 .mp-card.bloqueado {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--mp-card-bloq-bg);
 }
 .mp-card.bloqueado.selecionado {
-  border-color: #ffbe49;
-  background: linear-gradient(180deg, rgba(255, 190, 73, 0.2), rgba(255, 190, 73, 0.06));
-  box-shadow: 0 0 0 2px rgba(255, 190, 73, 0.25);
+  border-color: var(--mp-sel-bloq-borda);
+  background: var(--mp-sel-bloq-bg);
+  box-shadow: 0 4px 14px rgba(232, 155, 30, 0.2);
 }
 .mp-card.desbloqueou {
   animation: mpUnlock 0.55s ease;
@@ -151,7 +241,10 @@ dialog.mp-dialogo::backdrop {
   pointer-events: none;
 }
 .mp-card.bloqueado .mp-img-wrap img {
-  filter: saturate(0.45) brightness(0.78);
+  filter: saturate(0.5) brightness(0.88);
+}
+:root[data-tema-ui="classico"] .mp-card.bloqueado .mp-img-wrap img {
+  filter: saturate(0.45) brightness(0.76);
 }
 .mp-cadeado {
   position: absolute;
@@ -160,17 +253,19 @@ dialog.mp-dialogo::backdrop {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: rgba(11, 18, 32, 0.9);
-  border: 1px solid rgba(255, 190, 73, 0.6);
+  background: var(--mp-lock-bg);
+  border: 1.5px solid var(--mp-lock-borda);
   display: grid;
   place-items: center;
   font-size: 11px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
 }
 .mp-nome {
   font-size: 12.5px;
   font-weight: 800;
   text-align: center;
   line-height: 1.15;
+  color: var(--mp-ink);
 }
 .mp-tag {
   display: inline-flex;
@@ -178,66 +273,46 @@ dialog.mp-dialogo::backdrop {
   gap: 3px;
   font-size: 11px;
   font-weight: 800;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
 }
 .mp-tag.meu {
-  background: rgba(73, 224, 141, 0.16);
-  color: #82f5b4;
+  background: var(--mp-tag-meu-bg);
+  color: var(--mp-tag-meu-ink);
 }
 .mp-tag.preco {
-  background: rgba(70, 178, 255, 0.18);
-  color: #9be0ff;
+  background: var(--mp-tag-preco-bg);
+  color: var(--mp-tag-preco-ink);
 }
 .mp-tag.preco svg {
   width: 12px;
   height: 12px;
 }
-.mp-aviso {
-  margin: 0;
-  font-size: 12px;
-  color: #b7c8e0;
-  text-align: center;
-  min-height: 16px;
-}
 .mp-acoes {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-.mp-bt-comprar {
-  width: 100%;
-  min-height: 44px;
-  border-radius: 14px;
-  border: 1px solid rgba(118, 212, 255, 0.45);
-  background: linear-gradient(180deg, #2790f0, #1666c4);
-  color: #fff;
-  font-weight: 900;
-  font-size: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-}
-.mp-bt-comprar svg {
-  width: 15px;
-  height: 15px;
+  margin-top: 2px;
 }
 .mp-bt-confirmar {
   width: 100%;
   min-height: 48px;
   border-radius: 15px;
   border: 0;
-  background: linear-gradient(180deg, #42df86, #1db964);
-  color: #062514;
+  background: linear-gradient(180deg, #39d67f 0%, #1db964 100%);
+  color: #ffffff;
+  font-family: inherit;
   font-weight: 900;
-  font-size: 15.5px;
+  font-size: 16px;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(29, 185, 100, 0.3);
+  box-shadow: 0 6px 18px rgba(29, 185, 100, 0.32), 0 2px 0 #138c49;
+  transition: transform 0.12s ease, filter 0.12s ease;
 }
-.mp-bt-confirmar.aleatorio {
-  background: linear-gradient(180deg, #ffcb57, #e89b1e);
-  color: #241400;
-  box-shadow: 0 8px 20px rgba(232, 155, 30, 0.25);
+.mp-bt-confirmar:active {
+  transform: scale(0.98);
+}
+.mp-bt-confirmar:disabled {
+  opacity: 0.72;
+  cursor: wait;
 }

@@ -3,8 +3,8 @@
 (function () {
   'use strict';
 
-  var VERSAO_ATUAL = '1.0.23';
-  var CODIGO_ATUAL = 26;
+  var VERSAO_ATUAL = '1.0.24';
+  var CODIGO_ATUAL = 27;
   var API_VERSAO = 'https://mesas-domino.officialoddloom.workers.dev/app-version';
   var PLAY_URL_PADRAO = 'https://play.google.com/store/apps/details?id=com.oddloom.mesa';
   var MARKET_URL = 'market://details?id=com.oddloom.mesa';
@@ -32,9 +32,9 @@
       erroPlay: 'Não foi possível abrir a Play Store automaticamente. Toque abaixo para tentar novamente.',
       fechar: 'Fechar',
       notas: [
-        'Escolha seu personagem antes de jogar Gun Arena e Bomb.',
-        'Gun Arena ranqueado balanceado por liga e salas de vídeo em sincronia (com BTS ARIRANG).',
-        'Fluxo de atualização com visual da Mesa e banner leve nos chats e no Dominó.'
+        "Ranking e Elo próprios em cada minigame, incluindo Sinuca ranqueada.",
+        "Desenhe e Adivinhe abre direto na sala, com convite para Amigos e Todos online.",
+        "Escolha de personagem mais limpa nos temas claro e escuro."
       ]
     },
     en: {
@@ -56,9 +56,9 @@
       erroPlay: 'Could not open Play Store automatically. Tap below to try again.',
       fechar: 'Close',
       notas: [
-        'Pick your character before starting Gun Arena and Bomb.',
-        'Balanced Gun Arena ranked curve by league and synced watch rooms (with BTS ARIRANG).',
-        'Mesa-styled update flow and a light banner in chats and Dominoes.'
+        "Separate Ranked Elo per minigame, now including Ranked Pool.",
+        "Draw & Guess opens straight in a room, with invites for Friends and Everyone online.",
+        "Cleaner character selection across light and dark themes."
       ]
     },
     es: {
@@ -80,9 +80,9 @@
       erroPlay: 'No se pudo abrir Play Store automáticamente. Toca abajo para intentarlo de nuevo.',
       fechar: 'Cerrar',
       notas: [
-        'Elige tu personaje antes de jugar Gun Arena y Bomb.',
-        'Gun Arena clasificatorio equilibrado por liga y salas sincronizadas (con BTS ARIRANG).',
-        'Flujo de actualización estilo Mesa y banner ligero en chats y Dominó.'
+        "Elo clasificatorio propio por minijuego, incluyendo Billar clasificatorio.",
+        "Dibuja y Adivina entra directo a la sala, con invitación para Amigos y Todos en línea.",
+        "Selección de personaje más limpia en tema claro y oscuro."
       ]
     }
   };
