@@ -336,7 +336,7 @@
     rootEl.classList.toggle('tp-is-hub', !ui.tab);
     if (!ui.tab) renderHub(body, harvestBadge, petReady, kingdomReady);
     else if (ui.tab === 'kingdom') renderKingdomTab(body, v);
-    else if (ui.tab === 'harvest') renderHarvestTab(body, v);
+    else if (ui.tab === 'harvest') { if (v.iso) renderIsoHarvestTab(body, v); else renderHarvestTab(body, v); }
     else renderPetsTab(body, v);
   }
 
@@ -391,6 +391,188 @@
       '</div>';
     const btn = body.querySelector('[data-buy]:not([disabled])');
     if (btn) btn.onclick = () => { playSfx('click'); act(() => g.buildKingdom(), body.querySelector('#tpBoard')); };
+  }
+
+
+  // ---------- Colheita 2.5D isometrica (estilo Colheita Feliz) ----------
+  function openDailySheet(v) {
+    const T = g.T;
+    const goalsHtml = v.daily.goals.map((dg) =>
+      '<div class="tp-dgoal' + (dg.claimed ? ' done' : dg.ready ? ' ready' : '') + '">' +
+        '<div class="tp-dg-info"><span>' + esc(dg.name) + '</span><small>' + dg.cur + '/' + dg.target + '</small></div>' +
+        (dg.claimed
+          ? '<span class="tp-dg-done">✓ ' + esc(T('claimed')) + '</span>'
+          : dg.ready
+            ? '<button type="button" class="tp-btn sm gold" data-claim="' + dg.id + '">' + esc(T('claim')) + ' +' + dg.rewardCoins + ' ' + coinTag() + '</button>'
+            : '<span class="tp-dg-rew">+' + dg.rewardCoins + ' ' + coinTag() + '</span>') +
+      '</div>'
+    ).join('');
+    openSheet(
+      '<h3>' + esc(T('dailyTitle')) + '</h3>' +
+      renderFoodsStrip(v) +
+      '<div class="tp-daily-list" style="margin-top:8px">' + goalsHtml + '</div>' +
+      '<div class="tp-sheet-act"><button type="button" class="tp-btn" id="tpShClose">' + esc(T('close')) + '</button></div>',
+      (s) => {
+        s.querySelectorAll('[data-claim]').forEach((b) => {
+          b.onclick = () => { act(() => g.claimDaily(b.dataset.claim), b); closeSheet(); };
+        });
+        s.querySelector('#tpShClose').onclick = closeSheet;
+      }
+    );
+  }
+
+  function renderIsoHarvestTab(body, v) {
+    const T = g.T, I = v.iso, F = v.area.field, w = v.water;
+    const tool = ui.tool || 'plant';
+    const oldWrap = body.querySelector('#tpBoard.tp-iso-wrap');
+    if (oldWrap) ui.is = { x: oldWrap.scrollLeft, y: oldWrap.scrollTop };
+
+    // Mapear estado de cada celula (c,r) na grade 5x5
+    const cellZone = {};
+    let openCount = 0, totalCount = I.cols * I.rows, nextCell = null;
+    (F.zones || []).forEach((z) => {
+      z.rects.forEach((rc) => {
+        for (let x = rc[0]; x < rc[0] + rc[2]; x++) {
+          for (let y = rc[1]; y < rc[1] + rc[3]; y++) {
+            cellZone[x + ',' + y] = z;
+            if (z.state === 'open') openCount++;
+            if ((z.state === 'next' || z.state === 'pending') && !nextCell) nextCell = { x, y, z };
+          }
+        }
+      });
+    });
+    const placedBy = {};
+    v.placed.forEach((o) => { placedBy[o.x + ',' + o.y] = o; });
+
+    const tileW = 148, tileH = 92.5, dx = 51, dy = 37, ox = 380, oy = 148;
+    let tilesHtml = '';
+    for (let r = 0; r < I.rows; r++) {
+      for (let c = 0; c < I.cols; c++) {
+        const k = c + ',' + r;
+        const z = cellZone[k];
+        const o = placedBy[k];
+        const left = Math.round(ox + (c - r) * dx - tileW / 2);
+        const top = Math.round(oy + (c + r) * dy - tileH / 2);
+        const zi = c + r + 1;
+        const isOpen = z && z.state === 'open';
+        const isNext = z && (z.state === 'next' || z.state === 'pending');
+
+        let tileImg = I.grass, extraHtml = '', cls = 'tp-iso-tile ' + (isOpen ? 'open' : isNext ? z.state : 'locked');
+        if (isOpen) {
+          const wet = o && o.crop && o.crop.water > 0;
+          tileImg = wet ? I.wet : I.soil;
+          if (o && o.crop) {
+            const p = plantsBy[o.crop.plant];
+            if (o.crop.ready) {
+              cls += ' ready';
+              extraHtml = '<img class="tp-iso-crop ready" src="' + esc(p.art) + '" alt="">' +
+                '<span class="tp-iso-tag ready">' + esc(T('ready')) + '</span>';
+            } else {
+              cls += ' growing';
+              extraHtml = '<img class="tp-iso-crop sprout" src="' + esc((D.assets && D.assets.sprout) || p.art) + '" alt="">' +
+                '<span class="tp-iso-tag">' + tm(o.crop.msLeft) + '</span>' +
+                '<span class="tp-iso-prog"><i data-s="' + (g.now() + o.crop.msLeft - o.crop.total) + '" data-e="' + (g.now() + o.crop.msLeft) + '" style="width:' + Math.round(o.crop.progress * 100) + '%"></i></span>';
+            }
+          }
+        } else if (isNext) {
+          const lbl = z.state === 'pending'
+            ? '🚧 ' + tm(z.msLeft)
+            : z.needKingdom
+              ? '🔒 ' + esc(T('needKingdom', { n: z.reqKingdom }))
+              : esc(T('expand')) + ' · ' + fmtNum(z.cost) + ' ' + coinTag();
+          extraHtml = '<img class="tp-iso-sign" src="' + esc(I.sign) + '" alt="">' +
+            '<span class="tp-iso-sign-lbl' + (z.needKingdom ? ' need-k' : '') + '">' + lbl + '</span>';
+        }
+
+        tilesHtml += '<button type="button" class="' + cls + '" data-c="' + c + '" data-r="' + r + '"' +
+          (o ? ' data-uid="' + o.uid + '"' : '') +
+          ' style="left:' + left + 'px;top:' + top + 'px;z-index:' + zi + '" aria-label="' + (c + 1) + ',' + (r + 1) + '">' +
+          '<img class="tp-iso-img" src="' + esc(tileImg) + '" alt="" decoding="async">' +
+          extraHtml +
+        '</button>';
+      }
+    }
+
+    const readyDaily = v.daily.goals.filter((x) => x.ready).length;
+    const dockBtns = [
+      { id: 'plant', img: I.tools.plant, lbl: T('plant'), badge: '' },
+      { id: 'water', img: I.tools.water, lbl: T('water'), badge: String(w.n) },
+      { id: 'fert', img: I.tools.fert, lbl: T('fertilize'), badge: '' },
+      { id: 'harvest', img: I.tools.harvest, lbl: T('harvest'), badge: v.readyCount ? String(v.readyCount) : '' },
+      { id: 'expand', img: I.tools.expand, lbl: T('expand'), badge: '' },
+      { id: 'daily', img: I.tools.shop, lbl: T('foodTitle'), badge: readyDaily ? '!' : '' },
+    ];
+
+    body.innerHTML =
+      '<div class="tp-iso-top">' +
+        '<div class="tp-water"><img class="tp-mini-ic" src="' + esc(I.tools.water) + '" alt="">' +
+          '<span class="tp-drops">' + '●'.repeat(w.n) + '○'.repeat(Math.max(0, w.cap - w.n)) + '</span>' +
+          (w.nextMs ? '<small>' + tm(w.nextMs) + '</small>' : '') +
+        '</div>' +
+        '<div class="tp-iso-foods" id="tpFoods">' +
+          D.foods.map((f) => '<span class="tp-food-pill" data-food-pill="' + f.id + '">' + artTag(f.art, f.icon, 'tp-mini-ic') + '<b>' + (v.food[f.id] || 0) + '</b></span>').join('') +
+        '</div>' +
+        '<span class="tp-iso-cnt">' + openCount + '/' + totalCount + '</span>' +
+      '</div>' +
+      '<div class="tp-iso-wrap" id="tpBoard">' +
+        '<div class="tp-iso-stage" style="background-image:url(' + esc(I.bg) + ')">' + tilesHtml + '</div>' +
+      '</div>' +
+      '<div class="tp-iso-dock" role="toolbar">' +
+        dockBtns.map((b) =>
+          '<button type="button" class="tp-dock-btn' + (tool === b.id ? ' active' : '') + '" data-tool="' + b.id + '">' +
+            '<img src="' + esc(b.img) + '" alt=""><span>' + esc(b.lbl) + '</span>' +
+            (b.badge ? '<em class="tp-dock-badge">' + esc(b.badge) + '</em>' : '') +
+          '</button>'
+        ).join('') +
+      '</div>';
+
+    const wrap = body.querySelector('#tpBoard');
+    if (ui.is) { wrap.scrollLeft = ui.is.x; wrap.scrollTop = ui.is.y; }
+    else {
+      wrap.scrollLeft = Math.max(0, Math.round((760 - wrap.clientWidth) / 2));
+      wrap.scrollTop = Math.max(0, Math.round(70));
+      ui.is = { x: wrap.scrollLeft, y: wrap.scrollTop };
+    }
+    wrap.addEventListener('scroll', () => { ui.is = { x: wrap.scrollLeft, y: wrap.scrollTop }; }, { passive: true });
+    bindFieldDrag(wrap);
+
+    body.querySelectorAll('.tp-iso-tile').forEach((el) => {
+      el.onclick = () => {
+        const c = +el.dataset.c, r = +el.dataset.r, uid = el.dataset.uid;
+        const z = cellZone[c + ',' + r];
+        if (!z) return;
+        if (z.state === 'next') { playSfx('click'); act(() => g.expandArea(), el); return; }
+        if (z.state === 'pending') { toast(T('expanding') + ' · ' + fmt(z.msLeft)); return; }
+        if (z.state !== 'open' || !uid) return;
+        const o = v.placed.find((p) => p.uid === uid); if (!o) return;
+        if (o.crop && o.crop.ready) { act(() => g.harvest(o.uid), el); return; }
+        if (o.crop) {
+          if (tool === 'water') { playSfx('click'); act(() => g.water(o.uid), el); return; }
+          if (tool === 'fert') { playSfx('click'); act(() => g.fertilize(o.uid), el); return; }
+          playSfx('click'); openCareSheet(o, el); return;
+        }
+        playSfx('click'); openPlantSheet(o, el);
+      };
+    });
+
+    body.querySelectorAll('[data-tool]').forEach((btn) => {
+      btn.onclick = () => {
+        playSfx('click');
+        const id = btn.dataset.tool;
+        if (id === 'daily') { openDailySheet(v); return; }
+        if (id === 'expand') {
+          if (nextCell && nextCell.z.state === 'next') { act(() => g.expandArea(), btn); return; }
+          if (nextCell && nextCell.z.state === 'pending') { toast(T('expanding') + ' · ' + fmt(nextCell.z.msLeft)); return; }
+          toast(T('expand') + ' ✓'); return;
+        }
+        if (id === 'harvest' && v.readyCount > 0) {
+          const readyPlot = v.placed.find((o) => o.crop && o.crop.ready);
+          if (readyPlot) { act(() => g.harvest(readyPlot.uid), btn); return; }
+        }
+        ui.tool = id;
+        render();
+      };
+    });
   }
 
   function renderHarvestTab(body, v) {

@@ -745,3 +745,106 @@ body:has(.modal:not([hidden]) .card.temple-page .tp-is-hub) #screen-menu { opaci
   border-color: rgba(240, 189, 74, .55);
   color: #e6d5a3;
 }
+/* ---------- Colheita 2.5D isometrica (estilo Colheita Feliz) ---------- */
+.tp-iso-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 4px 6px; border-radius: 12px; background: rgba(12, 34, 28, .85);
+  border: 1.5px solid rgba(214, 178, 82, .45); flex-wrap: nowrap; overflow: hidden;
+}
+.tp-iso-foods { display: flex; align-items: center; gap: 4px; }
+.tp-iso-foods .tp-food-pill { padding: 2px 6px; font-size: 11px; }
+.tp-iso-cnt { font-size: 11px; font-weight: 800; color: #f6e4a8; white-space: nowrap; padding: 2px 6px; border-radius: 999px; background: rgba(214, 178, 82, .18); }
+
+.tp-iso-wrap {
+  position: relative;
+  height: clamp(310px, 56vh, 520px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  border: 2px solid rgba(240, 189, 74, .65);
+  border-radius: 16px;
+  background: #4e8c33;
+  box-shadow: 0 8px 22px rgba(8, 22, 16, .6);
+  cursor: grab;
+  scrollbar-width: thin;
+}
+.tp-iso-wrap.drag { cursor: grabbing; user-select: none; }
+.tp-iso-stage {
+  position: relative;
+  width: 760px;
+  height: 760px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.tp-iso-tile {
+  position: absolute;
+  width: 148px;
+  height: 92.5px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease;
+}
+.tp-iso-tile.locked { cursor: default; filter: saturate(.88) brightness(.95); }
+.tp-iso-tile.open:active, .tp-iso-tile.next:active { transform: scale(.96); }
+.tp-iso-img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+
+.tp-iso-crop {
+  position: absolute; left: 50%; bottom: 36%; transform: translateX(-50%);
+  width: 62px; height: 62px; object-fit: contain; pointer-events: none;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .42));
+}
+.tp-iso-crop.ready { width: 70px; height: 70px; animation: tpBounce 1.4s ease-in-out infinite; }
+@keyframes tpBounce { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-5px); } }
+
+.tp-iso-tag {
+  position: absolute; left: 50%; bottom: 64%; z-index: 20; transform: translateX(-50%);
+  font-size: 10px; font-weight: 900; color: #fff; background: rgba(12, 34, 28, .88);
+  border: 1px solid rgba(214, 178, 82, .7); border-radius: 999px; padding: 1px 6px;
+  white-space: nowrap; pointer-events: none;
+}
+.tp-iso-tag.ready { background: #d59a2f; color: #241205; border-color: #fff2b2; }
+.tp-iso-prog {
+  position: absolute; left: 26%; right: 26%; bottom: 2%; height: 4px;
+  background: rgba(0, 0, 0, .55); border-radius: 999px; overflow: hidden; pointer-events: none;
+}
+.tp-iso-prog i { display: block; height: 100%; background: linear-gradient(90deg, #5ce08d, #ffd978); }
+
+.tp-iso-sign {
+  position: absolute; left: 50%; bottom: 30%; transform: translateX(-50%);
+  width: 58px; height: 58px; object-fit: contain; pointer-events: none;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45));
+}
+.tp-iso-sign-lbl {
+  position: absolute; left: 50%; bottom: 86%; z-index: 20; transform: translateX(-50%);
+  font-size: 10px; font-weight: 900; color: #fff6d2; background: rgba(42, 24, 10, .92);
+  border: 1.5px solid #e8b84a; border-radius: 999px; padding: 2px 7px;
+  white-space: nowrap; pointer-events: none; display: inline-flex; align-items: center; gap: 3px;
+}
+.tp-iso-sign-lbl.need-k { border-color: rgba(240, 189, 74, .5); color: #dfd0a8; }
+
+.tp-iso-dock {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
+  padding: 6px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(16, 46, 36, .96), rgba(9, 27, 21, .98));
+  border: 1.5px solid rgba(214, 178, 82, .65);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+}
+.tp-dock-btn {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 4px 2px; border-radius: 10px; border: 1.5px solid transparent;
+  background: rgba(255, 255, 255, .05); color: #e6f2ec; font: inherit; cursor: pointer;
+}
+.tp-dock-btn.active { border-color: #f0bd4a; background: rgba(240, 189, 74, .2); color: #fff6d2; }
+.tp-dock-btn img { width: 30px; height: 30px; object-fit: contain; display: block; }
+.tp-dock-btn span { font-size: 9.5px; font-weight: 800; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tp-dock-badge {
+  position: absolute; top: 1px; right: 2px; min-width: 15px; height: 15px; padding: 0 3px;
+  border-radius: 999px; background: #e8b84a; color: #241205; font-style: normal;
+  font-size: 9px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+}
+
+.tp-iso-tile.next { z-index: 40 !important; }

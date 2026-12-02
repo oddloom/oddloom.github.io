@@ -194,6 +194,15 @@
         if (!(S.area.done >= 0)) S.area.done = 0;
         if (S.area.done > top) { S.area.done = top; S.area.pending = null; }
         fitPlaced();
+        if (D.iso) {
+          const open = openCells();
+          for (const k of open) {
+            const [cx, cy] = k.split(',').map(Number);
+            if (!S.placed.some((o) => o.x === cx && o.y === cy)) {
+              S.placed.push({ uid: 'o' + (++S.seq), id: 'canteiro', x: cx, y: cy, readyAt: 0, paid: 0 });
+            }
+          }
+        }
       }
       const w = SUP.agua && SUP.agua.free ? SUP.agua : D.supplies.find((x) => x.free);
       if (w) {
@@ -525,6 +534,7 @@
         daily: dailyView(),
         temple: templeLevelInfo(),
         kingdom: kingdomView(),
+        iso: D.iso || null,
       };
     }
     function nextWaterMs() {

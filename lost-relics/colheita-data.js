@@ -55,31 +55,50 @@
 
     // CAMPO GRANDE (aba Colheita): arte do Design 768x1376 sobre uma grade de 16x29 células; cada zona é um conjunto de retângulos
     // [coluna, linha, largura, altura] sobre a terra livre da arte. A zona 0 é de graça; as outras são abertas em ordem com moedas + tempo.
+    iso: {
+      cols: 5, rows: 5,
+      bg: 'assets/templo/25d/iso-bg.jpg',
+      grass: 'assets/templo/25d/iso-tile-grama.png',
+      soil: 'assets/templo/25d/iso-tile-terra.png',
+      wet: 'assets/templo/25d/iso-tile-terra-molhada.png',
+      sign: 'assets/templo/25d/iso-placa-expandir.png',
+      tools: {
+        plant: 'assets/templo/25d/tool-semente.png',
+        water: 'assets/templo/25d/tool-agua.png',
+        fert: 'assets/templo/25d/tool-adubo.png',
+        harvest: 'assets/templo/25d/tool-colher.png',
+        expand: 'assets/templo/25d/tool-pa.png',
+        shop: 'assets/templo/25d/tool-loja.png',
+      },
+    },
     field: {
-      art: 'assets/templo/colheita-campo.jpg', cols: 16, rows: 87, baseRows: 29, moduleHeight: 1376,
-      modules: ['assets/templo/colheita-modulo.jpg', 'assets/templo/colheita-modulo.jpg'],
+      art: 'assets/templo/25d/iso-bg.jpg', cols: 5, rows: 5, baseRows: 5, moduleHeight: 760,
+      modules: [],
       zones: [
-        // Campo base (y: 0..28, exibido embaixo)
-        { rects: [[1, 24, 7, 4]] },
-        { cost: 120, buildMin: 4, rects: [[8, 24, 7, 4]] },
-        { cost: 220, buildMin: 8, rects: [[1, 19, 5, 2]] },
-        { cost: 350, buildMin: 12, rects: [[10, 17, 5, 4]] },
-        { cost: 500, buildMin: 18, reqKingdom: 2, rects: [[1, 15, 7, 2]] },
-        { cost: 700, buildMin: 25, reqKingdom: 3, rects: [[9, 13, 5, 2]] },
-        { cost: 950, buildMin: 35, reqKingdom: 4, rects: [[2, 10, 6, 2]] },
-        { cost: 1250, buildMin: 45, reqKingdom: 4, rects: [[8, 10, 6, 2]] },
-        { cost: 1600, buildMin: 55, reqKingdom: 5, rects: [[3, 6, 5, 1]] },
-        { cost: 2000, buildMin: 60, reqKingdom: 5, rects: [[8, 6, 5, 1]] },
-        // Terraço modular 1 (y: 29..57, empilhado acima do campo base)
-        { cost: 2500, buildMin: 60, reqKingdom: 5, rects: [[3, 45, 4, 8]] },
-        { cost: 3200, buildMin: 75, reqKingdom: 5, rects: [[9, 45, 4, 8]] },
-        { cost: 4000, buildMin: 90, reqKingdom: 5, rects: [[3, 34, 4, 8]] },
-        { cost: 5000, buildMin: 105, reqKingdom: 5, rects: [[9, 34, 4, 8]] },
-        // Terraço modular 2 (y: 58..86, empilhado no topo)
-        { cost: 6200, buildMin: 120, reqKingdom: 5, rects: [[3, 74, 4, 8]] },
-        { cost: 7500, buildMin: 135, reqKingdom: 5, rects: [[9, 74, 4, 8]] },
-        { cost: 9000, buildMin: 150, reqKingdom: 5, rects: [[3, 63, 4, 8]] },
-        { cost: 11000, buildMin: 180, reqKingdom: 5, rects: [[9, 63, 4, 8]] },
+        // 4 blocos iniciais gratis (2x2 no canto superior do losango)
+        { rects: [[0, 0, 2, 2]] },
+        // 21 expansoes bloco-a-bloco (total 25 blocos na grade 5x5)
+        { cost: 100, buildMin: 0, rects: [[2, 0, 1, 1]] },
+        { cost: 150, buildMin: 1, rects: [[2, 1, 1, 1]] },
+        { cost: 200, buildMin: 2, rects: [[0, 2, 1, 1]] },
+        { cost: 260, buildMin: 3, rects: [[1, 2, 1, 1]] },
+        { cost: 350, buildMin: 5, reqKingdom: 2, rects: [[2, 2, 1, 1]] },
+        { cost: 450, buildMin: 6, reqKingdom: 2, rects: [[3, 0, 1, 1]] },
+        { cost: 550, buildMin: 8, reqKingdom: 2, rects: [[3, 1, 1, 1]] },
+        { cost: 680, buildMin: 10, reqKingdom: 2, rects: [[3, 2, 1, 1]] },
+        { cost: 820, buildMin: 12, reqKingdom: 3, rects: [[0, 3, 1, 1]] },
+        { cost: 980, buildMin: 15, reqKingdom: 3, rects: [[1, 3, 1, 1]] },
+        { cost: 1150, buildMin: 18, reqKingdom: 3, rects: [[2, 3, 1, 1]] },
+        { cost: 1350, buildMin: 20, reqKingdom: 3, rects: [[3, 3, 1, 1]] },
+        { cost: 1600, buildMin: 25, reqKingdom: 4, rects: [[4, 0, 1, 1]] },
+        { cost: 1900, buildMin: 30, reqKingdom: 4, rects: [[4, 1, 1, 1]] },
+        { cost: 2200, buildMin: 35, reqKingdom: 4, rects: [[4, 2, 1, 1]] },
+        { cost: 2600, buildMin: 40, reqKingdom: 4, rects: [[4, 3, 1, 1]] },
+        { cost: 3100, buildMin: 45, reqKingdom: 5, rects: [[0, 4, 1, 1]] },
+        { cost: 3700, buildMin: 50, reqKingdom: 5, rects: [[1, 4, 1, 1]] },
+        { cost: 4400, buildMin: 55, reqKingdom: 5, rects: [[2, 4, 1, 1]] },
+        { cost: 5200, buildMin: 60, reqKingdom: 5, rects: [[3, 4, 1, 1]] },
+        { cost: 6000, buildMin: 60, reqKingdom: 5, rects: [[4, 4, 1, 1]] },
       ],
     },
 
@@ -111,7 +130,7 @@
     },
 
     // Layout inicial (ids do catálogo `items`; x,y = coluna,linha começando em 0)
-    start: [{ id: 'canteiro', x: 6, y: 25 }, { id: 'canteiro', x: 7, y: 25 }],
+    start: [{ id: 'canteiro', x: 0, y: 0 }, { id: 'canteiro', x: 1, y: 0 }, { id: 'canteiro', x: 0, y: 1 }, { id: 'canteiro', x: 1, y: 1 }],
 
     // COMIDA: recurso gerado pela colheita para alimentar os mascotes (não vira moeda direta)
     foods: [
