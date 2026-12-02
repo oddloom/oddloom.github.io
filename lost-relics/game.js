@@ -856,7 +856,7 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.37';
+  const GAME_RELEASE = '1.38';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
@@ -5479,13 +5479,14 @@
     // só o caminho até a fase atual aparece, o resto fica escondido na névoa
     const fullW = scroll.clientWidth || W, h = scroll.clientHeight || H;
     const w = Math.min(fullW, Math.round(h * 0.72));
-    // 02/12: mapas compridos (1080x3072) ocupam a largura inteira da coluna sem cortar os cantos, com trilha em S e linha branca pontilhada
-    const IW = LONG ? 1080 : (NEW3 ? 572 : 832), IH = LONG ? 3072 : (NEW3 ? 1024 : 1248);
-    const mapH = LONG ? Math.round(Math.max(w * (3072 / 1080), n * 76 + 240)) : Math.round(h * (NEW3 ? 2.4 : 1.9) * Math.max(1, n / 20));
+    // 02/12: mapas compridos (900x3600 = 1:4) sem esticar (repeat-y), maior espaçamento e caminho seguro longe do topo e da coluna direita
+    const IW = LONG ? 900 : (NEW3 ? 572 : 832), IH = LONG ? 3600 : (NEW3 ? 1024 : 1248);
+    const tileH = LONG ? Math.round(w * (IH / IW)) : 0;
+    const mapH = LONG ? Math.round(Math.max(tileH, n * 114 + 340)) : Math.round(h * (NEW3 ? 2.4 : 1.9) * Math.max(1, n / 20));
     const s = LONG ? (w / IW) : (mapH / IH), mapW = LONG ? w : (IW * s);
-    // centraliza na horizontal na fase atual (o caminho serpenteia de um lado pro outro)
+    // trilha em S na faixa segura (19%..61% da largura) para não colidir com Loja/Missões/Baú à direita nem com o título no topo
     const RP = LONG
-      ? WL.map((_, i) => [IW * (0.5 + 0.25 * Math.sin(i * 0.72 + 0.35 + WI * 0.6)), (mapH - 125 - (i / Math.max(1, n - 1)) * (mapH - 270)) / s])
+      ? WL.map((_, i) => [IW * (0.40 + 0.21 * Math.sin(i * 0.78 + 0.4 + WI * 0.6)), (mapH - 140 - (i / Math.max(1, n - 1)) * (mapH - 335)) / s])
       : ((NEW3 ? Wd.path || D[Wd.pathKey] : D.mapPath) || [[416, 1200], [416, 150]]);
     let rTot = 0; const rSeg = [];
     for (let i = 0; i < RP.length - 1; i++) { const l = Math.hypot(RP[i + 1][0] - RP[i][0], RP[i + 1][1] - RP[i][1]); rSeg.push(l); rTot += l; }
@@ -5500,7 +5501,8 @@
     // mapa 3D: o fundo é o canvas WebGL atrás da coluna; nos mapas compridos, a arte vai direto na coluna
     inner.style.backgroundImage = LONG ? 'url("' + Wd.longMap + '")' : (!NEW3 && D.map ? 'url("' + D.map + '")' : 'none');
     inner.classList.toggle('gl', NEW3);
-    inner.style.backgroundSize = LONG ? ('100% ' + mapH + 'px') : (mapW + 'px ' + mapH + 'px');
+    inner.style.backgroundSize = LONG ? ('100% ' + tileH + 'px') : (mapW + 'px ' + mapH + 'px');
+    inner.style.backgroundRepeat = LONG ? 'repeat-y' : 'no-repeat';
     inner.style.backgroundPosition = offX + 'px ' + offY + 'px';
     const P = RP.map(([x, y]) => [offX + x * s, offY + y * s]);
     const seg = []; let tot = 0;
@@ -5521,12 +5523,14 @@
       const id = base + i + 1, st = save.stars[id] || 0;
       const locked = id > save.unlocked, current = id === save.unlocked && !st;
       const gem = locked ? (L.boss ? 'g-amethyst' : 'g-night') : 'g-emerald';
-      const stateName = locked ? 'bloqueada' : current ? 'atual' : save.hardBest[id] ? 'dificil' : 'normal';
+      const stateName = locked ? 'bloqueada' : current ? 'atual' : (save.hardBest[id] || (L.boss && st > 0)) ? 'dificil' : 'normal';
       const cls = 'node simple art-v2 state-' + stateName + (st ? ' done' : '') + (L.boss ? ' boss' : '') + (locked ? ' locked' : '') + (current ? ' current' : '');
+      const starsHtml = st > 0
+        ? '<span class="node-stars" aria-hidden="true">' + [1, 2, 3].map((k) => '<i class="' + (k <= st ? 'on' : '') + '">★</i>').join('') + '</span>'
+        : '';
       html += '<button type="button" class="' + cls + '" data-id="' + id + '" style="left:' + pts[i][0].toFixed(1) + 'px;top:' + pts[i][1].toFixed(1) + 'px;z-index:' + (current ? 30 : 10 + i) + '"' +
         (locked ? ' disabled' : '') + ' aria-label="' + T('level') + ' ' + id + (locked ? ' (bloqueada)' : '') + '">' +
-        // 14/10: sem rótulo "FASE" em cima da fase atual (pedido dele: o sol e o número já bastam)
-        nodeFace(id, stateName) + (locked ? lock : '') + '</button>';
+        nodeFace(id, stateName) + starsHtml + (locked ? lock : '') + '</button>';
     });
     const fogHtml = '<div class="map-fog" style="height:' + fogAt(fogPrevIdx).toFixed(0) + 'px"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>';
     const FX = NEW3 ? {} : D.mapFx || {}, pos = (p) => 'left:' + (offX + p[0] * s).toFixed(1) + 'px;top:' + (offY + p[1] * s).toFixed(1) + 'px';

@@ -42,8 +42,10 @@
     });
     (D.pets || []).forEach((p) => {
       named(p, 'pet');
-      if (!items.has(p.houseItem)) err.push('pet ' + p.id + ': houseItem inexistente ' + p.houseItem);
-      else if ((D.items.find((i) => i.id === p.houseItem) || {}).kind !== 'house') err.push('pet ' + p.id + ': houseItem precisa ser kind house');
+      if (p.houseItem) {
+        if (!items.has(p.houseItem)) err.push('pet ' + p.id + ': houseItem inexistente ' + p.houseItem);
+        else if ((D.items.find((i) => i.id === p.houseItem) || {}).kind !== 'house') err.push('pet ' + p.id + ': houseItem precisa ser kind house');
+      } else if (!(p.cost >= 0)) err.push('pet ' + p.id + ': cost>=0');
       Object.keys(p.eats || {}).forEach((f) => { if (!foods.has(f)) err.push('pet ' + p.id + ': come comida inexistente ' + f); });
       if (!p.levels || !p.levels.length || p.levels[0].xp !== 0) err.push('pet ' + p.id + ': levels precisa começar com xp 0');
       (p.levels || []).forEach((l, i, a) => { if (i && !(l.xp > a[i - 1].xp)) err.push('pet ' + p.id + ': levels fora de ordem no nível ' + (i + 1)); });
@@ -167,6 +169,19 @@
     function normalize() {
       ensureDaily();
       ensureKingdom();
+      // 02/12: casinhas de pets saíram da Colheita; migra saves antigos desbloqueando o pet direto em Mascotes
+      if (S.placed && S.placed.length) {
+        const legacyMap = { 'casa-onca': 'onca', 'casa-macaco': 'macaco' };
+        let hadLegacy = false;
+        S.placed = S.placed.filter((o) => {
+          const pid = legacyMap[o.id];
+          if (!pid) return true;
+          hadLegacy = true;
+          S.pets[pid] = Object.assign({ xp: 0 }, S.pets[pid] || {}, { unlocked: true });
+          return false;
+        });
+        if (hadLegacy) delete S.crops.__none__;
+      }
       const p = S.area.pending;
       if (p && now() >= p.readyAt) {
         if (!FIELD) { S.area.cols += ((p.add || {}).cols || 0); S.area.rows += ((p.add || {}).rows || 0); }
@@ -420,22 +435,32 @@
       return { level: lv + 1, xp, prevXp: lvls[lv] || 0, nextXp };
     }
 
-    // ---------- mascotes ----------
+    // ---------- mascotes (independentes da Colheita; adotados na própria tela Mascotes) ----------
     function petState(id) {
       const p = PETS[id]; if (!p) return null;
-      const house = S.placed.find((o) => o.id === p.houseItem);
-      const xp = (S.pets[id] && S.pets[id].xp) || 0;
+      const st = S.pets[id] || {};
+      const unlocked = !!st.unlocked;
+      const xp = st.xp || 0;
       let lv = 0; p.levels.forEach((l, i) => { if (xp >= l.xp) lv = i; });
       const next = p.levels[lv + 1];
-      const hi = ITEMS[p.houseItem];
-      const reqK = (hi && hi.reqKingdom) || 0;
+      const reqK = p.reqKingdom || 0;
       return {
-        id, hasHouse: !!house, houseReady: !!house && built(house),
-        houseMsLeft: house ? Math.max(0, house.readyAt - now()) : 0,
-        reqKingdom: reqK, kingdomLocked: !!(reqK && S.kingdom.built < reqK),
+        id, hasHouse: unlocked, houseReady: unlocked, houseMsLeft: 0,
+        cost: p.cost || 0, reqKingdom: reqK, kingdomLocked: !!(reqK && S.kingdom.built < reqK),
         xp, level: lv + 1, maxLevel: p.levels.length, nextXp: next ? next.xp : null,
         bonus: p.levels[lv].bonus || {},
       };
+    }
+    function unlockPet(petId) {
+      normalize();
+      const p = PETS[petId]; if (!p) return fail('other');
+      if (S.pets[petId] && S.pets[petId].unlocked) return fail('other');
+      if (p.reqKingdom && S.kingdom.built < p.reqKingdom) return fail('kingdom', { need: p.reqKingdom });
+      if (!spend(p.cost || 0, 'pet', petId)) return fail('coins');
+      S.pets[petId] = Object.assign({ xp: 0 }, S.pets[petId] || {}, { unlocked: true });
+      S.templeXp += 8;
+      touch(); emit({ type: 'petUnlock', pet: petId });
+      return { ok: true };
     }
     function feed(petId, foodId, qty) {
       normalize(); qty = Math.max(1, Math.floor(qty || 1));
@@ -531,7 +556,7 @@
     return {
       data: D, T, nm, get lang() { return getLang(); }, setLang: (l) => { curLang = l; }, now,
       view, on: (f) => { listeners.push(f); }, coins, canPlace, itemCost, count, hasAttention,
-      place, move, remove, expandArea, buildKingdom, plant, water, fertilize, harvest, feed, claimDaily,
+      place, move, remove, expandArea, buildKingdom, plant, water, fertilize, harvest, feed, unlockPet, claimDaily,
       bonuses, winCoins, grantWin, save, load, hydrate, reset,
       serialize: () => JSON.parse(JSON.stringify(S)), _state: () => S,
       grantCoins: (n) => { addCoins(n, 'gift', 'gift'); touch(); },

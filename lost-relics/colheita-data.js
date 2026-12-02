@@ -167,7 +167,7 @@
       {
         id: 'onca', icon: '🐆', art: 'assets/templo/mascote-onca.webp',
         name: { pt: 'Oncinha', en: 'Little Jaguar', es: 'Jaguarcito', fr: 'Petit Jaguar', de: 'Kleiner Jaguar', it: 'Piccolo Giaguaro', id: 'Jaguar Kecil', ja: '子ジャガー' },
-        houseItem: 'casa-onca',
+        cost: 300,
         eats: { abobora: 3, milho: 1, banana: 2 },
         levels: [
           { xp: 0, bonus: { winCoinsPct: 2 } },
@@ -180,7 +180,7 @@
       {
         id: 'macaco', icon: '🐒', art: 'assets/templo/mascote-macaco.webp',
         name: { pt: 'Macaquinho', en: 'Little Monkey', es: 'Monito', fr: 'Petit Singe', de: 'Kleiner Affe', it: 'Scimmietta', id: 'Monyet Kecil', ja: '子ザル' },
-        houseItem: 'casa-macaco',
+        cost: 500, reqKingdom: 3,
         eats: { banana: 3, milho: 1, abobora: 1 },
         levels: [
           { xp: 0, bonus: { winCoinsPct: 1 } },
@@ -218,16 +218,7 @@
         name: { pt: 'Estátua do templo', en: 'Temple statue', es: 'Estatua del templo', fr: 'Statue du temple', de: 'Tempelstatue', it: 'Statua del tempio', id: 'Patung kuil', ja: '神殿の石像' },
         size: [2, 1], cost: 250, buildMin: 20, max: 2,
       },
-      {
-        id: 'casa-onca', kind: 'house', pet: 'onca', icon: '🛖', art: 'assets/templo/casa-onca.webp',
-        name: { pt: 'Toca da Oncinha', en: "Jaguar's den", es: 'Guarida del Jaguarcito', fr: 'Refuge du Jaguar', de: 'Jaguar-Hütte', it: 'Tana del Giaguaro', id: 'Rumah Jaguar', ja: '子ジャガーのおうち' },
-        size: [2, 1], cost: 300, buildMin: 10, max: 1, removable: false,
-      },
-      {
-        id: 'casa-macaco', kind: 'house', pet: 'macaco', icon: '🏚️', art: 'assets/templo/casa-macaco.webp',
-        name: { pt: 'Cabana do Macaquinho', en: "Monkey's hut", es: 'Cabaña del Monito', fr: 'Cabane du Singe', de: 'Affen-Hütte', it: 'Capanna della Scimmia', id: 'Gubuk Monyet', ja: '子ザルの小屋' },
-        size: [2, 1], cost: 500, buildMin: 15, max: 1, removable: false, reqKingdom: 3,
-      },
+
     ],
 
     // TEXTOS nos 8 idiomas do Lost Relics (pt, en, es, fr, de, it, id, ja)
@@ -390,6 +381,7 @@
   const FT = {"ja":"ドラッグして畑を探索。コインで新しいエリアを開放しよう。","id":"Geser untuk menjelajahi ladang; buka area baru dengan koin.","es":"Arrastra para explorar el campo; abre áreas nuevas con monedas.","fr":"Fais glisser pour explorer le champ ; ouvre de nouvelles zones avec des pièces.","de":"Ziehen, um das Feld zu erkunden; neue Bereiche mit Münzen freischalten.","en":"Drag to explore the field; unlock new areas with coins.","it":"Trascina per esplorare il campo; sblocca nuove aree con le monete.","pt":"Arraste para explorar o campo; abra novas áreas com moedas."};
   const ZT = {"pt":"Toque num mascote para alimentar.","en":"Tap a pet to feed it.","es":"Toca una mascota para alimentarla.","fr":"Touche un compagnon pour le nourrir.","de":"Tippe auf einen Begleiter, um ihn zu füttern.","it":"Tocca un compagno per dargli da mangiare.","id":"Ketuk hewan untuk memberinya makan.","ja":"ペットをタップしてごはんをあげよう。"};
   const KT = {"pt":["Reino","Gaste moedas para reerguer o templo, peça por peça.","Reformar","Pronto","Etapa {n} de {m}","Reino restaurado!","{part}: concluído!"],"en":["Kingdom","Spend coins to rebuild the temple, piece by piece.","Rebuild","Done","Stage {n} of {m}","Kingdom restored!","{part}: done!"],"es":["Reino","Gasta monedas para reconstruir el templo, pieza a pieza.","Reformar","Listo","Etapa {n} de {m}","¡Reino restaurado!","{part}: ¡listo!"],"fr":["Royaume","Dépense des pièces pour rebâtir le temple, pierre après pierre.","Rebâtir","Fait","Étape {n} sur {m}","Royaume restauré !","{part} : terminé !"],"de":["Reich","Gib Münzen aus, um den Tempel Stück für Stück aufzubauen.","Aufbauen","Fertig","Etappe {n} von {m}","Reich wiederhergestellt!","{part}: fertig!"],"it":["Regno","Spendi monete per ricostruire il tempio, pezzo dopo pezzo.","Ricostruisci","Fatto","Fase {n} di {m}","Regno restaurato!","{part}: completato!"],"id":["Kerajaan","Belanjakan koin untuk membangun kembali kuil, bagian demi bagian.","Bangun","Selesai","Tahap {n} dari {m}","Kerajaan pulih!","{part}: selesai!"],"ja":["王国","コインを使って神殿を少しずつ再建しよう。","再建","完了","ステージ {n}/{m}","王国が復活！","{part}：完了！"]};
+  const AT = { pt: 'Adotar', en: 'Adopt', es: 'Adoptar', fr: 'Adopter', de: 'Adoptieren', it: 'Adotta', id: 'Adopsi', ja: '迎える' };
   const LT = {
     pt: ['Reino Nv. {n}', 'Requer Reino Nv. {n}', 'Libera: {txt}', 'Bananeira + novo lote na Colheita', 'Macaquinho + novo lote na Colheita', 'Novos lotes avançados na Colheita', 'Lotes do topo da Colheita'],
     en: ['Kingdom Lv. {n}', 'Requires Kingdom Lv. {n}', 'Unlocks: {txt}', 'Banana tree + new Harvest plot', 'Little Monkey + new Harvest plot', 'Advanced Harvest plots', 'Top Harvest plots'],
@@ -405,7 +397,7 @@
     Object.assign(DATA.texts[l], {
       fieldHint: FT[l], zooHint: ZT[l],
       tabKingdom: a[0], kingdomHint: a[1], kingdomBuy: a[2], kingdomDone: a[3], kingdomStage: a[4], kingdomAll: a[5], kingdomBought: a[6],
-      needKingdom: b[0], err_kingdom: b[1], kingdomUnlockFmt: b[2],
+      adoptPet: AT[l], needKingdom: b[0], err_kingdom: b[1], kingdomUnlockFmt: b[2],
       ku_2: b[3], ku_3: b[4], ku_4: b[5], ku_5: b[6],
     });
   });

@@ -664,9 +664,7 @@
       const ps = v.pets.find((x) => x.id === p.id);
       const detail = ps.kingdomLocked
         ? '<b>' + esc(g.nm(p)) + '</b><small class="tp-lock-tag">🔒 ' + esc(T('err_kingdom', { n: ps.reqKingdom })) + '</small>'
-        : !ps.hasHouse
-          ? '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('noHouse')) + '</small>'
-          : '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('houseBuilding')) + ' · ' + tm(ps.houseMsLeft) + '</small>';
+        : '<b>' + esc(g.nm(p)) + '</b><button type="button" class="tp-btn sm gold tp-go-build" data-adopt="' + p.id + '"' + (v.coins < ps.cost ? ' disabled' : '') + '>' + esc(T('adoptPet')) + ' · ' + fmtNum(ps.cost) + ' ' + coinTag() + '</button>';
       return '<div class="tp-card tp-pet off" data-pet-card="' + p.id + '"><div class="tp-pet-face">' + artTag(p.art, p.icon, 'tp-pet-art') + '</div><div class="tp-pet-body">' + detail + '</div></div>';
     }).join('');
 
@@ -678,11 +676,10 @@
       zooPaint(el, zooState(el.dataset.zpet), false);
       el.onclick = () => { playSfx('click'); openPetPage(el.dataset.zpet); };
     });
-    body.querySelectorAll('[data-house]').forEach((btn) => {
+    body.querySelectorAll('[data-adopt]').forEach((btn) => {
       btn.onclick = () => {
         playSfx('click');
-        ui.tab = 'harvest'; ui.edit = true; ui.sel = { type: 'place', id: btn.dataset.house };
-        render();
+        act(() => g.unlockPet(btn.dataset.adopt), btn);
       };
     });
     if (D.zoo.frame && !ui.zooPre) { ui.zooPre = new Image(); ui.zooPre.src = D.zoo.frame; }

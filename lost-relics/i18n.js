@@ -7,7 +7,7 @@
       'acct.mesaManaged': 'Esta conta é gerenciada pelo Mesa. Para trocar de conta, volte ao Mesa.',
       'acct.mesaReconnect': 'A conexão com sua conta expirou. Volte ao Mesa e abra o jogo novamente.',
       'acct.mesaOn': 'CONTA DO MESA ✓', 'acct.mesaRetry': 'RECONECTAR PELO MESA',
-      'map.next': 'Próximo mapa', 'map.next.label': 'Ir para {world}', 'map.next.locked': 'Vença a fase {level} para abrir o próximo mundo', 'map.shop.label': 'Loja: {n} moedas',
+      'map.next': 'Seguir', 'map.next.label': 'Ir para {world}', 'map.next.locked': 'Vença a fase {level} para abrir o próximo mundo', 'map.shop.label': 'Loja: {n} moedas',
       'title.sub': 'Uma expedição de joias',
      
       'daily.copied': 'Texto copiado!', 'share.copyHint': 'Copie o texto para compartilhar:',
@@ -117,7 +117,7 @@
       'acct.mesaManaged': 'This account is managed by Mesa. To switch accounts, return to Mesa.',
       'acct.mesaReconnect': 'Your account connection expired. Return to Mesa and reopen the game.',
       'acct.mesaOn': 'MESA ACCOUNT ✓', 'acct.mesaRetry': 'RECONNECT THROUGH MESA',
-      'map.next': 'Next map', 'map.next.label': 'Go to {world}', 'map.next.locked': 'Beat level {level} to unlock the next world', 'map.shop.label': 'Shop: {n} coins',
+      'map.next': 'Next', 'map.next.label': 'Go to {world}', 'map.next.locked': 'Beat level {level} to unlock the next world', 'map.shop.label': 'Shop: {n} coins',
       'title.sub': 'A jewel expedition',
      
       'daily.copied': 'Text copied!', 'share.copyHint': 'Copy the text to share:',
@@ -224,7 +224,7 @@
     es: {
       'bossname.scarab': 'Escarabajo Dorado', 'bossname.jaguar': 'Jaguar de Jade', 'bossname.statue': 'Ídolo de Piedra', 'bossname.frog': 'Sapo', 'bossname.onca': 'Jaguar', 'bossname.spider': 'Araña Tejedora', 'bossname.bat': 'Murciélago', 'bossname.mummy': 'Rey Momia', 'bossname.monkey': 'Mono', 'bossname.boa': 'Boa', 'bossname.serpent': 'Kukulkán',
       'shop.info': 'Sobre {item}', 'acct.mesaManaged': 'Esta cuenta es administrada por Mesa.', 'acct.mesaReconnect': 'Tu conexión expiró. Vuelve a Mesa y abre el juego.', 'acct.mesaOn': 'CUENTA MESA ✓', 'acct.mesaRetry': 'RECONECTAR POR MESA',
-      'map.next': 'Siguiente mapa', 'map.next.label': 'Ir a {world}', 'map.next.locked': 'Supera el nivel {level} para abrir el siguiente mundo', 'map.shop.label': 'Tienda: {n} monedas',
+      'map.next': 'Seguir', 'map.next.label': 'Ir a {world}', 'map.next.locked': 'Supera el nivel {level} para abrir el siguiente mundo', 'map.shop.label': 'Tienda: {n} monedas',
       'title.sub': 'Una expedición de joyas',
       'daily.copied': '¡Texto copiado!', 'share.copyHint': 'Copia el texto para compartir:',
       'menu.back': 'MENÚ',
@@ -281,7 +281,7 @@
     },
     fr: {
       'bossname.scarab': 'Scarabée Doré', 'bossname.jaguar': 'Jaguar de Jade', 'bossname.statue': 'Idole de Pierre', 'bossname.frog': 'Grenouille', 'bossname.onca': 'Jaguar', 'bossname.spider': 'Araignée Tisseuse', 'bossname.bat': 'Chauve-souris', 'bossname.mummy': 'Roi Momie', 'bossname.monkey': 'Singe', 'bossname.boa': 'Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'À propos de {item}', 'map.next': 'Carte suivante', 'map.shop.label': 'Boutique : {n} pièces', 'title.sub': 'Une expédition de joyaux',
+      'shop.info': 'À propos de {item}', 'map.next': 'Suivant', 'map.shop.label': 'Boutique : {n} pièces', 'title.sub': 'Une expédition de joyaux',
       'menu.back': 'MENU',
       'weekly.btn': "CHAMPIONS", 'weekly.title': 'RECORD HEBDO', 'mode.normal': 'NORMAL', 'mode.hard': 'DIFFICILE', 'records.title': 'RECORDS DIFFICILES', 'rank.you': 'VOUS',
       'menu.play': 'JOUER', 'menu.continue': 'CONTINUER', 'menu.sound': 'SON', 'menu.music': 'MUSIQUE', 'on': 'OUI', 'off': 'NON', 'lang': 'FRANÇAIS',
@@ -317,7 +317,7 @@
     },
     de: {
       'bossname.scarab': 'Goldener Skarabäus', 'bossname.jaguar': 'Jade-Jaguar', 'bossname.statue': 'Stein-Idol', 'bossname.frog': 'Frosch', 'bossname.onca': 'Jaguar', 'bossname.spider': 'Webspinne', 'bossname.bat': 'Fledermaus', 'bossname.mummy': 'Mumienkönig', 'bossname.monkey': 'Affe', 'bossname.boa': 'Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'Über {item}', 'map.next': 'Nächste Karte', 'map.shop.label': 'Shop: {n} Münzen', 'title.sub': 'Eine Juwelen-Expedition',
+      'shop.info': 'Über {item}', 'map.next': 'Weiter', 'map.shop.label': 'Shop: {n} Münzen', 'title.sub': 'Eine Juwelen-Expedition',
       'menu.back': 'MENÜ',
       'weekly.btn': "CHAMPIONS", 'weekly.title': 'WOCHENREKORD', 'mode.normal': 'NORMAL', 'mode.hard': 'SCHWER', 'records.title': 'SCHWERE REKORDE', 'rank.you': 'DU',
       'menu.play': 'SPIELEN', 'menu.continue': 'WEITER', 'menu.sound': 'TON', 'menu.music': 'MUSIK', 'on': 'AN', 'off': 'AUS', 'lang': 'DEUTSCH',
@@ -353,7 +353,7 @@
     },
     it: {
       'bossname.scarab': 'Scarabeo Dorato', 'bossname.jaguar': 'Giaguaro di Giada', 'bossname.statue': 'Idolo di Pietra', 'bossname.frog': 'Rana', 'bossname.onca': 'Giaguaro', 'bossname.spider': 'Ragno Tessitore', 'bossname.bat': 'Pipistrello', 'bossname.mummy': 'Re Mummia', 'bossname.monkey': 'Scimmia', 'bossname.boa': 'Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'Info su {item}', 'map.next': 'Prossima mappa', 'map.shop.label': 'Negozio: {n} monete', 'title.sub': 'Una spedizione di gioielli',
+      'shop.info': 'Info su {item}', 'map.next': 'Avanti', 'map.shop.label': 'Negozio: {n} monete', 'title.sub': 'Una spedizione di gioielli',
       'menu.back': 'MENU',
       'weekly.btn': "CAMPIONI", 'mode.normal': 'NORMALE', 'mode.hard': 'DIFFICILE', 'rank.you': 'TU',
       'menu.play': 'GIOCA', 'menu.continue': 'CONTINUA', 'menu.sound': 'SUONO', 'menu.music': 'MUSICA', 'on': 'SÌ', 'off': 'NO', 'lang': 'ITALIANO',
@@ -383,7 +383,7 @@
     },
     id: {
       'bossname.scarab': 'Kumbang Emas', 'bossname.jaguar': 'Jaguar Giok', 'bossname.statue': 'Idol Batu', 'bossname.frog': 'Katak', 'bossname.onca': 'Jaguar', 'bossname.spider': 'Laba-laba Penenun', 'bossname.bat': 'Kelelawar', 'bossname.mummy': 'Raja Mumi', 'bossname.monkey': 'Kera', 'bossname.boa': 'Ular Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'Tentang {item}', 'map.next': 'Peta berikutnya', 'title.sub': 'Ekspedisi permata', 'menu.back': 'MENU',
+      'shop.info': 'Tentang {item}', 'map.next': 'Lanjut', 'title.sub': 'Ekspedisi permata', 'menu.back': 'MENU',
       'weekly.btn': "JUARA", 'mode.normal': 'NORMAL', 'mode.hard': 'SULIT', 'rank.you': 'KAMU',
       'menu.play': 'MAIN', 'menu.continue': 'LANJUT', 'menu.sound': 'SUARA', 'menu.music': 'MUSIK', 'on': 'NYALA', 'off': 'MATI', 'lang': 'INDONESIA',
       'level': 'LEVEL', 'moves': 'LANGKAH', 'score': 'KOIN', 'shop.tab.items': 'Item', 'shop.tab.gems': 'Permata', 'shop.tab.words': 'Kata', 'shop.tab.trail': 'Jejak', 'shop.buy': 'BELI',
@@ -410,7 +410,7 @@
     },
     ja: {
       'bossname.scarab': '黄金のスカラベ', 'bossname.jaguar': '翡翠のジャガー', 'bossname.statue': '石像', 'bossname.frog': 'カエル', 'bossname.onca': 'ジャガー', 'bossname.spider': 'ツチグモ', 'bossname.bat': 'コウモリ', 'bossname.mummy': 'マミーキング', 'bossname.monkey': 'サル', 'bossname.boa': 'ボア', 'bossname.serpent': 'ククルカン',
-      'shop.info': '{item}について', 'map.next': '次のマップ', 'title.sub': '宝石の探検', 'menu.back': 'メニュー',
+      'shop.info': '{item}について', 'map.next': '次へ', 'title.sub': '宝石の探検', 'menu.back': 'メニュー',
       'weekly.btn': "王者", 'mode.normal': 'ノーマル', 'mode.hard': 'ハード', 'rank.you': 'あなた',
       'menu.play': 'プレイ', 'menu.continue': 'つづきから', 'menu.sound': '効果音', 'menu.music': '音楽', 'on': 'オン', 'off': 'オフ', 'lang': '日本語',
       'level': 'ステージ', 'moves': '手数', 'score': 'コイン', 'shop.tab.items': 'アイテム', 'shop.tab.gems': '宝石', 'shop.tab.words': '文字', 'shop.tab.trail': '軌跡', 'shop.buy': '購入',
