@@ -73,6 +73,95 @@
     } catch (e) { return false; }
     finally { sending = false; }
   }
+  // Espelho opcional para Firebase Analytics (somente app Android, somente após consentimento UMP).
+  // Lista branca fechada de 6 eventos (tutorial_complete, level_start, level_end, level_5_complete, level_10_complete, map_unlock).
+  // Nenhum dado pessoal (nome, apelido, e-mail, ID de conta, anonId ou texto livre) é enviado.
+  const FB_ONCE_KEY = 'lostrelics.fb.once.v1';
+  let fbOnce = {};
+  try { fbOnce = JSON.parse(LRStorage.getItem(FB_ONCE_KEY)) || {}; } catch (e) { fbOnce = {}; }
+  const saveFbOnce = () => { try { LRStorage.setItem(FB_ONCE_KEY, JSON.stringify(fbOnce)); } catch (e) {} };
+  let fbConsent = null; // null = aguardando UMP | true = autorizado | false = recusado
+  const fbPending = [];
+  let fbPluginCache = null;
+  const getFbPlugin = () => {
+    if (!native) return null;
+    if (fbPluginCache) return fbPluginCache;
+    const C = root.Capacitor;
+    const p = C && ((C.Plugins && C.Plugins.FirebaseAnalytics) || (C.registerPlugin && C.registerPlugin('FirebaseAnalytics')));
+    if (p && typeof p.logEvent === 'function') fbPluginCache = p;
+    return fbPluginCache;
+  };
+  const fbDeliver = (item) => {
+    const fb = getFbPlugin();
+    if (!fb || fbConsent !== true) return false;
+    if (item.onceKey) {
+      if (fbOnce[item.onceKey]) return false;
+      fbOnce[item.onceKey] = 1;
+      saveFbOnce();
+    }
+    try { Promise.resolve(fb.logEvent({ name: item.name, params: item.params || {} })).catch(() => {}); } catch (e) {}
+    return true;
+  };
+  const fbEnqueue = (item) => {
+    if (!native) return;
+    if (item.onceKey && fbOnce[item.onceKey]) return;
+    if (fbConsent === true) { fbDeliver(item); return; }
+    if (fbConsent === false) return;
+    if (item.onceKey && fbPending.some((x) => x.onceKey === item.onceKey)) return;
+    if (fbPending.length < 12) fbPending.push(item);
+  };
+  function mirrorToFirebase(name, params) {
+    if (!native) return;
+    const p = params || {};
+    if (name === 'tutorial_complete') {
+      fbEnqueue({ name: 'tutorial_complete', params: {}, onceKey: 'tutorial_complete' });
+      return;
+    }
+    if (name === 'level_start') {
+      const lvl = Number(p.level);
+      if (Number.isInteger(lvl) && lvl >= 1) {
+        fbEnqueue({ name: 'level_start', params: { level_name: 'L' + lvl, level: lvl } });
+      }
+      return;
+    }
+    if (name === 'level_end') {
+      const lvl = Number(p.level);
+      if (Number.isInteger(lvl) && lvl >= 1) {
+        const win = p.result === 'win' ? 1 : 0;
+        const score = Math.max(0, Math.floor(Number(p.score) || 0));
+        fbEnqueue({ name: 'level_end', params: { level_name: 'L' + lvl, level: lvl, success: win, score } });
+        if (win && lvl === 5) fbEnqueue({ name: 'level_5_complete', params: {}, onceKey: 'level_5_complete' });
+        if (win && lvl === 10) fbEnqueue({ name: 'level_10_complete', params: {}, onceKey: 'level_10_complete' });
+      }
+      return;
+    }
+    if (name === 'map_unlock') {
+      const map = Number(p.map);
+      if (Number.isInteger(map) && map >= 2) {
+        fbEnqueue({ name: 'map_unlock', params: { map }, onceKey: 'map_unlock_' + map });
+      }
+    }
+  }
+  function setAnalyticsConsent(granted) {
+    const allow = !!granted;
+    fbConsent = allow;
+    if (!native) return;
+    const fb = getFbPlugin();
+    const status = allow ? 'GRANTED' : 'DENIED';
+    if (fb) {
+      if (typeof fb.setConsent === 'function') {
+        ['ANALYTICS_STORAGE', 'AD_STORAGE', 'AD_USER_DATA', 'AD_PERSONALIZATION'].forEach((type) => {
+          try { Promise.resolve(fb.setConsent({ type, status })).catch(() => {}); } catch (e) {}
+        });
+      }
+      if (typeof fb.setEnabled === 'function') {
+        try { Promise.resolve(fb.setEnabled({ enabled: allow })).catch(() => {}); } catch (e) {}
+      }
+    }
+    if (!allow) { fbPending.length = 0; return; }
+    while (fbPending.length) fbDeliver(fbPending.shift());
+  }
+
   function event(name, params) {
     if (!/^[a-z][a-z0-9_]{1,39}$/.test(name || '')) return;
     stored.queue.push({
@@ -83,6 +172,7 @@
     if (stored.queue.length > MAX_QUEUE) stored.queue.splice(0, stored.queue.length - MAX_QUEUE);
     persist();
     clearTimeout(timer); timer = setTimeout(() => flush(false), 1200);
+    mirrorToFirebase(name, params);
   }
 
   let activeMs = 0, visibleSince = document.hidden ? 0 : Date.now(), metaProvider = null, lastEndedAt = 0;
@@ -118,6 +208,7 @@
     event, flush, getCampaign: () => Object.assign({}, campaign), getAnonId: () => stored.anonId,
     setMetaProvider: (fn) => { metaProvider = fn; },
     getDurationSec: currentDurationSec,
+    setAnalyticsConsent,
   };
   event('session_start', { path: location.pathname, standalone: platform === 'pwa' });
 })(window);

@@ -199,7 +199,10 @@
   let amPrivacy = false;
   let amCanRequest = false; // o Google (consentimento) liberou pedir anúncio; sem essa resposta o banner não é pedido
   const amNotePrivacy = (i) => {
-    if (i && typeof i.canRequestAds === 'boolean') amCanRequest = i.canRequestAds;
+    if (i && typeof i.canRequestAds === 'boolean') {
+      amCanRequest = i.canRequestAds;
+      if (root.Telemetry && root.Telemetry.setAnalyticsConsent) root.Telemetry.setAnalyticsConsent(amCanRequest);
+    }
     if (!i || !i.privacyOptionsRequirementStatus) return i;
     amPrivacy = i.privacyOptionsRequirementStatus === 'REQUIRED';
     try { root.dispatchEvent(new root.Event('lr:adprivacy')); } catch (e) {}
@@ -350,7 +353,7 @@
       if (!am) return Promise.resolve();
       const before = banner ? (amCanRequest = false, banner.reset()) : Promise.resolve();
       return before.then(() => am.showPrivacyOptionsForm()).catch(() => {})
-        .then(() => (banner ? am.requestConsentInfo().then(amNotePrivacy).then(() => banner.sync()).catch(() => {}) : null));
+        .then(() => am.requestConsentInfo().then(amNotePrivacy).then(() => { if (banner) banner.sync(); }).catch(() => {}));
     },
   };
 

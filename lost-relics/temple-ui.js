@@ -1,0 +1,644 @@
+// Tela do Templo (Colheita + Mascotes) integrada ao Lost Relics.
+// Lê tudo de COLHEITA_DATA + Colheita (motor data-driven); sem texto fixo e sem citar número de fases/mapas.
+(function (root) {
+  'use strict';
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  let H = null;   // hooks injetados por game.js
+  let g = null;   // instância do motor Colheita
+  let D = null;   // COLHEITA_DATA
+  let plantsBy = {}, foodsBy = {}, itemsBy = {}, supBy = {};
+  let ui = { open: false, tab: 'harvest', edit: false, sel: null, src: null, shownCoins: 0, sig: '', sheetOpen: false };
+  let cardEl = null, rootEl = null, sheetBackEl = null, sheetEl = null, toastEl = null, tickIv = 0, toastT = 0;
+
+  function artTag(src, fallback, cls) {
+    const c = cls || 'tp-art';
+    const fb = esc(fallback || '');
+    if (!src) return '<span class="tp-em">' + fb + '</span>';
+    return '<span class="tp-imgwrap"><img class="' + c + '" src="' + esc(src) + '" alt="" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="tp-em" hidden>' + fb + '</span></span>';
+  }
+
+  function coinTag() {
+    const src = H && H.coinImg ? H.coinImg() : '';
+    return src ? '<img class="tp-coin-ic" src="' + esc(src) + '" alt="">' : '🪙';
+  }
+
+  function fmt(ms) {
+    const T = g.T;
+    const s = Math.ceil(Math.max(0, ms) / 1000);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    return h ? h + T('hour') + ' ' + String(m).padStart(2, '0') + T('min') : m + ':' + String(r).padStart(2, '0');
+  }
+
+  function tm(ms) {
+    return '<span data-end="' + (g.now() + ms) + '">' + fmt(ms) + '</span>';
+  }
+
+  function localeOf() {
+    const l = (g && g.lang) || 'pt';
+    return ({ pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', id: 'id-ID', ja: 'ja-JP' })[l] || 'pt-BR';
+  }
+
+  function fmtNum(n) {
+    try { return Math.round(n || 0).toLocaleString(localeOf()); } catch (e) { return String(Math.round(n || 0)); }
+  }
+
+  function playSfx(name) {
+    try { if (H && H.sound) H.sound(name); } catch (e) {}
+  }
+
+  function toast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { if (toastEl) toastEl.classList.remove('on'); }, 2200);
+  }
+
+  function errToast(code) {
+    const k = 'err_' + (code || 'other');
+    const txt = g.T(k);
+    toast(txt === k ? g.T('err_other') : txt);
+  }
+
+  // ---------- animações de ganho/gasto indo/vindo do saldo ou celeiro ----------
+  function flyHtml(html, cls, fromEl, toEl) {
+    if (!fromEl || !toEl) return;
+    const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+    if (!a.width && !a.height) return;
+    if (!b.width && !b.height) return;
+    const el = document.createElement('div');
+    el.className = 'tp-fly ' + cls;
+    el.innerHTML = html;
+    document.body.appendChild(el);
+    const x0 = a.left + a.width / 2 - 22, y0 = a.top + a.height / 2 - 12;
+    const x1 = b.left + b.width / 2 - 22, y1 = b.top + b.height / 2 - 12;
+    const reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const anim = el.animate([
+      { transform: 'translate(' + x0 + 'px,' + y0 + 'px) scale(.9)', opacity: 1 },
+      { transform: 'translate(' + (x0 + (x1 - x0) * 0.38) + 'px,' + Math.max(8, Math.min(y0, y1) - 34) + 'px) scale(1.22)', opacity: 1, offset: 0.38 },
+      { transform: 'translate(' + x1 + 'px,' + y1 + 'px) scale(.82)', opacity: 0.15 },
+    ], { duration: reduce ? 1 : 820, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    anim.onfinish = () => el.remove();
+  }
+
+  function bumpEl(el) {
+    if (!el) return;
+    el.classList.remove('tp-bump');
+    void el.offsetWidth;
+    el.classList.add('tp-bump');
+    setTimeout(() => { if (el) el.classList.remove('tp-bump'); }, 420);
+  }
+
+  function tweenCoins(to) {
+    const numEl = rootEl && rootEl.querySelector('#tpBalNum');
+    const pillEl = rootEl && rootEl.querySelector('#tpBal');
+    const from = ui.shownCoins;
+    ui.shownCoins = to;
+    if (!numEl) return;
+    bumpEl(pillEl);
+    const reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || from === to) { numEl.textContent = fmtNum(to); return; }
+    const t0 = performance.now(), dur = 460;
+    (function step(t) {
+      const k = Math.min(1, (t - t0) / dur);
+      numEl.textContent = fmtNum(from + (to - from) * k);
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+
+  function init(hooks) {
+    H = hooks || {};
+    D = root.COLHEITA_DATA;
+    if (!D || !root.Colheita) return false;
+    plantsBy = {}; foodsBy = {}; itemsBy = {}; supBy = {};
+    D.plants.forEach((p) => { plantsBy[p.id] = p; });
+    D.foods.forEach((f) => { foodsBy[f.id] = f; });
+    D.items.forEach((i) => { itemsBy[i.id] = i; });
+    D.supplies.forEach((s) => { supBy[s.id] = s; });
+
+    const storage = {
+      get: () => {
+        const sv = H.getSave ? H.getSave() : null;
+        if (sv && sv.colheita) return sv.colheita;
+        try { return root.LRStorage ? root.LRStorage.getItem(root.Colheita.KEY) : null; } catch (e) { return null; }
+      },
+      set: (k, v) => {
+        try {
+          const parsed = typeof v === 'string' ? JSON.parse(v) : v;
+          const sv = H.getSave ? H.getSave() : null;
+          if (sv) { sv.colheita = parsed; if (H.persist) H.persist(); }
+          if (root.LRStorage) root.LRStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(parsed));
+        } catch (e) {}
+      },
+    };
+    const wallet = {
+      get: () => { const sv = H.getSave ? H.getSave() : null; return sv ? Math.max(0, Math.floor(sv.coins || 0)) : 0; },
+      add: (n) => {
+        const sv = H.getSave ? H.getSave() : null;
+        if (!sv) return;
+        sv.coins = Math.max(0, Math.floor((sv.coins || 0) + n));
+        if (H.persist) H.persist();
+        if (H.paintWallet) H.paintWallet();
+      },
+    };
+
+    g = root.Colheita.create({
+      data: D,
+      getLang: () => (H.getLang ? H.getLang() : 'pt'),
+      storage,
+      wallet,
+      hooks: {
+        onChange: () => {
+          if (H.paintMenu) H.paintMenu();
+        },
+      },
+    });
+    g.load();
+    // migra save antigo do localStorage para save.colheita se existir
+    const sv = H.getSave ? H.getSave() : null;
+    if (sv && !sv.colheita) { sv.colheita = g.serialize(); }
+
+    g.on((e) => {
+      if (!ui.open || !rootEl) return;
+      if (e.type === 'coins') {
+        const bal = rootEl.querySelector('#tpBal');
+        const src = ui.src || rootEl.querySelector('#tpBoard') || bal;
+        if (e.delta < 0) flyHtml('−' + fmtNum(-e.delta) + ' ' + coinTag(), 'loss', bal, src);
+        else { flyHtml('+' + fmtNum(e.delta) + ' ' + coinTag(), 'gain', src, bal); playSfx('chest'); }
+        tweenCoins(g.coins());
+      } else if (e.type === 'harvest') {
+        const f = foodsBy[e.food];
+        const dst = rootEl.querySelector('[data-food-pill="' + e.food + '"]') || rootEl.querySelector('#tpFoods');
+        const src = ui.src || rootEl.querySelector('#tpBoard');
+        flyHtml('+' + e.n + ' ' + artTag(f && f.art, f && f.icon, 'tp-fly-ic'), 'gain food-gain', src, dst);
+        bumpEl(dst);
+        playSfx('chest');
+        toast(g.T('gotHarvest', { n: e.n, food: g.nm(f) }));
+      } else if (e.type === 'feed') {
+        const pet = D.pets.find((p) => p.id === e.pet);
+        const f = foodsBy[e.food];
+        const dst = rootEl.querySelector('[data-pet-card="' + e.pet + '"]');
+        const src = ui.src || dst;
+        flyHtml('+' + e.xp + ' XP ' + artTag(f && f.art, f && f.icon, 'tp-fly-ic'), 'gain xp-gain', src, dst);
+        bumpEl(dst);
+        playSfx('click');
+        toast(g.T('fed', { pet: g.nm(pet), food: g.nm(f), xp: e.xp }));
+      } else if (e.type === 'levelUp') {
+        const pet = D.pets.find((p) => p.id === e.pet);
+        playSfx('win');
+        setTimeout(() => { if (ui.open) toast('★ ' + g.T('levelUp', { pet: g.nm(pet) })); }, 900);
+      }
+    });
+    return true;
+  }
+
+  function syncFromSave() {
+    if (!g || !H || !H.getSave) return;
+    const sv = H.getSave();
+    if (sv && sv.colheita) g.hydrate(sv.colheita);
+    if (ui.open) render();
+  }
+
+  function act(fn, srcEl) {
+    ui.src = srcEl || null;
+    const r = fn();
+    ui.src = null;
+    if (r && r.ok === false) errToast(r.error);
+    render();
+    return r;
+  }
+
+  function open() {
+    if (!g || !H || !H.openModal) return;
+    ui.open = true;
+    ui.tab = null; // null = tela inicial do Templo (2 opcoes: Colheita e Mascotes)
+    ui.edit = false;
+    ui.sel = null;
+    ui.sheetOpen = false;
+    ui.shownCoins = g.coins();
+    if (H.track) H.track('temple_open', { level: g.view().temple.level });
+
+    const backSrc = H.backImg ? H.backImg() : 'assets/ui-lr/seta-voltar.svg';
+    cardEl = H.openModal(
+      '<div class="tp-wrap" id="tpRoot">' +
+        '<div class="tp-top">' +
+          '<button type="button" class="tp-back" id="tpBack" aria-label="' + esc(g.T('back')) + '"><img src="' + esc(backSrc) + '" alt=""></button>' +
+          '<div class="tp-head-mid">' +
+            '<h2 class="tp-title" id="tpTitle"></h2>' +
+            '<div class="tp-meta"><span class="tp-pill" id="tpLvl"></span><span class="tp-pill streak" id="tpStreak" hidden></span></div>' +
+          '</div>' +
+          '<div class="tp-bal sp-wallet"><span class="sp-coins" id="tpBal">' + coinTag() + '<b id="tpBalNum">0</b></span></div>' +
+        '</div>' +
+        '<div class="tp-tabs" role="tablist">' +
+          '<button type="button" class="tp-tab" id="tpTabHarvest" role="tab"></button>' +
+          '<button type="button" class="tp-tab" id="tpTabPets" role="tab"></button>' +
+        '</div>' +
+        '<div class="tp-body" id="tpBody"></div>' +
+        '<div class="tp-toast" id="tpToast" role="status" aria-live="polite"></div>' +
+        '<div class="tp-sheet-back" id="tpSheetBack" hidden><div class="tp-sheet" id="tpSheet"></div></div>' +
+      '</div>'
+    );
+    cardEl.classList.add('shop-page', 'temple-page');
+    rootEl = cardEl.querySelector('#tpRoot');
+    sheetBackEl = rootEl.querySelector('#tpSheetBack');
+    sheetEl = rootEl.querySelector('#tpSheet');
+    toastEl = rootEl.querySelector('#tpToast');
+
+    rootEl.querySelector('#tpBack').onclick = () => { playSfx('click'); handleBack(); };
+    rootEl.querySelector('#tpTabHarvest').onclick = () => { playSfx('click'); ui.tab = 'harvest'; ui.sel = null; render(); };
+    rootEl.querySelector('#tpTabPets').onclick = () => { playSfx('click'); ui.tab = 'pets'; ui.edit = false; ui.sel = null; render(); };
+    sheetBackEl.addEventListener('click', (e) => { if (e.target === sheetBackEl) closeSheet(); });
+
+    clearInterval(tickIv);
+    tickIv = setInterval(tick, 1000);
+    render();
+  }
+
+  function close() {
+    clearInterval(tickIv); tickIv = 0;
+    clearTimeout(toastT); toastT = 0;
+    ui.open = false; ui.sheetOpen = false; ui.sel = null; ui.edit = false;
+    cardEl = rootEl = sheetBackEl = sheetEl = toastEl = null;
+    if (H && H.closeModal) H.closeModal();
+    if (H && H.paintMenu) H.paintMenu();
+    if (H && H.paintEnergy) H.paintEnergy();
+  }
+
+  function closeSheet() {
+    if (!sheetBackEl) return;
+    sheetBackEl.hidden = true;
+    sheetEl.innerHTML = '';
+    ui.sheetOpen = false;
+  }
+
+  function openSheet(html, bind) {
+    if (!sheetBackEl || !sheetEl) return;
+    sheetEl.innerHTML = html;
+    sheetBackEl.hidden = false;
+    ui.sheetOpen = true;
+    if (bind) bind(sheetEl);
+  }
+
+  function handleBack() {
+    if (!ui.open) return false;
+    if (ui.sheetOpen) { closeSheet(); return true; }
+    if (ui.sel) { ui.sel = null; render(); return true; }
+    if (ui.tab) { ui.tab = null; ui.edit = false; render(); return true; }
+    close();
+    return true;
+  }
+
+  function sigOf(v) {
+    return JSON.stringify([
+      ui.tab, ui.edit, ui.sel, v.coins, v.area.cols, v.area.rows, !!v.area.pending,
+      v.water.n, !!v.water.nextMs, v.food, v.temple.level, v.daily.streak,
+      v.daily.goals.map((x) => [x.cur, x.claimed]),
+      v.pets.map((p) => [p.hasHouse, p.houseReady, p.xp, p.level]),
+      v.placed.map((o) => [o.uid, o.id, o.x, o.y, o.built, o.crop && [o.crop.plant, o.crop.ready, Math.floor(o.crop.progress * 3), o.crop.water, o.crop.fert]]),
+    ]);
+  }
+
+  function tick() {
+    if (!ui.open || !rootEl) { clearInterval(tickIv); tickIv = 0; return; }
+    const v = g.view();
+    if (sigOf(v) !== ui.sig) { render(); return; }
+    const t = g.now();
+    rootEl.querySelectorAll('[data-end]:not(i)').forEach((el) => { el.textContent = fmt(Math.max(0, +el.dataset.end - t)); });
+    rootEl.querySelectorAll('i[data-s]').forEach((el) => {
+      const s = +el.dataset.s, en = +el.dataset.e;
+      el.style.width = Math.round(Math.max(0, Math.min(1, (t - s) / Math.max(1, en - s))) * 100) + '%';
+    });
+  }
+
+  function render() {
+    if (!ui.open || !rootEl) return;
+    const T = g.T, v = g.view();
+    ui.sig = sigOf(v);
+    rootEl.querySelector('#tpTitle').textContent = T('title');
+    rootEl.querySelector('#tpLvl').textContent = T('templeLvl', { n: v.temple.level });
+    const stEl = rootEl.querySelector('#tpStreak');
+    stEl.hidden = !(v.daily.streak > 0);
+    if (v.daily.streak > 0) stEl.textContent = '🔥 ' + T('streak', { n: v.daily.streak });
+    rootEl.querySelector('#tpBalNum').textContent = fmtNum(ui.shownCoins);
+
+    const readyDaily = v.daily.goals.filter((x) => x.ready).length;
+    const harvestBadge = v.readyCount + readyDaily;
+    const foodTotal = Object.values(v.food).reduce((a, b) => a + (+b || 0), 0);
+    const petReady = foodTotal > 0 && v.pets.some((p) => p.houseReady);
+
+    const th = rootEl.querySelector('#tpTabHarvest'), tp = rootEl.querySelector('#tpTabPets');
+    th.classList.toggle('active', ui.tab === 'harvest');
+    tp.classList.toggle('active', ui.tab === 'pets');
+    th.setAttribute('aria-selected', ui.tab === 'harvest');
+    tp.setAttribute('aria-selected', ui.tab === 'pets');
+    th.innerHTML = esc(T('tabHarvest')) + (harvestBadge ? '<span class="tp-badge">' + harvestBadge + '</span>' : '');
+    tp.innerHTML = esc(T('tabPets')) + (petReady ? '<span class="tp-dot" aria-hidden="true"></span>' : '');
+
+    const body = rootEl.querySelector('#tpBody');
+    const tabsEl = rootEl.querySelector('.tp-tabs');
+    if (tabsEl) tabsEl.hidden = !ui.tab;
+    rootEl.classList.toggle('tp-is-hub', !ui.tab);
+    if (!ui.tab) renderHub(body, harvestBadge, petReady);
+    else if (ui.tab === 'harvest') renderHarvestTab(body, v);
+    else renderPetsTab(body, v);
+  }
+
+  function renderHub(body, harvestBadge, petReady) {
+    const T = g.T;
+    body.innerHTML =
+      '<div class="menu-buttons tp-hub">' +
+        '<button type="button" class="btn dark" id="tpGoHarvest">' + esc(T('tabHarvest')) + (harvestBadge ? ' !' : '') + '</button>' +
+        '<button type="button" class="btn dark" id="tpGoPets">' + esc(T('tabPets')) + (petReady ? ' !' : '') + '</button>' +
+      '</div>';
+    body.querySelector('#tpGoHarvest').onclick = () => { playSfx('click'); ui.tab = 'harvest'; ui.sel = null; render(); };
+    body.querySelector('#tpGoPets').onclick = () => { playSfx('click'); ui.tab = 'pets'; ui.edit = false; ui.sel = null; render(); };
+  }
+
+  function renderFoodsStrip(v) {
+    return '<div class="tp-card tp-foods" id="tpFoods"><span class="tp-card-lbl">' + esc(g.T('foodTitle')) + '</span><div class="tp-food-list">' +
+      D.foods.map((f) =>
+        '<span class="tp-food-pill" data-food-pill="' + f.id + '" title="' + esc(g.nm(f)) + '">' +
+        artTag(f.art, f.icon, 'tp-mini-ic') + '<b>' + (v.food[f.id] || 0) + '</b></span>'
+      ).join('') + '</div></div>';
+  }
+
+  function renderHarvestTab(body, v) {
+    const T = g.T, wd = D.supplies.find((s) => s.free);
+    const w = v.water;
+    const nx = v.area.next, pend = v.area.pending;
+
+    let hintHtml = '';
+    if (ui.sel) {
+      const selObj = ui.sel.type === 'place' ? itemsBy[ui.sel.id] : itemsBy[(v.placed.find((o) => o.uid === ui.sel.uid) || {}).id];
+      if (selObj) {
+        hintHtml = '<div class="tp-hint">' + artTag(selObj.art, selObj.icon, 'tp-mini-ic') +
+          '<span>' + esc(ui.sel.type === 'place' ? T('pick') : T('pickMove')) + '</span>' +
+          '<button type="button" class="tp-btn sm" id="tpHintCancel">' + esc(T('cancel')) + '</button></div>';
+      }
+    }
+
+    const editPanelHtml = ui.edit
+      ? '<div class="tp-edit-bar">' +
+          '<button type="button" class="tp-btn gold" id="tpShop">' + esc(T('addItem')) + '</button>' +
+          '<button type="button" class="tp-btn" id="tpExpand"' + (pend || !nx ? ' disabled' : '') + '>' +
+            (pend ? esc(T('expanding')) + ' · ' + tm(pend.msLeft) : nx ? esc(T('expand')) + ' · ' + nx.cost + ' ' + coinTag() : esc(T('expand')) + ' ✓') +
+          '</button>' +
+        '</div>'
+      : '';
+
+    const dailyHtml = '<div class="tp-card tp-daily"><div class="tp-daily-head"><b>' + esc(T('dailyTitle')) + '</b></div><div class="tp-daily-list">' +
+      v.daily.goals.map((dg) =>
+        '<div class="tp-dgoal' + (dg.claimed ? ' done' : dg.ready ? ' ready' : '') + '">' +
+          '<div class="tp-dg-info"><span>' + esc(dg.name) + '</span><small>' + dg.cur + '/' + dg.target + '</small></div>' +
+          (dg.claimed
+            ? '<span class="tp-dg-done">✓ ' + esc(T('claimed')) + '</span>'
+            : dg.ready
+              ? '<button type="button" class="tp-btn sm gold" data-claim="' + dg.id + '">' + esc(T('claim')) + ' +' + dg.rewardCoins + ' ' + coinTag() + '</button>'
+              : '<span class="tp-dg-rew">+' + dg.rewardCoins + ' ' + coinTag() + '</span>') +
+        '</div>'
+      ).join('') + '</div></div>';
+
+    body.innerHTML =
+      '<div class="tp-toolbar">' +
+        '<div class="tp-water">' + (wd ? artTag(wd.art, wd.icon, 'tp-mini-ic') : '') +
+          '<span class="tp-drops">' + '●'.repeat(w.n) + '○'.repeat(Math.max(0, w.cap - w.n)) + '</span>' +
+          (w.nextMs ? '<small>' + tm(w.nextMs) + '</small>' : '') +
+        '</div>' +
+        '<button type="button" class="tp-btn sm' + (ui.edit ? ' gold' : '') + '" id="tpEdit">' + esc(ui.edit ? T('done') : T('edit')) + '</button>' +
+      '</div>' +
+      editPanelHtml + hintHtml +
+      '<div class="tp-board-wrap" style="--tp-bg:url(' + esc((D.assets && D.assets.bg) || '') + ')"><div class="tp-board" id="tpBoard"></div></div>' +
+      renderFoodsStrip(v) + dailyHtml +
+      '<div class="tp-card tp-social"><button type="button" class="tp-btn sm" disabled>' + esc(T('social')) + '</button><small>' + esc(T('socialNote')) + '</small></div>';
+
+    body.querySelector('#tpEdit').onclick = () => { playSfx('click'); ui.edit = !ui.edit; ui.sel = null; render(); };
+    if (body.querySelector('#tpShop')) body.querySelector('#tpShop').onclick = () => { playSfx('click'); openShop(null, null); };
+    if (body.querySelector('#tpExpand')) body.querySelector('#tpExpand').onclick = (ev) => { playSfx('click'); act(() => g.expandArea(), ev.currentTarget); };
+    if (body.querySelector('#tpHintCancel')) body.querySelector('#tpHintCancel').onclick = () => { playSfx('click'); ui.sel = null; render(); };
+    body.querySelectorAll('[data-claim]').forEach((b) => {
+      b.onclick = () => act(() => g.claimDaily(b.dataset.claim), b);
+    });
+
+    renderBoard(body.querySelector('#tpBoard'), v);
+  }
+
+  function renderBoard(b, v) {
+    const T = g.T, A = v.area;
+    b.style.gridTemplateColumns = 'repeat(' + A.cols + ', 1fr)';
+    b.innerHTML = '';
+    const moving = ui.sel && ui.sel.type === 'move' ? ui.sel.uid : null;
+    const selObj = ui.sel ? (ui.sel.type === 'place' ? ui.sel.id : (v.placed.find((o) => o.uid === ui.sel.uid) || {}).id) : null;
+
+    for (let y = 0; y < A.rows; y++) {
+      for (let x = 0; x < A.cols; x++) {
+        const c = document.createElement('button');
+        c.type = 'button'; c.className = 'tp-cell';
+        c.style.gridColumn = String(x + 1); c.style.gridRow = String(y + 1);
+        c.setAttribute('aria-label', (x + 1) + ',' + (y + 1));
+        if (selObj) {
+          const ok = g.canPlace(selObj, x, y, moving);
+          c.classList.add(ok ? 'ok' : 'bad');
+          if (ok) c.onclick = () => dropAt(x, y, c);
+        } else if (ui.edit) {
+          c.classList.add('editable');
+          c.onclick = () => { playSfx('click'); openShop(x, y); };
+        }
+        b.appendChild(c);
+      }
+    }
+
+    v.placed.forEach((o) => {
+      const it = itemsBy[o.id];
+      if (!it) return;
+      const [w, h] = it.size;
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'tp-obj ' + it.kind + (w > 1 ? ' wide' : '') + (!o.built ? ' building' : '') + (o.crop && o.crop.ready ? ' ready' : '') + (moving === o.uid ? ' selected' : '');
+      el.style.gridColumn = (o.x + 1) + ' / span ' + w;
+      el.style.gridRow = (o.y + 1) + ' / span ' + h;
+
+      let artSrc = it.art, fb = it.icon, lab = esc(g.nm(it)), extra = '';
+      if (!o.built) {
+        artSrc = D.assets && D.assets.building; fb = '🚧'; lab = tm(o.msLeft);
+      } else if (it.kind === 'plot') {
+        if (!o.crop) {
+          artSrc = it.art; fb = '🟫'; lab = esc(T('empty'));
+        } else {
+          const p = plantsBy[o.crop.plant];
+          artSrc = o.crop.ready ? p.art : (D.assets && D.assets.sprout);
+          fb = o.crop.ready ? p.icon : (o.crop.progress < 0.45 ? '🌱' : '🌿');
+          lab = o.crop.ready ? esc(T('ready')) : tm(o.crop.msLeft);
+          extra = '<span class="tp-prog"><i data-s="' + (g.now() + o.crop.msLeft - o.crop.total) + '" data-e="' + (g.now() + o.crop.msLeft) + '" style="width:' + Math.round(o.crop.progress * 100) + '%"></i></span>';
+        }
+      } else if (it.kind === 'house') {
+        const pet = D.pets.find((p) => p.id === it.pet);
+        if (pet) lab = esc(g.nm(pet));
+      }
+
+      el.innerHTML = artTag(artSrc, fb, 'tp-tile-art') + '<span class="tp-lab">' + lab + '</span>' + extra;
+      el.onclick = () => onObject(o, it, el);
+      if (selObj) { el.style.pointerEvents = 'none'; el.style.opacity = '.82'; }
+      b.appendChild(el);
+    });
+  }
+
+  function renderPetsTab(body, v) {
+    const T = g.T;
+    const cardsHtml = D.pets.map((p) => {
+      const ps = v.pets.find((x) => x.id === p.id);
+      const b = ps.bonus;
+      const bt = [
+        b.winCoinsPct ? T('bonusWin', { n: b.winCoinsPct }) : '',
+        b.energyMax ? T('bonusEnergy', { n: b.energyMax }) : '',
+      ].filter(Boolean).join(' · ');
+      const prev = p.levels[ps.level - 1].xp;
+      const pct = ps.nextXp ? Math.round((ps.xp - prev) / Math.max(1, ps.nextXp - prev) * 100) : 100;
+
+      let detail;
+      if (!ps.hasHouse) {
+        detail = '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('noHouse')) + '</small>' +
+          '<button type="button" class="tp-btn sm gold tp-go-build" data-house="' + p.houseItem + '">' + esc(T('goBuild')) + '</button>';
+      } else if (!ps.houseReady) {
+        detail = '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('houseBuilding')) + ' · ' + tm(ps.houseMsLeft) + '</small>';
+      } else {
+        detail = '<b>' + esc(g.nm(p)) + ' · ' + esc(T('level')) + ' ' + ps.level + '</b>' +
+          '<small class="tp-bonus">' + esc(bt) + '</small>' +
+          '<div class="tp-xpbar"><i style="width:' + pct + '%"></i></div>' +
+          '<small>' + (ps.nextXp ? ps.xp + ' / ' + ps.nextXp + ' XP' : esc(T('maxLevel'))) + '</small>' +
+          '<div class="tp-feeds">' + Object.keys(p.eats).map((fid) => {
+            const f = foodsBy[fid], qty = v.food[fid] || 0;
+            return '<button type="button" class="tp-btn sm tp-feed-btn" data-feed="' + p.id + ':' + fid + '"' + (qty < 1 ? ' disabled' : '') + '>' +
+              artTag(f.art, f.icon, 'tp-mini-ic') + ' ×' + qty + ' <em>+' + p.eats[fid] + '</em></button>';
+          }).join('') + '</div>';
+      }
+
+      return '<div class="tp-card tp-pet' + (ps.houseReady ? '' : ' off') + '" data-pet-card="' + p.id + '">' +
+        '<div class="tp-pet-face">' + artTag(p.art, p.icon, 'tp-pet-art') + '</div>' +
+        '<div class="tp-pet-body">' + detail + '</div></div>';
+    }).join('');
+
+    body.innerHTML = renderFoodsStrip(v) + '<p class="tp-subhint">' + esc(T('petHint')) + '</p><div class="tp-pets">' + cardsHtml + '</div>';
+    body.querySelectorAll('[data-feed]').forEach((btn) => {
+      btn.onclick = () => { const [pid, fid] = btn.dataset.feed.split(':'); act(() => g.feed(pid, fid, 1), btn); };
+    });
+    body.querySelectorAll('[data-house]').forEach((btn) => {
+      btn.onclick = () => {
+        playSfx('click');
+        ui.tab = 'harvest'; ui.edit = true; ui.sel = { type: 'place', id: btn.dataset.house };
+        render();
+      };
+    });
+  }
+
+  function onObject(o, it, el) {
+    if (ui.edit) { playSfx('click'); openObjectSheet(o, it, el); return; }
+    if (!o.built) { toast(g.T('building') + ' · ' + fmt(o.msLeft)); return; }
+    if (it.kind === 'plot') {
+      if (!o.crop) { playSfx('click'); openPlantSheet(o, el); return; }
+      if (o.crop.ready) { act(() => g.harvest(o.uid), el); return; }
+      playSfx('click'); openCareSheet(o, el); return;
+    }
+    if (it.kind === 'house') { playSfx('click'); ui.tab = 'pets'; render(); }
+  }
+
+  function openPlantSheet(o, el) {
+    const T = g.T, coins = g.coins();
+    openSheet(
+      '<h3>' + esc(T('plant')) + '</h3><div class="tp-list">' +
+      D.plants.map((p) => {
+        const f = foodsBy[p.food];
+        return '<button type="button" class="tp-opt" data-p="' + p.id + '"' + (coins < p.cost ? ' disabled' : '') + '>' +
+          artTag(p.art, p.icon, 'tp-opt-ic') +
+          '<span><b>' + esc(g.nm(p)) + '</b><small>' + p.growMin + ' ' + esc(T('min')) + ' · ×' + p.yield + ' ' + esc(g.nm(f)) + '</small></span>' +
+          '<span class="tp-price">' + p.cost + ' ' + coinTag() + '</span></button>';
+      }).join('') +
+      '</div><div class="tp-sheet-act"><button type="button" class="tp-btn" id="tpShClose">' + esc(T('close')) + '</button></div>',
+      (s) => {
+        s.querySelectorAll('[data-p]').forEach((b) => {
+          b.onclick = () => { closeSheet(); playSfx('click'); act(() => g.plant(o.uid, b.dataset.p), el); };
+        });
+        s.querySelector('#tpShClose').onclick = closeSheet;
+      }
+    );
+  }
+
+  function openCareSheet(o, el) {
+    const T = g.T, wd = D.supplies.find((s) => s.free), fd = D.supplies.find((s) => s.yieldMult), v = g.view(), p = plantsBy[o.crop.plant];
+    openSheet(
+      '<h3>' + esc(g.nm(p)) + ' · ' + fmt(o.crop.msLeft) + '</h3><div class="tp-list">' +
+        '<button type="button" class="tp-opt" id="tpWater">' + artTag(wd.art, wd.icon, 'tp-opt-ic') +
+          '<span><b>' + esc(T('water')) + '</b><small>−' + Math.round(wd.speed * 100) + '% · ' + o.crop.water + '/' + wd.maxPerPlant + '</small></span>' +
+          '<span class="tp-price">' + esc(T('free')) + ' (' + v.water.n + ')</span></button>' +
+        '<button type="button" class="tp-opt" id="tpFert">' + artTag(fd.art, fd.icon, 'tp-opt-ic') +
+          '<span><b>' + esc(T('fertilize')) + '</b><small>−' + Math.round(fd.speed * 100) + '% · ×' + fd.yieldMult + ' · ' + o.crop.fert + '/' + fd.maxPerPlant + '</small></span>' +
+          '<span class="tp-price">' + fd.cost + ' ' + coinTag() + '</span></button>' +
+      '</div><div class="tp-sheet-act"><button type="button" class="tp-btn" id="tpShClose">' + esc(T('close')) + '</button></div>',
+      (s) => {
+        s.querySelector('#tpWater').onclick = () => { closeSheet(); playSfx('click'); act(() => g.water(o.uid), el); };
+        s.querySelector('#tpFert').onclick = () => { closeSheet(); playSfx('click'); act(() => g.fertilize(o.uid), el); };
+        s.querySelector('#tpShClose').onclick = closeSheet;
+      }
+    );
+  }
+
+  function openShop(x, y) {
+    const T = g.T;
+    openSheet(
+      '<h3>' + esc(T('shopTitle')) + '</h3><div class="tp-list">' +
+      D.items.map((it) => {
+        const cost = g.itemCost(it.id), full = it.max && g.count(it.id) >= it.max, poor = g.coins() < cost;
+        return '<button type="button" class="tp-opt" data-i="' + it.id + '"' + (full || poor ? ' disabled' : '') + '>' +
+          artTag(it.art, it.icon, 'tp-opt-ic') +
+          '<span><b>' + esc(g.nm(it)) + '</b><small>' + it.size[0] + '×' + it.size[1] + (it.buildMin ? ' · ' + it.buildMin + ' ' + esc(T('min')) : '') + (it.max ? ' · ' + g.count(it.id) + '/' + it.max : '') + '</small></span>' +
+          '<span class="tp-price">' + cost + ' ' + coinTag() + '</span></button>';
+      }).join('') +
+      '</div><div class="tp-sheet-act"><button type="button" class="tp-btn" id="tpShClose">' + esc(T('close')) + '</button></div>',
+      (s) => {
+        s.querySelectorAll('[data-i]').forEach((b) => {
+          b.onclick = () => {
+            closeSheet(); playSfx('click');
+            ui.sel = { type: 'place', id: b.dataset.i };
+            if (x != null && g.canPlace(b.dataset.i, x, y)) dropAt(x, y, b);
+            else render();
+          };
+        });
+        s.querySelector('#tpShClose').onclick = closeSheet;
+      }
+    );
+  }
+
+  function openObjectSheet(o, it, el) {
+    const T = g.T;
+    const raw = g._state().placed.find((p) => p.uid === o.uid);
+    const back = Math.floor(((raw && raw.paid) || 0) * (it.refundPct != null ? it.refundPct : D.refundPct) / 100);
+    openSheet(
+      '<h3>' + esc(g.nm(it)) + '</h3><div class="tp-sheet-act">' +
+        '<button type="button" class="tp-btn gold" id="tpMove">' + esc(T('move')) + '</button>' +
+        (it.removable === false ? '' : '<button type="button" class="tp-btn danger" id="tpRem">' + esc(T('remove')) + (back ? ' (+' + back + ' ' + coinTag() + ')' : '') + '</button>') +
+        '<button type="button" class="tp-btn" id="tpShClose">' + esc(T('close')) + '</button></div>',
+      (s) => {
+        s.querySelector('#tpMove').onclick = () => { closeSheet(); playSfx('click'); ui.sel = { type: 'move', uid: o.uid }; render(); };
+        const rem = s.querySelector('#tpRem');
+        if (rem) rem.onclick = () => { closeSheet(); playSfx('click'); act(() => g.remove(o.uid), el); };
+        s.querySelector('#tpShClose').onclick = closeSheet;
+      }
+    );
+  }
+
+  function dropAt(x, y, srcEl) {
+    const s = ui.sel; if (!s) return;
+    const r = act(() => (s.type === 'place' ? g.place(s.id, x, y) : g.move(s.uid, x, y)), srcEl);
+    if (r && r.ok) ui.sel = null;
+    render();
+  }
+
+  root.LRTemple = {
+    init, open, close, handleBack, syncFromSave,
+    isOpen: () => ui.open,
+    bonuses: () => (g ? g.bonuses() : { winCoinsPct: 0, energyMax: 0 }),
+    hasAttention: () => (g ? g.hasAttention() : false),
+    _engine: () => g,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

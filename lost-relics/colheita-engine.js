@@ -1,0 +1,430 @@
+// Colheita do Templo: motor (sem tela, sem rede). Lê a tabela colheita-data.js. Funciona no navegador e no Node.
+// Tempo SEMPRE por timestamp (ms): com o app fechado o tempo continua; ao abrir, tudo é recalculado a partir de `now()`.
+// Ligações com o jogo: wallet {get, add} (save.coins), storage {get, set}, getLang, hooks.onChange (persist/sync).
+(function (root) {
+  'use strict';
+  const MIN = 60000;
+  const DAY = 86400000;
+  const KEY = 'lr.colheita.v1';
+
+  const dayStr = (ts) => {
+    const d = new Date(ts);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+
+  // ---------- validação da tabela (rode depois de editar colheita-data.js) ----------
+  function validate(D) {
+    const err = [], ids = (arr, nm) => {
+      const seen = new Set();
+      (arr || []).forEach((x) => {
+        if (!x || !x.id) err.push(nm + ': item sem id');
+        else if (seen.has(x.id)) err.push(nm + ': id repetido ' + x.id);
+        else seen.add(x.id);
+      });
+      return seen;
+    };
+    const foods = ids(D.foods, 'foods'), plants = ids(D.plants, 'plants'), supplies = ids(D.supplies, 'supplies');
+    const pets = ids(D.pets, 'pets'), items = ids(D.items, 'items');
+    if (D.dailyGoals) ids(D.dailyGoals, 'dailyGoals');
+    const langs = Object.keys(D.texts || {});
+    if (!D.texts || !D.texts.pt) err.push('texts: falta o idioma pt');
+    const named = (o, nm) => { if (!o.name || !o.name.pt) err.push(nm + ' ' + o.id + ': falta name.pt'); };
+    (D.foods || []).forEach((f) => named(f, 'food'));
+    (D.plants || []).forEach((p) => {
+      named(p, 'plant');
+      if (!foods.has(p.food)) err.push('plant ' + p.id + ': comida inexistente ' + p.food);
+      if (!(p.cost >= 0) || !(p.growMin > 0) || !(p.yield >= 1)) err.push('plant ' + p.id + ': cost>=0, growMin>0 e yield>=1');
+    });
+    (D.supplies || []).forEach((s) => {
+      named(s, 'supply');
+      if (!(s.speed >= 0 && s.speed < 1)) err.push('supply ' + s.id + ': speed entre 0 e 1');
+      if (s.free && !(s.free.cap >= 1 && s.free.everyMin > 0)) err.push('supply ' + s.id + ': free.cap/everyMin');
+    });
+    (D.pets || []).forEach((p) => {
+      named(p, 'pet');
+      if (!items.has(p.houseItem)) err.push('pet ' + p.id + ': houseItem inexistente ' + p.houseItem);
+      else if ((D.items.find((i) => i.id === p.houseItem) || {}).kind !== 'house') err.push('pet ' + p.id + ': houseItem precisa ser kind house');
+      Object.keys(p.eats || {}).forEach((f) => { if (!foods.has(f)) err.push('pet ' + p.id + ': come comida inexistente ' + f); });
+      if (!p.levels || !p.levels.length || p.levels[0].xp !== 0) err.push('pet ' + p.id + ': levels precisa começar com xp 0');
+      (p.levels || []).forEach((l, i, a) => { if (i && !(l.xp > a[i - 1].xp)) err.push('pet ' + p.id + ': levels fora de ordem no nível ' + (i + 1)); });
+    });
+    (D.items || []).forEach((it) => {
+      named(it, 'item');
+      if (!['plot', 'deco', 'house'].includes(it.kind)) err.push('item ' + it.id + ': kind precisa ser plot, deco ou house');
+      if (!it.size || !(it.size[0] >= 1 && it.size[1] >= 1)) err.push('item ' + it.id + ': size [colunas, linhas]');
+      if (!(it.cost >= 0)) err.push('item ' + it.id + ': cost');
+      if (it.kind === 'house' && !pets.has(it.pet)) err.push('item ' + it.id + ': pet inexistente ' + it.pet);
+    });
+    (D.dailyGoals || []).forEach((g) => {
+      named(g, 'dailyGoal');
+      if (!(g.target >= 1) || !(g.rewardCoins >= 0)) err.push('dailyGoal ' + g.id + ': target>=1 e rewardCoins>=0');
+    });
+    const A = D.area || {};
+    if (!(A.cols >= 3 && A.rows >= 3)) err.push('area: cols e rows >= 3');
+    const occ = new Set();
+    (D.start || []).forEach((s) => {
+      const it = (D.items || []).find((i) => i.id === s.id);
+      if (!it) { err.push('start: item inexistente ' + s.id); return; }
+      for (let dx = 0; dx < it.size[0]; dx++) for (let dy = 0; dy < it.size[1]; dy++) {
+        const x = s.x + dx, y = s.y + dy, k = x + ',' + y;
+        if (x < 0 || y < 0 || x >= A.cols || y >= A.rows) err.push('start: ' + s.id + ' fora da grade');
+        else if (occ.has(k)) err.push('start: ' + s.id + ' sobreposto em ' + k);
+        occ.add(k);
+      }
+    });
+    const ptKeys = Object.keys((D.texts && D.texts.pt) || {});
+    langs.forEach((l) => {
+      if (l === 'pt') return;
+      ptKeys.forEach((k) => { if (!(k in D.texts[l])) err.push('texts.' + l + ': falta a chave ' + k); });
+    });
+    return err;
+  }
+
+  // ---------- jogo ----------
+  function create(opts) {
+    const D = opts.data;
+    const now = opts.now || (() => Date.now());
+    let curLang = opts.lang || 'pt';
+    const getLang = opts.getLang || (() => curLang);
+    const storage = opts.storage || null;
+    const hooks = opts.hooks || {};
+    const listeners = [];
+    const by = (arr) => { const m = {}; (arr || []).forEach((x) => { m[x.id] = x; }); return m; };
+    const FOODS = by(D.foods), PLANTS = by(D.plants), SUP = by(D.supplies), PETS = by(D.pets), ITEMS = by(D.items);
+    let S = null;
+
+    const T = (key, params) => {
+      const l = getLang();
+      const tx = (D.texts[l] && D.texts[l][key]) || D.texts.pt[key] || key;
+      return tx.replace(/\{(\w+)\}/g, (_, k) => (params && k in params ? params[k] : '{' + k + '}'));
+    };
+    const nm = (o) => {
+      const l = getLang();
+      return (o && o.name && (o.name[l] || o.name.pt)) || (o && o.id) || '';
+    };
+    const emit = (ev) => { listeners.forEach((f) => { try { f(ev); } catch (e) {} }); };
+
+    const fresh = () => {
+      const t = now();
+      const s = {
+        v: 1, rev: 0, updatedAt: t, coins: D.startCoins || 0, seq: 0,
+        placed: [], crops: {}, food: {}, pets: {},
+        water: { n: ((D.supplies.find((x) => x.free) || {}).free || {}).cap || 0, t },
+        area: { cols: D.area.cols, rows: D.area.rows, done: 0, pending: null },
+        templeXp: 0,
+        daily: { day: dayStr(t), counts: {}, claimed: {}, streak: 0, lastActiveDay: '' },
+      };
+      (D.start || []).forEach((st) => { s.placed.push({ uid: 'o' + (++s.seq), id: st.id, x: st.x, y: st.y, readyAt: 0, paid: 0 }); });
+      return s;
+    };
+    S = fresh();
+
+    const wallet = opts.wallet || { get: () => S.coins, add: (n) => { S.coins += n; } };
+    const coins = () => wallet.get();
+    const addCoins = (n, why, ref) => { if (!n) return; wallet.add(n); emit({ type: 'coins', delta: n, why, ref }); };
+    const spend = (n, why, ref) => { if (n > coins()) return false; if (n) addCoins(-n, why, ref); return true; };
+
+    function ensureDaily() {
+      const today = dayStr(now());
+      if (!S.daily || typeof S.daily !== 'object') S.daily = { day: today, counts: {}, claimed: {}, streak: 0, lastActiveDay: '' };
+      if (S.daily.day !== today) {
+        S.daily.day = today;
+        S.daily.counts = {};
+        S.daily.claimed = {};
+      }
+      if (!S.daily.counts) S.daily.counts = {};
+      if (!S.daily.claimed) S.daily.claimed = {};
+      if (typeof S.templeXp !== 'number' || !Number.isFinite(S.templeXp)) S.templeXp = 0;
+    }
+
+    function noteDailyAction(evName) {
+      ensureDaily();
+      const today = S.daily.day;
+      S.daily.counts[evName] = (S.daily.counts[evName] || 0) + 1;
+      if (S.daily.lastActiveDay !== today) {
+        const yest = dayStr(now() - DAY);
+        S.daily.streak = S.daily.lastActiveDay === yest ? (S.daily.streak || 0) + 1 : 1;
+        S.daily.lastActiveDay = today;
+      }
+    }
+
+    function normalize() {
+      ensureDaily();
+      const p = S.area.pending;
+      if (p && now() >= p.readyAt) {
+        S.area.cols += (p.add.cols || 0); S.area.rows += (p.add.rows || 0); S.area.done += 1; S.area.pending = null;
+        emit({ type: 'area', cols: S.area.cols, rows: S.area.rows });
+      }
+      const w = SUP.agua && SUP.agua.free ? SUP.agua : D.supplies.find((x) => x.free);
+      if (w) {
+        const every = w.free.everyMin * MIN;
+        if (S.water.n >= w.free.cap) S.water.t = now();
+        else {
+          const k = Math.floor((now() - S.water.t) / every);
+          if (k > 0) {
+            S.water.n = Math.min(w.free.cap, S.water.n + k);
+            S.water.t = S.water.n >= w.free.cap ? now() : S.water.t + k * every;
+          }
+        }
+      }
+    }
+    const touch = () => { S.rev += 1; S.updatedAt = now(); save(); if (hooks.onChange) hooks.onChange(S); };
+    const fail = (error) => ({ ok: false, error });
+
+    // ---------- grade ----------
+    const find = (uid) => S.placed.find((o) => o.uid === uid);
+    const built = (o) => now() >= o.readyAt;
+    function canPlace(itemId, x, y, ignoreUid) {
+      normalize();
+      const it = ITEMS[itemId]; if (!it) return false;
+      const [w, h] = it.size;
+      if (x < 0 || y < 0 || x + w > S.area.cols || y + h > S.area.rows) return false;
+      return !S.placed.some((o) => {
+        if (o.uid === ignoreUid) return false;
+        const [ow, oh] = ITEMS[o.id].size;
+        return x < o.x + ow && x + w > o.x && y < o.y + oh && y + h > o.y;
+      });
+    }
+    const count = (id) => S.placed.filter((o) => o.id === id).length;
+    const itemCost = (id) => { const it = ITEMS[id]; return it.cost + (it.costStep || 0) * count(id); };
+
+    function place(itemId, x, y) {
+      normalize();
+      const it = ITEMS[itemId]; if (!it) return fail('other');
+      if (it.max && count(itemId) >= it.max) return fail('max');
+      if (!canPlace(itemId, x, y)) return fail('busy');
+      const cost = itemCost(itemId);
+      if (!spend(cost, 'place', itemId)) return fail('coins');
+      const o = { uid: 'o' + (++S.seq), id: itemId, x, y, readyAt: now() + (it.buildMin || 0) * MIN, paid: cost };
+      S.placed.push(o);
+      S.templeXp += 4;
+      touch(); emit({ type: 'place', uid: o.uid, id: itemId, cost });
+      return { ok: true, uid: o.uid, cost };
+    }
+    function move(uid, x, y) {
+      normalize();
+      const o = find(uid); if (!o) return fail('other');
+      if (!canPlace(o.id, x, y, uid)) return fail('busy');
+      o.x = x; o.y = y; touch(); emit({ type: 'move', uid });
+      return { ok: true };
+    }
+    function remove(uid) {
+      normalize();
+      const o = find(uid); if (!o) return fail('other');
+      const it = ITEMS[o.id];
+      if (it.removable === false) return fail('norem');
+      if (S.crops[uid]) return fail('removeplot');
+      const pct = it.refundPct != null ? it.refundPct : (D.refundPct || 0);
+      const back = Math.floor((o.paid || 0) * pct / 100);
+      S.placed = S.placed.filter((x) => x.uid !== uid);
+      if (back) addCoins(back, 'refund', o.id);
+      touch(); emit({ type: 'remove', uid, refund: back });
+      return { ok: true, refund: back };
+    }
+    const nextExpansion = () => (D.area.expansions || [])[S.area.done] || null;
+    function expandArea() {
+      normalize();
+      if (S.area.pending) return fail('expand');
+      const ex = nextExpansion(); if (!ex) return fail('expand');
+      if (!spend(ex.cost, 'expand', 'area')) return fail('coins');
+      S.area.pending = { add: ex.add, readyAt: now() + (ex.buildMin || 0) * MIN };
+      S.templeXp += 10;
+      touch(); emit({ type: 'expandStart', cost: ex.cost, readyAt: S.area.pending.readyAt });
+      return { ok: true, readyAt: S.area.pending.readyAt };
+    }
+
+    // ---------- plantio, rega, adubo e colheita ----------
+    function cropState(uid) {
+      const c = S.crops[uid]; if (!c) return null;
+      const msLeft = Math.max(0, c.ready - now());
+      const progress = Math.max(0, Math.min(1, 1 - msLeft / c.total));
+      return { plant: c.plant, ready: msLeft === 0, msLeft, total: c.total, progress, water: c.water, fert: c.fert, yieldMult: c.yieldMult };
+    }
+    function plant(uid, plantId) {
+      normalize();
+      const o = find(uid); if (!o) return fail('other');
+      const it = ITEMS[o.id]; if (!it || it.kind !== 'plot') return fail('other');
+      if (!built(o)) return fail('notready');
+      if (S.crops[uid]) return fail('busy');
+      const p = PLANTS[plantId]; if (!p) return fail('other');
+      if (!spend(p.cost, 'plant', plantId)) return fail('coins');
+      const total = p.growMin * MIN, t = now();
+      S.crops[uid] = { plant: plantId, planted: t, ready: t + total, total, water: 0, fert: 0, yieldMult: 1 };
+      noteDailyAction('plant');
+      touch(); emit({ type: 'plant', uid, plant: plantId });
+      return { ok: true };
+    }
+    function apply(uid, supId) {
+      normalize();
+      const c = S.crops[uid]; if (!c) return fail('other');
+      if (now() >= c.ready) return fail('notready');
+      const s = SUP[supId]; if (!s) return fail('other');
+      const isWater = !!s.free;
+      const field = isWater ? 'water' : 'fert';
+      if (s.maxPerPlant && c[field] >= s.maxPerPlant) return fail('max');
+      if (isWater) {
+        if (S.water.n < 1) return fail('water');
+        if (S.water.n >= s.free.cap) S.water.t = now();
+        S.water.n -= 1;
+      } else if (!spend(s.cost || 0, 'supply', supId)) return fail('coins');
+      c[field] += 1;
+      if (s.speed) c.ready = Math.max(now(), c.ready - Math.round(c.total * s.speed));
+      if (s.yieldMult) c.yieldMult = Math.max(c.yieldMult, s.yieldMult);
+      if (isWater) noteDailyAction('water');
+      touch(); emit({ type: isWater ? 'water' : 'fertilize', uid, supId });
+      return { ok: true };
+    }
+    const water = (uid) => apply(uid, (D.supplies.find((s) => s.free) || {}).id);
+    const fertilize = (uid) => apply(uid, (D.supplies.find((s) => s.yieldMult) || {}).id);
+    function harvest(uid) {
+      normalize();
+      const c = S.crops[uid]; if (!c) return fail('other');
+      if (now() < c.ready) return fail('notready');
+      const p = PLANTS[c.plant], n = Math.ceil(p.yield * c.yieldMult);
+      S.food[p.food] = (S.food[p.food] || 0) + n;
+      delete S.crops[uid];
+      S.templeXp += 8;
+      noteDailyAction('harvest');
+      touch(); emit({ type: 'harvest', uid, food: p.food, n });
+      return { ok: true, food: p.food, n };
+    }
+
+    // ---------- metas diárias e nível do Templo ----------
+    function dailyView() {
+      ensureDaily();
+      const goals = (D.dailyGoals || []).map((g) => {
+        const cur = Math.min(g.target, S.daily.counts[g.event] || 0);
+        const claimed = !!S.daily.claimed[g.id];
+        return { id: g.id, name: nm(g), cur, target: g.target, rewardCoins: g.rewardCoins, xp: g.xp || 0, ready: cur >= g.target && !claimed, claimed };
+      });
+      return { day: S.daily.day, streak: S.daily.streak || 0, goals };
+    }
+    function claimDaily(goalId) {
+      normalize();
+      const g = (D.dailyGoals || []).find((x) => x.id === goalId);
+      if (!g) return fail('other');
+      if (S.daily.claimed[g.id]) return fail('other');
+      const cur = S.daily.counts[g.event] || 0;
+      if (cur < g.target) return fail('notready');
+      S.daily.claimed[g.id] = 1;
+      if (g.xp) S.templeXp += g.xp;
+      if (g.rewardCoins) addCoins(g.rewardCoins, 'daily', g.id);
+      touch(); emit({ type: 'dailyClaim', id: g.id, coins: g.rewardCoins, xp: g.xp || 0 });
+      return { ok: true, coins: g.rewardCoins, xp: g.xp || 0 };
+    }
+    function templeLevelInfo() {
+      const lvls = D.templeLevels || [0];
+      const xp = S.templeXp || 0;
+      let lv = 0;
+      lvls.forEach((req, i) => { if (xp >= req) lv = i; });
+      const nextXp = lvls[lv + 1] != null ? lvls[lv + 1] : null;
+      return { level: lv + 1, xp, prevXp: lvls[lv] || 0, nextXp };
+    }
+
+    // ---------- mascotes ----------
+    function petState(id) {
+      const p = PETS[id]; if (!p) return null;
+      const house = S.placed.find((o) => o.id === p.houseItem);
+      const xp = (S.pets[id] && S.pets[id].xp) || 0;
+      let lv = 0; p.levels.forEach((l, i) => { if (xp >= l.xp) lv = i; });
+      const next = p.levels[lv + 1];
+      return {
+        id, hasHouse: !!house, houseReady: !!house && built(house),
+        houseMsLeft: house ? Math.max(0, house.readyAt - now()) : 0,
+        xp, level: lv + 1, maxLevel: p.levels.length, nextXp: next ? next.xp : null,
+        bonus: p.levels[lv].bonus || {},
+      };
+    }
+    function feed(petId, foodId, qty) {
+      normalize(); qty = Math.max(1, Math.floor(qty || 1));
+      const p = PETS[petId]; if (!p) return fail('other');
+      const ps = petState(petId); if (!ps.houseReady) return fail('nohouse');
+      const per = p.eats[foodId]; if (!per) return fail('other');
+      if ((S.food[foodId] || 0) < qty) return fail('food');
+      S.food[foodId] -= qty;
+      const before = ps.level; S.pets[petId] = S.pets[petId] || { xp: 0 }; S.pets[petId].xp += per * qty;
+      S.templeXp += 5 * qty;
+      const after = petState(petId).level;
+      touch(); emit({ type: 'feed', pet: petId, food: foodId, xp: per * qty });
+      if (after > before) emit({ type: 'levelUp', pet: petId, level: after });
+      return { ok: true, xp: per * qty, level: after, levelUp: after > before };
+    }
+    function bonuses() {
+      normalize(); const sum = { winCoinsPct: 0, energyMax: 0 };
+      D.pets.forEach((p) => {
+        const ps = petState(p.id);
+        if (ps.houseReady) Object.keys(ps.bonus).forEach((k) => { sum[k] = (sum[k] || 0) + ps.bonus[k]; });
+      });
+      return sum;
+    }
+    const winCoins = (base) => Math.round(base * (1 + bonuses().winCoinsPct / 100));
+    function grantWin(base) { const n = winCoins(base); addCoins(n, 'win', 'win'); touch(); return n; }
+
+    function hasAttention() {
+      normalize();
+      for (const uid in S.crops) {
+        const c = S.crops[uid];
+        if (c && now() >= c.ready) return true;
+      }
+      return dailyView().goals.some((g) => g.ready);
+    }
+
+    // ---------- leitura para a tela ----------
+    function view() {
+      normalize();
+      const placed = S.placed.map((o) => ({
+        uid: o.uid, id: o.id, x: o.x, y: o.y, built: built(o),
+        msLeft: Math.max(0, o.readyAt - now()), crop: cropState(o.uid),
+      }));
+      const readyCount = placed.filter((o) => o.crop && o.crop.ready).length;
+      return {
+        coins: coins(),
+        area: { cols: S.area.cols, rows: S.area.rows, pending: S.area.pending ? { msLeft: Math.max(0, S.area.pending.readyAt - now()) } : null, next: nextExpansion() },
+        placed, readyCount,
+        food: Object.assign({}, S.food),
+        pets: D.pets.map((p) => petState(p.id)),
+        water: { n: S.water.n, cap: ((D.supplies.find((s) => s.free) || {}).free || {}).cap || 0, nextMs: nextWaterMs() },
+        daily: dailyView(),
+        temple: templeLevelInfo(),
+      };
+    }
+    function nextWaterMs() {
+      const w = D.supplies.find((s) => s.free);
+      if (!w || S.water.n >= w.free.cap) return 0;
+      return Math.max(0, S.water.t + w.free.everyMin * MIN - now());
+    }
+
+    // ---------- salvar / carregar / sincronizar ----------
+    function save() { if (storage) storage.set(KEY, JSON.stringify(S)); }
+    function load() {
+      if (!storage) return false;
+      const raw = storage.get(KEY); if (!raw) return false;
+      try {
+        const o = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (o && o.v === 1) { S = Object.assign(fresh(), o); normalize(); return true; }
+      } catch (e) {}
+      return false;
+    }
+    function hydrate(remote) {
+      if (!remote || remote.v !== 1) return false;
+      if (remote.rev > S.rev || (remote.rev === S.rev && remote.updatedAt > S.updatedAt)) {
+        S = Object.assign(fresh(), remote); normalize(); save(); emit({ type: 'hydrate' }); return true;
+      }
+      return false;
+    }
+    const reset = () => { S = fresh(); save(); emit({ type: 'reset' }); };
+
+    return {
+      data: D, T, nm, get lang() { return getLang(); }, setLang: (l) => { curLang = l; }, now,
+      view, on: (f) => { listeners.push(f); }, coins, canPlace, itemCost, count, hasAttention,
+      place, move, remove, expandArea, plant, water, fertilize, harvest, feed, claimDaily,
+      bonuses, winCoins, grantWin, save, load, hydrate, reset,
+      serialize: () => JSON.parse(JSON.stringify(S)), _state: () => S,
+      grantCoins: (n) => { addCoins(n, 'gift', 'gift'); touch(); },
+    };
+  }
+
+  const api = { create, validate, KEY };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.Colheita = api;
+})(typeof window !== 'undefined' ? window : globalThis);

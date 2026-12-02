@@ -1420,6 +1420,11 @@
     if (older.prizeSeen && (!newer.prizeSeen || String(older.prizeSeen) > String(newer.prizeSeen))) out.prizeSeen = older.prizeSeen;
     if (older.daily && newer.daily) out.daily = (+older.daily.date || 0) > (+newer.daily.date || 0) ? older.daily : newer.daily;
     if (older.dailyReward && newer.dailyReward) out.dailyReward = (+older.dailyReward.last || 0) > (+newer.dailyReward.last || 0) ? older.dailyReward : newer.dailyReward;
+    if (older.colheita || newer.colheita) {
+      const ca = older.colheita, cb = newer.colheita;
+      if (ca && cb) out.colheita = ((+ca.rev || 0) > (+cb.rev || 0) || ((+ca.rev || 0) === (+cb.rev || 0) && (+ca.updatedAt || 0) > (+cb.updatedAt || 0))) ? ca : cb;
+      else out.colheita = cb || ca;
+    }
     if (newer.avatar == null && older.avatar != null) out.avatar = older.avatar;
     if (out.avatar != null && out.avatar !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(String(out.avatar))) out.avatar = '';
     return out;

@@ -218,20 +218,21 @@
   // No site fica desligado; pra testar no navegador: ?energia=1
   const ENERGY_ON = APP || /[?&]energia=1\b/.test(location.search);
   const E_MAX = 5, E_REGEN = 30 * 60e3, E_FREE_UNTIL = 10, E_COINS = 60, E_COINS_DAY = 5, CHEST_EVERY = 12 * 3600e3;
+  const maxEnergy = () => E_MAX + ((window.LRTemple && LRTemple.bonuses().energyMax) || 0);
   save.energy = save.energy || { n: E_MAX, t: Date.now() };
   save.chest = save.chest || { next: 0, streak: 0, day: '' };
   save.dailyReward = save.dailyReward || { day: 0, last: 0, streak: 0 };
   let runCharged = false, runChargedFrom = E_MAX;
   function energyNow() {
-    const e = save.energy, now = Date.now();
+    const e = save.energy, now = Date.now(), cap = maxEnergy();
     if (e.t > now) e.t = now; // relógio voltou: não dá energia de graça nem trava
-    if (e.n >= E_MAX) { e.t = now; return e.n; }
+    if (e.n >= cap) { e.t = now; return e.n; }
     const k = Math.floor((now - e.t) / E_REGEN);
-    if (k > 0) { e.n = Math.min(E_MAX, e.n + k); e.t = e.n >= E_MAX ? now : e.t + k * E_REGEN; }
+    if (k > 0) { e.n = Math.min(cap, e.n + k); e.t = e.n >= cap ? now : e.t + k * E_REGEN; }
     return e.n;
   }
-  const energyNextIn = () => (energyNow() >= E_MAX ? 0 : Math.max(0, E_REGEN - (Date.now() - save.energy.t)));
-  const energyFullAt = () => (energyNow() >= E_MAX ? 0 : save.energy.t + (E_MAX - save.energy.n) * E_REGEN);
+  const energyNextIn = () => (energyNow() >= maxEnergy() ? 0 : Math.max(0, E_REGEN - (Date.now() - save.energy.t)));
+  const energyFullAt = () => (energyNow() >= maxEnergy() ? 0 : save.energy.t + (maxEnergy() - save.energy.n) * E_REGEN);
   const energyCost = (id, hard) => ENERGY_ON && Number.isInteger(id) && id > E_FREE_UNTIL && !hard && !window.LR_TESTE;
   const clock = (ms) => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
   function addEnergy(k) { energyNow(); save.energy.n += k; persist(); paintEnergy(); scheduleNotes(); }
@@ -245,7 +246,7 @@
   function refundEnergy() {
     if (!runCharged) return;
     runCharged = false; energyNow();
-    if (save.energy.n < Math.max(E_MAX, runChargedFrom)) save.energy.n++;
+    if (save.energy.n < Math.max(maxEnergy(), runChargedFrom)) save.energy.n++;
     persist(); scheduleNotes();
   }
   // ---------- compras com dinheiro real (03/11, só no app, pela Play) ----------
@@ -401,8 +402,8 @@
     if (card.querySelector('[data-iap]')) card.classList.add('has-iap'); // com os pacotes são 4 botões: compacta pra caber na moldura
     const paint = () => {
       if (!card.isConnected || $('modal').hidden || !card.querySelector('#enCount')) return clearInterval(iv);
-      const n = energyNow(); card.querySelector('#enCount').textContent = n + '/' + E_MAX;
-      card.querySelector('#enNext').textContent = n >= E_MAX ? T('energy.full') : T('energy.next', { t: clock(energyNextIn()) });
+      const n = energyNow(), cap = maxEnergy(); card.querySelector('#enCount').textContent = n + '/' + cap;
+      card.querySelector('#enNext').textContent = n >= cap ? T('energy.full') : T('energy.next', { t: clock(energyNextIn()) });
       if (n > 0 && startN === 0) { clearInterval(iv); closeModal(); onReady(); }
     };
     // 02/12: aberto pelo mapa com energia (ex. 5/5) o popup ficava aberto só 1 s e fechava sozinho; só fecha sozinho se abriu zerado
@@ -818,7 +819,7 @@
       b.hidden = !ENERGY_ON;
       if (ENERGY_ON) {
         const n = energyNow(), left = energyNextIn();
-        $('mapEnergy').textContent = n + '/' + E_MAX;
+        $('mapEnergy').textContent = n + '/' + maxEnergy();
         $('mapEnergyT').textContent = left ? clock(left) : '';
       }
     }
@@ -855,7 +856,7 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.34';
+  const GAME_RELEASE = '1.35';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
@@ -972,6 +973,7 @@
     Object.assign(save, merged);
     save.diamonds = Math.max(0, Math.floor(+save.diamonds || 0));
     try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+    if (window.LRTemple) LRTemple.syncFromSave();
     queuePrizeNotice();
     if (progressOf(save) === before && save.coins === coins && save.diamonds === diamonds) return;
     if (modalOpen()) return;
@@ -3699,12 +3701,16 @@
     } else {
       save.stars[id] = Math.max(save.stars[id] || 0, stars);
       save.best[id] = Math.max(prevBest, state.score);
-      save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, id + 1));
+      const prevUnlocked = save.unlocked || 1;
+      save.unlocked = Math.max(prevUnlocked, Math.min(LEVELS.length, id + 1));
+      if (worldOf(save.unlocked) > worldOf(prevUnlocked)) track('map_unlock', { map: worldOf(save.unlocked) + 1 });
       save.wins = (save.wins || 0) + 1;
       save.streak = Math.min(3, (save.streak || 0) + 1);
     }
     const sealNew = !hardMode && sealCheck(level);
-    const earned = (hardMode ? 0 : coinsOf(state.score) + stars * 10) + (sealNew ? SEAL_COINS : 0);
+    const baseEarned = (hardMode ? 0 : coinsOf(state.score) + stars * 10) + (sealNew ? SEAL_COINS : 0);
+    const petBonusPct = !hardMode && window.LRTemple ? (LRTemple.bonuses().winCoinsPct || 0) : 0;
+    const earned = petBonusPct ? Math.round(baseEarned * (1 + petBonusPct / 100)) : baseEarned;
     if (!hardMode) save.coins += earned;
     if (Number.isInteger(id) && !level.puzzle) missionEvent({ type: 'win', stars, hard: hardMode, level: id, specials: runStats.specials });
     persist();
@@ -4153,6 +4159,7 @@
     if (document.hidden || document.getElementById('loading')) return 'ignorado';
     if (tutState.open) { closeTutorial(false); return 'tutorial'; }
     if (modalOpen()) {
+      if (window.LRTemple && LRTemple.handleBack()) return 'templo';
       const card = $('modalCard');
       if (card.classList.contains('upd-whatsnew')) {
         const g = card.querySelector('#mUpdGo');
@@ -4719,6 +4726,12 @@
     const drOpen = dailyRewardState().ready, chBtn = $('btnChallenges');
     chBtn.textContent = T('chal.btn') + (drOpen || relicPending().coins || missionsReady() ? ' !' : '');
     chBtn.classList.toggle('prize-ready', drOpen);
+    const tpBtn = $('btnTemple');
+    if (tpBtn) {
+      const tpReady = !!(window.LRTemple && LRTemple.hasAttention());
+      tpBtn.textContent = T('menu.temple') + (tpReady ? ' !' : '');
+      tpBtn.classList.toggle('prize-ready', tpReady);
+    }
     $('btnFeedback').textContent = T('fb.btn');
     if ($('btnTutorial')) $('btnTutorial').textContent = T('guide.btn');
     const storeBtn = $('btnPlayStore');
@@ -5219,6 +5232,23 @@
   $('btnWeekly').onclick = () => { Sound.init(); Sound.play('click'); openChampions(); };
   $('btnAccount').onclick = () => { Sound.init(); Sound.play('click'); openAccount(); };
   $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); if (dailyRewardState().ready) chalTab = 'missions'; openChallenges(); };
+  if (window.LRTemple) {
+    LRTemple.init({
+      getSave: () => save,
+      persist,
+      paintWallet,
+      paintMenu,
+      paintEnergy,
+      openModal,
+      closeModal,
+      coinImg: () => COIN_IMG,
+      backImg: () => 'assets/ui-lr/seta-voltar.svg',
+      getLang: () => I18N.lang,
+      sound: (s) => Sound.play(s),
+      track,
+    });
+  }
+  if ($('btnTemple')) $('btnTemple').onclick = () => { Sound.init(); Sound.play('click'); if (window.LRTemple) LRTemple.open(); };
   if ($('btnTutorial')) $('btnTutorial').onclick = () => { Sound.init(); Sound.play('click'); openTutorial(); };
   $('btnFeedback').onclick = () => { Sound.init(); Sound.play('click'); openFeedback(); };
   $('btnSfx').onclick = () => { Sound.init(); Sound.setSfx(!Sound.sfx); paintMenu(); Sound.play('click'); };
