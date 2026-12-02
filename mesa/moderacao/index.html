@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Moderação — Mesa</title>
+<style>
+  :root{--bg:#eef3fb;--card:#fff;--ink:#15305c;--muted:#52698f;--pri:#2f7cf6;--danger:#c92a2a;--ok:#1d9b4a;--warn:#d97706;--line:#d5e0f2}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+  header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:5}
+  h1{font-size:18px;margin:0 8px 0 0}
+  main{max-width:880px;margin:0 auto;padding:12px 14px 70px}
+  button,input{font:inherit}
+  button{border:0;border-radius:10px;padding:8px 12px;background:var(--pri);color:#fff;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.sec{background:#dde8fa;color:var(--ink)}
+  button.perigo{background:var(--danger);color:#fff}
+  button.ok{background:var(--ok);color:#fff}
+  .chip{background:#dde8fa;color:var(--ink)}.chip[aria-pressed=true]{background:var(--pri);color:#fff}
+  input[type=password],input[type=text]{padding:8px 10px;border:1px solid #b9d0f5;border-radius:10px;min-width:200px}
+  .abas{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+  .card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 2px 8px #0a214518;border-left:6px solid var(--pri)}
+  .card.urgente{border-left-color:var(--danger);background:#fff8f8}
+  .card.suspensa{border-left-color:var(--danger)}
+  .topo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:800;font-size:12px;background:#dde8fa;color:var(--ink)}
+  .badge.menor{background:#fde2e2;color:#a51d1d}
+  .badge.susp{background:#fde2e2;color:#a51d1d}
+  .badge.ativa{background:#dcfce7;color:#146c32}
+  .txt{white-space:pre-wrap;margin:8px 0;font-size:15px;word-break:break-word}
+  .meta{font-size:12px;color:var(--muted);word-break:break-word}
+  .acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  details{margin-top:8px;font-size:13px}
+  details pre{background:#f4f7fc;padding:8px;border-radius:8px;overflow:auto;max-height:220px;white-space:pre-wrap;margin:6px 0 0}
+  .player{margin-top:10px;background:#0b0f14;border-radius:12px;padding:10px;color:#fff}
+  .player video{width:100%;max-height:420px;border-radius:8px;display:block;background:#000}
+  .busca{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  #estado{padding:10px 2px;font-weight:700}.erro{color:var(--danger)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ Moderação — Mesa</h1>
+  <input id="chave" type="password" placeholder="Chave de admin (não salva)" autocomplete="off">
+  <button id="entrar" type="button">Entrar</button>
+  <button id="atualizar" class="sec" type="button" hidden>Atualizar</button>
+  <button id="sair" class="sec" type="button" hidden>Sair</button>
+</header>
+<main>
+  <div id="abas" class="abas" hidden>
+    <button class="chip" data-aba="denuncias" aria-pressed="true" type="button">Denúncias (<span id="n-den">0</span>)</button>
+    <button class="chip" data-aba="conta" aria-pressed="false" type="button">Conta / Reativar</button>
+    <button class="chip" data-aba="decisoes" aria-pressed="false" type="button">Decisões (<span id="n-dec">0</span>)</button>
+  </div>
+  <div id="estado">Digite a chave de admin para abrir a fila. A chave fica só nesta aba enquanto aberta.</div>
+  <section id="sec-denuncias" hidden></section>
+  <section id="sec-conta" hidden>
+    <div class="busca">
+      <input id="busca-code" type="text" maxlength="8" placeholder="Código da conta (8 letras/números)" autocomplete="off" style="text-transform:uppercase">
+      <button id="btn-buscar" type="button">Consultar conta</button>
+    </div>
+    <div id="conta-res"></div>
+  </section>
+  <section id="sec-decisoes" hidden></section>
+</main>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var localHost = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  var apiParam = localHost ? params.get('api') : '';
+  var API = (apiParam && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(apiParam))
+    ? apiParam
+    : 'https://mesas-domino.officialoddloom.workers.dev';
+
+  var MOTIVOS = {
+    menor: '⚠️ Risco a menor',
+    sexual: 'Conteúdo sexual',
+    assedio: 'Assédio',
+    direitos: 'Direitos autorais',
+    spam: 'Spam / golpe',
+    outro: 'Outro'
+  };
+  var ACOES = {
+    'video-remover': 'Vídeo removido',
+    suspender: 'Conta suspensa',
+    reativar: 'Conta reativada',
+    ocultar: 'Sala ocultada',
+    arquivar: 'Mantido (arquivado)'
+  };
+
+  var chaveMem = '';
+  var denuncias = [];
+  var decisoes = [];
+  var abaAtual = 'denuncias';
+  var blobUrls = [];
+
+  var $ = function (id) { return document.getElementById(id); };
+  function limpaBlobs() {
+    while (blobUrls.length) { try { URL.revokeObjectURL(blobUrls.pop()); } catch (_) {} }
+  }
+  function status(msg, erro) {
+    $('estado').className = erro ? 'erro' : '';
+    $('estado').textContent = msg;
+  }
+  function chama(rota, corpo) {
+    var opt = { headers: { Authorization: 'Bearer ' + chaveMem } };
+    if (corpo !== undefined) {
+      opt.method = 'POST';
+      opt.headers['Content-Type'] = 'application/json';
+      opt.body = JSON.stringify(corpo);
+    }
+    return fetch(API + rota, opt).then(function (r) {
+      if (r.status === 401) {
+        chaveMem = '';
+        sairVisual();
+        throw new Error('Chave incorreta ou sessão expirada.');
+      }
+      return r;
+    });
+  }
+  function extrairVideoId(d) {
+    if (d.videoId && /^[0-9a-f-]{36}$/i.test(d.videoId)) return d.videoId;
+    var m = typeof d.detalhe === 'string' && d.detalhe.match(/\[v[ií]deo\s+([0-9a-f-]{36})\]/i);
+    return m ? m[1] : '';
+  }
+  function sairVisual() {
+    limpaBlobs();
+    $('abas').hidden = true;
+    $('atualizar').hidden = true;
+    $('sair').hidden = true;
+    $('sec-denuncias').hidden = true;
+    $('sec-conta').hidden = true;
+    $('sec-decisoes').hidden = true;
+    $('chave').value = '';
+  }
+  function trocarAba(nome) {
+    abaAtual = nome;
+    document.querySelectorAll('#abas .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.aba === nome ? 'true' : 'false');
+    });
+    $('sec-denuncias').hidden = nome !== 'denuncias';
+    $('sec-conta').hidden = nome !== 'conta';
+    $('sec-decisoes').hidden = nome !== 'decisoes';
+  }
+  function abrirPlayer(container, code, videoId) {
+    var existente = container.querySelector('.player');
+    if (existente) { existente.remove(); return; }
+    var box = document.createElement('div');
+    box.className = 'player';
+    box.textContent = 'Carregando vídeo…';
+    container.appendChild(box);
+    chama('/admin/video/' + encodeURIComponent(code) + '/' + encodeURIComponent(videoId))
+      .then(function (r) {
+        if (!r.ok) throw new Error('Vídeo não encontrado (status ' + r.status + ').');
+        return r.blob();
+      })
+      .then(function (blob) {
+        var u = URL.createObjectURL(blob);
+        blobUrls.push(u);
+        box.textContent = '';
+        var v = document.createElement('video');
+        v.controls = true;
+        v.playsInline = true;
+        v.src = u;
+        var fechar = document.createElement('button');
+        fechar.className = 'sec';
+        fechar.type = 'button';
+        fechar.style.marginTop = '8px';
+        fechar.textContent = 'Fechar vídeo';
+        fechar.onclick = function () {
+          try { URL.revokeObjectURL(u); } catch (_) {}
+          box.remove();
+        };
+        box.appendChild(v);
+        box.appendChild(fechar);
+      })
+      .catch(function (e) {
+        box.textContent = e.message || 'Falha ao carregar o vídeo.';
+      });
+  }
+  function executarAcao(payload, confirmMsg, depois) {
+    if (confirmMsg && !confirm(confirmMsg)) return;
+    status('Aplicando ação…');
+    chama('/admin/acao', payload)
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.j.ok) throw new Error(res.j.erro || 'Erro ao aplicar ação.');
+        status('Ação registrada.');
+        if (depois) depois();
+        else carregarTudo();
+      })
+      .catch(function (e) { status(e.message || 'Falha na ação.', true); });
+  }
+  function desenharDenuncias() {
+    var sec = $('sec-denuncias');
+    sec.textContent = '';
+    $('n-den').textContent = String(denuncias.length);
+    if (!denuncias.length) {
+      var p = document.createElement('div');
+      p.className = 'card';
+      p.textContent = 'Nenhuma denúncia pendente.';
+      sec.appendChild(p);
+      return;
+    }
+    denuncias.forEach(function (d) {
+      var vid = extrairVideoId(d);
+      var card = document.createElement('div');
+      card.className = 'card' + (d.motivo === 'menor' ? ' urgente' : '');
+      var topo = document.createElement('div');
+      topo.className = 'topo';
+      var bMot = document.createElement('span');
+      bMot.className = 'badge' + (d.motivo === 'menor' ? ' menor' : '');
+      bMot.textContent = MOTIVOS[d.motivo] || d.motivo || 'Denúncia';
+      topo.appendChild(bMot);
+      if (vid) {
+        var bVid = document.createElement('span');
+        bVid.className = 'badge';
+        bVid.textContent = '🎬 Vídeo';
+        topo.appendChild(bVid);
+      }
+      var dt = document.createElement('span');
+      dt.textContent = d.em ? new Date(d.em).toLocaleString('pt-BR') : '';
+      topo.appendChild(dt);
+      card.appendChild(topo);
+
+      var alvo = d.tipo === 'sala'
+        ? 'Sala: ' + (d.codigoSala || '-')
+        : 'Alvo: ' + (d.alvoNome || '?') + ' (' + (d.alvoCode || '-') + ')';
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.style.marginTop = '6px';
+      meta.textContent = alvo + ' · Denunciado por: ' + (d.deNome || '?') + ' (' + (d.de || '-') + ')' + (vid ? ' · Vídeo: ' + vid : '');
+      card.appendChild(meta);
+
+      if (d.detalhe) {
+        var tx = document.createElement('div');
+        tx.className = 'txt';
+        tx.textContent = d.detalhe;
+        card.appendChild(tx);
+      }
+
+      if (Array.isArray(d.contexto) && d.contexto.length) {
+        var det = document.createElement('details');
+        var sum = document.createElement('summary');
+        sum.textContent = 'Contexto (' + d.contexto.length + ' mensagens)';
+        var pre = document.createElement('pre');
+        pre.textContent = d.contexto.map(function (m) {
+          return typeof m === 'string' ? m : JSON.stringify(m);
+        }).join('\n');
+        det.appendChild(sum);
+        det.appendChild(pre);
+        card.appendChild(det);
+      }
+
+      var ac = document.createElement('div');
+      ac.className = 'acoes';
+      if (vid && d.alvoCode) {
+        var bVer = document.createElement('button');
+        bVer.type = 'button';
+        bVer.textContent = '▶ Ver vídeo';
+        bVer.onclick = function () { abrirPlayer(card, d.alvoCode, vid); };
+        ac.appendChild(bVer);
+
+        var bRem = document.createElement('button');
+        bRem.type = 'button';
+        bRem.className = 'perigo';
+        bRem.textContent = 'Remover vídeo';
+        bRem.onclick = function () {
+          executarAcao(
+            { acao: 'video-remover', code: d.alvoCode, videoId: vid, id: d.id, motivo: d.motivo, detalhe: d.detalhe },
+            'Remover este vídeo permanentemente e arquivar a denúncia?'
+          );
+        };
+        ac.appendChild(bRem);
+      }
+      if (d.alvoCode) {
+        var bConta = document.createElement('button');
+        bConta.type = 'button';
+        bConta.className = 'sec';
+        bConta.textContent = 'Ver conta';
+        bConta.onclick = function () {
+          $('busca-code').value = d.alvoCode;
+          trocarAba('conta');
+          consultarConta(d.alvoCode);
+        };
+        ac.appendChild(bConta);
+
+        var bSusp = document.createElement('button');
+        bSusp.type = 'button';
+        bSusp.className = 'perigo';
+        bSusp.textContent = 'Suspender conta';
+        bSusp.onclick = function () {
+          executarAcao(
+            { acao: 'suspender', code: d.alvoCode, id: d.id, motivo: d.motivo, detalhe: d.detalhe },
+            'Suspender a conta ' + d.alvoCode + ' (derruba sessões e vídeos)? Dá para reativar depois.'
+          );
+        };
+        ac.appendChild(bSusp);
+      }
+      if (d.tipo === 'sala' && d.codigoSala) {
+        var bOcu = document.createElement('button');
+        bOcu.type = 'button';
+        bOcu.className = 'perigo';
+        bOcu.textContent = 'Ocultar sala';
+        bOcu.onclick = function () {
+          executarAcao(
+            { acao: 'ocultar', codigo: d.codigoSala, id: d.id, motivo: d.motivo },
+            'Ocultar a sala ' + d.codigoSala + ' da lista pública?'
+          );
+        };
+        ac.appendChild(bOcu);
+      }
+      var bMan = document.createElement('button');
+      bMan.type = 'button';
+      bMan.className = 'sec';
+      bMan.textContent = 'Manter (arquivar)';
+      bMan.onclick = function () {
+        executarAcao(
+          { acao: 'arquivar', id: d.id, code: d.alvoCode, videoId: vid || undefined, motivo: d.motivo, detalhe: d.detalhe },
+          'Manter conteúdo e arquivar esta denúncia?'
+        );
+      };
+      ac.appendChild(bMan);
+
+      card.appendChild(ac);
+      sec.appendChild(card);
+    });
+  }
+  function consultarConta(codeRaw) {
+    var code = String(codeRaw || $('busca-code').value || '').trim().toUpperCase();
+    var res = $('conta-res');
+    res.textContent = '';
+    if (!/^[A-Z0-9]{8}$/.test(code)) {
+      status('Código inválido: precisa ter 8 letras/números.', true);
+      return;
+    }
+    status('Consultando conta ' + code + '…');
+    chama('/admin/videos?code=' + encodeURIComponent(code))
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (out) {
+        if (!out.ok || !out.j.ok) throw new Error(out.j.erro || 'Falha ao consultar conta.');
+        status('');
+        var j = out.j;
+        var card = document.createElement('div');
+        card.className = 'card' + (j.suspenso ? ' suspensa' : '');
+        var topo = document.createElement('div');
+        topo.className = 'topo';
+        var st = document.createElement('span');
+        st.className = 'badge ' + (j.suspenso ? 'susp' : 'ativa');
+        st.textContent = j.suspenso ? 'CONTA SUSPENSA' : 'CONTA ATIVA';
+        topo.appendChild(st);
+        var nm = document.createElement('strong');
+        nm.textContent = (j.perfil ? (j.perfil.nome + (j.perfil.usuario ? ' @' + j.perfil.usuario : '')) : 'Sem perfil') + ' (' + j.code + ')';
+        topo.appendChild(nm);
+        card.appendChild(topo);
+
+        var ac = document.createElement('div');
+        ac.className = 'acoes';
+        if (j.suspenso) {
+          var bReat = document.createElement('button');
+          bReat.type = 'button';
+          bReat.className = 'ok';
+          bReat.textContent = 'Reativar conta';
+          bReat.onclick = function () {
+            executarAcao({ acao: 'reativar', code: j.code }, 'Reativar a conta ' + j.code + '?', function () {
+              carregarTudo(function () { consultarConta(j.code); });
+            });
+          };
+          ac.appendChild(bReat);
+        } else {
+          var bSusp = document.createElement('button');
+          bSusp.type = 'button';
+          bSusp.className = 'perigo';
+          bSusp.textContent = 'Suspender conta';
+          bSusp.onclick = function () {
+            executarAcao({ acao: 'suspender', code: j.code }, 'Suspender a conta ' + j.code + '?', function () {
+              carregarTudo(function () { consultarConta(j.code); });
+            });
+          };
+          ac.appendChild(bSusp);
+        }
+        card.appendChild(ac);
+        res.appendChild(card);
+
+        var vids = j.videos || [];
+        if (!vids.length) {
+          var v0 = document.createElement('div');
+          v0.className = 'card';
+          v0.textContent = 'Nenhum vídeo encontrado nesta conta.';
+          res.appendChild(v0);
+          return;
+        }
+        vids.forEach(function (v) {
+          var vc = document.createElement('div');
+          vc.className = 'card';
+          var m = document.createElement('div');
+          m.className = 'meta';
+          m.textContent = (v.titulo || '(sem título)') + ' · ' + Math.round((v.bytes || 0) / 1024) + ' KB · ' +
+            (v.duracao ? v.duracao.toFixed(1) + 's · ' : '') + (v.status || '') +
+            (v.canal ? ' · canal' : '') + ' · ' + (v.em ? new Date(v.em).toLocaleString('pt-BR') : '') + ' · ID: ' + v.id;
+          vc.appendChild(m);
+          var vac = document.createElement('div');
+          vac.className = 'acoes';
+          if (v.status === 'publicado') {
+            var bVer = document.createElement('button');
+            bVer.type = 'button';
+            bVer.textContent = '▶ Ver vídeo';
+            bVer.onclick = function () { abrirPlayer(vc, j.code, v.id); };
+            vac.appendChild(bVer);
+          }
+          var bRem = document.createElement('button');
+          bRem.type = 'button';
+          bRem.className = 'perigo';
+          bRem.textContent = 'Remover vídeo';
+          bRem.onclick = function () {
+            executarAcao({ acao: 'video-remover', code: j.code, videoId: v.id }, 'Remover este vídeo permanentemente?', function () {
+              carregarTudo(function () { consultarConta(j.code); });
+            });
+          };
+          vac.appendChild(bRem);
+          vc.appendChild(vac);
+          res.appendChild(vc);
+        });
+      })
+      .catch(function (e) { status(e.message || 'Erro ao consultar conta.', true); });
+  }
+  function desenharDecisoes() {
+    var sec = $('sec-decisoes');
+    sec.textContent = '';
+    $('n-dec').textContent = String(decisoes.length);
+    if (!decisoes.length) {
+      var p = document.createElement('div');
+      p.className = 'card';
+      p.textContent = 'Nenhuma decisão registrada ainda.';
+      sec.appendChild(p);
+      return;
+    }
+    decisoes.forEach(function (d) {
+      var card = document.createElement('div');
+      card.className = 'card';
+      var topo = document.createElement('div');
+      topo.className = 'topo';
+      var b = document.createElement('span');
+      b.className = 'badge';
+      b.textContent = ACOES[d.acao] || d.acao || '-';
+      topo.appendChild(b);
+      var dt = document.createElement('span');
+      dt.textContent = d.em ? new Date(d.em).toLocaleString('pt-BR') : '';
+      topo.appendChild(dt);
+      card.appendChild(topo);
+
+      var m = document.createElement('div');
+      m.className = 'meta';
+      m.style.marginTop = '6px';
+      m.textContent = [
+        d.alvoCode ? 'Conta: ' + d.alvoCode : '',
+        d.codigo ? 'Sala: ' + d.codigo : '',
+        d.videoId ? 'Vídeo: ' + d.videoId : '',
+        d.motivo ? 'Motivo: ' + (MOTIVOS[d.motivo] || d.motivo) : '',
+        d.nota ? 'Nota: ' + d.nota : ''
+      ].filter(Boolean).join(' · ');
+      card.appendChild(m);
+
+      if (d.detalhe) {
+        var tx = document.createElement('div');
+        tx.className = 'txt';
+        tx.textContent = d.detalhe;
+        card.appendChild(tx);
+      }
+      if (d.acao === 'suspender' && d.alvoCode) {
+        var ac = document.createElement('div');
+        ac.className = 'acoes';
+        var bReat = document.createElement('button');
+        bReat.type = 'button';
+        bReat.className = 'ok';
+        bReat.textContent = 'Reativar ' + d.alvoCode;
+        bReat.onclick = function () {
+          executarAcao({ acao: 'reativar', code: d.alvoCode }, 'Reativar a conta ' + d.alvoCode + '?');
+        };
+        ac.appendChild(bReat);
+        card.appendChild(ac);
+      }
+      sec.appendChild(card);
+    });
+  }
+  function carregarTudo(cb) {
+    limpaBlobs();
+    status('Carregando…');
+    Promise.all([
+      chama('/admin/denuncias').then(function (r) { return r.json(); }),
+      chama('/admin/decisoes').then(function (r) { return r.json(); })
+    ]).then(function (arr) {
+      denuncias = arr[0].denuncias || [];
+      decisoes = arr[1].decisoes || [];
+      $('abas').hidden = false;
+      $('atualizar').hidden = false;
+      $('sair').hidden = false;
+      status('');
+      desenharDenuncias();
+      desenharDecisoes();
+      trocarAba(abaAtual);
+      if (cb) cb();
+    }).catch(function (e) {
+      status(e.message || 'Falha ao carregar.', true);
+    });
+  }
+
+  $('entrar').onclick = function () {
+    var v = $('chave').value.trim();
+    if (!v) return;
+    chaveMem = v;
+    $('chave').value = '';
+    carregarTudo();
+  };
+  $('chave').onkeydown = function (e) { if (e.key === 'Enter') $('entrar').click(); };
+  $('atualizar').onclick = function () { carregarTudo(); };
+  $('sair').onclick = function () {
+    chaveMem = '';
+    sairVisual();
+    status('Sessão encerrada e chave removida da memória.');
+  };
+  $('btn-buscar').onclick = function () { consultarConta(); };
+  $('busca-code').onkeydown = function (e) { if (e.key === 'Enter') consultarConta(); };
+  document.querySelectorAll('#abas .chip').forEach(function (b) {
+    b.onclick = function () { trocarAba(b.dataset.aba); };
+  });
+})();
+</script>
+</body>
+</html>
