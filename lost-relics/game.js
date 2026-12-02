@@ -400,11 +400,13 @@
     card.classList.add('energy-card');
     if (card.querySelector('[data-iap]')) card.classList.add('has-iap'); // com os pacotes são 4 botões: compacta pra caber na moldura
     const paint = () => {
-      if (!card.isConnected || $('modal').hidden) return clearInterval(iv);
+      if (!card.isConnected || $('modal').hidden || !card.querySelector('#enCount')) return clearInterval(iv);
       const n = energyNow(); card.querySelector('#enCount').textContent = n + '/' + E_MAX;
       card.querySelector('#enNext').textContent = n >= E_MAX ? T('energy.full') : T('energy.next', { t: clock(energyNextIn()) });
-      if (n > 0) { clearInterval(iv); closeModal(); onReady(); }
+      if (n > 0 && startN === 0) { clearInterval(iv); closeModal(); onReady(); }
     };
+    // 02/12: aberto pelo mapa com energia (ex. 5/5) o popup ficava aberto só 1 s e fechava sozinho; só fecha sozinho se abriu zerado
+    const startN = energyNow();
     const iv = setInterval(paint, 1000); paint();
     const grant = () => { save.energy.n = Math.max(save.energy.n, 0); addEnergy(1); paint(); };
     card.querySelectorAll('[data-iap]').forEach((b) => { b.onclick = async () => { Sound.play('click'); b.disabled = true; await iapBuy(b.dataset.iap); b.disabled = false; paint(); }; });
@@ -853,7 +855,7 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.32';
+  const GAME_RELEASE = '1.33';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
@@ -4561,7 +4563,7 @@
   function openChampions(start) {
     track('leaderboard_open', { mode: 'champions' });
     let view = start && start.k === 'me' ? start : { k: 'top' };
-    let period = 'week'; // sub-abas dos recordes de fase: 'week' (semana atual) ou 'all' (total)
+    let period = 'all'; // 02/12: Total vem primeiro; sub-abas dos recordes de fase: 'week' (semana atual) ou 'all' (total)
     const stack = view.k === 'me' ? [{ k: 'top' }] : [];
     const forward = (v) => { Sound.play('click'); stack.push(view); view = v; render(); };
     const render = () => {
@@ -4575,7 +4577,7 @@
           '<button type="button" class="sp-back" id="mBack" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
           '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span>' + title + '</span></h2><i></i></header>' +
         (tabbed ? '<nav class="ch-tabs">' + ['top', 'levels'].map((k) => '<button type="button" data-v="' + k + '"' + (view.k === k ? ' class="on"' : '') + '>' + T(k === 'top' ? 'champ.rank' : 'champ.levels') + '</button>').join('') + '</nav>' : '') +
-        (view.k === 'levels' || view.k === 'level' ? '<nav class="ch-sub">' + ['week', 'all'].map((p) => '<button type="button" data-p="' + p + '"' + (period === p ? ' class="on"' : '') + ' aria-pressed="' + (period === p) + '">' + T(p === 'week' ? 'records.tabWeek' : 'records.tabAll') + '</button>').join('') + '</nav>' : '') +
+        (view.k === 'levels' || view.k === 'level' ? '<nav class="ch-sub">' + ['all', 'week'].map((p) => '<button type="button" data-p="' + p + '"' + (period === p ? ' class="on"' : '') + ' aria-pressed="' + (period === p) + '">' + T(p === 'week' ? 'records.tabWeek' : 'records.tabAll') + '</button>').join('') + '</nav>' : '') +
         (tabbed ? '<p class="sp-help">' + T(view.k === 'top' ? 'champ.help' : 'champ.levels.help') + '</p>' +
           (view.k === 'top' ? '<div class="ch-legend">' + [1, 2, 3, 4, 5].map((n) => '<span>' + medalHTML(n) + champPoints(n) + ' ' + T('champ.pt') + '</span>').join('') + '</div>' : '') : '') +
         '<div class="sp-list ch-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' +
@@ -5581,7 +5583,7 @@
     const [wp, wx] = wn.querySelectorAll('button'), arw = ART.nodeImg('navarrow');
     // 01/12: as setas usam a placa-seta pintada (a navarrow antiga é um JPEG sem recorte)
     const nextOpen = Boolean(WI + 1 < WORLDS.length && save.unlocked >= WORLDS[WI + 1].from && NEW3 && D[WORLDS[WI + 1].map]);
-    wp.hidden = WI === 0; wx.hidden = WI + 1 >= WORLDS.length; wx.disabled = !nextOpen;
+    wp.hidden = WI === 0; wx.hidden = WI + 1 >= WORLDS.length || !nextOpen; wx.disabled = !nextOpen; $('screen-map').classList.toggle('has-next', nextOpen);
     // A passagem para outro mundo deve parecer continuação da expedição, não fim do jogo.
     // O destaque só insiste até a primeira visita; depois a placa continua legível, sem insistência.
     save.mapWorldSeen = save.mapWorldSeen || {};

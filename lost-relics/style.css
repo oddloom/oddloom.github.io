@@ -3355,3 +3355,28 @@ html .card.upd-card .btns #mUpdLater.upd-later:hover,
     animation: none !important;
   }
 }
+
+/* v133 (02/12): voltar = só a seta; Próximo mapa na coluna da direita (pisca na 1ª vez); energia centrada */
+html .sp-back, html.ui-kit .card .sp-back, html.ui-kit .card.shop-page .sp-back, html #screen-map #btnMapBack.icon-btn, html.ui-kit #screen-map #btnMapBack.icon-btn, html .rg-pause {
+  width: 48px; height: 48px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: url('assets/ui-lr/seta-voltar.svg') center / 40px 40px no-repeat; filter: drop-shadow(0 0 5px rgba(63,216,204,.25)); }
+html #screen-map #btnMapBack.icon-btn::before, html.ui-kit #screen-map #btnMapBack.icon-btn::before { content: none; }
+html #screen-map #btnMapBack.icon-btn svg { display: none; }
+html .rg-pause { width: 44px; height: 44px; background-size: 36px 36px; }
+html .sp-back:active, html.ui-kit .card .sp-back:active, html.ui-kit .card.shop-page .sp-back:active, html #screen-map #btnMapBack.icon-btn:active { transform: translateX(-2px) scale(.92); filter: brightness(.8); }
+
+html .map-head .coin-pill.energy-pill { padding: 0 25px 0 55px; }
+
+html #mapWorlds { top: 0; left: 50%; width: min(100%, var(--map-controls-width, 640px)); height: 0; display: block; }
+html #mapWorlds .wprev { position: absolute; left: 12px; top: calc(var(--map-head-height, 112px) + 34px); margin: 0; width: 56px; height: 36px; }
+html #mapWorlds .wprev::after { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -9px; background: url('assets/ui-lr/seta-voltar.svg') center / 26px 26px no-repeat; transform: scaleX(-1); }
+html #mapWorlds .wnext, html #mapWorlds .wnext.next-open { position: absolute; right: 6px; left: auto; top: calc(max(6px, var(--safe-top)) + 188px); margin: 0; }
+html #mapWorlds .wnext.next-open { box-sizing: border-box; width: 102px; min-width: 0; max-width: none; height: 42px; border-width: 0 22px 0 10px; border-image-width: 0 22px 0 10px; }
+html #mapWorlds .wnext.next-open .world-next-copy strong { white-space: normal; font: 800 10.5px/12px var(--f-body); text-align: center; text-wrap: balance; }
+html #mapWorlds .wnext.next-open .world-next-light { inset: 6px 0; }
+html #screen-map.has-next .map-head .chest-btn { top: calc(max(var(--map-head-height, 112px) + 128px, max(6px, var(--safe-top)) + 200px) + 46px); }
+.map-attention-active #mapWorlds .wnext.needs-visit { animation: nextMapPing 1.15s ease-in-out infinite; }
+@keyframes nextMapPing {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+  50% { transform: scale(1.07); filter: drop-shadow(0 0 9px rgba(255,214,102,.95)) drop-shadow(0 0 3px rgba(255,240,170,.9)) brightness(1.2); } }
+.gfx-lite #mapWorlds .wnext.needs-visit, html.reduce-motion #mapWorlds .wnext.needs-visit { animation: none !important; filter: drop-shadow(0 0 8px rgba(255,214,102,.9)); }
+@media (prefers-reduced-motion: reduce) { #mapWorlds .wnext.needs-visit { animation: none !important; filter: drop-shadow(0 0 8px rgba(255,214,102,.9)); } }
