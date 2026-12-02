@@ -59,8 +59,23 @@
       named(g, 'dailyGoal');
       if (!(g.target >= 1) || !(g.rewardCoins >= 0)) err.push('dailyGoal ' + g.id + ': target>=1 e rewardCoins>=0');
     });
-    const A = D.area || {};
+    const F = D.field || null;
+    const A = F || D.area || {};
     if (!(A.cols >= 3 && A.rows >= 3)) err.push('area: cols e rows >= 3');
+    let zoneCells = null;
+    if (F) {
+      const zs = F.zones || [];
+      if (!zs.length) err.push('field: sem zonas');
+      zoneCells = new Set();
+      zs.forEach((z, i) => {
+        if (i > 0 && !(z.cost >= 0)) err.push('field.zones[' + i + ']: cost');
+        if (!(z.rects && z.rects.length)) err.push('field.zones[' + i + ']: sem retângulos');
+        (z.rects || []).forEach((r) => {
+          if (r[0] < 0 || r[1] < 0 || r[0] + r[2] > F.cols || r[1] + r[3] > F.rows) err.push('field.zones[' + i + ']: retângulo fora da grade');
+        });
+      });
+      (zs[0] && zs[0].rects || []).forEach((r) => { for (let x = r[0]; x < r[0] + r[2]; x++) for (let y = r[1]; y < r[1] + r[3]; y++) zoneCells.add(x + ',' + y); });
+    }
     const occ = new Set();
     (D.start || []).forEach((s) => {
       const it = (D.items || []).find((i) => i.id === s.id);
@@ -68,6 +83,7 @@
       for (let dx = 0; dx < it.size[0]; dx++) for (let dy = 0; dy < it.size[1]; dy++) {
         const x = s.x + dx, y = s.y + dy, k = x + ',' + y;
         if (x < 0 || y < 0 || x >= A.cols || y >= A.rows) err.push('start: ' + s.id + ' fora da grade');
+        else if (zoneCells && !zoneCells.has(k)) err.push('start: ' + s.id + ' fora da primeira zona em ' + k);
         else if (occ.has(k)) err.push('start: ' + s.id + ' sobreposto em ' + k);
         occ.add(k);
       }
@@ -110,8 +126,8 @@
         v: 1, rev: 0, updatedAt: t, coins: D.startCoins || 0, seq: 0,
         placed: [], crops: {}, food: {}, pets: {},
         water: { n: ((D.supplies.find((x) => x.free) || {}).free || {}).cap || 0, t },
-        area: { cols: D.area.cols, rows: D.area.rows, done: 0, pending: null },
-        templeXp: 0,
+        area: { cols: (D.field || D.area).cols, rows: (D.field || D.area).rows, done: 0, pending: null },
+        templeXp: 0, kingdom: { built: 0 },
         daily: { day: dayStr(t), counts: {}, claimed: {}, streak: 0, lastActiveDay: '' },
       };
       (D.start || []).forEach((st) => { s.placed.push({ uid: 'o' + (++s.seq), id: st.id, x: st.x, y: st.y, readyAt: 0, paid: 0 }); });
@@ -150,10 +166,19 @@
 
     function normalize() {
       ensureDaily();
+      ensureKingdom();
       const p = S.area.pending;
       if (p && now() >= p.readyAt) {
-        S.area.cols += (p.add.cols || 0); S.area.rows += (p.add.rows || 0); S.area.done += 1; S.area.pending = null;
-        emit({ type: 'area', cols: S.area.cols, rows: S.area.rows });
+        if (!FIELD) { S.area.cols += ((p.add || {}).cols || 0); S.area.rows += ((p.add || {}).rows || 0); }
+        S.area.done += 1; S.area.pending = null;
+        emit({ type: 'area', cols: S.area.cols, rows: S.area.rows, zone: S.area.done });
+      }
+      if (FIELD) {
+        S.area.cols = FIELD.cols; S.area.rows = FIELD.rows;
+        const top = FIELD.zones.length - 1;
+        if (!(S.area.done >= 0)) S.area.done = 0;
+        if (S.area.done > top) { S.area.done = top; S.area.pending = null; }
+        fitPlaced();
       }
       const w = SUP.agua && SUP.agua.free ? SUP.agua : D.supplies.find((x) => x.free);
       if (w) {
@@ -168,6 +193,80 @@
         }
       }
     }
+    // ---------- Campo grande: células liberadas = zonas já abertas (D.field.zones[0..done]) ----------
+    const FIELD = D.field && D.field.zones && D.field.zones.length ? D.field : null;
+    let openKey = -1, openSet = null;
+    function openCells() {
+      if (!FIELD) return null;
+      if (openKey === S.area.done && openSet) return openSet;
+      const set = new Set();
+      FIELD.zones.forEach((z, i) => {
+        if (i > S.area.done) return;
+        z.rects.forEach((r) => { for (let x = r[0]; x < r[0] + r[2]; x++) for (let y = r[1]; y < r[1] + r[3]; y++) set.add(x + ',' + y); });
+      });
+      openKey = S.area.done; openSet = set;
+      return set;
+    }
+    function fitsAt(itemId, x, y, ignoreUid) {
+      const it = ITEMS[itemId]; if (!it) return false;
+      const [w, h] = it.size;
+      if (x < 0 || y < 0 || x + w > S.area.cols || y + h > S.area.rows) return false;
+      const open = openCells();
+      if (open) for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) if (!open.has((x + dx) + ',' + (y + dy))) return false;
+      return !S.placed.some((o) => {
+        if (o.uid === ignoreUid) return false;
+        const [ow, oh] = ITEMS[o.id].size;
+        return x < o.x + ow && x + w > o.x && y < o.y + oh && y + h > o.y;
+      });
+    }
+    // Saves antigos (grade 5x5): reposiciona o que ficou fora das zonas abertas; sem espaço, devolve o que foi pago.
+    function fitPlaced() {
+      const bad = S.placed.filter((o) => ITEMS[o.id] && !fitsAt(o.id, o.x, o.y, o.uid));
+      if (!bad.length) return;
+      const open = openCells();
+      bad.forEach((o) => {
+        let spot = null;
+        for (const k of open) {
+          const [x, y] = k.split(',').map(Number);
+          if (fitsAt(o.id, x, y, o.uid)) { spot = [x, y]; break; }
+        }
+        if (spot) { o.x = spot[0]; o.y = spot[1]; return; }
+        S.placed = S.placed.filter((x) => x.uid !== o.uid);
+        delete S.crops[o.uid];
+        if (o.paid) wallet.add(o.paid);
+      });
+    }
+
+    // ---------- Reino: o templo começa em ruínas e é reerguido por etapas pagas com moedas ----------
+    const KING = () => (D.kingdom && D.kingdom.parts) || [];
+    function ensureKingdom() {
+      const n = S.kingdom && Number.isFinite(S.kingdom.built) ? Math.floor(S.kingdom.built) : 0;
+      S.kingdom = { built: Math.max(0, Math.min(KING().length, n)) };
+    }
+    function kingdomView() {
+      const parts = KING(), built = S.kingdom.built;
+      return {
+        stage: built, total: parts.length, complete: built >= parts.length && parts.length > 0,
+        stageArt: (D.kingdom && D.kingdom.stageArt) || [],
+        parts: parts.map((p, i) => ({
+          id: p.id, name: nm(p), cost: p.cost, icon: p.icon || '',
+          state: i < built ? 'done' : (i === built ? 'next' : 'locked'),
+        })),
+        next: parts[built] ? { id: parts[built].id, name: nm(parts[built]), cost: parts[built].cost } : null,
+      };
+    }
+    function buildKingdom() {
+      normalize();
+      const p = KING()[S.kingdom.built];
+      if (!p) return fail('max');
+      if (!spend(p.cost, 'kingdom', p.id)) return fail('coins');
+      S.kingdom.built += 1;
+      S.templeXp = (S.templeXp || 0) + (p.xp || 0);
+      noteDailyAction('kingdom');
+      touch();
+      emit({ type: 'kingdom', part: p.id, stage: S.kingdom.built, complete: S.kingdom.built >= KING().length });
+      return { ok: true, part: p.id, stage: S.kingdom.built, cost: p.cost };
+    }
     const touch = () => { S.rev += 1; S.updatedAt = now(); save(); if (hooks.onChange) hooks.onChange(S); };
     const fail = (error) => ({ ok: false, error });
 
@@ -176,14 +275,7 @@
     const built = (o) => now() >= o.readyAt;
     function canPlace(itemId, x, y, ignoreUid) {
       normalize();
-      const it = ITEMS[itemId]; if (!it) return false;
-      const [w, h] = it.size;
-      if (x < 0 || y < 0 || x + w > S.area.cols || y + h > S.area.rows) return false;
-      return !S.placed.some((o) => {
-        if (o.uid === ignoreUid) return false;
-        const [ow, oh] = ITEMS[o.id].size;
-        return x < o.x + ow && x + w > o.x && y < o.y + oh && y + h > o.y;
-      });
+      return fitsAt(itemId, x, y, ignoreUid);
     }
     const count = (id) => S.placed.filter((o) => o.id === id).length;
     const itemCost = (id) => { const it = ITEMS[id]; return it.cost + (it.costStep || 0) * count(id); };
@@ -221,13 +313,13 @@
       touch(); emit({ type: 'remove', uid, refund: back });
       return { ok: true, refund: back };
     }
-    const nextExpansion = () => (D.area.expansions || [])[S.area.done] || null;
+    const nextExpansion = () => (FIELD ? FIELD.zones[S.area.done + 1] : (D.area.expansions || [])[S.area.done]) || null;
     function expandArea() {
       normalize();
       if (S.area.pending) return fail('expand');
       const ex = nextExpansion(); if (!ex) return fail('expand');
       if (!spend(ex.cost, 'expand', 'area')) return fail('coins');
-      S.area.pending = { add: ex.add, readyAt: now() + (ex.buildMin || 0) * MIN };
+      S.area.pending = { add: ex.add || null, readyAt: now() + (ex.buildMin || 0) * MIN };
       S.templeXp += 10;
       touch(); emit({ type: 'expandStart', cost: ex.cost, readyAt: S.area.pending.readyAt });
       return { ok: true, readyAt: S.area.pending.readyAt };
@@ -379,13 +471,23 @@
       const readyCount = placed.filter((o) => o.crop && o.crop.ready).length;
       return {
         coins: coins(),
-        area: { cols: S.area.cols, rows: S.area.rows, pending: S.area.pending ? { msLeft: Math.max(0, S.area.pending.readyAt - now()) } : null, next: nextExpansion() },
+        area: {
+          cols: S.area.cols, rows: S.area.rows, pending: S.area.pending ? { msLeft: Math.max(0, S.area.pending.readyAt - now()) } : null, next: nextExpansion(),
+          field: FIELD ? {
+            art: FIELD.art, zones: FIELD.zones.map((z, i) => ({
+              id: i, rects: z.rects, cost: z.cost || 0,
+              state: i <= S.area.done ? 'open' : i === S.area.done + 1 ? (S.area.pending ? 'pending' : 'next') : 'locked',
+              msLeft: i === S.area.done + 1 && S.area.pending ? Math.max(0, S.area.pending.readyAt - now()) : 0,
+            })),
+          } : null,
+        },
         placed, readyCount,
         food: Object.assign({}, S.food),
         pets: D.pets.map((p) => petState(p.id)),
         water: { n: S.water.n, cap: ((D.supplies.find((s) => s.free) || {}).free || {}).cap || 0, nextMs: nextWaterMs() },
         daily: dailyView(),
         temple: templeLevelInfo(),
+        kingdom: kingdomView(),
       };
     }
     function nextWaterMs() {
@@ -417,7 +519,7 @@
     return {
       data: D, T, nm, get lang() { return getLang(); }, setLang: (l) => { curLang = l; }, now,
       view, on: (f) => { listeners.push(f); }, coins, canPlace, itemCost, count, hasAttention,
-      place, move, remove, expandArea, plant, water, fertilize, harvest, feed, claimDaily,
+      place, move, remove, expandArea, buildKingdom, plant, water, fertilize, harvest, feed, claimDaily,
       bonuses, winCoins, grantWin, save, load, hydrate, reset,
       serialize: () => JSON.parse(JSON.stringify(S)), _state: () => S,
       grantCoins: (n) => { addCoins(n, 'gift', 'gift'); touch(); },

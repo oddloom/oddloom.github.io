@@ -103,7 +103,7 @@
 
 .tp-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   margin-bottom: 8px;
   flex-shrink: 0;
@@ -497,3 +497,143 @@
 @media (prefers-reduced-motion: reduce) {
   .tp-obj.plot.ready, .tp-bump { animation: none; }
 }
+
+/* ---------- Reino (ruínas que viram templo, etapa por etapa) ---------- */
+.tp-kingdom { display: flex; flex-direction: column; gap: 10px; }
+.tp-kscene { position: relative; width: min(100%, calc(52vh * .558)); aspect-ratio: 576 / 1032; margin: 0 auto; border-radius: 14px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 20%, rgba(70, 120, 100, .35), rgba(8, 22, 18, .95) 70%), #0b1a16;
+  border: 1.5px solid rgba(47, 143, 122, .55); box-shadow: inset 0 0 40px rgba(0, 0, 0, .55); }
+.tp-klayer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tp-klayer { opacity: 0; transition: opacity .7s ease; pointer-events: none; }
+.tp-klayer.on { opacity: 1; }
+.tp-klayer.pop { animation: tpKPop .9s cubic-bezier(.2, .9, .2, 1); }
+@keyframes tpKPop { 0% { opacity: 0; transform: scale(1.06) translateY(10px); filter: brightness(1.8); } 60% { opacity: 1; filter: brightness(1.3); } 100% { transform: none; filter: none; } }
+/* visual provisório: só aparece enquanto não houver arte do Design */
+.tp-kprov { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; gap: 4%; padding: 0 8% 10%; }
+.tp-klayer ~ .tp-kprov { display: none; }
+.tp-kcol { flex: 1; max-width: 17%; height: calc(18% + var(--i) * 11%); border-radius: 8px 8px 3px 3px; display: flex; align-items: flex-start; justify-content: center;
+  background: linear-gradient(180deg, #4a5a52, #2a332f); border: 1px solid rgba(255, 255, 255, .08); filter: grayscale(1) brightness(.55); transition: filter .5s, background .5s, transform .5s; }
+.tp-kcol b { font-size: clamp(14px, 4.5vw, 24px); margin-top: 6px; font-weight: 400; }
+.tp-kcol.done { background: linear-gradient(180deg, #e8c46a, #9a6b2a); filter: none; transform: translateY(-3px); box-shadow: 0 0 14px rgba(255, 201, 120, .35); }
+.tp-kcol.next { filter: grayscale(.4) brightness(.85); border-color: var(--tp-gold, #e8b84a); }
+.tp-kstage { position: absolute; left: 10px; top: 10px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #fff; background: rgba(8, 28, 22, .78); border: 1px solid rgba(232, 184, 74, .6); }
+.tp-khint { margin: 0; text-align: center; font-size: 13px; color: var(--tp-mut, #a9c9bd); }
+.tp-klist { display: flex; flex-direction: column; gap: 6px; }
+.tp-kstep { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(16, 44, 36, .75); border: 1.5px solid rgba(47, 143, 122, .4); }
+.tp-kstep.next { border-color: var(--tp-gold, #e8b84a); }
+.tp-kstep.locked { opacity: .5; }
+.tp-kic { font-size: 20px; width: 28px; text-align: center; }
+.tp-kname { flex: 1; font-weight: 800; font-size: 14px; color: #fff; text-align: left; }
+.tp-kdone { font-size: 12px; font-weight: 800; color: #8fe3b4; }
+.tp-kbuy { border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 900; color: #2a1608; cursor: pointer;
+  background: linear-gradient(180deg, #ffd978, #d59a2f); display: inline-flex; align-items: center; gap: 4px; }
+.tp-kbuy[disabled] { background: rgba(120, 130, 125, .5); color: rgba(255, 255, 255, .6); cursor: default; }
+
+/* ---------- Mascotes: zoologico ---------- */
+.tp-zscene {
+  position: relative;
+  z-index: 0;
+  width: min(100%, calc(56vh * .558));
+  aspect-ratio: 576 / 1032;
+  margin: 8px auto 0;
+  border-radius: 14px;
+  border: 2px solid rgba(214, 178, 82, .7);
+  background: #1b4236 center / cover no-repeat;
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(8, 22, 18, .55);
+}
+.tp-zpet {
+  position: absolute;
+  width: 30%;
+  aspect-ratio: 1;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform: translate(-50%, -100%) scale(calc(var(--sc, 1) * var(--fx, 1)), var(--sc, 1));
+  transform-origin: 50% 100%;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 4px 3px rgba(20, 30, 10, .45));
+}
+.tp-zsprite { display: block; width: 100%; height: 100%; background-size: 300% 100%; background-repeat: no-repeat; }
+.tp-zfallback { display: block; width: 100%; height: 100%; }
+.tp-zfallback .tp-pet-art { width: 100%; height: 100%; object-fit: contain; }
+
+/* ---------- Pagina do mascote ---------- */
+.tp-sheet-back.pp { align-items: center; background: rgba(6, 16, 13, .82); }
+.tp-sheet-back.pp .tp-sheet {
+  width: auto; height: 96%; max-height: none; overflow: visible;
+  background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0;
+}
+.tp-pp { position: relative; height: 100%; aspect-ratio: 576 / 1032; font-size: 12px; color: #3b2a12; }
+.tp-pp-frame { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 10px; }
+.tp-pp-close {
+  position: absolute; top: 1%; right: 1%; width: 9%; aspect-ratio: 1; z-index: 3;
+  border-radius: 50%; border: 2px solid #d6b252; background: #12362c; color: #f6e4a8;
+  font: inherit; font-size: 1.5em; line-height: 1; cursor: pointer; padding: 0;
+}
+.tp-pp-photo {
+  position: absolute; left: 22%; top: 17.6%; width: 56%; height: 34.8%;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; gap: 2px;
+}
+.tp-pp-art { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+.tp-pp-art .tp-pp-img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.tp-pp-art .tp-em { font-size: 4em; }
+.tp-pp-name { font-size: 1.2em; color: #3b2a12; }
+.tp-pp-photo .tp-xpbar { width: 86%; margin: 0; height: 1.1em; }
+.tp-pp-photo small { color: #5a4524; font-size: .9em; line-height: 1.15; }
+.tp-pp-bowl { position: absolute; left: 50%; top: 72%; width: 34%; height: 9%; transform: translate(-50%, -50%); }
+.tp-pp-food {
+  position: absolute; top: 83.6%; width: 17.5%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit;
+  display: flex; align-items: center; justify-content: center;
+}
+.tp-pp-food:disabled { opacity: .45; cursor: default; }
+.tp-pp-food .tp-mini-ic { width: 70%; height: 70%; object-fit: contain; }
+.tp-pp-food i, .tp-pp-food em {
+  position: absolute; font-style: normal; font-weight: 800; font-size: .95em; line-height: 1;
+  background: #12362c; color: #f6e4a8; border: 1.5px solid #d6b252; border-radius: 999px; padding: .2em .5em;
+}
+.tp-pp-food i { top: -6%; right: -6%; }
+.tp-pp-food em { bottom: -10%; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.tp-pp-food:not(:disabled):active { transform: translate(-50%, -50%) scale(.94); }
+/* ---------- Colheita ampla: campo grande rolavel ---------- */
+.tp-field {
+  position: relative;
+  height: clamp(300px, 54vh, 560px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  border: 2px solid rgba(240, 189, 74, .58);
+  border-radius: 16px;
+  background: #1b4236;
+  box-shadow: 0 8px 22px rgba(12, 34, 28, .65), inset 0 0 18px rgba(12, 34, 28, .45);
+  cursor: grab;
+  scrollbar-width: thin;
+}
+.tp-field.drag { cursor: grabbing; user-select: none; }
+.tp-fboard {
+  display: grid;
+  gap: 0;
+  width: 768px;
+  height: 1376px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  position: relative;
+}
+.tp-fboard .tp-cell { aspect-ratio: auto; border-radius: 6px; pointer-events: none; background: transparent; border-color: rgba(255, 255, 255, .06); }
+.tp-fboard .tp-cell.editable, .tp-fboard .tp-cell.ok { pointer-events: auto; }
+.tp-fboard .tp-cell.editable { background: rgba(255, 255, 255, .06); }
+.tp-fboard .tp-cell.ok { background: rgba(63, 216, 204, .42); }
+.tp-fboard .tp-cell.bad { background: rgba(255, 159, 138, .18); }
+.tp-fboard .tp-obj { margin: 1px; }
+.tp-zveil { position: relative; background: rgba(8, 22, 18, .6); border-radius: 8px; display: flex; align-items: center; justify-content: center; z-index: 2; }
+.tp-zveil.locked { background: rgba(8, 22, 18, .72); }
+.tp-zlock { font-size: 22px; opacity: .8; }
+.tp-zbuy {
+  font: inherit; font-size: 12px; font-weight: 800; color: #f6e4a8; background: #12362c; border: 2px solid var(--tp-gold);
+  border-radius: 999px; padding: 6px 12px; cursor: pointer; white-space: nowrap; display: inline-flex; gap: 4px; align-items: center;
+}
+.tp-zbuy:disabled { opacity: .85; cursor: default; }
+.tp-fhint { text-align: center; margin: 6px 0 2px; }

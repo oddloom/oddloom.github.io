@@ -1,4 +1,4 @@
-// Tela do Templo (Colheita + Mascotes) integrada ao Lost Relics.
+// Tela do Templo (Reino + Colheita + Mascotes) integrada ao Lost Relics.
 // Lê tudo de COLHEITA_DATA + Colheita (motor data-driven); sem texto fixo e sem citar número de fases/mapas.
 (function (root) {
   'use strict';
@@ -185,6 +185,12 @@
         bumpEl(dst);
         playSfx('click');
         toast(g.T('fed', { pet: g.nm(pet), food: g.nm(f), xp: e.xp }));
+      } else if (e.type === 'kingdom') {
+        const part = (D.kingdom.parts || []).find((p) => p.id === e.part);
+        playSfx(e.complete ? 'win' : 'chest');
+        toast(e.complete ? g.T('kingdomAll') : g.T('kingdomBought', { part: g.nm(part) }));
+        ui.kpop = e.part;
+        setTimeout(() => { ui.kpop = null; }, 900);
       } else if (e.type === 'levelUp') {
         const pet = D.pets.find((p) => p.id === e.pet);
         playSfx('win');
@@ -232,6 +238,7 @@
           '<div class="tp-bal sp-wallet"><span class="sp-coins" id="tpBal">' + coinTag() + '<b id="tpBalNum">0</b></span></div>' +
         '</div>' +
         '<div class="tp-tabs" role="tablist">' +
+          '<button type="button" class="tp-tab" id="tpTabKingdom" role="tab"></button>' +
           '<button type="button" class="tp-tab" id="tpTabHarvest" role="tab"></button>' +
           '<button type="button" class="tp-tab" id="tpTabPets" role="tab"></button>' +
         '</div>' +
@@ -247,6 +254,7 @@
     toastEl = rootEl.querySelector('#tpToast');
 
     rootEl.querySelector('#tpBack').onclick = () => { playSfx('click'); handleBack(); };
+    rootEl.querySelector('#tpTabKingdom').onclick = () => { playSfx('click'); ui.tab = 'kingdom'; ui.edit = false; ui.sel = null; render(); };
     rootEl.querySelector('#tpTabHarvest').onclick = () => { playSfx('click'); ui.tab = 'harvest'; ui.sel = null; render(); };
     rootEl.querySelector('#tpTabPets').onclick = () => { playSfx('click'); ui.tab = 'pets'; ui.edit = false; ui.sel = null; render(); };
     sheetBackEl.addEventListener('click', (e) => { if (e.target === sheetBackEl) closeSheet(); });
@@ -257,7 +265,7 @@
   }
 
   function close() {
-    clearInterval(tickIv); tickIv = 0;
+    clearInterval(tickIv); tickIv = 0; stopZoo();
     clearTimeout(toastT); toastT = 0;
     ui.open = false; ui.sheetOpen = false; ui.sel = null; ui.edit = false;
     cardEl = rootEl = sheetBackEl = sheetEl = toastEl = null;
@@ -269,6 +277,7 @@
   function closeSheet() {
     if (!sheetBackEl) return;
     sheetBackEl.hidden = true;
+    sheetBackEl.classList.remove('pp');
     sheetEl.innerHTML = '';
     ui.sheetOpen = false;
   }
@@ -292,7 +301,7 @@
 
   function sigOf(v) {
     return JSON.stringify([
-      ui.tab, ui.edit, ui.sel, v.coins, v.area.cols, v.area.rows, !!v.area.pending,
+      ui.tab, ui.edit, ui.sel, v.coins, v.kingdom.stage, v.area.cols, v.area.rows, !!v.area.pending,
       v.water.n, !!v.water.nextMs, v.food, v.temple.level, v.daily.streak,
       v.daily.goals.map((x) => [x.cur, x.claimed]),
       v.pets.map((p) => [p.hasHouse, p.houseReady, p.xp, p.level]),
@@ -328,6 +337,11 @@
     const foodTotal = Object.values(v.food).reduce((a, b) => a + (+b || 0), 0);
     const petReady = foodTotal > 0 && v.pets.some((p) => p.houseReady);
 
+    const tk = rootEl.querySelector('#tpTabKingdom');
+    const kingdomReady = !!(v.kingdom.next && v.coins >= v.kingdom.next.cost);
+    tk.classList.toggle('active', ui.tab === 'kingdom');
+    tk.setAttribute('aria-selected', ui.tab === 'kingdom');
+    tk.innerHTML = esc(T('tabKingdom')) + (kingdomReady ? '<span class="tp-dot" aria-hidden="true"></span>' : '');
     const th = rootEl.querySelector('#tpTabHarvest'), tp = rootEl.querySelector('#tpTabPets');
     th.classList.toggle('active', ui.tab === 'harvest');
     tp.classList.toggle('active', ui.tab === 'pets');
@@ -340,18 +354,21 @@
     const tabsEl = rootEl.querySelector('.tp-tabs');
     if (tabsEl) tabsEl.hidden = !ui.tab;
     rootEl.classList.toggle('tp-is-hub', !ui.tab);
-    if (!ui.tab) renderHub(body, harvestBadge, petReady);
+    if (!ui.tab) renderHub(body, harvestBadge, petReady, kingdomReady);
+    else if (ui.tab === 'kingdom') renderKingdomTab(body, v);
     else if (ui.tab === 'harvest') renderHarvestTab(body, v);
     else renderPetsTab(body, v);
   }
 
-  function renderHub(body, harvestBadge, petReady) {
+  function renderHub(body, harvestBadge, petReady, kingdomReady) {
     const T = g.T;
     body.innerHTML =
       '<div class="menu-buttons tp-hub">' +
+        '<button type="button" class="btn dark" id="tpGoKingdom">' + esc(T('tabKingdom')) + (kingdomReady ? ' !' : '') + '</button>' +
         '<button type="button" class="btn dark" id="tpGoHarvest">' + esc(T('tabHarvest')) + (harvestBadge ? ' !' : '') + '</button>' +
         '<button type="button" class="btn dark" id="tpGoPets">' + esc(T('tabPets')) + (petReady ? ' !' : '') + '</button>' +
       '</div>';
+    body.querySelector('#tpGoKingdom').onclick = () => { playSfx('click'); ui.tab = 'kingdom'; ui.sel = null; render(); };
     body.querySelector('#tpGoHarvest').onclick = () => { playSfx('click'); ui.tab = 'harvest'; ui.sel = null; render(); };
     body.querySelector('#tpGoPets').onclick = () => { playSfx('click'); ui.tab = 'pets'; ui.edit = false; ui.sel = null; render(); };
   }
@@ -362,6 +379,36 @@
         '<span class="tp-food-pill" data-food-pill="' + f.id + '" title="' + esc(g.nm(f)) + '">' +
         artTag(f.art, f.icon, 'tp-mini-ic') + '<b>' + (v.food[f.id] || 0) + '</b></span>'
       ).join('') + '</div></div>';
+  }
+
+  function renderKingdomTab(body, v) {
+    const T = g.T, k = v.kingdom;
+    const layers = (k.stageArt || []).map((src, i) =>
+      '<img class="tp-klayer' + (i === k.stage ? ' on' : '') + (i === k.stage && ui.kpop ? ' pop' : '') + '" data-stage="' + i + '" src="' + esc(src) + '" alt="" decoding="async" onerror="this.remove()">').join('');
+    const prov = k.parts.map((p, i) =>
+      '<i class="tp-kcol ' + p.state + '" style="--i:' + i + '"><b>' + esc(p.icon) + '</b></i>').join('');
+    body.innerHTML =
+      '<div class="tp-card tp-kingdom">' +
+        '<div class="tp-kscene" id="tpBoard" data-stage="' + k.stage + '">' +
+          layers +
+          '<div class="tp-kprov" aria-hidden="true">' + prov + '</div>' +
+          '<span class="tp-kstage">' + esc(T('kingdomStage', { n: k.stage, m: k.total })) + '</span>' +
+        '</div>' +
+        '<p class="tp-khint">' + esc(k.complete ? T('kingdomAll') : T('kingdomHint')) + '</p>' +
+        '<div class="tp-klist">' +
+          k.parts.map((p, i) =>
+            '<div class="tp-kstep ' + p.state + '" data-part="' + p.id + '">' +
+              '<span class="tp-kic" aria-hidden="true">' + esc(p.icon) + '</span>' +
+              '<span class="tp-kname">' + esc(p.name) + '</span>' +
+              (p.state === 'done'
+                ? '<span class="tp-kdone">✓ ' + esc(T('kingdomDone')) + '</span>'
+                : '<button type="button" class="tp-kbuy" data-buy="' + p.id + '"' + (p.state === 'next' ? '' : ' disabled') + '>' +
+                    esc(T('kingdomBuy')) + ' · ' + coinTag() + ' ' + fmtNum(p.cost) + '</button>') +
+            '</div>').join('') +
+        '</div>' +
+      '</div>';
+    const btn = body.querySelector('[data-buy]:not([disabled])');
+    if (btn) btn.onclick = () => { playSfx('click'); act(() => g.buildKingdom(), body.querySelector('#tpBoard')); };
   }
 
   function renderHarvestTab(body, v) {
@@ -400,6 +447,14 @@
         '</div>'
       ).join('') + '</div></div>';
 
+    const F = v.area.field;
+    const oldField = body.querySelector('#tpBoard.tp-field');
+    if (oldField) ui.fs = { x: oldField.scrollLeft, y: oldField.scrollTop };
+    const boardHtml = F
+      ? '<div class="tp-field" id="tpBoard"><div class="tp-fboard" id="tpFBoard" style="background-image:url(' + esc(F.art || '') + ')"></div></div>' +
+        '<p class="tp-subhint tp-fhint">' + esc(T('fieldHint')) + '</p>'
+      : '<div class="tp-board-wrap" style="--tp-bg:url(' + esc((D.assets && D.assets.bg) || '') + ')"><div class="tp-board" id="tpBoard"></div></div>';
+
     body.innerHTML =
       '<div class="tp-toolbar">' +
         '<div class="tp-water">' + (wd ? artTag(wd.art, wd.icon, 'tp-mini-ic') : '') +
@@ -409,7 +464,7 @@
         '<button type="button" class="tp-btn sm' + (ui.edit ? ' gold' : '') + '" id="tpEdit">' + esc(ui.edit ? T('done') : T('edit')) + '</button>' +
       '</div>' +
       editPanelHtml + hintHtml +
-      '<div class="tp-board-wrap" style="--tp-bg:url(' + esc((D.assets && D.assets.bg) || '') + ')"><div class="tp-board" id="tpBoard"></div></div>' +
+      boardHtml +
       renderFoodsStrip(v) + dailyHtml +
       '<div class="tp-card tp-social"><button type="button" class="tp-btn sm" disabled>' + esc(T('social')) + '</button><small>' + esc(T('socialNote')) + '</small></div>';
 
@@ -421,18 +476,76 @@
       b.onclick = () => act(() => g.claimDaily(b.dataset.claim), b);
     });
 
-    renderBoard(body.querySelector('#tpBoard'), v);
+    if (F) {
+      const fe = body.querySelector('#tpBoard');
+      renderBoard(body.querySelector('#tpFBoard'), v);
+      // posição da rolagem: mantém a de antes; na primeira vez começa na zona inicial (embaixo, no meio)
+      if (ui.fs) { fe.scrollLeft = ui.fs.x; fe.scrollTop = ui.fs.y; }
+      else { fe.scrollTop = fe.scrollHeight; fe.scrollLeft = (fe.scrollWidth - fe.clientWidth) / 2; ui.fs = { x: fe.scrollLeft, y: fe.scrollTop }; }
+      fe.addEventListener('scroll', () => { ui.fs = { x: fe.scrollLeft, y: fe.scrollTop }; }, { passive: true });
+      bindFieldDrag(fe);
+    } else {
+      renderBoard(body.querySelector('#tpBoard'), v);
+    }
+  }
+
+  // arrastar com o mouse (no celular a rolagem é a do toque)
+  function bindFieldDrag(fe) {
+    let d = null;
+    fe.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      d = { x: e.clientX, y: e.clientY, sl: fe.scrollLeft, st: fe.scrollTop, moved: false };
+    });
+    fe.addEventListener('pointermove', (e) => {
+      if (!d) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+      d.moved = true; fe.classList.add('drag');
+      fe.scrollLeft = d.sl - dx; fe.scrollTop = d.st - dy;
+    });
+    const end = () => { if (d && d.moved) { const cancel = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; fe.addEventListener('click', cancel, { capture: true, once: true }); } d = null; fe.classList.remove('drag'); };
+    fe.addEventListener('pointerup', end);
+    fe.addEventListener('pointerleave', end);
   }
 
   function renderBoard(b, v) {
-    const T = g.T, A = v.area;
+    const T = g.T, A = v.area, F = A.field;
     b.style.gridTemplateColumns = 'repeat(' + A.cols + ', 1fr)';
+    if (F) b.style.gridTemplateRows = 'repeat(' + A.rows + ', 1fr)';
     b.innerHTML = '';
     const moving = ui.sel && ui.sel.type === 'move' ? ui.sel.uid : null;
     const selObj = ui.sel ? (ui.sel.type === 'place' ? ui.sel.id : (v.placed.find((o) => o.uid === ui.sel.uid) || {}).id) : null;
 
+    const openSet = new Set();
+    if (F) {
+      F.zones.forEach((z) => {
+        if (z.state === 'open') { z.rects.forEach((r) => { for (let x = r[0]; x < r[0] + r[2]; x++) for (let y = r[1]; y < r[1] + r[3]; y++) openSet.add(x + ',' + y); }); return; }
+        // zona fechada: véu sobre a terra; a próxima mostra o botão de abrir
+        z.rects.forEach((r, i) => {
+          const veil = document.createElement('div');
+          veil.className = 'tp-zveil ' + z.state;
+          veil.style.gridColumn = (r[0] + 1) + ' / span ' + r[2];
+          veil.style.gridRow = (r[1] + 1) + ' / span ' + r[3];
+          if (i === 0 && (z.state === 'next' || z.state === 'pending')) {
+            const bt = document.createElement('button');
+            bt.type = 'button'; bt.className = 'tp-zbuy';
+            bt.innerHTML = z.state === 'pending'
+              ? '🚧 ' + tm(z.msLeft)
+              : '🔒 ' + esc(T('expand')) + ' · ' + fmtNum(z.cost) + ' ' + coinTag();
+            if (z.state === 'next') bt.onclick = () => { playSfx('click'); act(() => g.expandArea(), bt); };
+            else bt.disabled = true;
+            veil.appendChild(bt);
+          } else if (z.state === 'locked' && i === 0) {
+            veil.innerHTML = '<span class="tp-zlock">🔒</span>';
+          }
+          b.appendChild(veil);
+        });
+      });
+    }
+
     for (let y = 0; y < A.rows; y++) {
       for (let x = 0; x < A.cols; x++) {
+        if (F && !openSet.has(x + ',' + y)) continue;
         const c = document.createElement('button');
         c.type = 'button'; c.className = 'tp-cell';
         c.style.gridColumn = String(x + 1); c.style.gridRow = String(y + 1);
@@ -484,44 +597,88 @@
     });
   }
 
+  // ---------- Mascotes: zoologico (mascotes andando pelo caminho; toque abre a pagina de alimentar) ----------
+  function petDetail(p, ps) {
+    const T = g.T, b = ps.bonus;
+    const bt = [
+      b.winCoinsPct ? T('bonusWin', { n: b.winCoinsPct }) : '',
+      b.energyMax ? T('bonusEnergy', { n: b.energyMax }) : '',
+    ].filter(Boolean).join(' · ');
+    const prev = p.levels[ps.level - 1].xp;
+    const pct = ps.nextXp ? Math.round((ps.xp - prev) / Math.max(1, ps.nextXp - prev) * 100) : 100;
+    return { bt, pct };
+  }
+
+  function stopZoo() { if (ui.zooIv) { clearInterval(ui.zooIv); ui.zooIv = 0; } }
+
+  function zooState(pid) {
+    ui.zoo = ui.zoo || {};
+    const wp = D.zoo.path;
+    if (!ui.zoo[pid]) {
+      const s0 = wp[Math.floor(Math.random() * wp.length)];
+      ui.zoo[pid] = { x: s0[0], y: s0[1], tx: s0[0], ty: s0[1], wait: 0.4 + Math.random() * 1.5, dir: 1, t: 0 };
+    }
+    return ui.zoo[pid];
+  }
+
+  function zooPaint(el, st, moving) {
+    const sc = 0.72 + 0.5 * st.y;
+    const frame = moving ? [1, 0, 2, 0][Math.floor(st.t / 0.16) % 4] : 0;
+    el.style.left = (st.x * 100).toFixed(2) + '%';
+    el.style.top = (st.y * 100).toFixed(2) + '%';
+    el.style.zIndex = String(Math.round(st.y * 100));
+    el.style.setProperty('--sc', sc.toFixed(3));
+    el.style.setProperty('--fx', String(st.dir));
+    const sp = el.querySelector('.tp-zsprite');
+    if (sp) sp.style.backgroundPosition = (frame * 50) + '% 0';
+  }
+
+  function zooStep(dt) {
+    if (!rootEl || ui.tab !== 'pets') { stopZoo(); return; }
+    const wp = D.zoo.path;
+    rootEl.querySelectorAll('[data-zpet]').forEach((el) => {
+      const st = zooState(el.dataset.zpet);
+      let moving = false;
+      if (st.wait > 0) { st.wait -= dt; st.t = 0; }
+      else {
+        const dx = st.tx - st.x, dy = st.ty - st.y, dist = Math.hypot(dx, dy), step = 0.085 * dt;
+        if (dist <= step) {
+          st.x = st.tx; st.y = st.ty; st.wait = 1 + Math.random() * 2.6;
+          let n; do { n = wp[Math.floor(Math.random() * wp.length)]; } while (n[0] === st.x && n[1] === st.y);
+          st.tx = n[0]; st.ty = n[1];
+        } else {
+          st.x += dx / dist * step; st.y += dy / dist * step; st.t += dt; moving = true;
+          if (Math.abs(dx) > 0.01) st.dir = dx > 0 ? 1 : -1;
+        }
+      }
+      zooPaint(el, st, moving);
+    });
+  }
+
   function renderPetsTab(body, v) {
     const T = g.T;
-    const cardsHtml = D.pets.map((p) => {
+    const ready = D.pets.filter((p) => v.pets.find((x) => x.id === p.id).houseReady);
+    const sprites = ready.map((p) => {
+      const sp = D.zoo.walk[p.id];
+      return '<button type="button" class="tp-zpet" data-zpet="' + p.id + '" aria-label="' + esc(g.nm(p)) + '">' +
+        (sp ? '<span class="tp-zsprite" style="background-image:url(' + esc(sp) + ')"></span>' : '<span class="tp-zfallback">' + artTag(p.art, p.icon, 'tp-pet-art') + '</span>') +
+        '</button>';
+    }).join('');
+    const offCards = D.pets.filter((p) => !ready.includes(p)).map((p) => {
       const ps = v.pets.find((x) => x.id === p.id);
-      const b = ps.bonus;
-      const bt = [
-        b.winCoinsPct ? T('bonusWin', { n: b.winCoinsPct }) : '',
-        b.energyMax ? T('bonusEnergy', { n: b.energyMax }) : '',
-      ].filter(Boolean).join(' · ');
-      const prev = p.levels[ps.level - 1].xp;
-      const pct = ps.nextXp ? Math.round((ps.xp - prev) / Math.max(1, ps.nextXp - prev) * 100) : 100;
-
-      let detail;
-      if (!ps.hasHouse) {
-        detail = '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('noHouse')) + '</small>' +
-          '<button type="button" class="tp-btn sm gold tp-go-build" data-house="' + p.houseItem + '">' + esc(T('goBuild')) + '</button>';
-      } else if (!ps.houseReady) {
-        detail = '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('houseBuilding')) + ' · ' + tm(ps.houseMsLeft) + '</small>';
-      } else {
-        detail = '<b>' + esc(g.nm(p)) + ' · ' + esc(T('level')) + ' ' + ps.level + '</b>' +
-          '<small class="tp-bonus">' + esc(bt) + '</small>' +
-          '<div class="tp-xpbar"><i style="width:' + pct + '%"></i></div>' +
-          '<small>' + (ps.nextXp ? ps.xp + ' / ' + ps.nextXp + ' XP' : esc(T('maxLevel'))) + '</small>' +
-          '<div class="tp-feeds">' + Object.keys(p.eats).map((fid) => {
-            const f = foodsBy[fid], qty = v.food[fid] || 0;
-            return '<button type="button" class="tp-btn sm tp-feed-btn" data-feed="' + p.id + ':' + fid + '"' + (qty < 1 ? ' disabled' : '') + '>' +
-              artTag(f.art, f.icon, 'tp-mini-ic') + ' ×' + qty + ' <em>+' + p.eats[fid] + '</em></button>';
-          }).join('') + '</div>';
-      }
-
-      return '<div class="tp-card tp-pet' + (ps.houseReady ? '' : ' off') + '" data-pet-card="' + p.id + '">' +
-        '<div class="tp-pet-face">' + artTag(p.art, p.icon, 'tp-pet-art') + '</div>' +
-        '<div class="tp-pet-body">' + detail + '</div></div>';
+      const detail = !ps.hasHouse
+        ? '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('noHouse')) + '</small><button type="button" class="tp-btn sm gold tp-go-build" data-house="' + p.houseItem + '">' + esc(T('goBuild')) + '</button>'
+        : '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('houseBuilding')) + ' · ' + tm(ps.houseMsLeft) + '</small>';
+      return '<div class="tp-card tp-pet off" data-pet-card="' + p.id + '"><div class="tp-pet-face">' + artTag(p.art, p.icon, 'tp-pet-art') + '</div><div class="tp-pet-body">' + detail + '</div></div>';
     }).join('');
 
-    body.innerHTML = renderFoodsStrip(v) + '<p class="tp-subhint">' + esc(T('petHint')) + '</p><div class="tp-pets">' + cardsHtml + '</div>';
-    body.querySelectorAll('[data-feed]').forEach((btn) => {
-      btn.onclick = () => { const [pid, fid] = btn.dataset.feed.split(':'); act(() => g.feed(pid, fid, 1), btn); };
+    body.innerHTML = renderFoodsStrip(v) +
+      '<div class="tp-zscene" id="tpZoo"' + (D.zoo.bg ? ' style="background-image:url(' + esc(D.zoo.bg) + ')"' : '') + '>' + sprites + '</div>' +
+      '<p class="tp-subhint">' + esc(ready.length ? T('zooHint') : T('petHint')) + '</p>' +
+      (offCards ? '<div class="tp-pets">' + offCards + '</div>' : '');
+    body.querySelectorAll('[data-zpet]').forEach((el) => {
+      zooPaint(el, zooState(el.dataset.zpet), false);
+      el.onclick = () => { playSfx('click'); openPetPage(el.dataset.zpet); };
     });
     body.querySelectorAll('[data-house]').forEach((btn) => {
       btn.onclick = () => {
@@ -529,6 +686,54 @@
         ui.tab = 'harvest'; ui.edit = true; ui.sel = { type: 'place', id: btn.dataset.house };
         render();
       };
+    });
+    if (D.zoo.frame && !ui.zooPre) { ui.zooPre = new Image(); ui.zooPre.src = D.zoo.frame; }
+    stopZoo();
+    if (ready.length) {
+      let last = performance.now();
+      ui.zooIv = setInterval(() => {
+        const n = performance.now(); const dt = Math.min(0.2, (n - last) / 1000); last = n;
+        if (!ui.sheetOpen) zooStep(dt);
+      }, 70);
+    }
+  }
+
+  // Pagina do pet: moldura do Design; retrato, nivel, XP e 3 botoes de comida nas formas da moldura
+  function openPetPage(pid) {
+    const p = D.pets.find((x) => x.id === pid); if (!p || !sheetBackEl) return;
+    const v = g.view(), ps = v.pets.find((x) => x.id === pid), T = g.T;
+    const dt = petDetail(p, ps);
+    const foods = Object.keys(p.eats).slice(0, 3);
+    const spots = [30, 50, 70];
+    const html =
+      '<div class="tp-pp" data-pet-card="' + p.id + '">' +
+        (D.zoo.frame ? '<img class="tp-pp-frame" src="' + esc(D.zoo.frame) + '" alt="" decoding="async" onerror="this.remove()">' : '') +
+        '<button type="button" class="tp-pp-close" id="tpPPClose" aria-label="' + esc(T('close')) + '">×</button>' +
+        '<div class="tp-pp-photo">' +
+          '<div class="tp-pp-art">' + artTag(p.art, p.icon, 'tp-pp-img') + '</div>' +
+          '<b class="tp-pp-name">' + esc(g.nm(p)) + ' · ' + esc(T('level')) + ' ' + ps.level + '</b>' +
+          '<div class="tp-xpbar"><i style="width:' + dt.pct + '%"></i></div>' +
+          '<small class="tp-pp-xp">' + (ps.nextXp ? ps.xp + ' / ' + ps.nextXp + ' XP' : esc(T('maxLevel'))) + '</small>' +
+          '<small class="tp-pp-bonus">' + esc(dt.bt) + '</small>' +
+        '</div>' +
+        '<div class="tp-pp-bowl" data-bowl></div>' +
+        foods.map((fid, i) => {
+          const f = foodsBy[fid], qty = v.food[fid] || 0;
+          return '<button type="button" class="tp-pp-food" data-feed="' + p.id + ':' + fid + '" style="left:' + spots[i] + '%"' + (qty < 1 ? ' disabled' : '') + ' aria-label="' + esc(g.nm(f)) + '">' +
+            artTag(f.art, f.icon, 'tp-mini-ic') + '<i>' + qty + '</i><em>+' + p.eats[fid] + '</em></button>';
+        }).join('') +
+      '</div>';
+    openSheet(html, (el) => {
+      sheetBackEl.classList.add('pp');
+      const ppEl = el.querySelector('.tp-pp'); if (ppEl) ppEl.style.fontSize = (ppEl.offsetWidth * 0.036).toFixed(2) + 'px';
+      el.querySelector('#tpPPClose').onclick = () => { playSfx('click'); closeSheet(); };
+      el.querySelectorAll('[data-feed]').forEach((btn) => {
+        btn.onclick = () => {
+          const parts = btn.dataset.feed.split(':');
+          act(() => g.feed(parts[0], parts[1], 1), btn);
+          if (ui.sheetOpen) openPetPage(pid);
+        };
+      });
     });
   }
 

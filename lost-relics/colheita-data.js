@@ -53,8 +53,48 @@
       ],
     },
 
+    // CAMPO GRANDE (aba Colheita): arte do Design 768x1376 sobre uma grade de 16x29 células; cada zona é um conjunto de retângulos
+    // [coluna, linha, largura, altura] sobre a terra livre da arte. A zona 0 é de graça; as outras são abertas em ordem com moedas + tempo.
+    field: {
+      art: 'assets/templo/colheita-campo.jpg', cols: 16, rows: 29,
+      zones: [
+        { rects: [[1, 24, 14, 4]] },
+        { cost: 150, buildMin: 5, rects: [[10, 17, 5, 4], [1, 19, 5, 2]] },
+        { cost: 400, buildMin: 15, rects: [[1, 15, 7, 2], [9, 13, 5, 2]] },
+        { cost: 800, buildMin: 30, rects: [[2, 10, 12, 2]] },
+        { cost: 1500, buildMin: 60, rects: [[3, 6, 10, 1]] },
+      ],
+    },
+
+    // REINO: o templo começa em ruínas; cada etapa (paga em ordem com moedas) troca a cena inteira (arte do Design, retrato 576x1032).
+    // stageArt[0] = ruínas, stageArt[n] = depois da compra n. Sem arquivo, a tela usa um visual provisório.
+    kingdom: {
+      stageArt: [0, 1, 2, 3, 4, 5].map((n) => 'assets/templo/reino-' + n + '.jpg'),
+      parts: [
+      { id: 'limpeza', cost: 150, xp: 10, icon: '🧹',
+        name: { pt: 'Limpar o entulho', en: 'Clear the rubble', es: 'Despejar los escombros', fr: 'Dégager les décombres', de: 'Schutt beseitigen', it: 'Sgomberare le macerie', id: 'Bersihkan puing', ja: 'がれきを片づける' } },
+      { id: 'piso', cost: 350, xp: 15, icon: '🟫',
+        name: { pt: 'Reconstruir o piso', en: 'Rebuild the floor', es: 'Reconstruir el suelo', fr: 'Reconstruire le sol', de: 'Boden erneuern', it: 'Ricostruire il pavimento', id: 'Bangun ulang lantai', ja: '床を直す' } },
+      { id: 'escadaria', cost: 700, xp: 20, icon: '🪜',
+        name: { pt: 'Erguer a escadaria', en: 'Raise the stairway', es: 'Levantar la escalinata', fr: 'Relever l’escalier', de: 'Treppe errichten', it: 'Rialzare la scalinata', id: 'Bangun tangga', ja: '階段を築く' } },
+      { id: 'jardim', cost: 1200, xp: 30, icon: '🌸',
+        name: { pt: 'Plantar o jardim sagrado', en: 'Grow the sacred garden', es: 'Plantar el jardín sagrado', fr: 'Planter le jardin sacré', de: 'Heiligen Garten anlegen', it: 'Piantare il giardino sacro', id: 'Tanam taman suci', ja: '聖なる庭を育てる' } },
+      { id: 'altar', cost: 2000, xp: 40, icon: '🏺',
+        name: { pt: 'Acender o altar dourado', en: 'Light the golden altar', es: 'Encender el altar dorado', fr: 'Allumer l’autel doré', de: 'Goldenen Altar entzünden', it: 'Accendere l’altare dorato', id: 'Nyalakan altar emas', ja: '黄金の祭壇に火を灯す' } },
+      ],
+    },
+
+    // ZOOLOGICO (aba Mascotes): fundo em retrato, sprites de 3 quadros 192x192 (parado, passo, passo) e moldura da pagina do pet.
+    // path = pontos (x,y em fracao da cena) dentro do caminho de terra onde os mascotes andam.
+    zoo: {
+      bg: 'assets/templo/zoo-bg.jpg',
+      frame: 'assets/templo/pet-pagina.jpg',
+      walk: { onca: 'assets/templo/pet-onca-walk.png', macaco: 'assets/templo/pet-macaco-walk.png' },
+      path: [[0.45, 0.48], [0.38, 0.57], [0.30, 0.64], [0.42, 0.70], [0.55, 0.75], [0.48, 0.81], [0.40, 0.86], [0.30, 0.91], [0.50, 0.88]],
+    },
+
     // Layout inicial (ids do catálogo `items`; x,y = coluna,linha começando em 0)
-    start: [{ id: 'canteiro', x: 1, y: 1 }, { id: 'canteiro', x: 2, y: 1 }],
+    start: [{ id: 'canteiro', x: 6, y: 25 }, { id: 'canteiro', x: 7, y: 25 }],
 
     // COMIDA: recurso gerado pela colheita para alimentar os mascotes (não vira moeda direta)
     foods: [
@@ -329,6 +369,14 @@
       },
     },
   };
+  // Textos do Reino (8 idiomas)
+  const FT = {"ja":"ドラッグして畑を探索。コインで新しいエリアを開放しよう。","id":"Geser untuk menjelajahi ladang; buka area baru dengan koin.","es":"Arrastra para explorar el campo; abre áreas nuevas con monedas.","fr":"Fais glisser pour explorer le champ ; ouvre de nouvelles zones avec des pièces.","de":"Ziehen, um das Feld zu erkunden; neue Bereiche mit Münzen freischalten.","en":"Drag to explore the field; unlock new areas with coins.","it":"Trascina per esplorare il campo; sblocca nuove aree con le monete.","pt":"Arraste para explorar o campo; abra novas áreas com moedas."};
+  const ZT = {"pt":"Toque num mascote para alimentar.","en":"Tap a pet to feed it.","es":"Toca una mascota para alimentarla.","fr":"Touche un compagnon pour le nourrir.","de":"Tippe auf einen Begleiter, um ihn zu füttern.","it":"Tocca un compagno per dargli da mangiare.","id":"Ketuk hewan untuk memberinya makan.","ja":"ペットをタップしてごはんをあげよう。"};
+  const KT = {"pt":["Reino","Gaste moedas para reerguer o templo, peça por peça.","Reformar","Pronto","Etapa {n} de {m}","Reino restaurado!","{part}: concluído!"],"en":["Kingdom","Spend coins to rebuild the temple, piece by piece.","Rebuild","Done","Stage {n} of {m}","Kingdom restored!","{part}: done!"],"es":["Reino","Gasta monedas para reconstruir el templo, pieza a pieza.","Reformar","Listo","Etapa {n} de {m}","¡Reino restaurado!","{part}: ¡listo!"],"fr":["Royaume","Dépense des pièces pour rebâtir le temple, pierre après pierre.","Rebâtir","Fait","Étape {n} sur {m}","Royaume restauré !","{part} : terminé !"],"de":["Reich","Gib Münzen aus, um den Tempel Stück für Stück aufzubauen.","Aufbauen","Fertig","Etappe {n} von {m}","Reich wiederhergestellt!","{part}: fertig!"],"it":["Regno","Spendi monete per ricostruire il tempio, pezzo dopo pezzo.","Ricostruisci","Fatto","Fase {n} di {m}","Regno restaurato!","{part}: completato!"],"id":["Kerajaan","Belanjakan koin untuk membangun kembali kuil, bagian demi bagian.","Bangun","Selesai","Tahap {n} dari {m}","Kerajaan pulih!","{part}: selesai!"],"ja":["王国","コインを使って神殿を少しずつ再建しよう。","再建","完了","ステージ {n}/{m}","王国が復活！","{part}：完了！"]};
+  Object.keys(KT).forEach((l) => {
+    const a = KT[l];
+    Object.assign(DATA.texts[l], { fieldHint: FT[l], zooHint: ZT[l], tabKingdom: a[0], kingdomHint: a[1], kingdomBuy: a[2], kingdomDone: a[3], kingdomStage: a[4], kingdomAll: a[5], kingdomBought: a[6] });
+  });
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   root.COLHEITA_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
