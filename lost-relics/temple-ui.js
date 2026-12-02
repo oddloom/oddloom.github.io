@@ -344,9 +344,9 @@
     const T = g.T;
     body.innerHTML =
       '<div class="menu-buttons tp-hub">' +
-        '<button type="button" class="btn dark" id="tpGoKingdom">' + esc(T('tabKingdom')) + (kingdomReady ? ' !' : '') + '</button>' +
+        '<button type="button" class="btn dark" id="tpGoKingdom">' + esc(T('tabKingdom')) + '</button>' +
         '<button type="button" class="btn dark" id="tpGoHarvest">' + esc(T('tabHarvest')) + (harvestBadge ? ' !' : '') + '</button>' +
-        '<button type="button" class="btn dark" id="tpGoPets">' + esc(T('tabPets')) + (petReady ? ' !' : '') + '</button>' +
+        '<button type="button" class="btn dark" id="tpGoPets">' + esc(T('tabPets')) + '</button>' +
       '</div>';
     body.querySelector('#tpGoKingdom').onclick = () => { playSfx('click'); ui.tab = 'kingdom'; ui.sel = null; render(); };
     body.querySelector('#tpGoHarvest').onclick = () => { playSfx('click'); ui.tab = 'harvest'; ui.sel = null; render(); };

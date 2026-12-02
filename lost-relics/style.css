@@ -3373,7 +3373,7 @@ html .map-head .coin-pill.energy-pill { padding: 0 25px 0 55px; }
 html #mapWorlds { top: 0; left: 50%; width: min(100%, var(--map-controls-width, 640px)); height: 0; display: block; }
 html #mapWorlds .wprev { position: absolute; left: 12px; top: calc(var(--map-head-height, 112px) + 34px); margin: 0; width: 56px; height: 36px; }
 html #mapWorlds .wprev::after { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -9px; background: url('assets/ui-lr/seta-voltar.svg') center / 26px 26px no-repeat; transform: scaleX(-1); }
-html #mapWorlds .wnext, html #mapWorlds .wnext.next-open { position: absolute; right: 3px; left: auto; top: calc(max(10px, var(--safe-top)) + 1px); margin: 0; }
+html #mapWorlds .wnext, html #mapWorlds .wnext.next-open { position: absolute; right: 3px; left: auto; top: calc(max(12px, var(--safe-top)) + 3px); margin: 0; }
 html #mapWorlds .wnext.next-open { box-sizing: border-box; width: 96px; min-width: 0; max-width: none; height: 42px; border-width: 0 22px 0 10px; border-image-width: 0 22px 0 10px; }
 html #mapWorlds .wnext.next-open .world-next-copy strong { white-space: normal; font: 800 10.5px/12px var(--f-body); text-align: center; text-wrap: balance; }
 html #mapWorlds .wnext.next-open .world-next-light { inset: 6px 0; }
@@ -3426,3 +3426,9 @@ html #screen-map .map-head .chest-btn { top: calc(max(6px, var(--safe-top)) + va
 .node.simple.art-v2 .node-stars i.on {
   color: #ffd95e; text-shadow: 0 0 6px rgba(255, 210, 70, .75), 0 1px 2px rgba(0, 0, 0, .9);
 }
+
+/* v139 mapa (02/12): ícones um pouco menores, sem número dentro da fase e estrelas maiores abaixo */
+html #screen-map .node.simple.art-v2 { transform: scale(.84); transform-origin: 50% 50%; }
+html #screen-map .node.simple.art-v2 .map-phase-num { display: none !important; }
+html #screen-map .node .st { bottom: -17px; gap: 3px; }
+html #screen-map .node .st img { width: 20px; height: 20px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.85)); }

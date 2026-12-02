@@ -856,7 +856,7 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.38';
+  const GAME_RELEASE = '1.39';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
@@ -3639,7 +3639,7 @@
       '<p class="info-line">' + T(hardMode ? 'mode.hard.rules' : hardOpen ? 'info.hardOpen' : 'info.locked') + '</p>' +
       (!hardMode && ART.nodeImg('ixarrow') ? streakHTML() : '');
     const card = openModal(
-      '<h2 class="pre-title">' + T('level') + ' ' + id + '</h2>' +
+      '<h2 class="pre-title" style="text-align:center">' + id + '</h2>' +
       '<div class="mode-pick"><button type="button" id="mNormal" class="' + (!hardMode ? 'on' : '') + '">' + T('mode.normal') + '</button>' +
       '<button type="button" id="mHard" class="' + (hardMode ? 'on' : '') + '"' + (hardOpen ? '' : ' disabled aria-label="' + T('mode.hard.locked') + '"') + '>' + (hardOpen ? '' : lockSvg) + T('mode.hard') + '</button>' +
       '<button type="button" id="mInfo" class="info-dot" aria-label="' + T('info.btn') + '" aria-expanded="false">i</button></div>' +
@@ -5486,7 +5486,7 @@
     const s = LONG ? (w / IW) : (mapH / IH), mapW = LONG ? w : (IW * s);
     // trilha em S na faixa segura (19%..61% da largura) para não colidir com Loja/Missões/Baú à direita nem com o título no topo
     const RP = LONG
-      ? WL.map((_, i) => [IW * (0.40 + 0.21 * Math.sin(i * 0.78 + 0.4 + WI * 0.6)), (mapH - 140 - (i / Math.max(1, n - 1)) * (mapH - 335)) / s])
+      ? WL.map((_, i) => [IW * (0.46 + 0.08 * Math.sin(i * 0.55 + 0.3 + WI * 0.6)), (mapH - 140 - (i / Math.max(1, n - 1)) * (mapH - 335)) / s])
       : ((NEW3 ? Wd.path || D[Wd.pathKey] : D.mapPath) || [[416, 1200], [416, 150]]);
     let rTot = 0; const rSeg = [];
     for (let i = 0; i < RP.length - 1; i++) { const l = Math.hypot(RP[i + 1][0] - RP[i][0], RP[i + 1][1] - RP[i][1]); rSeg.push(l); rTot += l; }
