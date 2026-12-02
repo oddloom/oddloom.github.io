@@ -24,7 +24,7 @@
       notas: [
         'Novos bichinhos no Bomb com capacetes animados e marcador de duplas.',
         'Navegação mais fluida entre abas com faixa de anúncio contínua.',
-        'Nova sala Podpah Viagem disponível em Salas para assistir e jogar.'
+        'Dupla ranqueada no Gun Arena e resumo de cada rodada no Dominó.'
       ]
     },
     en: {
@@ -39,7 +39,7 @@
       notas: [
         'New Bomb critters with animated helmets and team match markers.',
         'Smoother tab switching with a steady bottom banner.',
-        'New Podpah Viagem room in Rooms to watch and play together.'
+        'Ranked doubles in Gun Arena and a round summary in Dominoes.'
       ]
     },
     es: {
@@ -54,7 +54,7 @@
       notas: [
         'Nuevos personajes en Bomb con cascos animados y marcador de parejas.',
         'Navegación más fluida entre pestañas con banner continuo.',
-        'Nueva sala Podpah Viagem en Salas para ver y jugar juntos.'
+        'Parejas clasificatorias en Gun Arena y resumen de ronda en Dominó.'
       ]
     }
   };
