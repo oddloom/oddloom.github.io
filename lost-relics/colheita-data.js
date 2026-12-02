@@ -56,13 +56,30 @@
     // CAMPO GRANDE (aba Colheita): arte do Design 768x1376 sobre uma grade de 16x29 células; cada zona é um conjunto de retângulos
     // [coluna, linha, largura, altura] sobre a terra livre da arte. A zona 0 é de graça; as outras são abertas em ordem com moedas + tempo.
     field: {
-      art: 'assets/templo/colheita-campo.jpg', cols: 16, rows: 29,
+      art: 'assets/templo/colheita-campo.jpg', cols: 16, rows: 87, baseRows: 29, moduleHeight: 1376,
+      modules: ['assets/templo/colheita-modulo.jpg', 'assets/templo/colheita-modulo.jpg'],
       zones: [
-        { rects: [[1, 24, 14, 4]] },
-        { cost: 150, buildMin: 5, rects: [[10, 17, 5, 4], [1, 19, 5, 2]] },
-        { cost: 400, buildMin: 15, rects: [[1, 15, 7, 2], [9, 13, 5, 2]] },
-        { cost: 800, buildMin: 30, rects: [[2, 10, 12, 2]] },
-        { cost: 1500, buildMin: 60, rects: [[3, 6, 10, 1]] },
+        // Campo base (y: 0..28, exibido embaixo)
+        { rects: [[1, 24, 7, 4]] },
+        { cost: 120, buildMin: 4, rects: [[8, 24, 7, 4]] },
+        { cost: 220, buildMin: 8, rects: [[1, 19, 5, 2]] },
+        { cost: 350, buildMin: 12, rects: [[10, 17, 5, 4]] },
+        { cost: 500, buildMin: 18, reqKingdom: 2, rects: [[1, 15, 7, 2]] },
+        { cost: 700, buildMin: 25, reqKingdom: 3, rects: [[9, 13, 5, 2]] },
+        { cost: 950, buildMin: 35, reqKingdom: 4, rects: [[2, 10, 6, 2]] },
+        { cost: 1250, buildMin: 45, reqKingdom: 4, rects: [[8, 10, 6, 2]] },
+        { cost: 1600, buildMin: 55, reqKingdom: 5, rects: [[3, 6, 5, 1]] },
+        { cost: 2000, buildMin: 60, reqKingdom: 5, rects: [[8, 6, 5, 1]] },
+        // Terraço modular 1 (y: 29..57, empilhado acima do campo base)
+        { cost: 2500, buildMin: 60, reqKingdom: 5, rects: [[3, 45, 4, 8]] },
+        { cost: 3200, buildMin: 75, reqKingdom: 5, rects: [[9, 45, 4, 8]] },
+        { cost: 4000, buildMin: 90, reqKingdom: 5, rects: [[3, 34, 4, 8]] },
+        { cost: 5000, buildMin: 105, reqKingdom: 5, rects: [[9, 34, 4, 8]] },
+        // Terraço modular 2 (y: 58..86, empilhado no topo)
+        { cost: 6200, buildMin: 120, reqKingdom: 5, rects: [[3, 74, 4, 8]] },
+        { cost: 7500, buildMin: 135, reqKingdom: 5, rects: [[9, 74, 4, 8]] },
+        { cost: 9000, buildMin: 150, reqKingdom: 5, rects: [[3, 63, 4, 8]] },
+        { cost: 11000, buildMin: 180, reqKingdom: 5, rects: [[9, 63, 4, 8]] },
       ],
     },
 
@@ -127,7 +144,7 @@
       {
         id: 'banana', icon: '🍌', art: 'assets/templo/planta-banana.webp',
         name: { pt: 'Bananeira', en: 'Banana tree', es: 'Platanero', fr: 'Bananier', de: 'Bananenbaum', it: 'Banano', id: 'Pohon pisang', ja: 'バナナの木' },
-        cost: 150, growMin: 240, yield: 6, food: 'banana',
+        cost: 150, growMin: 240, yield: 6, food: 'banana', reqKingdom: 2,
       },
     ],
 
@@ -179,7 +196,7 @@
       {
         id: 'canteiro', kind: 'plot', icon: '🟫', art: 'assets/templo/canteiro-vazio.webp',
         name: { pt: 'Canteiro', en: 'Garden bed', es: 'Huerto', fr: 'Carré de terre', de: 'Beet', it: 'Aiuola', id: 'Petak kebun', ja: '畑' },
-        size: [1, 1], cost: 60, costStep: 40, buildMin: 2, max: 10,
+        size: [1, 1], cost: 60, costStep: 40, buildMin: 2, max: 40,
       },
       {
         id: 'cerca', kind: 'deco', icon: '🪵', art: 'assets/templo/deco-cerca.webp',
@@ -209,7 +226,7 @@
       {
         id: 'casa-macaco', kind: 'house', pet: 'macaco', icon: '🏚️', art: 'assets/templo/casa-macaco.webp',
         name: { pt: 'Cabana do Macaquinho', en: "Monkey's hut", es: 'Cabaña del Monito', fr: 'Cabane du Singe', de: 'Affen-Hütte', it: 'Capanna della Scimmia', id: 'Gubuk Monyet', ja: '子ザルの小屋' },
-        size: [2, 1], cost: 500, buildMin: 15, max: 1, removable: false,
+        size: [2, 1], cost: 500, buildMin: 15, max: 1, removable: false, reqKingdom: 3,
       },
     ],
 
@@ -373,9 +390,24 @@
   const FT = {"ja":"ドラッグして畑を探索。コインで新しいエリアを開放しよう。","id":"Geser untuk menjelajahi ladang; buka area baru dengan koin.","es":"Arrastra para explorar el campo; abre áreas nuevas con monedas.","fr":"Fais glisser pour explorer le champ ; ouvre de nouvelles zones avec des pièces.","de":"Ziehen, um das Feld zu erkunden; neue Bereiche mit Münzen freischalten.","en":"Drag to explore the field; unlock new areas with coins.","it":"Trascina per esplorare il campo; sblocca nuove aree con le monete.","pt":"Arraste para explorar o campo; abra novas áreas com moedas."};
   const ZT = {"pt":"Toque num mascote para alimentar.","en":"Tap a pet to feed it.","es":"Toca una mascota para alimentarla.","fr":"Touche un compagnon pour le nourrir.","de":"Tippe auf einen Begleiter, um ihn zu füttern.","it":"Tocca un compagno per dargli da mangiare.","id":"Ketuk hewan untuk memberinya makan.","ja":"ペットをタップしてごはんをあげよう。"};
   const KT = {"pt":["Reino","Gaste moedas para reerguer o templo, peça por peça.","Reformar","Pronto","Etapa {n} de {m}","Reino restaurado!","{part}: concluído!"],"en":["Kingdom","Spend coins to rebuild the temple, piece by piece.","Rebuild","Done","Stage {n} of {m}","Kingdom restored!","{part}: done!"],"es":["Reino","Gasta monedas para reconstruir el templo, pieza a pieza.","Reformar","Listo","Etapa {n} de {m}","¡Reino restaurado!","{part}: ¡listo!"],"fr":["Royaume","Dépense des pièces pour rebâtir le temple, pierre après pierre.","Rebâtir","Fait","Étape {n} sur {m}","Royaume restauré !","{part} : terminé !"],"de":["Reich","Gib Münzen aus, um den Tempel Stück für Stück aufzubauen.","Aufbauen","Fertig","Etappe {n} von {m}","Reich wiederhergestellt!","{part}: fertig!"],"it":["Regno","Spendi monete per ricostruire il tempio, pezzo dopo pezzo.","Ricostruisci","Fatto","Fase {n} di {m}","Regno restaurato!","{part}: completato!"],"id":["Kerajaan","Belanjakan koin untuk membangun kembali kuil, bagian demi bagian.","Bangun","Selesai","Tahap {n} dari {m}","Kerajaan pulih!","{part}: selesai!"],"ja":["王国","コインを使って神殿を少しずつ再建しよう。","再建","完了","ステージ {n}/{m}","王国が復活！","{part}：完了！"]};
+  const LT = {
+    pt: ['Reino Nv. {n}', 'Requer Reino Nv. {n}', 'Libera: {txt}', 'Bananeira + novo lote na Colheita', 'Macaquinho + novo lote na Colheita', 'Novos lotes avançados na Colheita', 'Lotes do topo da Colheita'],
+    en: ['Kingdom Lv. {n}', 'Requires Kingdom Lv. {n}', 'Unlocks: {txt}', 'Banana tree + new Harvest plot', 'Little Monkey + new Harvest plot', 'Advanced Harvest plots', 'Top Harvest plots'],
+    es: ['Reino Nv. {n}', 'Requiere Reino Nv. {n}', 'Desbloquea: {txt}', 'Platanero + nuevo lote en Cosecha', 'Monito + nuevo lote en Cosecha', 'Lotes avanzados en Cosecha', 'Lotes superiores en Cosecha'],
+    fr: ['Royaume Niv. {n}', 'Requiert Royaume Niv. {n}', 'Débloque : {txt}', 'Bananier + nouveau lot Récolte', 'Petit Singe + nouveau lot Récolte', 'Lots avancés de Récolte', 'Lots du sommet de Récolte'],
+    de: ['Reich Lv. {n}', 'Erfordert Reich Lv. {n}', 'Schaltet frei: {txt}', 'Bananenbaum + neues Ernte-Feld', 'Kleiner Affe + neues Ernte-Feld', 'Erweiterte Ernte-Felder', 'Obere Ernte-Felder'],
+    it: ['Regno Lv. {n}', 'Richiede Regno Lv. {n}', 'Sblocca: {txt}', 'Banano + nuovo lotto Raccolto', 'Scimmietta + nuovo lotto Raccolto', 'Lotti avanzati del Raccolto', 'Lotti in cima al Raccolto'],
+    id: ['Kerajaan Lv. {n}', 'Perlu Kerajaan Lv. {n}', 'Buka: {txt}', 'Pohon pisang + petak Panen baru', 'Monyet Kecil + petak Panen baru', 'Petak Panen lanjutan', 'Petak Panen puncak'],
+    ja: ['王国 Lv.{n}', '王国 Lv.{n} が必要', '解放：{txt}', 'バナナの木＋収穫の新しい区画', '子ザル＋収穫の新しい区画', '収穫の上級区画', '収穫の最上段区画'],
+  };
   Object.keys(KT).forEach((l) => {
-    const a = KT[l];
-    Object.assign(DATA.texts[l], { fieldHint: FT[l], zooHint: ZT[l], tabKingdom: a[0], kingdomHint: a[1], kingdomBuy: a[2], kingdomDone: a[3], kingdomStage: a[4], kingdomAll: a[5], kingdomBought: a[6] });
+    const a = KT[l], b = LT[l];
+    Object.assign(DATA.texts[l], {
+      fieldHint: FT[l], zooHint: ZT[l],
+      tabKingdom: a[0], kingdomHint: a[1], kingdomBuy: a[2], kingdomDone: a[3], kingdomStage: a[4], kingdomAll: a[5], kingdomBought: a[6],
+      needKingdom: b[0], err_kingdom: b[1], kingdomUnlockFmt: b[2],
+      ku_2: b[3], ku_3: b[4], ku_4: b[5], ku_5: b[6],
+    });
   });
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   root.COLHEITA_DATA = DATA;

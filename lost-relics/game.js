@@ -856,7 +856,7 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.36';
+  const GAME_RELEASE = '1.37';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
@@ -5429,13 +5429,13 @@
   // Mundo 2 = Cenote Sagrado (maquete do Gemini, 16/10); caminho conferido com tools\previa-caminho.ps1.
   // 18/10: Mundo 1 = Amazônia (maquete do Gemini, trilha de troncos em S); os outros andaram +15.
   const WORLDS = [
-    { from: 1, to: 21, map: 'map3a', depth: 'mapDepthA', path: [[290, 918], [260, 885], [245, 850], [254, 816], [273, 783], [305, 758], [322, 730], [321, 696], [291, 654], [248, 624], [218, 588], [230, 555], [285, 520], [325, 494], [350, 462], [351, 430], [332, 402], [299, 378], [279, 350], [282, 319], [293, 290]],
+    { from: 1, to: 21, longMap: 'assets/mapa/mundo1-comprido.jpg', map: 'map3a', depth: 'mapDepthA', path: [[290, 918], [260, 885], [245, 850], [254, 816], [273, 783], [305, 758], [322, 730], [321, 696], [291, 654], [248, 624], [218, 588], [230, 555], [285, 520], [325, 494], [350, 462], [351, 430], [332, 402], [299, 378], [279, 350], [282, 319], [293, 290]],
       // nodes = centro de cada tronco: 21 troncos, 21 fases
       nodes: [[290, 918], [260, 885], [245, 850], [254, 816], [273, 783], [305, 758], [322, 730], [321, 696], [291, 654], [248, 624], [218, 588], [230, 555], [285, 520], [325, 494], [350, 462], [351, 430], [332, 402], [299, 378], [279, 350], [282, 319], [293, 290]] },
-    { from: 22, to: 42, map: 'map3', depth: 'mapDepth', pathKey: 'mapPath3', nodes: [[301, 984], [316, 935], [357, 885], [358, 850], [364, 794], [364, 736], [335, 695], [290, 660], [224, 614], [202, 582], [210, 525], [230, 480], [235, 450], [245, 410], [247, 376], [258, 336], [269, 298], [270, 264], [270, 230], [271, 194], [279, 160]] },
-    { from: 43, to: 57, map: 'map3b', depth: 'mapDepthB', path: [[300, 1005], [320, 935], [300, 870], [240, 835], [235, 770], [265, 715], [190, 680], [110, 610], [85, 530], [130, 455], [215, 420], [300, 400], [385, 410], [455, 440], [470, 380], [400, 330], [395, 250]], nodes: [[300, 980], [316, 935], [337, 868], [259, 830], [229, 768], [235, 710], [105, 590], [92, 505], [150, 455], [217, 420], [291, 420], [364, 426], [433, 448], [367, 332], [400, 270]] },
+    { from: 22, to: 42, longMap: 'assets/mapa/mundo2-comprido.jpg', map: 'map3', depth: 'mapDepth', pathKey: 'mapPath3', nodes: [[301, 984], [316, 935], [357, 885], [358, 850], [364, 794], [364, 736], [335, 695], [290, 660], [224, 614], [202, 582], [210, 525], [230, 480], [235, 450], [245, 410], [247, 376], [258, 336], [269, 298], [270, 264], [270, 230], [271, 194], [279, 160]] },
+    { from: 43, to: 57, longMap: 'assets/mapa/mundo3-comprido.jpg', map: 'map3b', depth: 'mapDepthB', path: [[300, 1005], [320, 935], [300, 870], [240, 835], [235, 770], [265, 715], [190, 680], [110, 610], [85, 530], [130, 455], [215, 420], [300, 400], [385, 410], [455, 440], [470, 380], [400, 330], [395, 250]], nodes: [[300, 980], [316, 935], [337, 868], [259, 830], [229, 768], [235, 710], [105, 590], [92, 505], [150, 455], [217, 420], [291, 420], [364, 426], [433, 448], [367, 332], [400, 270]] },
     // Mundo 3 = Vale das Pirâmides (maquete do Gemini, 18/10); caminho conferido com tools\previa-caminho.ps1
-    { from: 58, to: 86, map: 'map3c', depth: 'mapDepthC', path: [[257, 880], [290, 856], [320, 836], [338, 808], [350, 776], [324, 751], [298, 730], [267, 712], [229, 698], [193, 684], [162, 665], [139, 640], [120, 614], [110, 585], [125, 551], [156, 525], [190, 502], [227, 487], [275, 470], [318, 462], [352, 441], [362, 413], [345, 388], [303, 372], [271, 352], [262, 322], [277, 294], [298, 270], [318, 236]],
+    { from: 58, to: 86, longMap: 'assets/mapa/mundo4-comprido.jpg', map: 'map3c', depth: 'mapDepthC', path: [[257, 880], [290, 856], [320, 836], [338, 808], [350, 776], [324, 751], [298, 730], [267, 712], [229, 698], [193, 684], [162, 665], [139, 640], [120, 614], [110, 585], [125, 551], [156, 525], [190, 502], [227, 487], [275, 470], [318, 462], [352, 441], [362, 413], [345, 388], [303, 372], [271, 352], [262, 322], [277, 294], [298, 270], [318, 236]],
       // 29 discos de areia = 29 fases
       nodes: [[257, 880], [290, 856], [320, 836], [338, 808], [350, 776], [324, 751], [298, 730], [267, 712], [229, 698], [193, 684], [162, 665], [139, 640], [120, 614], [110, 585], [125, 551], [156, 525], [190, 502], [227, 487], [275, 470], [318, 462], [352, 441], [362, 413], [345, 388], [303, 372], [271, 352], [262, 322], [277, 294], [298, 270], [318, 236]] },
   ];
@@ -5460,12 +5460,15 @@
   function buildMap() {
     const inner = $('mapInner'), scroll = $('mapScroll');
     const D = window.ART_DATA || {};
-    const NEW3 = mapGLInit();
     const lastId = Math.min(save.unlocked, LEVELS.length);
     if (mapWorld == null || save.unlocked < WORLDS[mapWorld].from) mapWorld = worldOf(lastId);
+    const hasLong = !!(WORLDS[mapWorld] && WORLDS[mapWorld].longMap);
+    const NEW3 = hasLong ? false : mapGLInit();
+    if (MAP3.cv) MAP3.cv.hidden = hasLong;
     // sem 3D ou sem a arte do mundo ainda (pacote extra chegando): mostra o mundo 1
-    const WI = mapWorld > 0 && (!NEW3 || !D[WORLDS[mapWorld].map]) ? 0 : mapWorld;
+    const WI = mapWorld > 0 && !hasLong && (!NEW3 || !D[WORLDS[mapWorld].map]) ? 0 : mapWorld;
     const Wd = WORLDS[WI], base = Wd.from - 1, WL = LEVELS.slice(base, Wd.to), n = WL.length;
+    const LONG = !!Wd.longMap;
     if (NEW3) MAP3.setWorld(Wd);
     const sfx = WI ? String(WI + 1) : '';
     // 02/12: o título do mapa mostra só "FASE N" (N = número do mapa), sem nome de mundo/região/trilha; N = número do mapa (mapa 1 = Fase 1, mapa 2 = Fase 2...)
@@ -5476,28 +5479,34 @@
     // só o caminho até a fase atual aparece, o resto fica escondido na névoa
     const fullW = scroll.clientWidth || W, h = scroll.clientHeight || H;
     const w = Math.min(fullW, Math.round(h * 0.72));
-    // 16/10: 35 fases no mesmo caminho; o mapa cresce na proporção pra manter a distância entre as fases
-    const IW = NEW3 ? 572 : 832, IH = NEW3 ? 1024 : 1248, mapH = Math.round(h * (NEW3 ? 2.4 : 1.9) * Math.max(1, n / 20)), s = mapH / IH, mapW = IW * s;
+    // 02/12: mapas compridos (1080x3072) ocupam a largura inteira da coluna sem cortar os cantos, com trilha em S e linha branca pontilhada
+    const IW = LONG ? 1080 : (NEW3 ? 572 : 832), IH = LONG ? 3072 : (NEW3 ? 1024 : 1248);
+    const mapH = LONG ? Math.round(Math.max(w * (3072 / 1080), n * 76 + 240)) : Math.round(h * (NEW3 ? 2.4 : 1.9) * Math.max(1, n / 20));
+    const s = LONG ? (w / IW) : (mapH / IH), mapW = LONG ? w : (IW * s);
     // centraliza na horizontal na fase atual (o caminho serpenteia de um lado pro outro)
-    const RP = (NEW3 ? Wd.path || D[Wd.pathKey] : D.mapPath) || [[416, 1200], [416, 150]]; let rTot = 0; const rSeg = [];
+    const RP = LONG
+      ? WL.map((_, i) => [IW * (0.5 + 0.25 * Math.sin(i * 0.72 + 0.35 + WI * 0.6)), (mapH - 125 - (i / Math.max(1, n - 1)) * (mapH - 270)) / s])
+      : ((NEW3 ? Wd.path || D[Wd.pathKey] : D.mapPath) || [[416, 1200], [416, 150]]);
+    let rTot = 0; const rSeg = [];
     for (let i = 0; i < RP.length - 1; i++) { const l = Math.hypot(RP[i + 1][0] - RP[i][0], RP[i + 1][1] - RP[i][1]); rSeg.push(l); rTot += l; }
     const rAt = (dd) => { for (let i = 0; i < rSeg.length; i++) { if (dd <= rSeg[i] || i === rSeg.length - 1) { const k = Math.min(1, dd / rSeg[i]); return [RP[i][0] + (RP[i + 1][0] - RP[i][0]) * k, RP[i][1] + (RP[i + 1][1] - RP[i][1]) * k]; } dd -= rSeg[i]; } return RP[RP.length - 1]; };
     const NODES = NEW3 && Wd.nodes && Wd.nodes.length === n ? Wd.nodes : null;
     const curRaw = NODES ? NODES[Math.min(save.unlocked - base, n) - 1] : rAt((rTot * (Math.min(save.unlocked - base, n) - 0.5)) / n);
-    const offX = Math.max(w - mapW, Math.min(0, w / 2 - curRaw[0] * s)), offY = 0;
-    inner.style.setProperty('--ns', Math.max(42, 24 * s).toFixed(1) + 'px'); inner.style.height = mapH + 'px'; inner.style.width = w + 'px'; inner.style.margin = '0 auto';
-    const bgMap = NEW3 ? D[Wd.map] : D.map;
+    const offX = LONG ? 0 : Math.max(w - mapW, Math.min(0, w / 2 - curRaw[0] * s)), offY = 0;
+    const nsPx = LONG ? Math.max(46, Math.min(60, w * 0.145)) : Math.max(42, 24 * s);
+    inner.style.setProperty('--ns', nsPx.toFixed(1) + 'px'); inner.style.height = mapH + 'px'; inner.style.width = w + 'px'; inner.style.margin = '0 auto';
+    const bgMap = LONG ? Wd.longMap : (NEW3 ? D[Wd.map] : D.map);
     $('screen-map').style.backgroundImage = bgMap ? 'url("' + bgMap + '")' : 'none';
-    // mapa 3D: o fundo é o canvas WebGL atrás da coluna; sem isso, a pintura fica como fundo da coluna
-    inner.style.backgroundImage = !NEW3 && D.map ? 'url("' + D.map + '")' : 'none';
+    // mapa 3D: o fundo é o canvas WebGL atrás da coluna; nos mapas compridos, a arte vai direto na coluna
+    inner.style.backgroundImage = LONG ? 'url("' + Wd.longMap + '")' : (!NEW3 && D.map ? 'url("' + D.map + '")' : 'none');
     inner.classList.toggle('gl', NEW3);
-    inner.style.backgroundSize = mapW + 'px ' + mapH + 'px';
+    inner.style.backgroundSize = LONG ? ('100% ' + mapH + 'px') : (mapW + 'px ' + mapH + 'px');
     inner.style.backgroundPosition = offX + 'px ' + offY + 'px';
     const P = RP.map(([x, y]) => [offX + x * s, offY + y * s]);
     const seg = []; let tot = 0;
     for (let i = 0; i < P.length - 1; i++) { const l = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); seg.push(l); tot += l; }
     const at = (d) => { for (let i = 0; i < seg.length; i++) { if (d <= seg[i] || i === seg.length - 1) { const k = Math.min(1, d / seg[i]); return [P[i][0] + (P[i + 1][0] - P[i][0]) * k, P[i][1] + (P[i + 1][1] - P[i][1]) * k]; } d -= seg[i]; } return P[P.length - 1]; };
-    const pts = NODES ? NODES.map(([x, y]) => [offX + x * s, offY + y * s]) : WL.map((L, i) => at((tot * (i + 0.5)) / n));
+    const pts = LONG ? P : (NODES ? NODES.map(([x, y]) => [offX + x * s, offY + y * s]) : WL.map((L, i) => at((tot * (i + 0.5)) / n)));
     const curIdx = Math.min(save.unlocked - base, n) - 1;
     // A fase atual fica estática. O antigo orbe flutuante e a aura giratória foram removidos.
     save.orbAt = base + curIdx;
@@ -5564,7 +5573,21 @@
     });
     // tudo que acompanha o desenho (efeitos + fases) fica numa camada que desliza de lado; a névoa não
     // duas camadas que deslizam juntas: efeitos por baixo da névoa, fases por cima (como era o z-index antes)
-    inner.innerHTML = '<div class="map-pan fx"><div class="map-fx" aria-hidden="true">' + fx + '</div></div>' + fogHtml + '<div class="map-pan nodes">' + html + '</div>';
+    let trailSvg = '';
+    if (LONG && curIdx >= 1) {
+      const tp = pts.slice(0, curIdx + 1);
+      let d = 'M ' + tp[0][0].toFixed(1) + ' ' + tp[0][1].toFixed(1);
+      for (let i = 1; i < tp.length; i++) {
+        const p0 = tp[i - 1], p1 = tp[i];
+        const mx = ((p0[0] + p1[0]) / 2).toFixed(1), my = ((p0[1] + p1[1]) / 2).toFixed(1);
+        d += ' Q ' + p0[0].toFixed(1) + ' ' + my + ' ' + mx + ' ' + my + ' T ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1);
+      }
+      trailSvg = '<svg class="trail" viewBox="0 0 ' + w + ' ' + mapH + '" aria-hidden="true">' +
+        '<path d="' + d + '" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="1 14"/>' +
+        '<path d="' + d + '" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="1 14"/>' +
+      '</svg>';
+    }
+    inner.innerHTML = '<div class="map-pan fx"><div class="map-fx" aria-hidden="true">' + fx + '</div></div>' + fogHtml + '<div class="map-pan nodes">' + trailSvg + html + '</div>';
     // câmera segue o caminho (14/10, ele não achava as fases 6-8 no celular): o mapa é mais largo que a tela,
     // então ao rolar ele desliza de lado pra manter o caminho no meio, na altura de ~62% da tela
     const PR = RP.map(([x, y]) => [x * s, y * s]); // caminho em px do mapa, de baixo pra cima (y sempre diminui)
@@ -5616,7 +5639,7 @@
     if (!wn) { wn = document.createElement('div'); wn.id = 'mapWorlds'; wn.innerHTML = '<button type="button" class="wprev"></button><button type="button" class="wnext"></button>'; $('screen-map').appendChild(wn); }
     const [wp, wx] = wn.querySelectorAll('button'), arw = ART.nodeImg('navarrow');
     // 01/12: as setas usam a placa-seta pintada (a navarrow antiga é um JPEG sem recorte)
-    const nextOpen = Boolean(WI + 1 < WORLDS.length && save.unlocked >= WORLDS[WI + 1].from && NEW3 && D[WORLDS[WI + 1].map]);
+    const nextOpen = Boolean(WI + 1 < WORLDS.length && save.unlocked >= WORLDS[WI + 1].from && (WORLDS[WI + 1].longMap || (NEW3 && D[WORLDS[WI + 1].map])));
     wp.hidden = WI === 0; wx.hidden = WI + 1 >= WORLDS.length || !nextOpen; wx.disabled = !nextOpen; $('screen-map').classList.toggle('has-next', nextOpen);
     // A passagem para outro mundo deve parecer continuação da expedição, não fim do jogo.
     // O destaque só insiste até a primeira visita; depois a placa continua legível, sem insistência.

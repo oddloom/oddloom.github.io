@@ -248,10 +248,14 @@
       return {
         stage: built, total: parts.length, complete: built >= parts.length && parts.length > 0,
         stageArt: (D.kingdom && D.kingdom.stageArt) || [],
-        parts: parts.map((p, i) => ({
-          id: p.id, name: nm(p), cost: p.cost, icon: p.icon || '',
-          state: i < built ? 'done' : (i === built ? 'next' : 'locked'),
-        })),
+        parts: parts.map((p, i) => {
+          const uk = 'ku_' + (i + 1), ut = T(uk);
+          return {
+            id: p.id, name: nm(p), cost: p.cost, icon: p.icon || '',
+            unlock: ut !== uk ? ut : '',
+            state: i < built ? 'done' : (i === built ? 'next' : 'locked'),
+          };
+        }),
         next: parts[built] ? { id: parts[built].id, name: nm(parts[built]), cost: parts[built].cost } : null,
       };
     }
@@ -268,7 +272,7 @@
       return { ok: true, part: p.id, stage: S.kingdom.built, cost: p.cost };
     }
     const touch = () => { S.rev += 1; S.updatedAt = now(); save(); if (hooks.onChange) hooks.onChange(S); };
-    const fail = (error) => ({ ok: false, error });
+    const fail = (error, extra) => Object.assign({ ok: false, error }, extra || null);
 
     // ---------- grade ----------
     const find = (uid) => S.placed.find((o) => o.uid === uid);
@@ -283,6 +287,7 @@
     function place(itemId, x, y) {
       normalize();
       const it = ITEMS[itemId]; if (!it) return fail('other');
+      if (it.reqKingdom && S.kingdom.built < it.reqKingdom) return fail('kingdom', { need: it.reqKingdom });
       if (it.max && count(itemId) >= it.max) return fail('max');
       if (!canPlace(itemId, x, y)) return fail('busy');
       const cost = itemCost(itemId);
@@ -318,6 +323,7 @@
       normalize();
       if (S.area.pending) return fail('expand');
       const ex = nextExpansion(); if (!ex) return fail('expand');
+      if (ex.reqKingdom && S.kingdom.built < ex.reqKingdom) return fail('kingdom', { need: ex.reqKingdom });
       if (!spend(ex.cost, 'expand', 'area')) return fail('coins');
       S.area.pending = { add: ex.add || null, readyAt: now() + (ex.buildMin || 0) * MIN };
       S.templeXp += 10;
@@ -339,6 +345,7 @@
       if (!built(o)) return fail('notready');
       if (S.crops[uid]) return fail('busy');
       const p = PLANTS[plantId]; if (!p) return fail('other');
+      if (p.reqKingdom && S.kingdom.built < p.reqKingdom) return fail('kingdom', { need: p.reqKingdom });
       if (!spend(p.cost, 'plant', plantId)) return fail('coins');
       const total = p.growMin * MIN, t = now();
       S.crops[uid] = { plant: plantId, planted: t, ready: t + total, total, water: 0, fert: 0, yieldMult: 1 };
@@ -420,9 +427,12 @@
       const xp = (S.pets[id] && S.pets[id].xp) || 0;
       let lv = 0; p.levels.forEach((l, i) => { if (xp >= l.xp) lv = i; });
       const next = p.levels[lv + 1];
+      const hi = ITEMS[p.houseItem];
+      const reqK = (hi && hi.reqKingdom) || 0;
       return {
         id, hasHouse: !!house, houseReady: !!house && built(house),
         houseMsLeft: house ? Math.max(0, house.readyAt - now()) : 0,
+        reqKingdom: reqK, kingdomLocked: !!(reqK && S.kingdom.built < reqK),
         xp, level: lv + 1, maxLevel: p.levels.length, nextXp: next ? next.xp : null,
         bonus: p.levels[lv].bonus || {},
       };
@@ -474,8 +484,10 @@
         area: {
           cols: S.area.cols, rows: S.area.rows, pending: S.area.pending ? { msLeft: Math.max(0, S.area.pending.readyAt - now()) } : null, next: nextExpansion(),
           field: FIELD ? {
-            art: FIELD.art, zones: FIELD.zones.map((z, i) => ({
+            art: FIELD.art, modules: FIELD.modules || [], baseRows: FIELD.baseRows || FIELD.rows, moduleHeight: FIELD.moduleHeight || 1376, zones: FIELD.zones.map((z, i) => ({
               id: i, rects: z.rects, cost: z.cost || 0,
+              reqKingdom: z.reqKingdom || 0,
+              needKingdom: !!(z.reqKingdom && S.kingdom.built < z.reqKingdom),
               state: i <= S.area.done ? 'open' : i === S.area.done + 1 ? (S.area.pending ? 'pending' : 'next') : 'locked',
               msLeft: i === S.area.done + 1 && S.area.pending ? Math.max(0, S.area.pending.readyAt - now()) : 0,
             })),

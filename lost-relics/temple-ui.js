@@ -56,9 +56,10 @@
     toastT = setTimeout(() => { if (toastEl) toastEl.classList.remove('on'); }, 2200);
   }
 
-  function errToast(code) {
+  function errToast(code, res) {
     const k = 'err_' + (code || 'other');
-    const txt = g.T(k);
+    const vars = res && res.need != null ? { n: res.need } : null;
+    const txt = g.T(k, vars);
     toast(txt === k ? g.T('err_other') : txt);
   }
 
@@ -211,7 +212,7 @@
     ui.src = srcEl || null;
     const r = fn();
     ui.src = null;
-    if (r && r.ok === false) errToast(r.error);
+    if (r && r.ok === false) errToast(r.error, r);
     render();
     return r;
   }
@@ -237,11 +238,6 @@
           '</div>' +
           '<div class="tp-bal sp-wallet"><span class="sp-coins" id="tpBal">' + coinTag() + '<b id="tpBalNum">0</b></span></div>' +
         '</div>' +
-        '<div class="tp-tabs" role="tablist">' +
-          '<button type="button" class="tp-tab" id="tpTabKingdom" role="tab"></button>' +
-          '<button type="button" class="tp-tab" id="tpTabHarvest" role="tab"></button>' +
-          '<button type="button" class="tp-tab" id="tpTabPets" role="tab"></button>' +
-        '</div>' +
         '<div class="tp-body" id="tpBody"></div>' +
         '<div class="tp-toast" id="tpToast" role="status" aria-live="polite"></div>' +
         '<div class="tp-sheet-back" id="tpSheetBack" hidden><div class="tp-sheet" id="tpSheet"></div></div>' +
@@ -254,9 +250,6 @@
     toastEl = rootEl.querySelector('#tpToast');
 
     rootEl.querySelector('#tpBack').onclick = () => { playSfx('click'); handleBack(); };
-    rootEl.querySelector('#tpTabKingdom').onclick = () => { playSfx('click'); ui.tab = 'kingdom'; ui.edit = false; ui.sel = null; render(); };
-    rootEl.querySelector('#tpTabHarvest').onclick = () => { playSfx('click'); ui.tab = 'harvest'; ui.sel = null; render(); };
-    rootEl.querySelector('#tpTabPets').onclick = () => { playSfx('click'); ui.tab = 'pets'; ui.edit = false; ui.sel = null; render(); };
     sheetBackEl.addEventListener('click', (e) => { if (e.target === sheetBackEl) closeSheet(); });
 
     clearInterval(tickIv);
@@ -325,7 +318,8 @@
     if (!ui.open || !rootEl) return;
     const T = g.T, v = g.view();
     ui.sig = sigOf(v);
-    rootEl.querySelector('#tpTitle').textContent = T('title');
+    const titleKey = ui.tab === 'kingdom' ? 'tabKingdom' : ui.tab === 'harvest' ? 'tabHarvest' : ui.tab === 'pets' ? 'tabPets' : 'title';
+    rootEl.querySelector('#tpTitle').textContent = T(titleKey);
     rootEl.querySelector('#tpLvl').textContent = T('templeLvl', { n: v.temple.level });
     const stEl = rootEl.querySelector('#tpStreak');
     stEl.hidden = !(v.daily.streak > 0);
@@ -336,23 +330,9 @@
     const harvestBadge = v.readyCount + readyDaily;
     const foodTotal = Object.values(v.food).reduce((a, b) => a + (+b || 0), 0);
     const petReady = foodTotal > 0 && v.pets.some((p) => p.houseReady);
-
-    const tk = rootEl.querySelector('#tpTabKingdom');
     const kingdomReady = !!(v.kingdom.next && v.coins >= v.kingdom.next.cost);
-    tk.classList.toggle('active', ui.tab === 'kingdom');
-    tk.setAttribute('aria-selected', ui.tab === 'kingdom');
-    tk.innerHTML = esc(T('tabKingdom')) + (kingdomReady ? '<span class="tp-dot" aria-hidden="true"></span>' : '');
-    const th = rootEl.querySelector('#tpTabHarvest'), tp = rootEl.querySelector('#tpTabPets');
-    th.classList.toggle('active', ui.tab === 'harvest');
-    tp.classList.toggle('active', ui.tab === 'pets');
-    th.setAttribute('aria-selected', ui.tab === 'harvest');
-    tp.setAttribute('aria-selected', ui.tab === 'pets');
-    th.innerHTML = esc(T('tabHarvest')) + (harvestBadge ? '<span class="tp-badge">' + harvestBadge + '</span>' : '');
-    tp.innerHTML = esc(T('tabPets')) + (petReady ? '<span class="tp-dot" aria-hidden="true"></span>' : '');
 
     const body = rootEl.querySelector('#tpBody');
-    const tabsEl = rootEl.querySelector('.tp-tabs');
-    if (tabsEl) tabsEl.hidden = !ui.tab;
     rootEl.classList.toggle('tp-is-hub', !ui.tab);
     if (!ui.tab) renderHub(body, harvestBadge, petReady, kingdomReady);
     else if (ui.tab === 'kingdom') renderKingdomTab(body, v);
@@ -399,7 +379,9 @@
           k.parts.map((p, i) =>
             '<div class="tp-kstep ' + p.state + '" data-part="' + p.id + '">' +
               '<span class="tp-kic" aria-hidden="true">' + esc(p.icon) + '</span>' +
-              '<span class="tp-kname">' + esc(p.name) + '</span>' +
+              '<span class="tp-kinfo"><span class="tp-kname">' + esc(p.name) + '</span>' +
+                (p.unlock ? '<small class="tp-kunlock">' + esc(T('kingdomUnlockFmt', { txt: p.unlock })) + '</small>' : '') +
+              '</span>' +
               (p.state === 'done'
                 ? '<span class="tp-kdone">✓ ' + esc(T('kingdomDone')) + '</span>'
                 : '<button type="button" class="tp-kbuy" data-buy="' + p.id + '"' + (p.state === 'next' ? '' : ' disabled') + '>' +
@@ -429,8 +411,8 @@
     const editPanelHtml = ui.edit
       ? '<div class="tp-edit-bar">' +
           '<button type="button" class="tp-btn gold" id="tpShop">' + esc(T('addItem')) + '</button>' +
-          '<button type="button" class="tp-btn" id="tpExpand"' + (pend || !nx ? ' disabled' : '') + '>' +
-            (pend ? esc(T('expanding')) + ' · ' + tm(pend.msLeft) : nx ? esc(T('expand')) + ' · ' + nx.cost + ' ' + coinTag() : esc(T('expand')) + ' ✓') +
+          '<button type="button" class="tp-btn" id="tpExpand"' + (pend || !nx || (nx.reqKingdom && v.kingdom.stage < nx.reqKingdom) ? ' disabled' : '') + '>' +
+            (pend ? esc(T('expanding')) + ' · ' + tm(pend.msLeft) : nx ? (nx.reqKingdom && v.kingdom.stage < nx.reqKingdom ? '🔒 ' + esc(T('needKingdom', { n: nx.reqKingdom })) : esc(T('expand')) + ' · ' + nx.cost + ' ' + coinTag()) : esc(T('expand')) + ' ✓') +
           '</button>' +
         '</div>'
       : '';
@@ -450,8 +432,17 @@
     const F = v.area.field;
     const oldField = body.querySelector('#tpBoard.tp-field');
     if (oldField) ui.fs = { x: oldField.scrollLeft, y: oldField.scrollTop };
+    let fStyle = '';
+    if (F) {
+      const mods = F.modules || [], mh = F.moduleHeight || 1376;
+      const imgs = mods.slice().reverse().concat(F.art || '');
+      const bgImg = imgs.map((s) => 'url(' + esc(s) + ')').join(',');
+      const bgPos = imgs.map((_, i) => '0 ' + (i * mh) + 'px').join(',');
+      const bgSz = imgs.map(() => '768px ' + mh + 'px').join(',');
+      fStyle = 'height:' + (imgs.length * mh) + 'px;background-image:' + bgImg + ';background-position:' + bgPos + ';background-size:' + bgSz;
+    }
     const boardHtml = F
-      ? '<div class="tp-field" id="tpBoard"><div class="tp-fboard" id="tpFBoard" style="background-image:url(' + esc(F.art || '') + ')"></div></div>' +
+      ? '<div class="tp-field" id="tpBoard"><div class="tp-fboard" id="tpFBoard" style="' + fStyle + '"></div></div>' +
         '<p class="tp-subhint tp-fhint">' + esc(T('fieldHint')) + '</p>'
       : '<div class="tp-board-wrap" style="--tp-bg:url(' + esc((D.assets && D.assets.bg) || '') + ')"><div class="tp-board" id="tpBoard"></div></div>';
 
@@ -513,6 +504,9 @@
     b.style.gridTemplateColumns = 'repeat(' + A.cols + ', 1fr)';
     if (F) b.style.gridTemplateRows = 'repeat(' + A.rows + ', 1fr)';
     b.innerHTML = '';
+    const baseRows = (F && F.baseRows) || A.rows;
+    const modCount = (F && F.modules && F.modules.length) || 0;
+    const visRow = (y) => (modCount ? (modCount - Math.floor(y / baseRows)) * baseRows + (y % baseRows) : y);
     const moving = ui.sel && ui.sel.type === 'move' ? ui.sel.uid : null;
     const selObj = ui.sel ? (ui.sel.type === 'place' ? ui.sel.id : (v.placed.find((o) => o.uid === ui.sel.uid) || {}).id) : null;
 
@@ -525,13 +519,15 @@
           const veil = document.createElement('div');
           veil.className = 'tp-zveil ' + z.state;
           veil.style.gridColumn = (r[0] + 1) + ' / span ' + r[2];
-          veil.style.gridRow = (r[1] + 1) + ' / span ' + r[3];
+          veil.style.gridRow = (visRow(r[1]) + 1) + ' / span ' + r[3];
           if (i === 0 && (z.state === 'next' || z.state === 'pending')) {
             const bt = document.createElement('button');
-            bt.type = 'button'; bt.className = 'tp-zbuy';
+            bt.type = 'button'; bt.className = 'tp-zbuy' + (z.state === 'next' && z.needKingdom ? ' need-k' : '');
             bt.innerHTML = z.state === 'pending'
               ? '🚧 ' + tm(z.msLeft)
-              : '🔒 ' + esc(T('expand')) + ' · ' + fmtNum(z.cost) + ' ' + coinTag();
+              : z.needKingdom
+                ? '🔒 ' + esc(T('needKingdom', { n: z.reqKingdom }))
+                : '🔒 ' + esc(T('expand')) + ' · ' + fmtNum(z.cost) + ' ' + coinTag();
             if (z.state === 'next') bt.onclick = () => { playSfx('click'); act(() => g.expandArea(), bt); };
             else bt.disabled = true;
             veil.appendChild(bt);
@@ -548,7 +544,7 @@
         if (F && !openSet.has(x + ',' + y)) continue;
         const c = document.createElement('button');
         c.type = 'button'; c.className = 'tp-cell';
-        c.style.gridColumn = String(x + 1); c.style.gridRow = String(y + 1);
+        c.style.gridColumn = String(x + 1); c.style.gridRow = String(visRow(y) + 1);
         c.setAttribute('aria-label', (x + 1) + ',' + (y + 1));
         if (selObj) {
           const ok = g.canPlace(selObj, x, y, moving);
@@ -570,7 +566,7 @@
       el.type = 'button';
       el.className = 'tp-obj ' + it.kind + (w > 1 ? ' wide' : '') + (!o.built ? ' building' : '') + (o.crop && o.crop.ready ? ' ready' : '') + (moving === o.uid ? ' selected' : '');
       el.style.gridColumn = (o.x + 1) + ' / span ' + w;
-      el.style.gridRow = (o.y + 1) + ' / span ' + h;
+      el.style.gridRow = (visRow(o.y) + 1) + ' / span ' + h;
 
       let artSrc = it.art, fb = it.icon, lab = esc(g.nm(it)), extra = '';
       if (!o.built) {
@@ -666,9 +662,11 @@
     }).join('');
     const offCards = D.pets.filter((p) => !ready.includes(p)).map((p) => {
       const ps = v.pets.find((x) => x.id === p.id);
-      const detail = !ps.hasHouse
-        ? '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('noHouse')) + '</small><button type="button" class="tp-btn sm gold tp-go-build" data-house="' + p.houseItem + '">' + esc(T('goBuild')) + '</button>'
-        : '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('houseBuilding')) + ' · ' + tm(ps.houseMsLeft) + '</small>';
+      const detail = ps.kingdomLocked
+        ? '<b>' + esc(g.nm(p)) + '</b><small class="tp-lock-tag">🔒 ' + esc(T('err_kingdom', { n: ps.reqKingdom })) + '</small>'
+        : !ps.hasHouse
+          ? '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('noHouse')) + '</small>'
+          : '<b>' + esc(g.nm(p)) + '</b><small>' + esc(T('houseBuilding')) + ' · ' + tm(ps.houseMsLeft) + '</small>';
       return '<div class="tp-card tp-pet off" data-pet-card="' + p.id + '"><div class="tp-pet-face">' + artTag(p.art, p.icon, 'tp-pet-art') + '</div><div class="tp-pet-body">' + detail + '</div></div>';
     }).join('');
 
@@ -745,19 +743,19 @@
       if (o.crop.ready) { act(() => g.harvest(o.uid), el); return; }
       playSfx('click'); openCareSheet(o, el); return;
     }
-    if (it.kind === 'house') { playSfx('click'); ui.tab = 'pets'; render(); }
+    if (it.kind === 'house') { playSfx('click'); const pet = D.pets.find((x) => x.id === it.pet); toast(pet ? g.nm(pet) + ' · ' + g.T('tabPets') : g.T('tabPets')); }
   }
 
   function openPlantSheet(o, el) {
-    const T = g.T, coins = g.coins();
+    const T = g.T, coins = g.coins(), kStage = g.view().kingdom.stage;
     openSheet(
       '<h3>' + esc(T('plant')) + '</h3><div class="tp-list">' +
       D.plants.map((p) => {
-        const f = foodsBy[p.food];
-        return '<button type="button" class="tp-opt" data-p="' + p.id + '"' + (coins < p.cost ? ' disabled' : '') + '>' +
+        const f = foodsBy[p.food], locked = !!(p.reqKingdom && kStage < p.reqKingdom);
+        return '<button type="button" class="tp-opt" data-p="' + p.id + '"' + (locked || coins < p.cost ? ' disabled' : '') + '>' +
           artTag(p.art, p.icon, 'tp-opt-ic') +
           '<span><b>' + esc(g.nm(p)) + '</b><small>' + p.growMin + ' ' + esc(T('min')) + ' · ×' + p.yield + ' ' + esc(g.nm(f)) + '</small></span>' +
-          '<span class="tp-price">' + p.cost + ' ' + coinTag() + '</span></button>';
+          (locked ? '<span class="tp-price tp-lock-tag">🔒 ' + esc(T('needKingdom', { n: p.reqKingdom })) + '</span>' : '<span class="tp-price">' + p.cost + ' ' + coinTag() + '</span>') + '</button>';
       }).join('') +
       '</div><div class="tp-sheet-act"><button type="button" class="tp-btn" id="tpShClose">' + esc(T('close')) + '</button></div>',
       (s) => {
@@ -789,15 +787,15 @@
   }
 
   function openShop(x, y) {
-    const T = g.T;
+    const T = g.T, kStage = g.view().kingdom.stage;
     openSheet(
       '<h3>' + esc(T('shopTitle')) + '</h3><div class="tp-list">' +
       D.items.map((it) => {
-        const cost = g.itemCost(it.id), full = it.max && g.count(it.id) >= it.max, poor = g.coins() < cost;
-        return '<button type="button" class="tp-opt" data-i="' + it.id + '"' + (full || poor ? ' disabled' : '') + '>' +
+        const cost = g.itemCost(it.id), full = it.max && g.count(it.id) >= it.max, poor = g.coins() < cost, locked = !!(it.reqKingdom && kStage < it.reqKingdom);
+        return '<button type="button" class="tp-opt" data-i="' + it.id + '"' + (locked || full || poor ? ' disabled' : '') + '>' +
           artTag(it.art, it.icon, 'tp-opt-ic') +
           '<span><b>' + esc(g.nm(it)) + '</b><small>' + it.size[0] + '×' + it.size[1] + (it.buildMin ? ' · ' + it.buildMin + ' ' + esc(T('min')) : '') + (it.max ? ' · ' + g.count(it.id) + '/' + it.max : '') + '</small></span>' +
-          '<span class="tp-price">' + cost + ' ' + coinTag() + '</span></button>';
+          (locked ? '<span class="tp-price tp-lock-tag">🔒 ' + esc(T('needKingdom', { n: it.reqKingdom })) + '</span>' : '<span class="tp-price">' + cost + ' ' + coinTag() + '</span>') + '</button>';
       }).join('') +
       '</div><div class="tp-sheet-act"><button type="button" class="tp-btn" id="tpShClose">' + esc(T('close')) + '</button></div>',
       (s) => {
