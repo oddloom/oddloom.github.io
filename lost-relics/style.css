@@ -3437,3 +3437,6 @@ html #screen-map .node .st img { width: 20px; height: 20px; filter: drop-shadow(
 html .card.pre h2, html .ui-kit .card.pre h2 { font-size: 32px; line-height: 1; transform: translateY(-3px); }
 /* v141 mapa: mostrar apenas o nome Loja, sem moeda e número abaixo */
 html #screen-map .map-shop-wallet { display: none !important; }
+
+/* 02/12: camada lateral limpa reservada para artes externas futuras do mapa contínuo */
+.map-side-art { position: absolute; inset: 0; pointer-events: none; z-index: 2; }

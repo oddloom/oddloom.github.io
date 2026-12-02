@@ -856,7 +856,7 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.41';
+  const GAME_RELEASE = '1.42';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
@@ -5461,132 +5461,79 @@
   };
   function buildMap() {
     const inner = $('mapInner'), scroll = $('mapScroll');
-    const D = window.ART_DATA || {};
-    const lastId = Math.min(save.unlocked, LEVELS.length);
-    if (mapWorld == null || save.unlocked < WORLDS[mapWorld].from) mapWorld = worldOf(lastId);
-    const hasLong = !!(WORLDS[mapWorld] && WORLDS[mapWorld].longMap);
-    const NEW3 = hasLong ? false : mapGLInit();
-    if (MAP3.cv) MAP3.cv.hidden = hasLong;
-    // sem 3D ou sem a arte do mundo ainda (pacote extra chegando): mostra o mundo 1
-    const WI = mapWorld > 0 && !hasLong && (!NEW3 || !D[WORLDS[mapWorld].map]) ? 0 : mapWorld;
-    const Wd = WORLDS[WI], base = Wd.from - 1, WL = LEVELS.slice(base, Wd.to), n = WL.length;
-    const LONG = !!Wd.longMap;
-    if (NEW3) MAP3.setWorld(Wd);
-    const sfx = WI ? String(WI + 1) : '';
-    // 02/12: o título do mapa mostra só "FASE N" (N = número do mapa), sem nome de mundo/região/trilha; N = número do mapa (mapa 1 = Fase 1, mapa 2 = Fase 2...)
-    { const mt = document.querySelector('.map-title'), st = mt && mt.querySelector('strong'); if (mt) { mt.classList.add('only-phase'); if (st) { st.removeAttribute('data-t'); st.innerHTML = '<span data-t="level">' + T('level') + '</span> ' + (WI + 1); } } }
-    let totalStars = 0;
-    for (let i = Wd.from; i <= Wd.to; i++) totalStars += save.stars[i] || 0;
-    // câmera de jornada (estilo Mario/DK/Crash): o mapa fica ~1,9x a altura da tela e rola;
-    // só o caminho até a fase atual aparece, o resto fica escondido na névoa
+    if (MAP3.cv) MAP3.cv.hidden = true;
+    if (MAP3.view && MAP3.view.off) MAP3.view.off();
+    MAP3.view = null;
+
+    // 02/12: Mapa gigantesco contínuo ("infinito") da Fase 1 até o território futuro da Fase 5,
+    // sem arte nas laterais (gerada por fora depois), com transição atmosférica suave por bioma.
+    const totalLevels = LEVELS.length;
+    const lastId = Math.min(Math.max(1, save.unlocked || 1), totalLevels);
+    const curIdx = lastId - 1;
+    save.orbAt = curIdx;
+
     const fullW = scroll.clientWidth || W, h = scroll.clientHeight || H;
     const w = Math.min(fullW, Math.round(h * 0.72));
-    // 02/12: mapas compridos (900x3600 = 1:4) sem esticar (repeat-y), maior espaçamento e caminho seguro longe do topo e da coluna direita
-    const IW = LONG ? 900 : (NEW3 ? 572 : 832), IH = LONG ? 3600 : (NEW3 ? 1024 : 1248);
-    const tileH = LONG ? Math.round(w * (IH / IW)) : 0;
-    const mapH = LONG ? Math.round(Math.max(tileH, n * 114 + 340)) : Math.round(h * (NEW3 ? 2.4 : 1.9) * Math.max(1, n / 20));
-    const s = LONG ? (w / IW) : (mapH / IH), mapW = LONG ? w : (IW * s);
-    // trilha em S na faixa segura (19%..61% da largura) para não colidir com Loja/Missões/Baú à direita nem com o título no topo
-    const RP = LONG
-      ? WL.map((_, i) => [IW * (0.46 + 0.08 * Math.sin(i * 0.55 + 0.3 + WI * 0.6)), (mapH - 140 - (i / Math.max(1, n - 1)) * (mapH - 335)) / s])
-      : ((NEW3 ? Wd.path || D[Wd.pathKey] : D.mapPath) || [[416, 1200], [416, 150]]);
-    let rTot = 0; const rSeg = [];
-    for (let i = 0; i < RP.length - 1; i++) { const l = Math.hypot(RP[i + 1][0] - RP[i][0], RP[i + 1][1] - RP[i][1]); rSeg.push(l); rTot += l; }
-    const rAt = (dd) => { for (let i = 0; i < rSeg.length; i++) { if (dd <= rSeg[i] || i === rSeg.length - 1) { const k = Math.min(1, dd / rSeg[i]); return [RP[i][0] + (RP[i + 1][0] - RP[i][0]) * k, RP[i][1] + (RP[i + 1][1] - RP[i][1]) * k]; } dd -= rSeg[i]; } return RP[RP.length - 1]; };
-    const NODES = NEW3 && Wd.nodes && Wd.nodes.length === n ? Wd.nodes : null;
-    const curRaw = NODES ? NODES[Math.min(save.unlocked - base, n) - 1] : rAt((rTot * (Math.min(save.unlocked - base, n) - 0.5)) / n);
-    const offX = LONG ? 0 : Math.max(w - mapW, Math.min(0, w / 2 - curRaw[0] * s)), offY = 0;
-    const nsPx = LONG ? Math.max(46, Math.min(60, w * 0.145)) : Math.max(42, 24 * s);
-    inner.style.setProperty('--ns', nsPx.toFixed(1) + 'px'); inner.style.height = mapH + 'px'; inner.style.width = w + 'px'; inner.style.margin = '0 auto';
-    const bgMap = LONG ? Wd.longMap : (NEW3 ? D[Wd.map] : D.map);
-    $('screen-map').style.backgroundImage = bgMap ? 'url("' + bgMap + '")' : 'none';
-    // mapa 3D: o fundo é o canvas WebGL atrás da coluna; nos mapas compridos, a arte vai direto na coluna
-    inner.style.backgroundImage = LONG ? 'url("' + Wd.longMap + '")' : (!NEW3 && D.map ? 'url("' + D.map + '")' : 'none');
-    inner.classList.toggle('gl', NEW3);
-    inner.style.backgroundSize = LONG ? '100% 100%' : (mapW + 'px ' + mapH + 'px');
+    const stepY = 108;        // espaçamento confortável entre estágios
+    const botPad = 150;       // folga abaixo do estágio 1
+    const futurePad = 680;    // espaço reservado acima do último estágio para a Fase 5 futura (em névoa)
+    const mapH = botPad + (totalLevels - 1) * stepY + futurePad;
+    const nsPx = Math.max(46, Math.min(60, w * 0.145));
+
+    // Posição (x, y) de todos os estágios numa única curva em S suave e centralizada (longe das laterais e da coluna direita)
+    const pts = LEVELS.map((_, i) => [
+      w * (0.45 + 0.085 * Math.sin(i * 0.52 + 0.35)),
+      mapH - botPad - i * stepY,
+    ]);
+
+    // Gradiente contínuo sob medida da Fase 1 (embaixo) até a Fase 5 futura (topo), sem divisa e sem arte lateral
+    const pct = (y) => Math.max(0, Math.min(100, ((mapH - y) / mapH) * 100)).toFixed(2) + '%';
+    const yW1End = pts[WORLDS[0].to - 1][1];
+    const yW2End = pts[WORLDS[1].to - 1][1];
+    const yW3End = pts[WORLDS[2].to - 1][1];
+    const yW4End = pts[WORLDS[3].to - 1][1];
+    const bgGrad = 'linear-gradient(to top, ' +
+      '#0b2620 0%, #134639 ' + pct(pts[10][1]) + ', ' +
+      '#1b5d4b ' + pct(yW1End) + ', #14555b ' + pct(pts[31][1]) + ', ' +
+      '#114652 ' + pct(yW2End) + ', #123b5c ' + pct(pts[49][1]) + ', ' +
+      '#1c3566 ' + pct(yW3End) + ', #6e5026 ' + pct(pts[66][1]) + ', ' +
+      '#a87b39 ' + pct(pts[78][1]) + ', #c79549 ' + pct(yW4End) + ', ' +
+      '#4a255c ' + pct(yW4End - 280) + ', #1b0e2e 100%)';
+
+    inner.style.setProperty('--ns', nsPx.toFixed(1) + 'px');
+    inner.style.height = mapH + 'px';
+    inner.style.width = w + 'px';
+    inner.style.margin = '0 auto';
+    inner.classList.remove('gl');
+    inner.style.backgroundImage = bgGrad;
+    inner.style.backgroundSize = '100% 100%';
     inner.style.backgroundRepeat = 'no-repeat';
-    inner.style.backgroundPosition = offX + 'px ' + offY + 'px';
-    const P = RP.map(([x, y]) => [offX + x * s, offY + y * s]);
-    const seg = []; let tot = 0;
-    for (let i = 0; i < P.length - 1; i++) { const l = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); seg.push(l); tot += l; }
-    const at = (d) => { for (let i = 0; i < seg.length; i++) { if (d <= seg[i] || i === seg.length - 1) { const k = Math.min(1, d / seg[i]); return [P[i][0] + (P[i + 1][0] - P[i][0]) * k, P[i][1] + (P[i + 1][1] - P[i][1]) * k]; } d -= seg[i]; } return P[P.length - 1]; };
-    const pts = LONG ? P : (NODES ? NODES.map(([x, y]) => [offX + x * s, offY + y * s]) : WL.map((L, i) => at((tot * (i + 0.5)) / n)));
-    const curIdx = Math.min(save.unlocked - base, n) - 1;
-    // A fase atual fica estática. O antigo orbe flutuante e a aura giratória foram removidos.
-    save.orbAt = base + curIdx;
-    // borda da névoa: no meio do caminho entre a fase atual e a próxima
-    const fogAt = (i) => (i >= n - 1 ? pts[n - 1][1] - 90 * s : (pts[i][1] + pts[i + 1][1]) / 2 + 10);
-    // fogShown = índice global (0 = fase 1) da última fase já revelada
-    const fogPrevIdx = Math.min(curIdx, Math.max(0, save.fogShown == null ? curIdx : save.fogShown - base));
+    inner.style.backgroundPosition = '0 0';
+    $('screen-map').style.backgroundImage = 'none';
+    $('screen-map').style.background = '#091815';
+
+    // Neblina acima da fase atual (cobre estágios futuros e o território da Fase 5)
+    const fogAt = (i) => (i >= totalLevels - 1 ? Math.max(120, pts[totalLevels - 1][1] - 95) : (pts[i][1] + pts[i + 1][1]) / 2 + 10);
+    const fogPrevIdx = Math.min(curIdx, Math.max(0, save.fogShown == null ? curIdx : save.fogShown));
+
     const lock = '<svg class="lock" viewBox="0 0 20 20"><path d="M6 8V6a4 4 0 1 1 8 0v2h1v10H5V8zm2 0h4V6a2 2 0 1 0-4 0z"/></svg>';
     let html = '';
-    WL.forEach((L, i) => {
-      if (i > curIdx) return;   // fases à frente: mistério
-      const id = base + i + 1, st = save.stars[id] || 0;
+    for (let i = 0; i <= curIdx; i++) {
+      const L = LEVELS[i], id = i + 1, st = save.stars[id] || 0;
       const locked = id > save.unlocked, current = id === save.unlocked && !st;
-      const gem = locked ? (L.boss ? 'g-amethyst' : 'g-night') : 'g-emerald';
       const stateName = locked ? 'bloqueada' : current ? 'atual' : (save.hardBest[id] || (L.boss && st > 0)) ? 'dificil' : 'normal';
       const cls = 'node simple art-v2 state-' + stateName + (st ? ' done' : '') + (L.boss ? ' boss' : '') + (locked ? ' locked' : '') + (current ? ' current' : '');
       const starsHtml = st > 0
         ? '<span class="node-stars" aria-hidden="true">' + [1, 2, 3].map((k) => '<i class="' + (k <= st ? 'on' : '') + '">★</i>').join('') + '</span>'
         : '';
-      html += '<button type="button" class="' + cls + '" data-id="' + id + '" style="left:' + pts[i][0].toFixed(1) + 'px;top:' + pts[i][1].toFixed(1) + 'px;z-index:' + (current ? 30 : 10 + i) + '"' +
+      html += '<button type="button" class="' + cls + '" data-id="' + id + '" style="left:' + pts[i][0].toFixed(1) + 'px;top:' + pts[i][1].toFixed(1) + 'px;z-index:' + (current ? 30 : 10 + (i % 18)) + '"' +
         (locked ? ' disabled' : '') + ' aria-label="' + T('level') + ' ' + id + (locked ? ' (bloqueada)' : '') + '">' +
         nodeFace(id, stateName) + starsHtml + (locked ? lock : '') + '</button>';
-    });
-    const fogHtml = '<div class="map-fog" style="height:' + fogAt(fogPrevIdx).toFixed(0) + 'px"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>';
-    const FX = NEW3 ? {} : D.mapFx || {}, pos = (p) => 'left:' + (offX + p[0] * s).toFixed(1) + 'px;top:' + (offY + p[1] * s).toFixed(1) + 'px';
-    let fx = '';
-    (FX.torch || []).forEach((p, k) => { fx += '<i class="fx-torch" style="' + pos(p) + ';--d:' + (k * 0.37) + 's;--r:' + (60 * s * 1.9) + 'px"></i>'; });
-    if (FX.door) fx += '<i class="fx-door" style="' + pos(FX.door) + ';--r:' + (130 * s) + 'px"></i>';
-    (FX.gems || []).forEach((p, k) => { fx += '<i class="fx-gem" style="' + pos(p) + ';--d:' + ((k * 0.73) % 4) + 's"></i>'; });
-    if (FX.disc) fx += '<i class="fx-disc" style="' + pos(FX.disc) + ';--r:' + (300 * s) + 'px"></i>';
-    for (let k = 0; k < 40; k++) fx += '<i class="fx-fly" style="left:' + (Math.random() * w).toFixed(0) + 'px;top:' + (Math.random() * mapH).toFixed(0) + 'px;--d:' + (Math.random() * 8).toFixed(2) + 's;--t:' + (6 + Math.random() * 6).toFixed(2) + 's"></i>';
-    // câmera: começa na fase atual; se abriu fase nova, a névoa recua revelando o próximo trecho
-    // 16/10 (pedido dele): a rolagem para quando a fase 1 aparece embaixo; não desce pelo resto da maquete vazia
-    const maxTop = Math.max(0, Math.min(mapH - h, pts[0][1] + 120 - h));
-    const camY = (y) => Math.max(0, Math.min(maxTop, y - h * 0.62));
-    // mapa 3D, rolagem (16/10, pedido dele: nem setas nem o arrasto programado): o celular rola de verdade, com o embalo
-    // nativo, mas o desenho fica parado numa "janela" grudada no topo (sticky); a cada quadro o jogo lê a posição da
-    // rolagem e move a maquete 3D e as fases juntas. Assim o relevo não fica atrás das fases como na rolagem nativa pura.
-    if (MAP3.view && MAP3.view.off) MAP3.view.off();
-    let port = $('mapPort'), spacer = $('mapSpacer');
-    if (NEW3 && !port) {
-      port = document.createElement('div'); port.id = 'mapPort';
-      spacer = document.createElement('div'); spacer.id = 'mapSpacer';
-      scroll.insertBefore(port, inner); port.appendChild(inner); scroll.appendChild(spacer);
     }
-    if (port) {
-      port.style.cssText = NEW3 ? 'position:sticky;top:0;height:' + h + 'px;overflow:hidden' : '';
-      spacer.style.height = NEW3 ? maxTop + 'px' : '0';
-    }
-    scroll.style.overflowY = NEW3 ? 'auto' : ''; scroll.style.touchAction = NEW3 ? 'pan-y' : ''; scroll.style.overscrollBehavior = NEW3 ? 'none' : 'contain'; // sem elástico no fim (iPhone)
-    inner.style.transform = ''; inner.style.willChange = NEW3 ? 'transform' : '';
-    const V = NEW3 ? { native: true, el: scroll, top: 0, max: maxTop, frame: () => {} } : null;
-    MAP3.view = V;
-    const getTop = () => (V ? V.top : scroll.scrollTop);
-    const setTop = (y, smooth) => {
-      if (smooth) scroll.scrollTo({ top: y, behavior: 'smooth' }); else scroll.scrollTop = y;
-      if (V) { V.top = scroll.scrollTop; V.frame(); }
-    };
-    const focusFirst = mapFocusFirst;
-    mapFocusFirst = false;
-    requestAnimationFrame(() => {
-      if (focusFirst) {
-        setTop(camY(pts[0][1]));
-      } else {
-        setTop(camY(pts[curIdx][1] + (fogPrevIdx < curIdx ? 60 : 0)));
-        if (fogPrevIdx < curIdx) {
-          const fog = inner.querySelector('.map-fog');
-          setTimeout(() => { fog.style.height = fogAt(curIdx).toFixed(0) + 'px'; Sound.play('idol'); setTop(camY(pts[curIdx][1]), true); }, 600);
-        }
-      }
-      save.fogShown = Math.max(save.fogShown || 0, base + curIdx); persist();
-    });
-    // tudo que acompanha o desenho (efeitos + fases) fica numa camada que desliza de lado; a névoa não
-    // duas camadas que deslizam juntas: efeitos por baixo da névoa, fases por cima (como era o z-index antes)
+
+    // Linha branca pontilhada contínua ligando todos os estágios revelados (1 até curIdx)
     let trailSvg = '';
-    if (LONG && curIdx >= 1) {
+    if (curIdx >= 1) {
       const tp = pts.slice(0, curIdx + 1);
       let d = 'M ' + tp[0][0].toFixed(1) + ' ' + tp[0][1].toFixed(1);
       for (let i = 1; i < tp.length; i++) {
@@ -5595,85 +5542,134 @@
         d += ' Q ' + p0[0].toFixed(1) + ' ' + my + ' ' + mx + ' ' + my + ' T ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1);
       }
       trailSvg = '<svg class="trail" viewBox="0 0 ' + w + ' ' + mapH + '" aria-hidden="true">' +
-        '<path d="' + d + '" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="1 14"/>' +
+        '<path d="' + d + '" fill="none" stroke="rgba(0,0,0,0.34)" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="1 14"/>' +
         '<path d="' + d + '" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="1 14"/>' +
       '</svg>';
     }
-    inner.innerHTML = '<div class="map-pan fx"><div class="map-fx" aria-hidden="true">' + fx + '</div></div>' + fogHtml + '<div class="map-pan nodes">' + trailSvg + html + '</div>';
-    // câmera segue o caminho (14/10, ele não achava as fases 6-8 no celular): o mapa é mais largo que a tela,
-    // então ao rolar ele desliza de lado pra manter o caminho no meio, na altura de ~62% da tela
-    const PR = RP.map(([x, y]) => [x * s, y * s]); // caminho em px do mapa, de baixo pra cima (y sempre diminui)
-    const pathX = (y) => {
-      if (y >= PR[0][1]) return PR[0][0];
-      for (let i = 0; i < PR.length - 1; i++) if (y <= PR[i][1] && y >= PR[i + 1][1]) { const k = (PR[i][1] - y) / (PR[i][1] - PR[i + 1][1] || 1); return PR[i][0] + (PR[i + 1][0] - PR[i][0]) * k; }
-      return PR[PR.length - 1][0];
-    };
-    const pans = inner.querySelectorAll('.map-pan');
-    const applyPan = () => {
-      const O = Math.max(w - mapW, Math.min(0, w / 2 - pathX(getTop() + h * 0.62)));
-      pans.forEach((p) => { p.style.transform = 'translateX(' + (O - offX).toFixed(1) + 'px)'; });
-      inner.style.backgroundPosition = O.toFixed(1) + 'px ' + offY + 'px';
-      if (NEW3) MAP3.cam = { O, w, h, mapW, mapH, s };
-    };
-    let panRaf = 0;
-    // rolagem nativa: as fases andam já no evento de rolagem (mesmo quadro); o relevo 3D acompanha no próximo desenho
-    // o limite vale também durante o "elástico" do iPhone (a rolagem passa do fim e volta): o desenho para no limite
-    scroll.onscroll = V ? () => { V.top = Math.max(0, Math.min(V.max, scroll.scrollTop)); V.frame(); } : () => { if (!panRaf) panRaf = requestAnimationFrame(() => { panRaf = 0; applyPan(); }); };
-    if (V) V.frame = () => { inner.style.transform = 'translate3d(0,' + (-V.top).toFixed(1) + 'px,0)'; applyPan(); };
-    // setas de fase em fase (15/10) saíram em 16/10; fica só um botão discreto que volta pra fase atual,
-    // e ele só aparece quando a fase atual sai da tela
-    if ($('mapNav')) $('mapNav').hidden = true;
-    let back = $('mapBack');
-    if (V) {
-      if (!back) {
-        back = document.createElement('button'); back.type = 'button'; back.id = 'mapBack'; back.setAttribute('aria-label', T('map.current'));
-        $('screen-map').appendChild(back);
-      }
-      back.innerHTML = '<img alt="" src="' + (ART.nodeImg('current') || ART.nodeImg('done') || '') + '"><span class="digits">' + (ART.nodeImg('s0') ? digitsHTML(base + curIdx + 1) : base + curIdx + 1) + '</span>';
-      back.onclick = () => { Sound.play('click'); setTop(camY(pts[curIdx][1]), true); };
-      const curTop = camY(pts[curIdx][1]);
-      V.frame = () => {
-        inner.style.transform = 'translate3d(0,' + (-V.top).toFixed(1) + 'px,0)'; applyPan();
-        const off = Math.abs(V.top - curTop) > h * 0.55;
-        if (back.classList.contains('on') !== off) back.classList.toggle('on', off);
-      };
-    } else if (back) back.classList.remove('on');
-    applyPan();
-    if (NEW3) {
-      mapGLResize(fullW, w, h);
-      // posição de cada fase na pintura (pra amostrar a profundidade)
-      MAP3.nodes = [...inner.querySelectorAll('.node')].map((el) => { const i = +el.dataset.id - 1 - base, p = pts[i]; return { el, x: (p[0] - offX) / s, y: (p[1] - offY) / s }; });
-      MAP3.lastT = 0; MAP3.lastTop = getTop();
-      if (!MAP3.raf) MAP3.raf = requestAnimationFrame(mapGLFrame);
+
+    // Vaga-lumes discretos ao longo do mapa contínuo (sem arte nas laterais)
+    let fx = '';
+    for (let k = 0; k < 70; k++) {
+      fx += '<i class="fx-fly" style="left:' + (Math.random() * w).toFixed(0) + 'px;top:' + (Math.random() * mapH).toFixed(0) + 'px;--d:' + (Math.random() * 8).toFixed(2) + 's;--t:' + (6 + Math.random() * 6).toFixed(2) + 's"></i>';
     }
-    $('mapStars').textContent = totalStars; // sem o total do mundo: ele entrega quantas fases existem
+    const fogHtml = '<div class="map-fog" style="height:' + fogAt(fogPrevIdx).toFixed(0) + 'px"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>';
+    // Camada .map-side-art reservada vazia para receber artes laterais geradas por fora no futuro
+    inner.innerHTML = '<div class="map-side-art" aria-hidden="true"></div><div class="map-pan fx"><div class="map-fx" aria-hidden="true">' + fx + '</div></div>' + fogHtml + '<div class="map-pan nodes">' + trailSvg + html + '</div>';
+
+    // Limpa wrappers 3D antigos se existirem
+    let port = $('mapPort'), spacer = $('mapSpacer');
+    if (port) { port.style.cssText = ''; }
+    if (spacer) { spacer.style.height = '0'; }
+    scroll.style.overflowY = 'auto';
+    scroll.style.touchAction = 'pan-y';
+    scroll.style.overscrollBehavior = 'contain';
+    inner.style.transform = '';
+    inner.style.willChange = '';
+
+    const maxTop = Math.max(0, mapH - h);
+    const camY = (y) => Math.max(0, Math.min(maxTop, y - h * 0.58));
+    const setTop = (y, smooth) => {
+      if (smooth) scroll.scrollTo({ top: y, behavior: 'smooth' });
+      else scroll.scrollTop = y;
+    };
+
+    // Controles de salto: Próximo (Seguir) salta ao último estágio de cada mapa; Anterior (<) volta ao mapa anterior
     let wn = $('mapWorlds');
     if (!wn) { wn = document.createElement('div'); wn.id = 'mapWorlds'; wn.innerHTML = '<button type="button" class="wprev"></button><button type="button" class="wnext"></button>'; $('screen-map').appendChild(wn); }
-    const [wp, wx] = wn.querySelectorAll('button'), arw = ART.nodeImg('navarrow');
-    // 01/12: as setas usam a placa-seta pintada (a navarrow antiga é um JPEG sem recorte)
-    const nextOpen = Boolean(WI + 1 < WORLDS.length && save.unlocked >= WORLDS[WI + 1].from && (WORLDS[WI + 1].longMap || (NEW3 && D[WORLDS[WI + 1].map])));
-    wp.hidden = WI === 0; wx.hidden = WI + 1 >= WORLDS.length || !nextOpen; wx.disabled = !nextOpen; $('screen-map').classList.toggle('has-next', nextOpen);
-    // A passagem para outro mundo deve parecer continuação da expedição, não fim do jogo.
-    // O destaque só insiste até a primeira visita; depois a placa continua legível, sem insistência.
-    save.mapWorldSeen = save.mapWorldSeen || {};
-    save.mapWorldSeen[WI] = true;
-    const novoDestino = nextOpen && !save.mapWorldSeen[WI + 1];
-    wn.classList.toggle('has-next-open', nextOpen);
-    wx.classList.toggle('needs-visit', novoDestino);
-    wx.classList.toggle('next-open', nextOpen);
-    wp.innerHTML = ''; wx.innerHTML = '';
-    if (nextOpen) {
-      const nome = T('level') + ' ' + (WI + 2);
-      wx.innerHTML = '<span class="world-next-copy"><strong>' + T('map.next') + '</strong></span><i class="world-next-light" aria-hidden="true"></i>';
-      wx.title = T('map.next.label', { world: nome });
-    } else {
-      wx.title = T('map.next.locked', { level: Wd.to });
-    }
-    if (nextOpen) fitText(wx.querySelector('strong'), 9);
-    wp.setAttribute('aria-label', T('level') + ' ' + WI); wx.setAttribute('aria-label', T('level') + ' ' + (WI + 2));
-    if (nextOpen) wx.setAttribute('aria-label', T('map.next.label', { world: T('level') + ' ' + (WI + 2) }));
-    const goWorld = (k) => { Sound.play('click'); mapWorld = k; wipe(buildMap); };
-    wp.onclick = () => goWorld(WI - 1); wx.onclick = () => { if (nextOpen) { mapFocusFirst = true; goWorld(WI + 1); } };
+    const [wp, wx] = wn.querySelectorAll('button');
+    wp.innerHTML = '';
+    wx.innerHTML = '<span class="world-next-copy"><strong>' + T('map.next') + '</strong></span><i class="world-next-light" aria-hidden="true"></i>';
+    fitText(wx.querySelector('strong'), 9);
+
+    // Último estágio alcançável de cada mapa (Fase 1..4)
+    const jumpTargets = WORLDS
+      .filter((wd) => save.unlocked >= wd.from)
+      .map((wd) => Math.min(wd.to, save.unlocked) - 1)
+      .filter((idx, i, arr) => i === 0 || idx !== arr[i - 1]);
+
+    const starsOfWorld = (wi) => {
+      const wd = WORLDS[wi]; if (!wd) return 0;
+      let sum = 0;
+      for (let i = wd.from; i <= wd.to; i++) sum += save.stars[i] || 0;
+      return sum;
+    };
+
+    let lastVisWorld = -1;
+    const syncHeaderAndNav = () => {
+      const midY = scroll.scrollTop + h * 0.56;
+      const visWorld = midY < yW4End - 120
+        ? WORLDS.length // território futuro da Fase 5
+        : worldOf(Math.max(1, Math.min(totalLevels, Math.round((mapH - botPad - midY) / stepY) + 1)));
+      if (visWorld !== lastVisWorld) {
+        lastVisWorld = visWorld;
+        const mt = document.querySelector('.map-title'), st = mt && mt.querySelector('strong');
+        if (mt) {
+          mt.classList.add('only-phase');
+          if (st) { st.removeAttribute('data-t'); st.innerHTML = '<span data-t="level">' + T('level') + '</span> ' + (visWorld + 1); }
+        }
+        $('mapStars').textContent = visWorld < WORLDS.length ? starsOfWorld(visWorld) : 0;
+      }
+
+      // Próximo alvo acima da câmera (último estágio de um mapa acima)
+      const nextTarget = jumpTargets.find((idx) => pts[idx][1] < midY - 70);
+      // Alvo anterior abaixo da câmera (último estágio do mapa anterior, ou estágio 1)
+      const prevCandidates = [0].concat(jumpTargets);
+      let prevTarget = null;
+      for (let k = prevCandidates.length - 1; k >= 0; k--) {
+        if (pts[prevCandidates[k]][1] > midY + 70) { prevTarget = prevCandidates[k]; break; }
+      }
+
+      const hasNext = nextTarget != null;
+      const hasPrev = prevTarget != null;
+      wp.hidden = !hasPrev;
+      wx.hidden = !hasNext;
+      wx.disabled = !hasNext;
+      $('screen-map').classList.toggle('has-next', hasNext);
+      wn.classList.toggle('has-next-open', hasNext);
+      wx.classList.toggle('next-open', hasNext);
+      wx.classList.remove('needs-visit');
+      if (hasNext) {
+        const tw = worldOf(nextTarget + 1) + 1;
+        wx.title = T('map.next.label', { world: T('level') + ' ' + tw });
+        wx.setAttribute('aria-label', wx.title);
+      }
+      if (hasPrev) {
+        const pw = worldOf(prevTarget + 1) + 1;
+        wp.setAttribute('aria-label', T('level') + ' ' + pw);
+      }
+    };
+
+    wx.onclick = () => {
+      const midY = scroll.scrollTop + h * 0.56;
+      const t = jumpTargets.find((idx) => pts[idx][1] < midY - 70);
+      if (t != null) { Sound.play('click'); setTop(camY(pts[t][1]), true); }
+    };
+    wp.onclick = () => {
+      const midY = scroll.scrollTop + h * 0.56;
+      const prevCands = [0].concat(jumpTargets);
+      let t = null;
+      for (let k = prevCands.length - 1; k >= 0; k--) {
+        if (pts[prevCands[k]][1] > midY + 70) { t = prevCands[k]; break; }
+      }
+      if (t != null) { Sound.play('click'); setTop(camY(pts[t][1]), true); }
+    };
+
+    scroll.onscroll = syncHeaderAndNav;
+
+    if ($('mapNav')) $('mapNav').hidden = true;
+    const back = $('mapBack');
+    if (back) back.classList.remove('on');
+
+    requestAnimationFrame(() => {
+      setTop(camY(pts[curIdx][1] + (fogPrevIdx < curIdx ? 60 : 0)));
+      syncHeaderAndNav();
+      if (fogPrevIdx < curIdx) {
+        const fog = inner.querySelector('.map-fog');
+        setTimeout(() => { if (fog) fog.style.height = fogAt(curIdx).toFixed(0) + 'px'; Sound.play('idol'); setTop(camY(pts[curIdx][1]), true); }, 600);
+      }
+      save.fogShown = Math.max(save.fogShown || 0, curIdx); persist();
+    });
+
     $('mapStarIc').src = ART.icon('star', 44);
     $('mapCoinIc').src = COIN_IMG;
     $('mapEnergyIc').src = ART.icon('sun', 64);
