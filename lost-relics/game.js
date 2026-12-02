@@ -855,14 +855,14 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.33';
+  const GAME_RELEASE = '1.34';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
     { icon: UPD_ICONS.diamante, text: T('upd.n1') },
     { icon: UPD_ICONS.trofeu, text: T('upd.n2') },
     { icon: UPD_ICONS.bussola, text: T('upd.n3') },
-  ].filter((it) => it.text);
+  ].filter((it) => it.text && !/^upd\.n[0-9]$/.test(it.text)); // 02/12: item vazio em i18n cairia na chave; só mostra os que têm texto
   function updateNews(news) {
     if (!news || typeof news !== 'object') return [];
     const clean = (list) => (Array.isArray(list) ? list : []).map((it) => {
@@ -1084,7 +1084,10 @@
     const b = $('btnAccount');
     if (!b) return;
     b.hidden = !CLOUD_ON;
-    b.innerHTML = MESA_ACCOUNT ? T(cloud ? 'acct.mesaOn' : 'acct.mesaRetry') : cloud ? T('acct.btnOn') : G_LOGO + '<span>' + T('acct.btn') + '</span>';
+    // 02/12: conectado = só um "conectado" pequeno e discreto (sem cara de botão); desconectado = botão normal "Conectar" (abre o login com Google)
+    const discreet = !MESA_ACCOUNT && !!cloud;
+    b.className = discreet ? 'acct-btn acct-on' : 'btn dark small acct-btn';
+    b.innerHTML = MESA_ACCOUNT ? T(cloud ? 'acct.mesaOn' : 'acct.mesaRetry') : cloud ? T('acct.btnOn') : '<span>' + T('acct.btn') + '</span>';
   }
 
   // ---------- avaliação na Play + "Sua opinião" (30/10) ----------
@@ -5435,7 +5438,8 @@
     const Wd = WORLDS[WI], base = Wd.from - 1, WL = LEVELS.slice(base, Wd.to), n = WL.length;
     if (NEW3) MAP3.setWorld(Wd);
     const sfx = WI ? String(WI + 1) : '';
-    [['small', 'map.world'], ['strong', 'map.title'], ['em', 'map.sub']].forEach(([tag, k]) => { const el = document.querySelector('.map-title ' + tag); if (el) { el.dataset.t = k + sfx; el.textContent = T(k + sfx); } });
+    // 02/12: o título do mapa mostra só "FASE N" (N = número do mapa), sem nome de mundo/região/trilha; N = número do mapa (mapa 1 = Fase 1, mapa 2 = Fase 2...)
+    { const mt = document.querySelector('.map-title'), st = mt && mt.querySelector('strong'); if (mt) { mt.classList.add('only-phase'); if (st) { st.removeAttribute('data-t'); st.innerHTML = '<span data-t="level">' + T('level') + '</span> ' + (WI + 1); } } }
     let totalStars = 0;
     for (let i = Wd.from; i <= Wd.to; i++) totalStars += save.stars[i] || 0;
     // câmera de jornada (estilo Mario/DK/Crash): o mapa fica ~1,9x a altura da tela e rola;
@@ -5594,15 +5598,15 @@
     wx.classList.toggle('next-open', nextOpen);
     wp.innerHTML = ''; wx.innerHTML = '';
     if (nextOpen) {
-      const nome = T('map.title' + (WI + 2));
+      const nome = T('level') + ' ' + (WI + 2);
       wx.innerHTML = '<span class="world-next-copy"><strong>' + T('map.next') + '</strong></span><i class="world-next-light" aria-hidden="true"></i>';
       wx.title = T('map.next.label', { world: nome });
     } else {
       wx.title = T('map.next.locked', { level: Wd.to });
     }
     if (nextOpen) fitText(wx.querySelector('strong'), 9);
-    wp.setAttribute('aria-label', T('map.world' + (WI > 1 ? WI : ''))); wx.setAttribute('aria-label', T('map.world' + (WI + 2)));
-    if (nextOpen) wx.setAttribute('aria-label', T('map.next.label', { world: T('map.title' + (WI + 2)) }));
+    wp.setAttribute('aria-label', T('level') + ' ' + WI); wx.setAttribute('aria-label', T('level') + ' ' + (WI + 2));
+    if (nextOpen) wx.setAttribute('aria-label', T('map.next.label', { world: T('level') + ' ' + (WI + 2) }));
     const goWorld = (k) => { Sound.play('click'); mapWorld = k; wipe(buildMap); };
     wp.onclick = () => goWorld(WI - 1); wx.onclick = () => { if (nextOpen) goWorld(WI + 1); };
     $('mapStarIc').src = ART.icon('star', 44);

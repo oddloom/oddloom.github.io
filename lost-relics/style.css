@@ -1094,6 +1094,10 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 .ui-kit .g-btn { letter-spacing: .02em; font-size: clamp(11px, calc(var(--cw, 440px) * .033), 14px); }
 .g-logo { width: 15px; height: 15px; flex: none; padding: 3px; border-radius: 50%; background: #fff; box-sizing: content-box; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
 .acct-btn .g-logo { width: 16px; height: 16px; padding: 2px; }
+/* 02/12: conectado = texto pequeno e fino, sem cara de botão; título do mapa só com "FASE N" */
+.acct-btn.acct-on { background: none !important; border: 0 !important; box-shadow: none !important; min-height: 0; height: auto; padding: 4px 10px; color: rgba(255,255,255,.55); font-family: var(--f-body); font-weight: 300; font-size: 11px; letter-spacing: .04em; text-transform: lowercase; text-shadow: none; filter: none; }
+.acct-btn.acct-on::before, .acct-btn.acct-on::after { content: none !important; display: none !important; }
+.map-title.only-phase small, .map-title.only-phase em { display: none; }
 /* coleção de relíquias (02/11) */
 .relic-line, .card p.relic-line { margin: 5px 0; text-align: center; font-size: 14px; line-height: 1.35; color: #e9d9b0; text-wrap: balance; }
 /* 29/11 (iPhone): a imagem fica fora do cálculo de tamanho; no WebKit ela alargava a grade pra fora da moldura */
