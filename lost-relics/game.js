@@ -851,11 +851,16 @@
       alias: (Records && Records.getName()) || '',
     }));
   }
-  // Aviso automático de nova versão no app Android (sem pacotes extras; consulta /app-version no Worker)
-  // 29/11: quem desenha o aviso é a versão instalada, então as novidades vêm do campo opcional "news" de /app-version:
-  // news: { "pt": [ { "icon": "diamante", "text": "..." } ], "en": [ ... ] }. Idioma do jogo > inglês > texto genérico.
-  // O texto do servidor entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
+  // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
+  // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
+  const GAME_RELEASE = '1.32';
+  const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
+  const releaseNewsItems = () => [
+    { icon: UPD_ICONS.diamante, text: T('upd.n1') },
+    { icon: UPD_ICONS.trofeu, text: T('upd.n2') },
+    { icon: UPD_ICONS.bussola, text: T('upd.n3') },
+  ].filter((it) => it.text);
   function updateNews(news) {
     if (!news || typeof news !== 'object') return [];
     const clean = (list) => (Array.isArray(list) ? list : []).map((it) => {
@@ -869,46 +874,80 @@
   }
   let updateChecked = false;
   async function checkAppUpdate() {
-    if (updateChecked || !APP || !CLOUD_API || !window.LR_VERSION_CODE) return;
+    if (updateChecked) return;
     updateChecked = true;
-    try {
-      const r = await fetch(CLOUD_API + '/app-version', { cache: 'no-store' });
-      if (!r.ok) return;
-      const d = await r.json();
-      if (!d || !(d.latestVersionCode > window.LR_VERSION_CODE)) return;
-      whenMenuFree(() => showUpdateNotice(d));
-    } catch (e) {}
+    // 1) App Android: se /app-version indicar versão mais nova na Play, mostra o card "Atualizar agora"
+    if (APP && CLOUD_API && window.LR_VERSION_CODE) {
+      try {
+        const r = await fetch(CLOUD_API + '/app-version', { cache: 'no-store' });
+        if (r.ok) {
+          const d = await r.json();
+          if (d && d.latestVersionCode > window.LR_VERSION_CODE) {
+            whenMenuFree(() => showUpdateNotice(d, 'update'));
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    // 2) Site ou app já atualizado: mostra "Novidades desta versão" uma vez por versão, sem empilhar com Diária nem boas-vindas
+    const seen = lsGet(SEEN_VER_KEY);
+    if (seen === GAME_RELEASE) return;
+    if (!seen && isNewPlayer()) { lsSet(SEEN_VER_KEY, GAME_RELEASE); return; }
+    whenMenuFree(() => {
+      if (lsGet(SEEN_VER_KEY) === GAME_RELEASE) return;
+      lsSet(SEEN_VER_KEY, GAME_RELEASE);
+      showUpdateNotice({ version: GAME_RELEASE }, 'whatsnew');
+    });
   }
-  // 30/11: com outra janela aberta (ex.: a Recompensa Diária que abre sozinha) o aviso não se perde nem empilha:
-  // espera o jogador estar no menu, sem janela, em duas olhadas seguidas
+  // Com outra janela aberta (boas-vindas, missões ou Recompensa Diária) o card não se perde nem empilha:
+  // espera o jogador estar no menu, sem janela e sem Diária pendente, em duas olhadas seguidas
   function whenMenuFree(show) {
     let free = 0;
     const look = () => {
-      free = !welcomeHold && scene === 'menu' && !$('screen-menu').hidden && !modalOpen() ? free + 1 : 0;
+      const dailyPending = !dailyAutoShown && save.unlocked > 1 && dailyRewardState().ready;
+      free = !welcomeHold && !dailyPending && scene === 'menu' && !$('screen-menu').hidden && !modalOpen() ? free + 1 : 0;
       if (free >= 2) return show();
       setTimeout(look, 400);
     };
     look();
   }
-  function showUpdateNotice(d) {
-      const storeUrl = d.storeUrl || 'https://play.google.com/store/apps/details?id=io.github.oddloom.lostrelics';
-      const items = updateNews(d.news);
-      const card = openModal(
-        '<div class="upd-medalha" aria-hidden="true"><span><img alt="" src="assets/ui-lr/dr-onca-guia.webp"></span></div>' +
-        '<h2 class="metal">' + T('upd.title') + '</h2>' +
-        (items.length ? '<ul class="upd-news">' + items.map((it) => '<li><img alt="" src="assets/ui-lr/' + it.icon + '.webp"><span></span></li>').join('') + '</ul>'
+  function showUpdateNotice(d, mode) {
+    const isNew = mode === 'whatsnew';
+    const storeUrl = (d && d.storeUrl) || 'https://play.google.com/store/apps/details?id=io.github.oddloom.lostrelics';
+    const items = isNew ? releaseNewsItems() : updateNews(d && d.news);
+    const pill = isNew ? T('upd.new.badge', { v: (d && d.version) || GAME_RELEASE }) : T('upd.badge');
+    const title = isNew ? T('upd.new.title') : T('upd.title');
+    const btn = isNew ? T('upd.continue') : T('upd.btn');
+    const card = openModal(
+      '<div class="upd-hero">' +
+        '<span class="upd-pill">' + pill + '</span>' +
+        '<img alt="" src="assets/ui-lr/upd-hero.webp">' +
+      '</div>' +
+      '<div class="upd-body">' +
+        '<h2 class="metal">' + title + '</h2>' +
+        '<div class="upd-orn" aria-hidden="true"><i></i></div>' +
+        (items.length
+          ? '<ul class="upd-news">' + items.map((it) =>
+              '<li><span class="upd-news-ic" aria-hidden="true"><img alt="" src="assets/ui-lr/' + it.icon + '.webp"></span><span></span></li>'
+            ).join('') + '</ul>'
           : '<p class="upd-generic">' + T('upd.msg') + '</p>') +
-        '<p class="upd-safe">' + T('upd.safe') + '</p>' +
-        '<div class="btns"><button class="btn" id="mUpdGo" type="button">' + T('upd.btn') + '</button>' +
-        '<button class="upd-later" id="mUpdLater" type="button">' + T('upd.later') + '</button></div>');
-      card.classList.add('upd-card');
-      card.querySelectorAll('.upd-news span').forEach((el, i) => { el.textContent = items[i].text; });
-      card.querySelector('#mUpdGo').onclick = () => {
-        Sound.play('click');
-        window.open(storeUrl, '_blank', 'noopener');
-        closeModal();
-      };
-      card.querySelector('#mUpdLater').onclick = () => { Sound.play('click'); closeModal(); };
+        (isNew ? '' : '<p class="upd-safe">' + T('upd.safe') + '</p>') +
+        '<div class="btns">' +
+          '<button class="btn" id="mUpdGo" type="button">' + btn + '</button>' +
+          (isNew ? '' : '<button class="upd-later" id="mUpdLater" type="button">' + T('upd.later') + '</button>') +
+        '</div>' +
+      '</div>'
+    );
+    card.classList.add('upd-card');
+    if (isNew) card.classList.add('upd-whatsnew');
+    card.querySelectorAll('.upd-news li > span:last-child').forEach((el, i) => { el.textContent = items[i].text; });
+    card.querySelector('#mUpdGo').onclick = () => {
+      Sound.play('click');
+      if (!isNew) window.open(storeUrl, '_blank', 'noopener');
+      closeModal();
+    };
+    const later = card.querySelector('#mUpdLater');
+    if (later) later.onclick = () => { Sound.play('click'); closeModal(); };
   }
   let cloudTimer = null, socialReady = null;
   const progressOf = (s) => (s.unlocked || 0) * 1000 + Object.values(s.stars || {}).reduce((a, b) => a + (+b || 0), 0);
@@ -4110,6 +4149,10 @@
     if (tutState.open) { closeTutorial(false); return 'tutorial'; }
     if (modalOpen()) {
       const card = $('modalCard');
+      if (card.classList.contains('upd-whatsnew')) {
+        const g = card.querySelector('#mUpdGo');
+        if (g && !g.disabled && !g.hidden && g.offsetParent !== null) { g.click(); return 'mUpdGo'; }
+      }
       for (const id of BACK_CLOSERS) {
         const b = card.querySelector('#' + id);
         if (b && !b.disabled && !b.hidden && b.offsetParent !== null) { b.click(); return id; }
@@ -5639,7 +5682,7 @@
     },
     swap(a, b) { if (!busy) trySwap(a, b); },
     get state() { return state; }, get busy() { return busy; }, get scene() { return scene; },
-    get save() { return save; }, get tutorialMove() { return tutorialMove; }, openPre, startLevel, openRelics, openChallenges, openRecordNudge, openAccount, startRun, openChampions, openShop, openTutorial, closeTutorial,
+    get save() { return save; }, get tutorialMove() { return tutorialMove; }, openPre, startLevel, openRelics, openChallenges, openRecordNudge, openAccount, startRun, openChampions, openShop, openTutorial, closeTutorial, showUpdateNotice,
     findMove() { return state && LR.findMove(state); },
   };
 

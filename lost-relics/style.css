@@ -1997,32 +1997,7 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
   .w-gift img { width: 32px; height: 32px; }
 }
 
-/* 29/11: aviso de versão nova: moldura própria de pedra e ouro, mais fina que a pintada para caber em celular pequeno */
-.card.upd-card, .ui-kit .card.upd-card, .ui-kit .modal .card.upd-card { --cw: min(370px, calc(100vw - 40px)); width: var(--cw); gap: 10px; padding: 14px 16px 10px; border: 9px solid transparent; border-image: none; border-radius: 18px; background: linear-gradient(180deg, #232017, #100d09) padding-box, linear-gradient(155deg, #aaa28c 0%, #5d574a 28%, #8d8672 55%, #4a4539 78%, #7d7663 100%) border-box; box-shadow: inset 0 0 0 2px #d4a84b, inset 0 0 0 5px #0c0a06, inset 0 0 0 6px rgba(212,168,75,.45), 0 0 0 2px #c7943a, 0 0 0 4px #251a07, 0 20px 50px rgba(0,0,0,.8); filter: none; }
-.card.upd-card::before { display: none; }
-.upd-medalha { align-self: center; flex: none; width: clamp(78px, 13vh, 108px); aspect-ratio: 1; padding: 4px; border-radius: 50%; background: var(--gold-metal); box-shadow: 0 0 0 4px #6d6757, 0 0 0 6px #2a1d08, 0 6px 16px rgba(0,0,0,.7), 0 0 28px rgba(240,190,90,.3); margin-top: 6px; }
-.upd-medalha span { display: grid; place-items: end center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #1f5a50, #0a1c18 78%); }
-.upd-medalha img { display: block; width: 86%; height: 90%; object-fit: contain; object-position: bottom; }
-.card.upd-card h2.metal, .ui-kit .card.upd-card h2.metal { margin-top: 4px; font-size: clamp(19px, 5.8vw, 23px); line-height: 1.2; letter-spacing: .02em; text-wrap: balance; overflow-wrap: anywhere; }
-.upd-news { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; text-align: left; }
-.upd-news li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 9px; background: rgba(40,120,100,.16); box-shadow: inset 0 0 0 1px rgba(212,168,75,.35); }
-.upd-news img { flex: none; width: 30px; height: 30px; object-fit: contain; }
-.upd-news span { min-width: 0; font-family: var(--f-body); font-size: 14px; line-height: 1.3; color: var(--bone); overflow-wrap: anywhere; }
-.card.upd-card p.upd-generic, .ui-kit .card.upd-card p.upd-generic { font-size: 15px; line-height: 1.4; letter-spacing: 0; }
-.card.upd-card p.upd-safe, .ui-kit .card.upd-card p.upd-safe { font-size: 13px; font-weight: 700; line-height: 1.35; letter-spacing: 0; color: #ffe9a8; text-wrap: balance; }
-.card.upd-card .btns, .ui-kit .card.upd-card .btns { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; margin: 0; }
-.card.upd-card .btns #mUpdGo, .ui-kit .card.upd-card .btns #mUpdGo { box-sizing: border-box; width: 100%; max-width: none; min-height: 56px; margin: 0; padding: 6px 12px; white-space: normal; line-height: 1.2; border: 0; border-image: none; border-radius: 12px; clip-path: none; background: var(--gold-metal); box-shadow: inset 0 0 0 2px rgba(255,245,210,.75), 0 0 0 2px #3a2708, 0 4px 0 2px #6b4a12, 0 10px 20px rgba(0,0,0,.6), 0 0 22px rgba(240,190,90,.35); font-size: 17px; font-weight: 800; letter-spacing: .05em; color: #2a1a06; text-shadow: 0 1px 0 rgba(255,244,210,.7); filter: none; }
-.card.upd-card .btns #mUpdGo:focus-visible { outline: 2px solid #fff3c4; outline-offset: 5px; filter: none; }
-.upd-later { min-height: 44px; margin-top: 6px; padding: 0 24px; border: 0; background: none; font-family: var(--f-body); font-size: 14px; letter-spacing: .06em; color: var(--bone-dim); text-decoration: underline; text-underline-offset: 4px; }
-@media (max-height: 600px) {
-  .card.upd-card, .ui-kit .card.upd-card, .ui-kit .modal .card.upd-card { gap: 7px; padding-block: 10px 4px; }
-  .upd-medalha { width: 62px; margin-top: 2px; }
-  .upd-news { gap: 5px; }
-  .upd-news li { padding-block: 3px; }
-  .upd-news img { width: 26px; height: 26px; }
-  .upd-news span { font-size: 13px; }
-  .ui-kit .modal:has(.card.upd-card) { padding-block: 12px; }
-}
+/* 01/12: .card.upd-card estilizado no bloco Wild Rift ao fim do arquivo */
 
 /* ---------- onça mascote (29/11) ---------- */
 /* faixa grande: oncinha à esquerda, balão à direita (diária, loja, missões) */
@@ -2148,7 +2123,6 @@ html.ui-kit #screen-tutorial #btnTutExit.icon-btn::before, html #screen-tutorial
 
 /* ---------- principal: placa de ouro ---------- */
 html #mWelcomeTut.btn.mc-cta, html.ui-kit .card.welcome-card .btns #mWelcomeTut.btn.mc-cta,
-html .card.upd-card .btns #mUpdGo, html.ui-kit .card.upd-card .btns #mUpdGo,
 html #screen-tutorial #btnTutNext.btn.tut-text, html.ui-kit #screen-tutorial #btnTutNext.btn.tut-text,
 html #screen-tutorial #btnTutDone.btn.tut-text, html.ui-kit #screen-tutorial #btnTutDone.btn.tut-text {
   box-sizing: border-box; min-height: 58px; padding: 0; clip-path: none; border-radius: 0; border-style: solid; border-color: transparent; border-width: 12px 28px;
@@ -2159,21 +2133,19 @@ html #screen-tutorial #btnTutNext.btn.tut-text, html.ui-kit #screen-tutorial #bt
 
 /* ---------- secundário: pedra com cipós ---------- */
 html .card.welcome-card .btns #mWelcomePlay.btn, html.ui-kit .card.welcome-card .btns #mWelcomePlay.btn,
-html .card.upd-card .btns #mUpdLater.upd-later, html.ui-kit .card.upd-card .btns #mUpdLater.upd-later,
 html .card.dr-page button.dr-close, html.ui-kit .card.dr-page button.dr-close, html .card.dr-page button.dr-close.link, html.ui-kit .card.dr-page button.dr-close.link,
 html #screen-tutorial #btnTutSkip.btn.tut-text, html.ui-kit #screen-tutorial #btnTutSkip.btn.tut-text {
   --be2: 36px; box-sizing: border-box; width: min(100%, 250px); height: auto; min-width: 0; min-height: 46px; margin-inline: auto; padding: 0 var(--be2); clip-path: none; border: 0; border-radius: 0;
   background: none; border-image: var(--ui-btn2) 0 24% 0 24% fill / 0 var(--be2) 0 var(--be2) stretch; box-shadow: none;
   font-family: var(--f-body); font-weight: 800; font-size: 14px; line-height: 1.15; letter-spacing: .07em; text-transform: uppercase; text-decoration: none; white-space: normal; text-align: center;
   color: #f7e2a1; text-shadow: 0 0 10px rgba(63,216,204,.4), 0 2px 0 #000, 0 0 4px #000; filter: drop-shadow(0 5px 7px rgba(0,0,0,.65)); }
-html .card.upd-card .btns #mUpdLater.upd-later, html.ui-kit .card.upd-card .btns #mUpdLater.upd-later { width: min(78%, 210px); margin-top: 6px; font-size: 13px; }
 html .card.welcome-card .btns #mWelcomePlay.btn, html.ui-kit .card.welcome-card .btns #mWelcomePlay.btn { width: min(88%, 250px); }
 
 /* ---------- estados (principal e secundário) ---------- */
-html #mWelcomeTut.btn:active, html #mWelcomePlay.btn:active, html #mUpdGo.btn:active, html #mUpdLater.upd-later:active, html .card.dr-page button.dr-close:active, html #screen-tutorial .btn.tut-text:active,
-html.ui-kit .card.welcome-card .btns .btn:active, html.ui-kit .card.upd-card .btns button:active, html.ui-kit .card.dr-page button.dr-close:active, html.ui-kit #screen-tutorial .btn.tut-text:active { transform: translateY(2px) scale(.975); filter: brightness(.76) saturate(1.1) drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+html #mWelcomeTut.btn:active, html #mWelcomePlay.btn:active, html .card.dr-page button.dr-close:active, html #screen-tutorial .btn.tut-text:active,
+html.ui-kit .card.welcome-card .btns .btn:active, html.ui-kit .card.dr-page button.dr-close:active, html.ui-kit #screen-tutorial .btn.tut-text:active { transform: translateY(2px) scale(.975); filter: brightness(.76) saturate(1.1) drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
 html #screen-tutorial .btn.tut-text:disabled, html.ui-kit #screen-tutorial .btn.tut-text:disabled { filter: grayscale(.9) brightness(.6); }
-html #mWelcomeTut:focus-visible, html #mUpdGo:focus-visible, html #mWelcomePlay:focus-visible, html #mUpdLater:focus-visible { outline: none; filter: drop-shadow(0 0 10px rgba(63,216,204,.95)) drop-shadow(0 5px 7px rgba(0,0,0,.65)); }
+html #mWelcomeTut:focus-visible, html #mWelcomePlay:focus-visible { outline: none; filter: drop-shadow(0 0 10px rgba(63,216,204,.95)) drop-shadow(0 5px 7px rgba(0,0,0,.65)); }
 
 /* ---------- redondos pintados: fechar e voltar ---------- */
 html .card .w-x, html.ui-kit .card .w-x, html.ui-kit .card.dr-page button.dr-x, html .dr-page button.dr-x, html #screen-tutorial #btnTutExit.icon-btn, html.ui-kit #screen-tutorial #btnTutExit.icon-btn, html .mc-x, html.ui-kit .card .mc-x { filter: drop-shadow(0 3px 4px rgba(0,0,0,.7)); }
@@ -2222,8 +2194,7 @@ html .card.dr-page .dr-ribbon { top: -19px; padding: 0 4px; border-style: solid;
 html .ms-flag, html.ui-kit .card .ms-flag { padding: 0 2px; border-style: solid; border-color: transparent; border-width: 4px 14px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 7px 17px stretch; color: #fff0bd; text-shadow: 0 1px 2px #000; }
 
 /* ---------- janelas (boas-vindas e aviso de versão): tábua com cantos de ouro e jade ---------- */
-html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card,
-html .card.upd-card, html.ui-kit .card.upd-card, html.ui-kit .modal .card.upd-card {
+html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card {
   padding: 4px 4px 6px; border-style: solid; border-color: transparent; border-width: 20px 18px; border-radius: 0; box-sizing: border-box;
   border-image: url('assets/ui-lr/dz-tabua-rara.webp') 46 52 fill / 24px 27px round; background: none; box-shadow: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 18px 30px rgba(0,0,0,.85)); }
 
@@ -2236,23 +2207,16 @@ html .card.welcome-card .w-gift span { position: relative; min-width: 78px; }
 html .card.welcome-card .w-gift span::before { content: ''; position: absolute; top: 0; left: 50%; width: 62px; height: 60px; transform: translateX(-50%); background: url('assets/ui-lr/medalha-ouro.webp') center / contain no-repeat; }
 html .card.welcome-card .w-gift span img { position: relative; width: 32px; height: 32px; margin: 14px 0; }
 
-/* aviso de versão nova */
-html .upd-medalha { position: relative; width: clamp(92px, 15vh, 128px); margin-top: -2px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
-html .upd-medalha span { position: absolute; inset: 20%; width: auto; height: auto; }
-html .upd-medalha span img { width: 96%; height: 96%; }
-html .upd-medalha::after { content: ''; position: absolute; inset: 0; background: url('assets/ui-lr/aro.webp') center / contain no-repeat; filter: drop-shadow(0 4px 6px rgba(0,0,0,.65)); }
-html .upd-news li { gap: 9px; padding: 0 2px; border-style: solid; border-color: transparent; border-width: 6px 10px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/dz-tabua.webp') 40 48 fill / 12px 15px stretch; }
-html .upd-news span { color: #2f1d06; font-weight: 600; text-shadow: 0 1px 0 rgba(255,244,214,.45); }
+
 
 @media (max-height: 640px) {
-  html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card, html .card.upd-card, html.ui-kit .card.upd-card, html.ui-kit .modal .card.upd-card { border-width: 15px 15px; border-image-width: 19px 22px; padding: 0 2px 2px; gap: 6px; }
-  html #mWelcomeTut.btn.mc-cta, html.ui-kit .card.welcome-card .btns #mWelcomeTut.btn.mc-cta, html .card.upd-card .btns #mUpdGo, html.ui-kit .card.upd-card .btns #mUpdGo { min-height: 50px; border-width: 9px 24px; border-image-width: 10px 28px; font-size: 14.5px; }
+  html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card { border-width: 15px 15px; border-image-width: 19px 22px; padding: 0 2px 2px; gap: 6px; }
+  html #mWelcomeTut.btn.mc-cta, html.ui-kit .card.welcome-card .btns #mWelcomeTut.btn.mc-cta { min-height: 50px; border-width: 9px 24px; border-image-width: 10px 28px; font-size: 14.5px; }
   html .card.welcome-card .w-gift span::before { width: 44px; height: 43px; }
   html .card.welcome-card .w-gift span img { width: 23px; height: 23px; margin: 10px 0; }
   html .card.welcome-card .w-gift b { font-size: 15px; line-height: 1.1; }
   html .card.welcome-card .w-gift i { line-height: 1.1; }
   html .card.welcome-card .w-x, html.ui-kit .card.welcome-card .w-x { --lr-x-size: 48px; width: 48px; height: 48px; top: -22px; right: -19px; }
-  html .upd-medalha { width: 76px; }
   html .sp-tabs button, html.ui-kit .card.shop-page .sp-tabs button { min-height: 68px; }
   html .sp-tabs button::before, html.ui-kit .card.shop-page .sp-tabs button::before { width: 48px; height: 48px; }
   html .sp-tabs button img, html.ui-kit .card.shop-page .sp-tabs button img { width: 24px; height: 24px; margin: 12px 0; }
@@ -2261,7 +2225,7 @@ html .upd-news span { color: #2f1d06; font-weight: 600; text-shadow: 0 1px 0 rgb
 @media (prefers-reduced-motion: reduce) { html .sp-back, html .sp-use { transition: none; } }
 
 /* ---------- acabamento: respiro dentro das bordas pintadas ---------- */
-html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card, html .card.upd-card, html.ui-kit .card.upd-card, html.ui-kit .modal .card.upd-card { border-image-repeat: stretch; }
+html .card.welcome-card, html.ui-kit .card.welcome-card, html.ui-kit .modal .card.welcome-card { border-image-repeat: stretch; }
 
 html .sp-use, html.ui-kit .card .sp-use, html.ui-kit .card.shop-page .sp-use { border-width: 9px 17px; border-image-width: 10px 18px; }
 @media (max-height: 640px) {
@@ -2449,7 +2413,6 @@ html .sp-buy[data-k]:disabled, html .btn.small.buy[data-id]:disabled, html .card
 .modal { padding: max(16px, var(--safe-top)) max(16px, var(--safe-right)) max(16px, var(--safe-bottom)) max(16px, var(--safe-left)); }
 .ui-kit .modal { padding-top: max(28px, calc(var(--safe-top) + 8px)); padding-bottom: max(28px, calc(var(--safe-bottom) + 8px)); }
 html .card.pre { max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)); }
-@media (max-height: 600px) { html.ui-kit .modal:has(.card.upd-card) { padding-top: max(12px, var(--safe-top)); padding-bottom: max(12px, var(--safe-bottom)); } }
 html .modal:has(.card.shop-page), html .modal:has(.card.dr-page), html.ui-kit .modal:has(.card.shop-page), html.ui-kit .modal:has(.card.dr-page) { padding: 0; }
 
 /* ========== menu (30/11) ========== */
@@ -2513,9 +2476,9 @@ html .card.shop-page:not(.exp-page) .sp-wallet > button.sp-gems img.coin, html.u
 }
 
 /* ---------- a área que rola termina antes das barras; o escurecido continua até as bordas ---------- */
-html .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)), html.ui-kit .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)) { top: var(--safe-top); bottom: var(--safe-bottom); padding: 16px; box-shadow: 0 0 0 100vmax rgba(4,3,2,.82); }
-html.ui-kit .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)) { padding-top: 28px; padding-bottom: 28px; }
-@media (max-height: 600px) { html.ui-kit .modal:has(.card.upd-card), html.ui-kit .modal:has(.card.welcome-card) { padding-top: 12px; padding-bottom: 12px; } }
+html .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)):not(:has(.card.upd-card)), html.ui-kit .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)):not(:has(.card.upd-card)) { top: var(--safe-top); bottom: var(--safe-bottom); padding: 16px; box-shadow: 0 0 0 100vmax rgba(4,3,2,.82); }
+html.ui-kit .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)):not(:has(.card.upd-card)) { padding-top: 28px; padding-bottom: 28px; }
+@media (max-height: 600px) { html.ui-kit .modal:has(.card.welcome-card) { padding-top: 12px; padding-bottom: 12px; } }
 html.lr-short.ui-kit .modal:not(:has(.card.shop-page)):not(:has(.card.dr-page)) { padding-top: 10px; padding-bottom: 10px; }
 html #screen-menu { top: var(--safe-top); bottom: var(--safe-bottom); padding-top: 28px; padding-bottom: 28px; }
 @media (max-height: 760px) { html #screen-menu { padding-top: 10px; padding-bottom: 10px; } }
@@ -2909,3 +2872,486 @@ html .announce.plaque .ann-art { width: 100%; justify-content: center; }
 html .announce.plaque .ann-art .ann-word { display: block; flex: none; max-width: none; height: auto; }
 html:lang(it) .rank-tabs button { font-size: 10px; letter-spacing: .03em; }
 html.lr-ad-1 .menu-toggles, html.lr-ad-2 .menu-toggles, html.lr-ad-3 .menu-toggles { flex-wrap: nowrap; max-width: 100%; } html.lr-ad-1 .menu-toggles .btn, html.lr-ad-2 .menu-toggles .btn, html.lr-ad-3 .menu-toggles .btn { flex: 0 1 auto; min-width: 0; white-space: nowrap; } html.lr-ad-3 .menu-toggles { gap: 8px; } html.lr-ad-3 .menu-toggles .btn, html.lr-ad-3.ui-kit .menu-toggles .btn { padding-inline: 8px; font-size: 12.5px; }
+
+/* ==========================================================================
+   Lost Relics — Tela de Atualização / Novidades (estilo Wild Rift)
+   Compatível com .modal > .card.upd-card (site e app)
+   Não usa .shop-page / .champ-page / .exp-page (respeita contrato do banner)
+   ========================================================================== */
+
+html .modal:has(.card.upd-card),
+html.ui-kit .modal:has(.card.upd-card),
+.modal:has(.card.upd-card) {
+  top: 0;
+  bottom: 0;
+  box-shadow: none;
+  padding: max(12px, var(--safe-top)) max(12px, var(--safe-right)) max(12px, var(--safe-bottom)) max(12px, var(--safe-left));
+  background: radial-gradient(ellipse at 50% 25%, rgba(8, 22, 19, .78), rgba(4, 3, 2, .94));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.card.upd-card,
+.ui-kit .card.upd-card,
+.ui-kit .modal .card.upd-card {
+  --upd-gold: #d4a84b;
+  --upd-gold-hi: #fff0b8;
+  --upd-gold-lo: #7c5a1c;
+  --upd-teal: #38e2d0;
+  --upd-ink: #0a110f;
+  --cw: min(374px, calc(100vw - 24px));
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: var(--cw);
+  max-height: min(760px, calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom)));
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  text-align: center;
+  border: 1px solid rgba(247, 226, 161, .55);
+  border-image: none;
+  border-radius: 20px;
+  background: #0a110f;
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 168, 75, .28),
+    0 0 0 3px #140f07,
+    0 0 0 4px rgba(212, 168, 75, .45),
+    0 24px 64px rgba(0, 0, 0, .88),
+    0 0 42px rgba(212, 168, 75, .18);
+  filter: none;
+  animation: updEnter .38s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.card.upd-card::before {
+  display: none;
+}
+
+/* Moldura interna fina estilo Wild Rift */
+.card.upd-card::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 14px;
+  border: 1px solid rgba(247, 226, 161, .22);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Camada da Key Art (full-bleed no mobile) */
+.upd-hero {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 230px;
+  width: 100%;
+  overflow: hidden;
+  background: #0b1815;
+}
+
+.upd-hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 280px;
+  object-fit: cover;
+  object-position: 50% 16%;
+  transform: scale(1.02);
+  animation: updArtFloat 14s ease-in-out infinite alternate;
+}
+
+/* Vinheta + degradê de transição para o painel de texto */
+.upd-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg,
+      rgba(7, 13, 11, .45) 0%,
+      rgba(7, 13, 11, 0) 24%,
+      rgba(7, 13, 11, 0) 48%,
+      rgba(9, 16, 14, .78) 78%,
+      #0a110f 100%);
+  pointer-events: none;
+}
+
+/* Selo de versão / novidade no topo da arte */
+.upd-pill {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 36px);
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 226, 161, .55);
+  background: linear-gradient(180deg, rgba(16, 28, 24, .82), rgba(8, 14, 12, .92));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .55), 0 0 18px rgba(56, 226, 208, .18);
+  font-family: var(--f-body, 'Switzer', 'Segoe UI', system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--upd-gold-hi);
+  white-space: nowrap;
+}
+
+.upd-pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  transform: rotate(45deg);
+  background: var(--upd-teal);
+  box-shadow: 0 0 8px var(--upd-teal);
+}
+
+/* Corpo sobreposto suavemente na base da arte */
+.upd-body {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-top: -54px;
+  padding: 0 18px 16px;
+  background: linear-gradient(180deg, rgba(10, 17, 15, 0) 0%, #0a110f 46px);
+}
+
+.card.upd-card h2.metal,
+.ui-kit .card.upd-card h2.metal {
+  margin: 0;
+  font-family: var(--f-display, 'Uncial Antiqua', Georgia, serif);
+  font-weight: 900;
+  font-size: clamp(22px, 6.2vw, 27px);
+  line-height: 1.12;
+  letter-spacing: .03em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  background: var(--gold-metal, linear-gradient(180deg, #fff6cf 0%, #f0cf7a 32%, #c7943a 65%, #fbe7a8 100%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, .9));
+}
+
+.upd-orn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: -3px auto 0;
+  width: 78%;
+}
+
+.upd-orn::before,
+.upd-orn::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(212, 168, 75, .75));
+}
+
+.upd-orn::after {
+  background: linear-gradient(270deg, transparent, rgba(212, 168, 75, .75));
+}
+
+.upd-orn i {
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: var(--upd-gold-hi);
+  box-shadow: 0 0 10px rgba(247, 226, 161, .85);
+}
+
+/* Lista de novidades (até 3 itens) */
+.upd-news {
+  display: grid;
+  gap: 7px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.upd-news li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: linear-gradient(90deg, rgba(22, 54, 47, .62), rgba(14, 26, 23, .72));
+  border: 1px solid rgba(212, 168, 75, .28);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 184, .1), 0 4px 12px rgba(0, 0, 0, .35);
+}
+
+.upd-news-ic {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 35%, rgba(56, 226, 208, .22), rgba(10, 20, 18, .85));
+  border: 1px solid rgba(212, 168, 75, .36);
+}
+
+.upd-news img,
+.upd-news-ic svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.upd-news span {
+  min-width: 0;
+  font-family: var(--f-body, 'Switzer', 'Segoe UI', system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.32;
+  color: #f2ead8;
+  overflow-wrap: anywhere;
+}
+
+/* Fallback quando /app-version não envia lista de novidades */
+.card.upd-card p.upd-generic,
+.ui-kit .card.upd-card p.upd-generic {
+  margin: 2px 0 0;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(20, 44, 38, .48);
+  border: 1px solid rgba(212, 168, 75, .24);
+  font-size: 15px;
+  line-height: 1.45;
+  color: #ece3cf;
+}
+
+.card.upd-card p.upd-safe,
+.ui-kit .card.upd-card p.upd-safe {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #d9c48c;
+  text-wrap: balance;
+}
+
+/* Botões */
+.card.upd-card .btns,
+.ui-kit .card.upd-card .btns {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin: 2px 0 0;
+}
+
+html .card.upd-card .btns #mUpdGo,
+html.ui-kit .card.upd-card .btns #mUpdGo,
+.card.upd-card .btns #mUpdGo {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-height: 54px;
+  margin: 0;
+  padding: 10px 18px;
+  border: 1px solid #fff2bd;
+  border-image: none;
+  border-radius: 12px;
+  clip-path: none;
+  background: linear-gradient(180deg, #ffe99e 0%, #e5b74e 46%, #b88126 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .75),
+    0 4px 0 #5c3c0c,
+    0 10px 24px rgba(0, 0, 0, .65),
+    0 0 24px rgba(240, 190, 90, .3);
+  font-family: var(--f-body, 'Switzer', 'Segoe UI', system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: #211404;
+  text-shadow: 0 1px 0 rgba(255, 245, 210, .65);
+  transition: transform .14s ease, filter .14s ease;
+  filter: none;
+}
+
+html .card.upd-card .btns #mUpdGo::after,
+.card.upd-card .btns #mUpdGo::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  width: 35%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .45), transparent);
+  transform: skewX(-18deg);
+  animation: updShimmer 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+html .card.upd-card .btns #mUpdGo:hover,
+.card.upd-card .btns #mUpdGo:hover {
+  filter: brightness(1.07);
+}
+
+html .card.upd-card .btns #mUpdGo:active,
+.card.upd-card .btns #mUpdGo:active {
+  transform: translateY(2px);
+}
+
+html .card.upd-card .btns #mUpdGo:focus-visible,
+.card.upd-card .btns #mUpdGo:focus-visible {
+  outline: 2px solid #fff3c4;
+  outline-offset: 4px;
+}
+
+html .card.upd-card .btns #mUpdLater.upd-later,
+html.ui-kit .card.upd-card .btns #mUpdLater.upd-later,
+.card.upd-card .btns #mUpdLater.upd-later {
+  width: auto;
+  min-width: 140px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 20px;
+  border: 0;
+  border-image: none;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--f-body, 'Switzer', 'Segoe UI', system-ui, sans-serif);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: .05em;
+  color: #b7ab92;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-shadow: none;
+}
+
+html .card.upd-card .btns #mUpdLater.upd-later:hover,
+.card.upd-card .btns #mUpdLater.upd-later:hover {
+  color: #fff0b8;
+}
+
+/* Telas pequenas (320x568 e altura reduzida) */
+@media (max-height: 640px), (max-width: 350px) {
+  .upd-hero { min-height: 120px; }
+  .upd-hero img { min-height: 145px; }
+  .upd-body { margin-top: -38px; gap: 7px; padding: 0 14px 10px; }
+  .card.upd-card h2.metal,
+  .ui-kit .card.upd-card h2.metal { font-size: 20px; }
+  .upd-news { gap: 5px; }
+  .upd-news li { padding: 6px 9px; gap: 9px; }
+  .upd-news-ic { width: 26px; height: 26px; }
+  .upd-news span { font-size: 13px; }
+  html .card.upd-card .btns #mUpdGo,
+  .card.upd-card .btns #mUpdGo { min-height: 46px; font-size: 15px; }
+  html .card.upd-card .btns #mUpdLater.upd-later,
+  .card.upd-card .btns #mUpdLater.upd-later { min-height: 38px; font-size: 13px; }
+}
+
+/* Desktop / Tablet largo — Layout split cinematográfico estilo Wild Rift */
+@media (min-width: 760px) and (min-height: 520px) {
+  .card.upd-card,
+  .ui-kit .card.upd-card,
+  .ui-kit .modal .card.upd-card {
+    --cw: min(820px, calc(100vw - 48px));
+    flex-direction: row;
+    align-items: stretch;
+    min-height: 480px;
+    max-height: min(560px, calc(100dvh - 48px));
+    text-align: left;
+  }
+
+  .upd-hero {
+    flex: 0 0 46%;
+    min-height: 100%;
+  }
+
+  .upd-hero img {
+    min-height: 100%;
+    object-position: 50% 22%;
+  }
+
+  .upd-hero::after {
+    background:
+      linear-gradient(90deg,
+        rgba(7, 13, 11, .18) 0%,
+        rgba(7, 13, 11, 0) 55%,
+        rgba(10, 17, 15, .86) 92%,
+        #0a110f 100%);
+  }
+
+  .upd-pill {
+    top: 20px;
+    left: 20px;
+    transform: none;
+  }
+
+  .upd-body {
+    flex: 1 1 54%;
+    justify-content: center;
+    margin-top: 0;
+    padding: 32px 32px 26px 24px;
+    gap: 14px;
+    background: radial-gradient(circle at 80% 15%, rgba(28, 72, 62, .25), #0a110f 68%);
+  }
+
+  .card.upd-card h2.metal,
+  .ui-kit .card.upd-card h2.metal {
+    font-size: 30px;
+  }
+
+  .upd-orn {
+    margin: -4px 0 2px;
+    width: 100%;
+  }
+
+  .upd-orn::before {
+    display: none;
+  }
+
+  .card.upd-card .btns,
+  .ui-kit .card.upd-card .btns {
+    align-items: stretch;
+    margin-top: 6px;
+  }
+
+  html .card.upd-card .btns #mUpdLater.upd-later,
+  .card.upd-card .btns #mUpdLater.upd-later {
+    align-self: center;
+  }
+}
+
+@keyframes updEnter {
+  from { opacity: 0; transform: translateY(16px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes updArtFloat {
+  from { transform: scale(1.02) translateY(0); }
+  to { transform: scale(1.06) translateY(-6px); }
+}
+
+@keyframes updShimmer {
+  0%, 72%, 100% { left: -45%; }
+  88% { left: 120%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.upd-card,
+  .upd-hero img,
+  html .card.upd-card .btns #mUpdGo::after,
+  .card.upd-card .btns #mUpdGo::after {
+    animation: none !important;
+  }
+}
