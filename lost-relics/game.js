@@ -856,7 +856,7 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.39';
+  const GAME_RELEASE = '1.40';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
@@ -3703,7 +3703,8 @@
       save.best[id] = Math.max(prevBest, state.score);
       const prevUnlocked = save.unlocked || 1;
       save.unlocked = Math.max(prevUnlocked, Math.min(LEVELS.length, id + 1));
-      if (worldOf(save.unlocked) > worldOf(prevUnlocked)) track('map_unlock', { map: worldOf(save.unlocked) + 1 });
+      if (worldOf(save.unlocked) > worldOf(prevUnlocked)) { track('map_unlock', { map: worldOf(save.unlocked) + 1 }); mapWorld = worldOf(save.unlocked); mapFocusFirst = true; }
+      else { const wCur = worldOf(id); if (id === WORLDS[wCur].to && wCur + 1 < WORLDS.length && save.unlocked >= WORLDS[wCur + 1].from) { mapWorld = wCur + 1; mapFocusFirst = true; } }
       save.wins = (save.wins || 0) + 1;
       save.streak = Math.min(3, (save.streak || 0) + 1);
     }
@@ -5441,6 +5442,7 @@
   ];
   const worldOf = (id) => Math.max(0, WORLDS.findIndex((w) => id >= w.from && id <= w.to));
   let mapWorld = null; // mundo aberto no mapa (null = o da fase atual)
+  let mapFocusFirst = false; // foca no 1o estagio da proxima fase ao clicar Seguir ou concluir o ultimo estagio
   // Uncial Antiqua tem algarismos "old-style": 3/4/5/7/9 descem da linha e 6/8 sobem.
   // Altura da tinta de cada algarismo (subida/descida em % da fonte, medida no canvas) pra centralizar no anel.
   const DIGIT_INK = { 0: [56, 3], 1: [55, 2], 2: [57, 13], 3: [56, 21], 4: [55, 22], 5: [55, 21], 6: [74, 3], 7: [55, 20], 8: [74, 3], 9: [56, 21] };
@@ -5501,8 +5503,8 @@
     // mapa 3D: o fundo é o canvas WebGL atrás da coluna; nos mapas compridos, a arte vai direto na coluna
     inner.style.backgroundImage = LONG ? 'url("' + Wd.longMap + '")' : (!NEW3 && D.map ? 'url("' + D.map + '")' : 'none');
     inner.classList.toggle('gl', NEW3);
-    inner.style.backgroundSize = LONG ? ('100% ' + tileH + 'px') : (mapW + 'px ' + mapH + 'px');
-    inner.style.backgroundRepeat = LONG ? 'repeat-y' : 'no-repeat';
+    inner.style.backgroundSize = LONG ? '100% 100%' : (mapW + 'px ' + mapH + 'px');
+    inner.style.backgroundRepeat = 'no-repeat';
     inner.style.backgroundPosition = offX + 'px ' + offY + 'px';
     const P = RP.map(([x, y]) => [offX + x * s, offY + y * s]);
     const seg = []; let tot = 0;
@@ -5567,11 +5569,17 @@
       if (smooth) scroll.scrollTo({ top: y, behavior: 'smooth' }); else scroll.scrollTop = y;
       if (V) { V.top = scroll.scrollTop; V.frame(); }
     };
+    const focusFirst = mapFocusFirst;
+    mapFocusFirst = false;
     requestAnimationFrame(() => {
-      setTop(camY(pts[curIdx][1] + (fogPrevIdx < curIdx ? 60 : 0)));
-      if (fogPrevIdx < curIdx) {
-        const fog = inner.querySelector('.map-fog');
-        setTimeout(() => { fog.style.height = fogAt(curIdx).toFixed(0) + 'px'; Sound.play('idol'); setTop(camY(pts[curIdx][1]), true); }, 600);
+      if (focusFirst) {
+        setTop(camY(pts[0][1]));
+      } else {
+        setTop(camY(pts[curIdx][1] + (fogPrevIdx < curIdx ? 60 : 0)));
+        if (fogPrevIdx < curIdx) {
+          const fog = inner.querySelector('.map-fog');
+          setTimeout(() => { fog.style.height = fogAt(curIdx).toFixed(0) + 'px'; Sound.play('idol'); setTop(camY(pts[curIdx][1]), true); }, 600);
+        }
       }
       save.fogShown = Math.max(save.fogShown || 0, base + curIdx); persist();
     });
@@ -5665,7 +5673,7 @@
     wp.setAttribute('aria-label', T('level') + ' ' + WI); wx.setAttribute('aria-label', T('level') + ' ' + (WI + 2));
     if (nextOpen) wx.setAttribute('aria-label', T('map.next.label', { world: T('level') + ' ' + (WI + 2) }));
     const goWorld = (k) => { Sound.play('click'); mapWorld = k; wipe(buildMap); };
-    wp.onclick = () => goWorld(WI - 1); wx.onclick = () => { if (nextOpen) goWorld(WI + 1); };
+    wp.onclick = () => goWorld(WI - 1); wx.onclick = () => { if (nextOpen) { mapFocusFirst = true; goWorld(WI + 1); } };
     $('mapStarIc').src = ART.icon('star', 44);
     $('mapCoinIc').src = COIN_IMG;
     $('mapEnergyIc').src = ART.icon('sun', 64);
