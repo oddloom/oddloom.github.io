@@ -1,0 +1,234 @@
+/* Mesa — Tela ilustrada de atualização e novidades (estilo poster tela cheia). */
+.mn-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  background: rgba(3, 8, 20, 0.92);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 260ms ease;
+  touch-action: manipulation;
+  font-family: Nunito, Inter, system-ui, -apple-system, sans-serif;
+}
+.mn-overlay.mn-visivel { opacity: 1; }
+.mn-overlay.mn-saindo { opacity: 0; pointer-events: none; }
+
+.mn-card {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  max-width: 100vw;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #060f24;
+  color: #fff;
+  isolation: isolate;
+}
+@media (min-width: 560px) {
+  .mn-card {
+    width: min(420px, 92vw);
+    height: min(780px, 92dvh);
+    border-radius: 26px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(120, 224, 255, 0.28);
+  }
+}
+
+.mn-arte {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 44%;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform: scale(1.045);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0;
+}
+.mn-overlay.mn-visivel .mn-arte { transform: scale(1); }
+
+.mn-particulas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Gradientes superior e inferior preservando o centro (personagens e mesa) 100% livre */
+.mn-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    linear-gradient(180deg, rgba(5, 12, 28, 0.88) 0%, rgba(6, 14, 32, 0.5) 14%, rgba(6, 14, 32, 0) 26%),
+    linear-gradient(0deg, rgba(4, 10, 24, 0.96) 0%, rgba(6, 14, 32, 0.88) 26%, rgba(6, 14, 32, 0.44) 37%, rgba(6, 14, 32, 0) 46%);
+}
+
+.mn-topo {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 56px 0;
+  transform: translateY(-10px);
+  opacity: 0;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1) 70ms, opacity 320ms ease 70ms;
+}
+.mn-overlay.mn-visivel .mn-topo { transform: translateY(0); opacity: 1; }
+
+.mn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffe9a6;
+  background: rgba(12, 27, 58, 0.72);
+  border: 1px solid rgba(255, 217, 114, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.mn-card[data-modo="update"] .mn-badge {
+  color: #b8f6ff;
+  border-color: rgba(102, 232, 255, 0.55);
+}
+
+.mn-titulo {
+  margin: 8px 0 0;
+  font-size: 23px;
+  line-height: 1.15;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+}
+
+.mn-fechar {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: 14px;
+  z-index: 4;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(8, 17, 38, 0.62);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.mn-fechar:active { transform: scale(0.92); }
+
+.mn-rodape {
+  position: relative;
+  z-index: 3;
+  padding: 0 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  transform: translateY(16px);
+  opacity: 0;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1) 110ms, opacity 340ms ease 110ms;
+}
+.mn-overlay.mn-visivel .mn-rodape { transform: translateY(0); opacity: 1; }
+
+.mn-painel {
+  background: rgba(8, 19, 43, 0.72);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(118, 224, 255, 0.24);
+  border-radius: 20px;
+  padding: 14px 16px 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.mn-lista {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mn-lista li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: rgba(240, 247, 255, 0.94);
+  text-align: left;
+}
+.mn-lista li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6ef2ff, #ffd56b);
+  box-shadow: 0 0 8px rgba(110, 242, 255, 0.75);
+}
+
+.mn-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mn-btn {
+  width: 100%;
+  min-height: 46px;
+  border: 0;
+  border-radius: 14px;
+  font: 800 15px/1 Nunito, Inter, system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: transform 140ms ease, filter 140ms ease;
+}
+.mn-btn:active { transform: scale(0.97); }
+.mn-btn:focus:not(:focus-visible), .mn-fechar:focus:not(:focus-visible) { outline: none; }
+.mn-btn:focus-visible, .mn-fechar:focus-visible { outline: 2px solid #80e5ff; outline-offset: 2px; }
+
+.mn-btn-pri {
+  color: #06182c;
+  background: linear-gradient(180deg, #7df4ff 0%, #31c4f3 55%, #1d9bd8 100%);
+  box-shadow: 0 5px 18px rgba(49, 196, 243, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.65), 0 3px 0 #106799;
+}
+.mn-card[data-modo="update"] .mn-btn-pri {
+  color: #241300;
+  background: linear-gradient(180deg, #ffe787 0%, #ffb938 58%, #ea8f14 100%);
+  box-shadow: 0 5px 18px rgba(255, 185, 56, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.7), 0 3px 0 #a35a04;
+}
+
+.mn-btn-sec {
+  min-height: 38px;
+  color: rgba(215, 232, 255, 0.86);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mn-overlay, .mn-arte, .mn-topo, .mn-rodape, .mn-btn { transition: none !important; }
+  .mn-arte { transform: none !important; }
+  .mn-particulas { display: none; }
+}
+:root[data-grafico="leve"] .mn-particulas { display: none; }
