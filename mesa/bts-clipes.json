@@ -1,34 +1,64 @@
 {
- "filmes": [
-  {
-   "id": "gdZLi9oWNZg",
-   "duracao": 223,
-   "titulo": "BTS 'Dynamite' Official MV"
-  },
-  {
-   "id": "WMweEpGlu_U",
-   "duracao": 183,
-   "titulo": "BTS 'Butter' Official MV"
-  },
-  {
-   "id": "7C2z4GqqS5E",
-   "duracao": 319,
-   "titulo": "BTS 'FAKE LOVE' Official MV"
-  },
-  {
-   "id": "MBdVXkSdhwU",
-   "duracao": 256,
-   "titulo": "BTS 'DNA' Official MV"
-  },
-  {
-   "id": "hmE9f-TEutc",
-   "duracao": 363,
-   "titulo": "BTS 'Blood Sweat & Tears' Official MV"
-  },
-  {
-   "id": "kXpOEzNZ8hQ",
-   "duracao": 281,
-   "titulo": "BTS 'Yet To Come' Official MV"
-  }
- ]
+  "filmes": [
+    {
+      "id": "b4iVv91Z6lY",
+      "duracao": 244,
+      "titulo": "BTS 'SWIM' Official MV (ARIRANG)"
+    },
+    {
+      "id": "GEk4jHwfFTA",
+      "duracao": 206,
+      "titulo": "BTS 'NORMAL' Official MV (ARIRANG)"
+    },
+    {
+      "id": "gdZLi9oWNZg",
+      "duracao": 223,
+      "titulo": "BTS 'Dynamite' Official MV"
+    },
+    {
+      "id": "WMweEpGlu_U",
+      "duracao": 183,
+      "titulo": "BTS 'Butter' Official MV"
+    },
+    {
+      "id": "XsX3ATc3FbA",
+      "duracao": 252,
+      "titulo": "BTS 'Boy With Luv' Official MV"
+    },
+    {
+      "id": "7C2z4GqqS5E",
+      "duracao": 319,
+      "titulo": "BTS 'FAKE LOVE' Official MV"
+    },
+    {
+      "id": "MBdVXkSdhwU",
+      "duracao": 256,
+      "titulo": "BTS 'DNA' Official MV"
+    },
+    {
+      "id": "hmE9f-TEutc",
+      "duracao": 363,
+      "titulo": "BTS 'Blood Sweat & Tears' Official MV"
+    },
+    {
+      "id": "pBuZEGYXA6E",
+      "duracao": 232,
+      "titulo": "BTS 'IDOL' Official MV"
+    },
+    {
+      "id": "kTlv5_Bs8aw",
+      "duracao": 274,
+      "titulo": "BTS 'MIC Drop (Steve Aoki Remix)' Official MV"
+    },
+    {
+      "id": "xEeFrLSkMm8",
+      "duracao": 329,
+      "titulo": "BTS 'Spring Day' Official MV"
+    },
+    {
+      "id": "kXpOEzNZ8hQ",
+      "duracao": 281,
+      "titulo": "BTS 'Yet To Come' Official MV"
+    }
+  ]
 }

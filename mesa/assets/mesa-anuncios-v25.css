@@ -1,0 +1,22 @@
+/* Anúncios v25: chats (DM/salas), Dominó e saguão de espera sem cobrir mesa, mão nem botões */
+html.mesa-admob-ativo .domino-mesa {
+  overflow: hidden;
+}
+
+@media (max-height: 680px) {
+  html.mesa-admob-ativo .domino-mesa {
+    grid-template-rows: 40px 48px minmax(120px, 1fr) 56px 112px 60px;
+  }
+}
+
+/* Na web (AdSense inline), reserva linha explícita na grade do Dominó abaixo dos botões */
+.domino-mesa:has(> .mesa-anuncio:not([hidden])) {
+  grid-template-rows: 42px 50px minmax(130px, 1fr) 58px 114px 62px auto;
+}
+
+.domino-mesa > .mesa-anuncio,
+.conversa > .mesa-anuncio,
+.espera-xadrez > .mesa-anuncio {
+  margin: 4px auto 0;
+  padding: 2px 0;
+}
