@@ -36,69 +36,20 @@
   font-family: inherit;
 }
 
-.tp-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 8px;
-  flex-shrink: 0;
-}
-
-.tp-back {
-  background: none;
-  border: 0;
-  padding: 4px;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  filter: drop-shadow(0 2px 4px rgba(12, 34, 28, .7));
-}
-.tp-back img { width: 28px; height: 28px; object-fit: contain; }
-.tp-back:active { transform: scale(.92); }
-
-.tp-head-mid { flex: 1; min-width: 0; }
-.tp-title {
-  margin: 0;
-  font-size: 20px;
-  line-height: 1.1;
-  color: var(--tp-gold);
-  text-shadow: 0 2px 6px rgba(12, 34, 28, .85);
-  letter-spacing: .5px;
-}
-.tp-meta { display: flex; gap: 6px; margin-top: 3px; flex-wrap: wrap; }
-.tp-pill {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(47, 143, 122, .35);
-  border: 1px solid rgba(63, 216, 204, .4);
-  color: var(--tp-blush);
-}
-.tp-pill.streak {
-  background: rgba(240, 189, 74, .2);
-  border-color: rgba(240, 189, 74, .55);
-  color: var(--tp-gold);
-}
-
-.tp-bal .sp-coins {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: rgba(12, 34, 28, .78);
-  border: 1.5px solid rgba(240, 189, 74, .65);
-  border-radius: 999px;
-  padding: 5px 11px;
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--tp-gold);
-  box-shadow: 0 3px 10px rgba(12, 34, 28, .55);
-}
-.tp-bal b { font-variant-numeric: tabular-nums; }
+/* cabeçalho = o do app (Loja/Desafios/Diário): .sp-head + .sp-back + placa-titulo + .sp-wallet (estilos em style.css). Aqui só o encaixe. */
+.tp-top { flex-shrink: 0; padding-bottom: 6px; }
+.tp-top .tp-plate span { max-width: 88%; text-align: center; overflow-wrap: anywhere; line-height: 1.05; }
+.tp-top .tp-plate.long span { font-family: var(--f-body); font-weight: 900; font-size: clamp(11px, 3.4vw, 15px); letter-spacing: 0; }
+.shop-page .tp-bal { width: auto; min-width: 104px; max-width: 150px; justify-self: end; }
+.shop-page .tp-bal .sp-coins { width: auto; min-width: 100%; white-space: nowrap; }
+.shop-page .tp-bal .sp-coins b { flex: 1 1 auto; min-width: 0; font-variant-numeric: lining-nums tabular-nums; }
+.shop-page .tp-bal .tp-lvl { cursor: default; justify-content: center; color: #f7e2a1; font: 800 11.5px/1.15 var(--f-body); text-align: center; overflow-wrap: anywhere; }
+.tp-meta { display: flex; justify-content: center; gap: 6px; margin: 0 0 4px; min-height: 0; }
+.tp-meta[hidden], .tp-meta:empty { display: none; }
+/* plaquinha de pedra do app (mesma técnica de .ms-flag / #tutCounter) */
+.fz-chip { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: 0 2px; border-style: solid; border-color: transparent; border-width: 5px 13px; border-radius: 0; background: none; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 7px 17px stretch; color: #d9fff0; font: 800 12px/1.15 var(--f-body); text-shadow: 0 1px 2px #000; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+.fz-chip.streak { border-image-source: url('assets/ui-lr/placa-ouro.webp'); color: #fff0bd; }
+.fz-chip[hidden] { display: none; }
 .tp-coin-ic { width: 17px; height: 17px; vertical-align: -3px; object-fit: contain; }
 
 .tp-tabs {
@@ -627,6 +578,10 @@ body:has(.modal:not([hidden]) .card.temple-page .tp-is-hub) #screen-menu { opaci
 .tp-pp-photo .tp-xpbar { width: 86%; margin: 0; height: 1.1em; }
 .tp-pp-photo small { color: #5a4524; font-size: .9em; line-height: 1.15; }
 .tp-pp-bowl { position: absolute; left: 50%; top: 72%; width: 34%; height: 9%; transform: translate(-50%, -50%); }
+.tp-pp-pg { position: absolute; left: 50%; top: 77.3%; transform: translate(-50%, -50%); display: flex; gap: .2em; z-index: 2; }
+.tp-pp-pg button { width: 2.2em; height: 2em; padding: 0; border: 0; background: none; position: relative; cursor: pointer; }
+.tp-pp-pg button::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: .75em; height: .75em; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px solid #d6b252; background: #12362c; }
+.tp-pp-pg button.on::after { background: #f6e4a8; }
 .tp-pp-food {
   position: absolute; top: 83.6%; width: 17.5%; aspect-ratio: 1; transform: translate(-50%, -50%);
   background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit;
@@ -763,16 +718,20 @@ body:has(.modal:not([hidden]) .card.temple-page .tp-is-hub) #screen-menu { opaci
   -webkit-overflow-scrolling: touch;
   border: 2px solid rgba(240, 189, 74, .65);
   border-radius: 16px;
-  background: #4e8c33;
+  background: #86b52b;
   box-shadow: 0 8px 22px rgba(8, 22, 16, .6);
   cursor: grab;
   scrollbar-width: thin;
+  touch-action: none; /* pan e pinça são tratados em temple-ui.js (bindIsoView) */
 }
 .tp-iso-wrap.drag { cursor: grabbing; user-select: none; }
+.tp-iso-viewport { position: relative; }
+.tp-iso-zoomer { position: relative; margin: 0 auto; }
 .tp-iso-stage {
-  position: relative;
+  position: absolute; left: 0; top: 0;
   width: 760px;
   height: 760px;
+  transform-origin: 0 0;
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
@@ -801,7 +760,7 @@ body:has(.modal:not([hidden]) .card.temple-page .tp-is-hub) #screen-menu { opaci
 @keyframes tpBounce { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-5px); } }
 
 .tp-iso-tag {
-  position: absolute; left: 50%; bottom: 64%; z-index: 20; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 64%; z-index: 20; transform: translateX(-50%) scale(var(--lbl, 1)); transform-origin: 50% 100%;
   font-size: 10px; font-weight: 900; color: #fff; background: rgba(12, 34, 28, .88);
   border: 1px solid rgba(214, 178, 82, .7); border-radius: 999px; padding: 1px 6px;
   white-space: nowrap; pointer-events: none;
@@ -819,12 +778,13 @@ body:has(.modal:not([hidden]) .card.temple-page .tp-is-hub) #screen-menu { opaci
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45));
 }
 .tp-iso-sign-lbl {
-  position: absolute; left: 50%; bottom: 86%; z-index: 20; transform: translateX(-50%);
-  font-size: 10px; font-weight: 900; color: #fff6d2; background: rgba(42, 24, 10, .92);
-  border: 1.5px solid #e8b84a; border-radius: 999px; padding: 2px 7px;
+  position: absolute; left: 50%; bottom: 86%; z-index: 20; transform: translateX(-50%) scale(var(--lbl, 1)); transform-origin: 50% 100%;
+  font-size: 10px; font-weight: 900; color: #fff6d2; text-shadow: 0 1px 0 rgba(60, 28, 6, .8);
+  background: linear-gradient(180deg, #c58f48, #8f5e28); /* plaquinha de madeira */
+  border: 1.5px solid #4f2d0c; box-shadow: inset 0 1px 0 rgba(255, 226, 160, .55), 0 2px 3px rgba(0, 0, 0, .45); border-radius: 6px; padding: 2px 7px;
   white-space: nowrap; pointer-events: none; display: inline-flex; align-items: center; gap: 3px;
 }
-.tp-iso-sign-lbl.need-k { border-color: rgba(240, 189, 74, .5); color: #dfd0a8; }
+.tp-iso-sign-lbl.need-k { filter: saturate(.55) brightness(.9); color: #eadcb8; }
 
 .tp-iso-dock {
   display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
@@ -848,3 +808,181 @@ body:has(.modal:not([hidden]) .card.temple-page .tp-is-hub) #screen-menu { opaci
 }
 
 .tp-iso-tile.next { z-index: 40 !important; }
+
+/* efeito de colheita (partículas criadas em temple-ui.js harvestBurst) */
+.tp-hv { position: fixed; left: 0; top: 0; z-index: 99999; pointer-events: none; font-size: 15px; line-height: 1; will-change: transform, opacity; }
+/* toque só no losango do bloco: as caixas dos blocos se sobrepõem (o bloco da frente roubava o toque da metade de baixo) */
+.tp-iso-hit { position: absolute; inset: 0; pointer-events: auto; clip-path: polygon(50% 2%, 98% 44%, 50% 88%, 2% 44%); }
+
+/* =====================================================================================================
+   COLHEITA — DESIGN SYSTEM "Fazenda do Templo" (03/12). Documentação: docs/design-system-colheita.md
+   Prefixo fz-. Tokens primeiro; depois layout em tela cheia, componentes de HUD, sistema de blocos,
+   plantas, placa de expandir, janelas e movimento (com variantes LEVE e sem movimento).
+   Regra de i18n: nenhum texto em imagem; todo rótulo é HTML por cima da arte, pode quebrar linha e crescer.
+   ===================================================================================================== */
+.card.temple-page {
+  /* cor — paleta do Lost Relics (jade do templo + ouro de relíquia) com madeira e pedra da fazenda */
+  --fz-jade-950: #04130f; --fz-jade-900: #071a15; --fz-jade-800: #0c221c; --fz-jade-700: #16362c; --fz-jade-500: #2f8f7a; --fz-jade-300: #7fc79a;
+  --fz-turq: #3fd8cc;
+  --fz-gold-100: #fff3c4; --fz-gold-300: #ffe08a; --fz-gold-500: #f0bd4a; --fz-gold-600: #d4a84b; --fz-gold-700: #b9852a; --fz-gold-900: #4a320a;
+  --fz-wood-300: #d9a15a; --fz-wood-500: #a86f33; --fz-wood-700: #6e4318; --fz-wood-900: #3a1f08;
+  --fz-stone-300: #c4bca4; --fz-stone-600: #7d7662;
+  --fz-leaf: #8fe05c; --fz-coral: #ff9f8a; --fz-danger: #ff7a66;
+  --fz-txt: #f7f2e4; --fz-txt-mut: #bed6cc; --fz-txt-ink: #241205;
+  --fz-glass: rgba(7, 26, 21, .72); --fz-glass-strong: rgba(7, 26, 21, .9);
+  --fz-gold-metal: var(--gold-metal, linear-gradient(180deg, #fff3c4 0%, #f0cf7a 22%, #c7943a 48%, #8e6420 62%, #d9ae58 80%, #fbe7a8 100%));
+  --fz-wood-grad: linear-gradient(180deg, #d9a15a 0%, #a86f33 55%, #8a5622 100%);
+  --fz-orb-grad: radial-gradient(circle at 38% 30%, #3aa58a 0%, #11503f 58%, #052019 100%);
+  /* espaço, raio, sombra */
+  --fz-s1: 4px; --fz-s2: 8px; --fz-s3: 12px; --fz-s4: 16px; --fz-s5: 24px;
+  --fz-r-sm: 6px; --fz-r-md: 12px; --fz-r-lg: 18px; --fz-r-pill: 999px;
+  --fz-line: 1.5px solid rgba(240, 189, 74, .7);
+  --fz-ring: 0 0 0 1.5px rgba(240, 189, 74, .75), inset 0 1px 0 rgba(255, 240, 200, .28);
+  --fz-sh-1: 0 2px 4px rgba(0, 0, 0, .38);
+  --fz-sh-2: 0 6px 16px rgba(0, 0, 0, .5);
+  --fz-sh-text: 0 1px 0 rgba(0, 0, 0, .55), 0 0 6px rgba(0, 0, 0, .35);
+  /* tipo — as mesmas famílias do jogo */
+  --fz-font-title: var(--f-display, 'Uncial Antiqua', Georgia, serif);
+  --fz-font-ui: var(--f-body, 'Switzer', 'Segoe UI', system-ui, sans-serif);
+  --fz-t-2xs: 9.5px; --fz-t-xs: 10.5px; --fz-t-sm: 12px; --fz-t-md: 13.5px; --fz-t-lg: 16px; --fz-t-xl: 22px;
+  /* camadas */
+  --fz-z-world: 0; --fz-z-hud: 30; --fz-z-dock: 40; --fz-z-toast: 60; --fz-z-sheet: 80;
+  /* movimento */
+  --fz-dur-fast: 120ms; --fz-dur: 220ms; --fz-dur-slow: 420ms; --fz-ease: cubic-bezier(.2, .8, .2, 1);
+  /* áreas seguras: notch em cima; embaixo o banner do AdMob (--ad-space, contrato em ads.js/style.css) */
+  --fz-top: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 6px);
+  --fz-bottom: calc(max(var(--safe-bottom, env(safe-area-inset-bottom, 0px)), var(--ad-space, 0px)) + 6px);
+}
+
+/* ---------- layout em tela cheia ---------- */
+html .modal .card.shop-page.shop-page.farm-full, html.ui-kit .modal .card.shop-page.shop-page.farm-full { padding-bottom: 0; background: #2d5a12; }
+.tp-wrap.tp-farm { max-width: none; padding: 0; height: 100%; overflow: hidden; }
+.tp-farm .tp-body { position: absolute; inset: 0; padding: 0; margin: 0; overflow: hidden; display: block; max-width: none; }
+.tp-farm .fz-world { position: absolute; inset: 0; z-index: var(--fz-z-world); }
+.tp-farm .fz-world .tp-iso-wrap { position: absolute; inset: 0; height: auto; border: 0; border-radius: 0; box-shadow: none; background: #4d8a1f; scrollbar-width: none; }
+.tp-farm .fz-world .tp-iso-wrap::-webkit-scrollbar { display: none; }
+.fz-stage { background-size: 100% 100%; }
+
+/* HUD: cabeçalho do app flutuando sobre a cena. O mundo fica por baixo; só os elementos recebem toque. */
+.tp-farm .tp-top { position: absolute; z-index: var(--fz-z-hud); top: var(--fz-top); left: var(--fz-s2); right: var(--fz-s2); padding: 0; pointer-events: none; }
+.tp-farm .tp-top > * { pointer-events: auto; }
+.tp-farm .tp-top .tp-plate { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .55)); }
+.tp-farm .tp-meta { display: none; } /* a sequência aparece na tábua de recursos */
+
+/* recursos: tábua de jade do app (a mesma de "Hoje"/contadores de Desafios), logo abaixo do cabeçalho */
+.fz-res {
+  position: absolute; z-index: var(--fz-z-hud); top: calc(var(--fz-top) + 80px); left: var(--fz-s2); right: var(--fz-s2);
+  box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px;
+  padding: 0; border-style: solid; border-color: transparent; border-width: 11px 15px; border-radius: 0; background: none;
+  border-image: url('assets/ui-lr/dz-tabua-rara.webp') 46 52 fill / 12px 16px stretch; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .55));
+  color: #c4f0e2; font: 800 12.5px/1.2 var(--f-body); text-shadow: 0 1px 3px #000; pointer-events: none;
+}
+.fz-foods { display: contents; }
+.fz-res .fz-ri.tp-food-pill { padding: 0; border: 0; background: none; box-shadow: none; font: inherit; color: inherit; }
+.fz-ri { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; white-space: nowrap; }
+.fz-ri img, .fz-ri .tp-mini-ic { width: 22px; height: 22px; object-fit: contain; flex: none; }
+.fz-ri b { font-variant-numeric: lining-nums tabular-nums; color: #ffe9a6; }
+.fz-ri small { color: #9fd9c8; font-weight: 700; font-size: 10.5px; }
+.fz-ri .tp-drops { color: #3fd8cc; letter-spacing: 1px; font-size: 9.5px; }
+.fz-ri.streak { color: #fff0bd; }
+
+/* barra de ações = abas da Loja (.sp-tabs: medalha de pedra, dourada quando ativa); fica ACIMA do banner */
+.fz-dock.sp-tabs { position: absolute; z-index: var(--fz-z-dock); left: var(--fz-s2); right: var(--fz-s2); bottom: var(--fz-bottom); margin: 0; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+html .fz-dock.sp-tabs button, html.ui-kit .card.shop-page .fz-dock.sp-tabs button { color: #e8dfc4; font-size: 10.5px; letter-spacing: 0; white-space: normal; padding-inline: 0; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+html .fz-dock.sp-tabs button.on, html.ui-kit .card.shop-page .fz-dock.sp-tabs button.on { color: #ffe9a6; border-bottom-color: transparent; background: none; }
+.fz-dock.sp-tabs button { position: relative; min-width: 0; }
+.fz-dock.sp-tabs button span { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; text-align: center; line-height: 1.1; }
+.fz-dock.sp-tabs button:disabled { filter: grayscale(.8) brightness(.7); }
+.fz-badge { position: absolute; z-index: 2; top: 0; right: calc(50% - 34px); min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 4px; display: grid; place-items: center; border-radius: 99px; border: 1.5px solid #2a1d06; background: var(--fz-gold-metal); color: #2a1d06; font: 900 11px/1 var(--f-body); font-style: normal; box-shadow: 0 2px 3px rgba(0,0,0,.5); }
+
+/* aviso (toast) e janelas por cima da fazenda: ficam acima da barra de ações */
+.tp-farm .tp-toast { bottom: calc(var(--fz-bottom) + 96px); z-index: var(--fz-z-toast); box-sizing: border-box; padding: 0 2px; border-style: solid; border-color: transparent; border-width: 8px 18px; border-radius: 0; background: none; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 10px 21px stretch; box-shadow: none; filter: drop-shadow(0 4px 5px rgba(0,0,0,.6)); color: #d9fff0; font: 800 13px/1.25 var(--f-body); text-shadow: 0 1px 2px #000; max-width: calc(100% - 24px); white-space: normal; text-align: center; }
+.tp-farm .tp-sheet-back { z-index: var(--fz-z-sheet); padding-bottom: var(--fz-bottom); background: rgba(4, 19, 15, .55); }
+.tp-farm .tp-sheet { max-width: 520px; width: calc(100% - 16px); margin: 0 var(--fz-s2); box-sizing: border-box; padding: 4px 4px var(--fz-s3); border-style: solid; border-color: transparent; border-width: 20px 18px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/dz-tabua-rara.webp') 46 52 fill / 24px 27px round; filter: drop-shadow(0 0 1px #000) drop-shadow(0 14px 24px rgba(0,0,0,.8)); }
+.tp-farm .tp-sheet h3 { font-family: var(--fz-font-title); font-size: var(--fz-t-lg); color: #f7e2a1; text-align: center; margin: 0 0 6px; }
+.fz-modal { text-align: center; }
+.fz-modal-art { width: 56px; height: 56px; object-fit: contain; margin: -2px auto 2px; display: block; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .4)); }
+.fz-modal-info { margin: 0 0 6px; color: #c4f0e2; font: 600 var(--fz-t-md)/1.3 var(--f-body); }
+.fz-modal-cost { margin: 0 0 4px; color: #ffe9a6; font: 900 20px/1.2 var(--f-body); }
+.fz-modal-cost.short { color: var(--fz-danger); }
+/* botões = plaquinhas do app (.sp-use): ouro (principal) e pedra (secundário) */
+.fz-btn { box-sizing: border-box; flex: 1; min-width: 0; min-height: 50px; padding: 0; border-style: solid; border-color: transparent; border-width: 9px 15px; border-radius: 0; background: none; box-shadow: none; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 10px 21px stretch; color: #d9fff0; font: 800 13.5px/1.15 var(--f-body); text-shadow: 0 2px 0 #140d02, 0 0 4px #000; cursor: pointer; filter: drop-shadow(0 4px 5px rgba(0,0,0,.6)); transition: transform .1s ease, filter .1s ease; overflow-wrap: anywhere; }
+.fz-btn.gold { border-image-source: url('assets/ui-lr/placa-ouro.webp'); color: #fff0bd; }
+.fz-btn:active, .fz-btn.is-pressed { transform: translateY(2px) scale(.96); filter: brightness(.76) drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.fz-btn:disabled { filter: grayscale(.9) brightness(.6); cursor: default; }
+.fz-btn:focus-visible { outline: 2px solid #fff3c4; outline-offset: 2px; }
+.tp-farm .tp-sheet-act { display: flex; gap: 6px; }
+
+
+/* ---------- sistema de blocos PLANOS (caixa 128x64 = só o losango, rente ao chão; ver tabela no doc) ---------- */
+.fz-tile { position: absolute; width: 128px; height: 64px; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; pointer-events: none; }
+.fz-tile .tp-iso-hit { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.fz-block { position: absolute; left: 0; top: 0; width: 128px; height: 64px; display: block; pointer-events: none; }
+.fz-tile.pending .fz-block { filter: saturate(.7) brightness(.9); }
+.fz-deco { position: absolute; width: 74px; height: auto; pointer-events: none; filter: drop-shadow(4px 8px 6px rgba(0, 0, 0, .35)); }
+.fz-deco.pillar { width: 66px; }
+
+/* plantas: caixa 100x120, base no centro do losango; mesma escala dentro de cada cultura (estágios crescem de verdade) */
+.fz-crop { position: absolute; left: 14px; bottom: 22px; width: 100px; height: 120px; object-fit: contain; object-position: 50% 100%; pointer-events: none; transform-origin: 50% 100%; filter: drop-shadow(2px 4px 3px rgba(0, 0, 0, .38)); }
+.fz-crop.st2, .fz-crop.st3, .fz-crop.st4 { animation: fzSway 3.6s ease-in-out infinite; }
+.fz-crop.st5 { animation: fzPop 1.5s ease-in-out infinite; }
+.fz-stake { position: absolute; left: 76px; bottom: 30px; width: 12px; height: 52px; pointer-events: none; filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, .4)); }
+.fz-pips { position: absolute; left: 79px; bottom: 36px; display: flex; flex-direction: column-reverse; gap: 4px; pointer-events: none; }
+.fz-pips i { width: 6px; height: 6px; border-radius: 50%; background: rgba(40, 20, 4, .7); box-shadow: 0 0 0 1px rgba(255, 220, 150, .35); }
+.fz-pips.s1 i:nth-child(-n+1), .fz-pips.s2 i:nth-child(-n+2), .fz-pips.s3 i:nth-child(-n+3), .fz-pips.s4 i, .fz-pips.s5 i { background: var(--fz-leaf); box-shadow: 0 0 4px #d8ff9c; }
+.fz-pips.s5 i { background: var(--fz-gold-300); box-shadow: 0 0 5px var(--fz-gold-500); }
+/* rótulos do mundo (cronômetro, ícone "pronto", seleção) ficam numa camada acima de todos os blocos; escala inversa ao zoom (--lbl) */
+.fz-labels { position: absolute; inset: 0; z-index: 900; pointer-events: none; }
+.fz-tag {
+  position: absolute; transform: translateX(-50%) scale(var(--lbl, 1)); transform-origin: 50% 0; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 2px; white-space: nowrap; pointer-events: none;
+  border-style: solid; border-color: transparent; border-width: 5px 12px; border-radius: 0; background: none;
+  border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 7px 17px stretch; filter: drop-shadow(0 3px 3px rgba(0,0,0,.55));
+  color: #d9fff0; font: 800 var(--fz-t-xs)/1.2 var(--f-body); text-shadow: 0 1px 2px #000;
+}
+.fz-tag.build { border-image-source: url('assets/ui-lr/placa-ouro.webp'); color: #fff0bd; }
+.fz-prog { display: block; width: 100%; min-width: 34px; height: 3px; border-radius: 99px; background: rgba(0, 0, 0, .55); overflow: hidden; }
+.fz-prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--fz-leaf), var(--fz-gold-300)); }
+.zfar .fz-tag:not(.build) { display: none; }
+
+/* ícone "pronto para colher": ícone de arte pintada (sem texto) com borda branca grossa, sombra suave e balanço; toque = colher */
+.fz-rdy { position: absolute; width: 64px; height: 64px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; transform: translateX(-50%) scale(var(--lbl, 1)); transform-origin: 50% 100%; -webkit-tap-highlight-color: transparent; }
+.fz-rdy img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; animation: fzBob 1.8s ease-in-out infinite; }
+.fz-rdy:active img { transform: scale(.9); animation: none; }
+.fz-rdy:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 12px; }
+
+/* seleção de terreno bloqueado: contorno branco na zona à venda, quadrado tocado realçado, opção "Expandir" ao lado */
+.fz-selsvg { position: absolute; left: 0; top: 0; z-index: 800; pointer-events: none; overflow: visible; }
+.fz-selsvg .zone-fill polygon { fill: rgba(255, 255, 255, .14); }
+.fz-selsvg .zone-edge { fill: none; stroke: rgba(255, 255, 255, .9); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px rgba(0,0,0,.55)); }
+.fz-selsvg .cell-fill { fill: rgba(255, 255, 255, .26); }
+.fz-selsvg .cell-edge { fill: none; stroke: #fff; stroke-width: 4.5; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(0,0,0,.6)); animation: fzGlow 1.6s ease-in-out infinite; }
+.fz-pop { position: absolute; z-index: 950; transform: translate(-50%, -100%) scale(var(--lbl, 1)); transform-origin: 50% 100%; pointer-events: none; }
+.fz-pop-btn { box-sizing: border-box; display: flex; align-items: center; gap: 6px; min-width: 96px; max-width: 220px; min-height: 46px; padding: 0 2px; border-style: solid; border-color: transparent; border-width: 9px 17px; border-radius: 0; background: none; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 10px 21px stretch; color: #d9fff0; font: 800 12px/1.15 var(--f-body); text-shadow: 0 2px 0 #140d02, 0 0 4px #000; filter: drop-shadow(0 4px 5px rgba(0,0,0,.6)); pointer-events: auto; cursor: default; text-align: left; }
+.fz-pop-btn.gold { border-image-source: url('assets/ui-lr/placa-ouro.webp'); color: #fff0bd; cursor: pointer; }
+.fz-pop-btn.gold:active { transform: translateY(2px) scale(.96); filter: brightness(.8) drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.fz-pop-ic { width: 28px; height: 28px; object-fit: contain; flex: none; }
+.fz-pop-t { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.fz-pop-t b { font-size: 13px; font-weight: 900; }
+.fz-pop-t small { font-size: 11.5px; font-weight: 800; color: #ffe9a6; }
+.fz-pop-t small.short { color: #ff9a86; }
+.fz-pop-t .tp-coin-ic { width: 14px; height: 14px; vertical-align: -3px; }
+.fz-pop::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 8px; margin-left: -6px; background: #fff; clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+
+
+/* ---------- movimento ---------- */
+@keyframes fzSway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes fzPop { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.03); } }
+@keyframes fzGlow { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+@keyframes fzBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+/* LEVE: nada anima em loop, sem blur de vidro; o brilho de pronto fica parado */
+.gfx-lite .fz-crop, .gfx-lite .fz-rdy img, .gfx-lite .fz-selsvg .cell-edge { animation: none !important; }
+.gfx-lite .fz-crop { filter: none; }
+.gfx-lite .fz-selsvg .zone-edge, .gfx-lite .fz-selsvg .cell-edge { filter: none; }
+@media (prefers-reduced-motion: reduce) { .fz-crop, .fz-rdy img, .fz-selsvg .cell-edge { animation: none !important; } }
+html.reduce-motion .fz-crop, html.reduce-motion .fz-rdy img, html.reduce-motion .fz-selsvg .cell-edge { animation: none !important; }
+
+/* telas baixas: HUD mais compacto */
+@media (max-height: 640px) {
+  .fz-res { top: calc(var(--fz-top) + 70px); }
+}

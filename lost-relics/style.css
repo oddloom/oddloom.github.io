@@ -3440,3 +3440,17 @@ html #screen-map .map-shop-wallet { display: none !important; }
 
 /* 02/12: camada lateral limpa reservada para artes externas futuras do mapa contínuo */
 .map-side-art { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+
+/* 02/12: elementos temáticos das fases no mapa contínuo (4 por fase), só na margem e sangrando para fora da tela */
+.map-side-art .map-el { position: absolute; height: auto; transform: translateY(-50%); pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+.map-side-art .map-el.flip { transform: translateY(-50%) scaleX(-1); }
+.gfx-lite .map-side-art .map-el { filter: none; }
+.map-theme { position: absolute; left: 50%; z-index: 3; transform: translateX(-50%); display: flex; align-items: center; gap: 5px; max-width: 96%; padding: 4px 11px 4px 8px; border-radius: 4px; white-space: nowrap; pointer-events: none;
+  background: linear-gradient(180deg, #f4e6bd, #ddc596 45%, #c2a468); color: #43300f; font-family: var(--f-display);
+  box-shadow: 0 0 0 2px #6b4a22, 0 0 0 3px rgba(255,240,196,.5), 0 6px 12px rgba(0,0,0,.6); }
+.map-theme span { font-size: clamp(8px, 2.4vw, 10px); font-weight: 800; letter-spacing: .12em; color: #7a5626; }
+.map-theme strong { font-size: clamp(9px, 2.9vw, 12px); font-weight: 900; letter-spacing: .02em; text-transform: uppercase; }
+/* 02/12: fase com recorde (difícil) deixa de ser vermelha e vira safira */
+.node.simple.art-v2.state-dificil::before { background: radial-gradient(circle at 38% 30%, #2f5f96, #0f2137 72%); }
+.node.simple.art-v2.state-dificil .btn-img { filter: drop-shadow(0 0 7px rgba(96,172,255,.6)) drop-shadow(0 4px 5px rgba(0,0,0,.65)); }
+.node.simple.art-v2.state-dificil .map-phase-num { color: #d3e7ff; }

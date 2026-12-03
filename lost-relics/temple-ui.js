@@ -84,6 +84,34 @@
     anim.onfinish = () => el.remove();
   }
 
+  // 03/12: faísca de colheita sobre o canteiro (folhas + estrelas). Modo LEVE: poucas partículas; sem movimento: nenhuma
+  function harvestBurst(el, n) {
+    if (!el || !el.getBoundingClientRect) return;
+    const reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !el.animate) return;
+    const lite = document.documentElement.classList.contains('gfx-lite');
+    const a = el.getBoundingClientRect();
+    if (!a.width && !a.height) return;
+    const cx = a.left + a.width / 2, cy = a.top + a.height * 0.45;
+    const glyphs = ['✦', '🍃', '✨', '🍃'];
+    const count = lite ? 4 : Math.min(12, 6 + (n || 0));
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('span');
+      p.className = 'tp-hv'; p.textContent = glyphs[i % glyphs.length];
+      p.style.color = i % 2 ? '#ffe27a' : '#9be86a';
+      document.body.appendChild(p);
+      const ang = (-Math.PI / 2) + (i / count - 0.5) * Math.PI * 1.5 + (Math.random() - 0.5) * 0.4;
+      const dist = 34 + Math.random() * 40;
+      const x1 = cx + Math.cos(ang) * dist, y1 = cy + Math.sin(ang) * dist - 10;
+      const an = p.animate([
+        { transform: 'translate(' + cx + 'px,' + cy + 'px) scale(.4) rotate(0deg)', opacity: 1 },
+        { transform: 'translate(' + x1 + 'px,' + y1 + 'px) scale(1.15) rotate(' + (Math.random() * 120 - 60) + 'deg)', opacity: 1, offset: 0.55 },
+        { transform: 'translate(' + x1 + 'px,' + (y1 + 22) + 'px) scale(.7) rotate(' + (Math.random() * 200 - 100) + 'deg)', opacity: 0 },
+      ], { duration: 640 + Math.random() * 200, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      an.onfinish = () => p.remove();
+    }
+  }
+
   function bumpEl(el) {
     if (!el) return;
     el.classList.remove('tp-bump');
@@ -175,6 +203,7 @@
         const src = ui.src || rootEl.querySelector('#tpBoard');
         flyHtml('+' + e.n + ' ' + artTag(f && f.art, f && f.icon, 'tp-fly-ic'), 'gain food-gain', src, dst);
         bumpEl(dst);
+        harvestBurst(src, e.n);
         playSfx('chest');
         toast(g.T('gotHarvest', { n: e.n, food: g.nm(f) }));
       } else if (e.type === 'feed') {
@@ -225,19 +254,21 @@
     ui.sel = null;
     ui.sheetOpen = false;
     ui.shownCoins = g.coins();
+    ui.zsel = null;
     if (H.track) H.track('temple_open', { level: g.view().temple.level });
 
-    const backSrc = H.backImg ? H.backImg() : 'assets/ui-lr/seta-voltar.svg';
+    const PLATE = 'assets/ui-lr/placa-titulo.webp', COINSRC = (H && H.coinImg && H.coinImg()) || 'assets/ui-lr/moeda.webp';
     cardEl = H.openModal(
       '<div class="tp-wrap" id="tpRoot">' +
-        '<div class="tp-top">' +
-          '<button type="button" class="tp-back" id="tpBack" aria-label="' + esc(g.T('back')) + '"><img src="' + esc(backSrc) + '" alt=""></button>' +
-          '<div class="tp-head-mid">' +
-            '<h2 class="tp-title" id="tpTitle"></h2>' +
-            '<div class="tp-meta"><span class="tp-pill" id="tpLvl"></span><span class="tp-pill streak" id="tpStreak" hidden></span></div>' +
+        '<header class="sp-head tp-top">' +
+          '<button type="button" class="sp-back tp-back" id="tpBack" aria-label="' + esc(g.T('back')) + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
+          '<h2 class="tp-plate" style="background-image:url(' + esc(PLATE) + ')"><span id="tpTitle"></span></h2>' +
+          '<div class="sp-wallet tp-bal">' +
+            '<button type="button" class="sp-coins" id="tpBal"><img class="coin" alt="" src="' + esc(COINSRC) + '"><b id="tpBalNum">0</b></button>' +
+            '<button type="button" class="sp-gems tp-lvl" id="tpLvl" tabindex="-1"></button>' +
           '</div>' +
-          '<div class="tp-bal sp-wallet"><span class="sp-coins" id="tpBal">' + coinTag() + '<b id="tpBalNum">0</b></span></div>' +
-        '</div>' +
+        '</header>' +
+        '<div class="tp-meta"><span class="fz-chip streak" id="tpStreak" hidden></span></div>' +
         '<div class="tp-body" id="tpBody"></div>' +
         '<div class="tp-toast" id="tpToast" role="status" aria-live="polite"></div>' +
         '<div class="tp-sheet-back" id="tpSheetBack" hidden><div class="tp-sheet" id="tpSheet"></div></div>' +
@@ -298,12 +329,16 @@
       v.water.n, !!v.water.nextMs, v.food, v.temple.level, v.daily.streak,
       v.daily.goals.map((x) => [x.cur, x.claimed]),
       v.pets.map((p) => [p.hasHouse, p.houseReady, p.xp, p.level]),
-      v.placed.map((o) => [o.uid, o.id, o.x, o.y, o.built, o.crop && [o.crop.plant, o.crop.ready, Math.floor(o.crop.progress * 3), o.crop.water, o.crop.fert]]),
+      v.placed.map((o) => [o.uid, o.id, o.x, o.y, o.built, o.crop && [o.crop.plant, o.crop.ready, cropStage(o.crop.progress), o.crop.water, o.crop.fert]]),
     ]);
   }
 
+  // 03/12: estágio visual do plantio (1 montinho, 2 broto, 3 crescendo, 4 quase pronto; 5 = pronto, arte da planta)
+  function cropStage(prog) { return prog < 0.18 ? 1 : prog < 0.42 ? 2 : prog < 0.72 ? 3 : 4; }
+
   function tick() {
     if (!ui.open || !rootEl) { clearInterval(tickIv); tickIv = 0; return; }
+    if (ui.gest && Date.now() - (ui.gestT || 0) < 4000) return; // dedo/mouse no meio de arrastar ou pinçar: não troca o DOM debaixo do gesto
     const v = g.view();
     if (sigOf(v) !== ui.sig) { render(); return; }
     const t = g.now();
@@ -324,6 +359,7 @@
     const stEl = rootEl.querySelector('#tpStreak');
     stEl.hidden = !(v.daily.streak > 0);
     if (v.daily.streak > 0) stEl.textContent = '🔥 ' + T('streak', { n: v.daily.streak });
+    rootEl.querySelector('.tp-plate').classList.toggle('long', (T(titleKey) || '').length > 11);
     rootEl.querySelector('#tpBalNum').textContent = fmtNum(ui.shownCoins);
 
     const readyDaily = v.daily.goals.filter((x) => x.ready).length;
@@ -334,6 +370,10 @@
 
     const body = rootEl.querySelector('#tpBody');
     rootEl.classList.toggle('tp-is-hub', !ui.tab);
+    // Colheita 2.5D: a fazenda vira o fundo da tela inteira e todo o HUD flutua por cima (design system: docs/design-system-colheita.md)
+    const farm = ui.tab === 'harvest' && !!v.iso;
+    rootEl.classList.toggle('tp-farm', farm);
+    if (cardEl) cardEl.classList.toggle('farm-full', farm);
     if (!ui.tab) renderHub(body, harvestBadge, petReady, kingdomReady);
     else if (ui.tab === 'kingdom') renderKingdomTab(body, v);
     else if (ui.tab === 'harvest') { if (v.iso) renderIsoHarvestTab(body, v); else renderHarvestTab(body, v); }
@@ -421,77 +461,96 @@
     );
   }
 
+  // ---------- Colheita em tela cheia (03/12, redesign) — ver docs/design-system-colheita.md ----------
+  // Geometria do bloco (FZ): losango 128x64 (2:1) + lateral; caixa do bloco 128x92. Luz de cima-esquerda em todas as artes.
+  const FZ = { tw: 128, th: 92, dx: 64, dy: 32, face: 64 };
+  function farmStage(vis) {
+    // palco no formato da arte de fundo (9:16); a grade ocupa ~78% da largura e fica no centro da clareira
+    const gridW = vis * FZ.tw;
+    const W = Math.round(Math.max(820, gridW / 0.78));
+    const H = Math.round(W * 16 / 9);
+    return { W, H, cx: W / 2, cy: Math.round(H * 0.52) };
+  }
   function renderIsoHarvestTab(body, v) {
-    const T = g.T, I = v.iso, F = v.area.field, w = v.water;
+    const T = g.T, I = v.iso, F = v.area.field, w = v.water, A = I.farm || {};
     const tool = ui.tool || 'plant';
+    const lite = document.documentElement.classList.contains('gfx-lite');
     const oldWrap = body.querySelector('#tpBoard.tp-iso-wrap');
     if (oldWrap) ui.is = { x: oldWrap.scrollLeft, y: oldWrap.scrollTop };
 
-    // Mapear estado de cada celula (c,r) na grade 5x5
+    // estado de cada célula (c,r); a tela mostra só o quadrado que cobre as zonas abertas/próxima (mínimo 5x5, máximo I.cols)
     const cellZone = {};
-    let openCount = 0, totalCount = I.cols * I.rows, nextCell = null;
+    let openCount = 0, totalCount = 0, nextCell = null, vis = 5;
     (F.zones || []).forEach((z) => {
       z.rects.forEach((rc) => {
+        if (z.state !== 'locked') vis = Math.max(vis, rc[0] + rc[2], rc[1] + rc[3]);
         for (let x = rc[0]; x < rc[0] + rc[2]; x++) {
           for (let y = rc[1]; y < rc[1] + rc[3]; y++) {
             cellZone[x + ',' + y] = z;
+            totalCount++;
             if (z.state === 'open') openCount++;
             if ((z.state === 'next' || z.state === 'pending') && !nextCell) nextCell = { x, y, z };
           }
         }
       });
     });
+    vis = Math.min(vis, I.cols, I.rows);
+    const S = farmStage(vis);
+    const gy0 = S.cy - (vis - 1) * FZ.dy - FZ.face / 2; // topo da caixa do bloco (0,0)
+    const zoom = isoZoomGet();
     const placedBy = {};
     v.placed.forEach((o) => { placedBy[o.x + ',' + o.y] = o; });
 
-    const tileW = 148, tileH = 92.5, dx = 51, dy = 37, ox = 380, oy = 148;
-    let tilesHtml = '';
-    for (let r = 0; r < I.rows; r++) {
-      for (let c = 0; c < I.cols; c++) {
+    let tilesHtml = '', labelsHtml = '';
+    for (let r = 0; r < vis; r++) {
+      for (let c = 0; c < vis; c++) {
         const k = c + ',' + r;
         const z = cellZone[k];
         const o = placedBy[k];
-        const left = Math.round(ox + (c - r) * dx - tileW / 2);
-        const top = Math.round(oy + (c + r) * dy - tileH / 2);
-        const zi = c + r + 1;
+        const left = Math.round(S.cx + (c - r) * FZ.dx - FZ.tw / 2);
+        const top = Math.round(gy0 + (c + r) * FZ.dy);
         const isOpen = z && z.state === 'open';
         const isNext = z && (z.state === 'next' || z.state === 'pending');
-
-        let tileImg = I.grass, extraHtml = '', cls = 'tp-iso-tile ' + (isOpen ? 'open' : isNext ? z.state : 'locked');
+        let tileImg = A.grass, extra = '', cls = 'fz-tile ' + (isOpen ? 'open' : isNext ? z.state : 'locked');
         if (isOpen) {
           const wet = o && o.crop && o.crop.water > 0;
-          tileImg = wet ? I.wet : I.soil;
+          tileImg = wet ? A.wet : A.soil;
+          if (wet) cls += ' wet';
           if (o && o.crop) {
             const p = plantsBy[o.crop.plant];
+            const st = o.crop.ready ? 5 : cropStage(o.crop.progress);
+            const spr = (p.sprites && p.sprites[st - 1]) || p.art;
+            extra += '<img class="fz-stake" src="' + esc(A.stake) + '" alt="">' +
+              '<span class="fz-pips s' + st + '" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
             if (o.crop.ready) {
               cls += ' ready';
-              extraHtml = '<img class="tp-iso-crop ready" src="' + esc(p.art) + '" alt="">' +
-                '<span class="tp-iso-tag ready">' + esc(T('ready')) + '</span>';
+              extra += '<img class="fz-crop st5" src="' + esc(spr) + '" alt="">';
+              // o ícone "pronto" fica numa camada própria por cima de todos os blocos (senão a planta da frente cobre); tocar nele colhe
+              labelsHtml += '<button type="button" class="fz-rdy" data-uid="' + o.uid + '" aria-label="' + esc(T('harvest') + ' · ' + g.nm(p)) + '" style="left:' + (left + 64) + 'px;top:' + (top - 74) + 'px"><img src="' + esc(p.ready || p.art) + '" alt=""></button>';
             } else {
               cls += ' growing';
-              extraHtml = '<img class="tp-iso-crop sprout" src="' + esc((D.assets && D.assets.sprout) || p.art) + '" alt="">' +
-                '<span class="tp-iso-tag">' + tm(o.crop.msLeft) + '</span>' +
-                '<span class="tp-iso-prog"><i data-s="' + (g.now() + o.crop.msLeft - o.crop.total) + '" data-e="' + (g.now() + o.crop.msLeft) + '" style="width:' + Math.round(o.crop.progress * 100) + '%"></i></span>';
+              extra += '<img class="fz-crop st' + st + '" src="' + esc(spr) + '" alt="">';
+              labelsHtml += '<span class="fz-tag" style="left:' + (left + 64) + 'px;top:' + (top + 50) + 'px"><span data-end="' + (g.now() + o.crop.msLeft) + '">' + tm(o.crop.msLeft) + '</span>' +
+                '<span class="fz-prog"><i data-s="' + (g.now() + o.crop.msLeft - o.crop.total) + '" data-e="' + (g.now() + o.crop.msLeft) + '" style="width:' + Math.round(o.crop.progress * 100) + '%"></i></span></span>';
             }
           }
-        } else if (isNext) {
-          const lbl = z.state === 'pending'
-            ? '🚧 ' + tm(z.msLeft)
-            : z.needKingdom
-              ? '🔒 ' + esc(T('needKingdom', { n: z.reqKingdom }))
-              : esc(T('expand')) + ' · ' + fmtNum(z.cost) + ' ' + coinTag();
-          extraHtml = '<img class="tp-iso-sign" src="' + esc(I.sign) + '" alt="">' +
-            '<span class="tp-iso-sign-lbl' + (z.needKingdom ? ' need-k' : '') + '">' + lbl + '</span>';
+        } else if (z && z.state === 'pending') {
+          const r0 = z.rects[0];
+          if (c === r0[0] && r === r0[1]) labelsHtml += '<span class="fz-tag build" style="left:' + (left + 64) + 'px;top:' + (top + 18) + 'px">🚧 ' + tm(z.msLeft) + '</span>';
         }
-
         tilesHtml += '<button type="button" class="' + cls + '" data-c="' + c + '" data-r="' + r + '"' +
           (o ? ' data-uid="' + o.uid + '"' : '') +
-          ' style="left:' + left + 'px;top:' + top + 'px;z-index:' + zi + '" aria-label="' + (c + 1) + ',' + (r + 1) + '">' +
-          '<img class="tp-iso-img" src="' + esc(tileImg) + '" alt="" decoding="async">' +
-          extraHtml +
+          ' style="left:' + left + 'px;top:' + top + 'px;z-index:' + (c + r + 2) + '" aria-label="' + esc(T('plotsLbl')) + ' ' + (c + 1) + ',' + (r + 1) + '">' +
+          '<img class="fz-block" src="' + esc(tileImg) + '" alt="" decoding="async">' + extra +
+          '<span class="tp-iso-hit" aria-hidden="true"></span>' +
         '</button>';
       }
     }
+    // decoração de relíquia nas pontas da grade (não recebe toque)
+    // totem e pilar atrás da borda de trás da grade (nas pontas esquerda e direita da borda de cima)
+    const ey = S.cy - vis * FZ.dy / 2;
+    const deco = '<img class="fz-deco totem" src="' + esc(A.totem) + '" alt="" style="left:' + Math.round(S.cx - vis * FZ.dx / 2 - 92) + 'px;top:' + Math.round(ey - 150) + 'px;z-index:1">' +
+      '<img class="fz-deco pillar" src="' + esc(A.pillar) + '" alt="" style="left:' + Math.round(S.cx + vis * FZ.dx / 2 + 26) + 'px;top:' + Math.round(ey - 128) + 'px;z-index:1">';
 
     const readyDaily = v.daily.goals.filter((x) => x.ready).length;
     const dockBtns = [
@@ -499,51 +558,127 @@
       { id: 'water', img: I.tools.water, lbl: T('water'), badge: String(w.n) },
       { id: 'fert', img: I.tools.fert, lbl: T('fertilize'), badge: '' },
       { id: 'harvest', img: I.tools.harvest, lbl: T('harvest'), badge: v.readyCount ? String(v.readyCount) : '' },
-      { id: 'expand', img: I.tools.expand, lbl: T('expand'), badge: '' },
+      { id: 'expand', img: I.tools.expand, lbl: T('expand'), badge: nextCell && nextCell.z.state === 'next' && !nextCell.z.needKingdom && v.coins >= nextCell.z.cost ? '+' : '' },
       { id: 'daily', img: I.tools.shop, lbl: T('foodTitle'), badge: readyDaily ? '!' : '' },
     ];
 
+    const streakTxt = v.daily.streak > 0 ? '🔥 ' + T('streak', { n: v.daily.streak }) : '';
+    const plotArt = ((itemsBy.canteiro || {}).art) || '';
     body.innerHTML =
-      '<div class="tp-iso-top">' +
-        '<div class="tp-water"><img class="tp-mini-ic" src="' + esc(I.tools.water) + '" alt="">' +
+      '<div class="tp-iso-viewport fz-world">' +
+        '<div class="tp-iso-wrap" id="tpBoard">' +
+          '<div class="tp-iso-zoomer" id="tpZoomer" style="width:' + Math.round(S.W * zoom) + 'px;height:' + Math.round(S.H * zoom) + 'px">' +
+            '<div class="tp-iso-stage fz-stage' + (zoom < 0.9 ? ' zfar' : '') + '" id="tpStage" style="width:' + S.W + 'px;height:' + S.H + 'px;transform:scale(' + zoom + ');--lbl:' + isoLbl(zoom) + ';background-image:url(' + esc(lite ? (A.bgLite || A.bg) : A.bg) + ')">' + deco + tilesHtml + '<div class="fz-labels">' + labelsHtml + '</div></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      // recursos: tábua de jade do app (mesma do contador de "Desafios"/"Hoje")
+      '<div class="fz-res" id="tpRes">' +
+        (streakTxt ? '<span class="fz-ri streak">' + esc(streakTxt) + '</span>' : '') +
+        '<span class="fz-ri fz-water" title="' + esc(T('water')) + '"><img src="' + esc(I.tools.water) + '" alt="">' +
           '<span class="tp-drops">' + '●'.repeat(w.n) + '○'.repeat(Math.max(0, w.cap - w.n)) + '</span>' +
-          (w.nextMs ? '<small>' + tm(w.nextMs) + '</small>' : '') +
-        '</div>' +
-        '<div class="tp-iso-foods" id="tpFoods">' +
-          D.foods.map((f) => '<span class="tp-food-pill" data-food-pill="' + f.id + '">' + artTag(f.art, f.icon, 'tp-mini-ic') + '<b>' + (v.food[f.id] || 0) + '</b></span>').join('') +
-        '</div>' +
-        '<span class="tp-iso-cnt">' + openCount + '/' + totalCount + '</span>' +
+          (w.nextMs ? '<small><span data-end="' + (g.now() + w.nextMs) + '">' + tm(w.nextMs) + '</span></small>' : '') +
+        '</span>' +
+        '<span class="fz-foods" id="tpFoods">' +
+          D.foods.map((f) => '<span class="fz-ri tp-food-pill" data-food-pill="' + f.id + '" title="' + esc(g.nm(f)) + '">' + artTag(f.art, f.icon, 'tp-mini-ic') + '<b>' + (v.food[f.id] || 0) + '</b></span>').join('') +
+        '</span>' +
+        '<span class="fz-ri fz-count" title="' + esc(T('plotsLbl')) + '">' + (plotArt ? '<img src="' + esc(plotArt) + '" alt="">' : '▦') + '<b>' + openCount + '/' + totalCount + '</b></span>' +
       '</div>' +
-      '<div class="tp-iso-wrap" id="tpBoard">' +
-        '<div class="tp-iso-stage" style="background-image:url(' + esc(I.bg) + ')">' + tilesHtml + '</div>' +
-      '</div>' +
-      '<div class="tp-iso-dock" role="toolbar">' +
+      // barra de ações: as mesmas medalhas das abas da Loja (.sp-tabs); dourada = ferramenta ativa
+      '<nav class="sp-tabs fz-dock" role="toolbar">' +
         dockBtns.map((b) =>
-          '<button type="button" class="tp-dock-btn' + (tool === b.id ? ' active' : '') + '" data-tool="' + b.id + '">' +
-            '<img src="' + esc(b.img) + '" alt=""><span>' + esc(b.lbl) + '</span>' +
-            (b.badge ? '<em class="tp-dock-badge">' + esc(b.badge) + '</em>' : '') +
+          '<button type="button" data-tool="' + b.id + '"' + (tool === b.id ? ' class="on" aria-pressed="true"' : '') + '>' +
+            '<img src="' + esc(b.img) + '" alt="">' + (b.badge ? '<em class="fz-badge">' + esc(b.badge) + '</em>' : '') +
+            '<span>' + esc(b.lbl) + '</span>' +
           '</button>'
         ).join('') +
-      '</div>';
+      '</nav>';
 
     const wrap = body.querySelector('#tpBoard');
-    if (ui.is) { wrap.scrollLeft = ui.is.x; wrap.scrollTop = ui.is.y; }
-    else {
-      wrap.scrollLeft = Math.max(0, Math.round((760 - wrap.clientWidth) / 2));
-      wrap.scrollTop = Math.max(0, Math.round(70));
-      ui.is = { x: wrap.scrollLeft, y: wrap.scrollTop };
-    }
+    const view = { wrap, zoomer: body.querySelector('#tpZoomer'), stage: body.querySelector('#tpStage'), pct: null, W: S.W, H: S.H, span: vis * FZ.tw + 48, cx: S.cx, cy: S.cy };
+    if (ui.zoom < isoZMin(view)) isoApply(view, isoZMin(view)); // tela/grade mudou: nunca mostrar borda vazia
+    if (ui.is) {
+      // a grade cresceu desde a última vez: o palco mudou de tamanho; mantém o mesmo ponto do mundo no centro
+      if (ui.isW && ui.isW !== S.W) {
+        const k = S.W / ui.isW;
+        wrap.scrollLeft = (ui.is.x + wrap.clientWidth / 2) * k - wrap.clientWidth / 2;
+        wrap.scrollTop = (ui.is.y + wrap.clientHeight / 2) * k - wrap.clientHeight / 2;
+      } else { wrap.scrollLeft = ui.is.x; wrap.scrollTop = ui.is.y; }
+    } else isoZoomFit(view, false);
+    ui.isW = S.W; ui.is = { x: wrap.scrollLeft, y: wrap.scrollTop };
     wrap.addEventListener('scroll', () => { ui.is = { x: wrap.scrollLeft, y: wrap.scrollTop }; }, { passive: true });
-    bindFieldDrag(wrap);
+    bindIsoView(view);
 
-    body.querySelectorAll('.tp-iso-tile').forEach((el) => {
+    // ---- seleção de terreno bloqueado: contorno branco + opção "Expandir" perto do quadrado ----
+    function paintSel() {
+      const stage = body.querySelector('#tpStage'); if (!stage) return;
+      stage.querySelectorAll('.fz-selsvg,.fz-pop').forEach((n) => n.remove());
+      const sl = ui.zsel, z = sl && (F.zones || []).find((x) => x.id === sl.zid);
+      if (!z || z.state === 'open') { ui.zsel = null; return; }
+      const cells = {};
+      z.rects.forEach((rc) => { for (let x = rc[0]; x < rc[0] + rc[2]; x++) for (let y = rc[1]; y < rc[1] + rc[3]; y++) cells[x + ',' + y] = 1; });
+      const ctr = (c, r) => [S.cx + (c - r) * FZ.dx, gy0 + (c + r) * FZ.dy + FZ.face / 2];
+      const hw = FZ.dx, hh = FZ.face / 2;
+      const dia = (x, y, k) => (x) + ',' + (y - hh * k) + ' ' + (x + hw * k) + ',' + y + ' ' + x + ',' + (y + hh * k) + ' ' + (x - hw * k) + ',' + y;
+      let fills = '', edges = '';
+      Object.keys(cells).forEach((k) => {
+        const c = +k.split(',')[0], r = +k.split(',')[1];
+        if (c >= vis || r >= vis) return;
+        const xy = ctr(c, r), x = xy[0], y = xy[1];
+        fills += '<polygon points="' + dia(x, y, 1) + '"/>';
+        const seg = (x1, y1, x2, y2) => { edges += 'M' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2; };
+        if (!cells[c + ',' + (r - 1)]) seg(x, y - hh, x + hw, y);
+        if (!cells[(c - 1) + ',' + r]) seg(x - hw, y, x, y - hh);
+        if (!cells[(c + 1) + ',' + r]) seg(x + hw, y, x, y + hh);
+        if (!cells[c + ',' + (r + 1)]) seg(x, y + hh, x - hw, y);
+      });
+      const tp = ctr(sl.c, sl.r);
+      const svg = '<svg class="fz-selsvg" width="' + S.W + '" height="' + S.H + '" viewBox="0 0 ' + S.W + ' ' + S.H + '" aria-hidden="true">' +
+        '<g class="zone-fill">' + fills + '</g><path class="zone-edge" d="' + edges + '"/>' +
+        '<polygon class="cell-fill" points="' + dia(tp[0], tp[1], 0.96) + '"/><polygon class="cell-edge" points="' + dia(tp[0], tp[1], 0.96) + '"/></svg>';
+      stage.insertAdjacentHTML('beforeend', svg);
+      // opção flutuante, sempre do tamanho legível (escala inversa ao zoom)
+      const afford = g.coins() >= z.cost;
+      let inner, act2 = false;
+      if (z.state === 'next' && !z.needKingdom) {
+        act2 = true;
+        inner = '<img class="fz-pop-ic" src="' + esc(I.tools.expand) + '" alt=""><span class="fz-pop-t"><b>' + esc(T('expandShort')) + '</b><small class="' + (afford ? '' : 'short') + '">' + fmtNum(z.cost) + ' ' + coinTag() + '</small></span>';
+      } else if (z.state === 'pending') {
+        inner = '<span class="fz-pop-t"><b>🚧 ' + esc(T('expanding')) + '</b><small>' + tm(z.msLeft) + '</small></span>';
+      } else if (z.state === 'next') {
+        inner = '<span class="fz-pop-t"><b>🔒 ' + esc(T('needKingdom', { n: z.reqKingdom })) + '</b></span>';
+      } else {
+        inner = '<span class="fz-pop-t"><b>🔒 ' + esc(T('expandPrev')) + '</b></span>';
+      }
+      stage.insertAdjacentHTML('beforeend', '<div class="fz-pop" style="left:' + tp[0] + 'px;top:' + (tp[1] - hh - 4) + 'px">' +
+        (act2 ? '<button type="button" class="fz-pop-btn gold" id="tpPopExpand">' + inner + '</button>' : '<div class="fz-pop-btn stone">' + inner + '</div>') + '</div>');
+      const pb = stage.querySelector('#tpPopExpand');
+      if (pb) pb.onclick = () => { if (ui.gestureMoved) return; playSfx('click'); openExpandSheet(z, pb); };
+    }
+    function selectZone(z, c, r, center) {
+      ui.zsel = { zid: z.id, c, r };
+      paintSel();
+      if (center) {
+        const xy = [S.cx + (c - r) * FZ.dx, gy0 + (c + r) * FZ.dy + FZ.face / 2], zz = ui.zoom || 1;
+        wrap.scrollLeft = xy[0] * zz - wrap.clientWidth / 2; wrap.scrollTop = (xy[1] - 40) * zz - wrap.clientHeight * 0.45;
+        ui.is = { x: wrap.scrollLeft, y: wrap.scrollTop };
+      }
+    }
+    wrap.addEventListener('click', (e) => {
+      if (ui.gestureMoved || !ui.zsel) return;
+      if (e.target.closest && e.target.closest('.fz-tile,.fz-pop,.fz-rdy')) return;
+      ui.zsel = null; paintSel(); // toque fora: tira a seleção
+    });
+
+    body.querySelectorAll('.fz-tile').forEach((el) => {
       el.onclick = () => {
+        if (ui.gestureMoved) return; // era arrastar/pinçar, não um toque
         const c = +el.dataset.c, r = +el.dataset.r, uid = el.dataset.uid;
         const z = cellZone[c + ',' + r];
         if (!z) return;
-        if (z.state === 'next') { playSfx('click'); act(() => g.expandArea(), el); return; }
-        if (z.state === 'pending') { toast(T('expanding') + ' · ' + fmt(z.msLeft)); return; }
-        if (z.state !== 'open' || !uid) return;
+        if (z.state !== 'open') { playSfx('click'); selectZone(z, c, r, false); return; } // bloqueado/próximo/em obra: só seleciona
+        if (ui.zsel) { ui.zsel = null; paintSel(); }
+        if (!uid) return;
         const o = v.placed.find((p) => p.uid === uid); if (!o) return;
         if (o.crop && o.crop.ready) { act(() => g.harvest(o.uid), el); return; }
         if (o.crop) {
@@ -555,14 +690,19 @@
       };
     });
 
+    // "Colher!" flutuante também colhe (é o rótulo do próprio canteiro)
+    body.querySelectorAll('.fz-rdy[data-uid]').forEach((el) => {
+      el.onclick = () => { if (ui.gestureMoved) return; act(() => g.harvest(el.dataset.uid), el); };
+    });
+
     body.querySelectorAll('[data-tool]').forEach((btn) => {
       btn.onclick = () => {
         playSfx('click');
         const id = btn.dataset.tool;
         if (id === 'daily') { openDailySheet(v); return; }
         if (id === 'expand') {
-          if (nextCell && nextCell.z.state === 'next') { act(() => g.expandArea(), btn); return; }
-          if (nextCell && nextCell.z.state === 'pending') { toast(T('expanding') + ' · ' + fmt(nextCell.z.msLeft)); return; }
+          // seleciona a próxima zona (contorno branco + opção "Expandir"), igual a tocar nela
+          if (nextCell) { selectZone(nextCell.z, nextCell.x, nextCell.y, true); return; }
           toast(T('expand') + ' ✓'); return;
         }
         if (id === 'harvest' && v.readyCount > 0) {
@@ -573,6 +713,33 @@
         render();
       };
     });
+    paintSel();
+  }
+
+  // confirmação de expansão: mostra o que se ganha, quanto custa e quanto tempo leva (evita gastar moedas sem querer)
+  function openExpandSheet(z, srcEl) {
+    const T = g.T;
+    if (z.needKingdom) { toast(T('needKingdom', { n: z.reqKingdom })); return; }
+    const ex = (D.field.zones || [])[z.id] || {};
+    const n = z.rects.reduce((a, r) => a + r[2] * r[3], 0);
+    const info = ex.buildMin ? T('expandInfo', { n, t: fmt(ex.buildMin * 60000) }) : T('expandInstant', { n });
+    const afford = g.coins() >= z.cost;
+    openSheet(
+      '<div class="fz-modal">' +
+        '<img class="fz-modal-art" src="' + esc(g.view().iso.tools.expand) + '" alt="">' +
+        '<h3>' + esc(T('expand')) + '</h3>' +
+        '<p class="fz-modal-info">' + esc(info) + '</p>' +
+        '<p class="fz-modal-cost' + (afford ? '' : ' short') + '">' + fmtNum(z.cost) + ' ' + coinTag() + '</p>' +
+        '<div class="tp-sheet-act">' +
+          '<button type="button" class="fz-btn ghost" id="tpShClose">' + esc(T('cancel')) + '</button>' +
+          '<button type="button" class="fz-btn gold" id="tpExpOk"' + (afford ? '' : ' disabled') + '>' + esc(T('expandConfirm')) + '</button>' +
+        '</div>' +
+      '</div>',
+      (s) => {
+        s.querySelector('#tpShClose').onclick = closeSheet;
+        s.querySelector('#tpExpOk').onclick = () => { closeSheet(); playSfx('click'); act(() => g.expandArea(), srcEl); };
+      }
+    );
   }
 
   function renderHarvestTab(body, v) {
@@ -660,6 +827,134 @@
     } else {
       renderBoard(body.querySelector('#tpBoard'), v);
     }
+  }
+
+  // ---------- zoom e arrasto da Colheita 2.5D (03/12) ----------
+  const ISO_ZMIN = 0.3, ISO_ZMAX = 2.2;
+  function isoZoomGet() {
+    if (!(ui.zoom > 0)) {
+      let z = 1;
+      try { const s = parseFloat(localStorage.getItem('lr.colheita.zoom')); if (s >= ISO_ZMIN && s <= ISO_ZMAX) z = s; } catch (e) {}
+      ui.zoom = z;
+    }
+    return ui.zoom;
+  }
+  // aplica z ao palco: tamanho do sizer, transform e escala inversa dos rótulos (para continuarem legíveis ao afastar)
+  function isoApply(view, z) {
+    ui.zoom = z;
+    view.zoomer.style.width = Math.round(view.W * z) + 'px';
+    view.zoomer.style.height = Math.round(view.H * z) + 'px';
+    view.stage.style.transform = 'scale(' + z + ')';
+    view.stage.style.setProperty('--lbl', String(isoLbl(z)));
+    view.stage.classList.toggle('zfar', z < 0.9);
+    if (view.pct) view.pct.textContent = Math.round(z * 100) + '%';
+    try { localStorage.setItem('lr.colheita.zoom', String(Math.round(z * 100) / 100)); } catch (e) {}
+  }
+  function isoLbl(z) { return Math.round(Math.max(0.45, Math.min(1.35, 0.95 / z)) * 100) / 100; } // rótulos/ícones mantêm tamanho legível na tela em qualquer zoom
+  // zoom mínimo: o cenário sempre cobre a tela inteira (nunca aparece borda vazia em volta da fazenda)
+  function isoZMin(view) {
+    const w = view.wrap;
+    return Math.max(ISO_ZMIN, Math.ceil(Math.max(w.clientWidth / view.W, w.clientHeight / view.H) * 1000) / 1000);
+  }
+  // aplica o zoom z mantendo o ponto (fx, fy), em pixels da janela, parado na tela. Não re-renderiza.
+  function isoZoomTo(view, z, fx, fy) {
+    const w = view.wrap;
+    z = Math.max(isoZMin(view), Math.min(ISO_ZMAX, z));
+    const old = ui.zoom || 1;
+    if (Math.abs(z - old) < 1e-4) return;
+    if (fx == null) { fx = w.clientWidth / 2; fy = w.clientHeight / 2; }
+    const px = (w.scrollLeft + fx) / old, py = (w.scrollTop + fy) / old; // ponto em coordenadas do palco
+    isoApply(view, z);
+    w.scrollLeft = px * z - fx; w.scrollTop = py * z - fy;
+    ui.is = { x: w.scrollLeft, y: w.scrollTop };
+  }
+  // "Centralizar": enquadra a grade na largura (no máx. 100%) e centra no meio dela
+  function isoZoomFit(view, animate) {
+    const w = view.wrap;
+    const z = Math.max(isoZMin(view), Math.min(1, (w.clientWidth - 8) / view.span));
+    if (animate || ui.zoom !== z) isoApply(view, z);
+    w.scrollLeft = Math.max(0, view.cx * z - w.clientWidth / 2);
+    w.scrollTop = Math.max(0, view.cy * z - w.clientHeight / 2);
+    ui.is = { x: w.scrollLeft, y: w.scrollTop };
+  }
+  // arrastar (mouse e dedo), pinça com 2 dedos e roda do mouse. Os toques nos canteiros seguem o mapeamento normal do DOM
+  // (o palco só tem transform: scale), então o canteiro tocado é sempre o certo, em qualquer zoom.
+  function bindIsoView(view) {
+    const wrap = view.wrap, ptrs = new Map();
+    let drag = null, pinch = null, vel = null, raf = 0;
+    const TH = 7;
+    const endGesture = () => { ui.gest = false; setTimeout(() => { ui.gestureMoved = false; }, 60); };
+    wrap.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      ui.gest = true; ui.gestT = Date.now();
+      if (ptrs.size === 1) {
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sl: wrap.scrollLeft, st: wrap.scrollTop, moved: false, t: performance.now(), lx: e.clientX, ly: e.clientY };
+        ui.gestureMoved = false;
+      } else if (ptrs.size === 2) {
+        const [a, b] = [...ptrs.values()];
+        pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: ui.zoom };
+        drag = null; ui.gestureMoved = true;
+        try { wrap.setPointerCapture(e.pointerId); } catch (er) {}
+      }
+    });
+    wrap.addEventListener('pointermove', (e) => {
+      const p = ptrs.get(e.pointerId); if (!p) return;
+      ui.gestT = Date.now();
+      p.x = e.clientX; p.y = e.clientY;
+      if (pinch && ptrs.size >= 2) {
+        const [a, b] = [...ptrs.values()];
+        const r = wrap.getBoundingClientRect();
+        isoZoomTo(view, pinch.z0 * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0), (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+        return;
+      }
+      if (!drag || e.pointerId !== drag.id) return;
+      const ddx = e.clientX - drag.x, ddy = e.clientY - drag.y;
+      if (!drag.moved) {
+        if (Math.abs(ddx) + Math.abs(ddy) < TH) return;
+        drag.moved = true; ui.gestureMoved = true; wrap.classList.add('drag');
+        try { wrap.setPointerCapture(e.pointerId); } catch (er) {}
+      }
+      wrap.scrollLeft = drag.sl - ddx; wrap.scrollTop = drag.st - ddy;
+      const now = performance.now(), dt = Math.max(1, now - drag.t);
+      vel = { x: (drag.lx - e.clientX) / dt, y: (drag.ly - e.clientY) / dt };
+      drag.t = now; drag.lx = e.clientX; drag.ly = e.clientY;
+    });
+    const up = (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId);
+      wrap.classList.remove('drag');
+      if (pinch && ptrs.size < 2) {
+        pinch = null;
+        // quem ficou apoiado continua arrastando a partir de onde está
+        const rest = [...ptrs.entries()][0];
+        drag = rest ? { id: rest[0], x: rest[1].x, y: rest[1].y, sl: wrap.scrollLeft, st: wrap.scrollTop, moved: true, t: performance.now(), lx: rest[1].x, ly: rest[1].y } : null;
+        vel = null;
+      }
+      if (ptrs.size === 0) {
+        // inércia curta só para dedo
+        if (drag && drag.moved && e.pointerType === 'touch' && vel && performance.now() - drag.t < 80 && Math.hypot(vel.x, vel.y) > 0.15) {
+          let vx = vel.x * 16, vy = vel.y * 16;
+          const step = () => {
+            wrap.scrollLeft += vx; wrap.scrollTop += vy; vx *= 0.92; vy *= 0.92;
+            raf = Math.hypot(vx, vy) > 0.4 ? requestAnimationFrame(step) : 0;
+          };
+          raf = requestAnimationFrame(step);
+        }
+        drag = null; vel = null; endGesture();
+      }
+    };
+    wrap.addEventListener('pointerup', up);
+    wrap.addEventListener('pointercancel', up);
+    // depois de arrastar/pinçar, o clique que o navegador gera não pode virar toque no canteiro
+    wrap.addEventListener('click', (e) => { if (ui.gestureMoved) { e.stopPropagation(); e.preventDefault(); } }, true);
+    wrap.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+      const r = wrap.getBoundingClientRect();
+      isoZoomTo(view, ui.zoom * Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
   }
 
   // arrastar com o mouse (no celular a rolagem é a do toque)
@@ -856,7 +1151,7 @@
       (offCards ? '<div class="tp-pets">' + offCards + '</div>' : '');
     body.querySelectorAll('[data-zpet]').forEach((el) => {
       zooPaint(el, zooState(el.dataset.zpet), false);
-      el.onclick = () => { playSfx('click'); openPetPage(el.dataset.zpet); };
+      el.onclick = () => { playSfx('click'); ui.ppPage = 0; openPetPage(el.dataset.zpet); };
     });
     body.querySelectorAll('[data-adopt]').forEach((btn) => {
       btn.onclick = () => {
@@ -880,7 +1175,11 @@
     const p = D.pets.find((x) => x.id === pid); if (!p || !sheetBackEl) return;
     const v = g.view(), ps = v.pets.find((x) => x.id === pid), T = g.T;
     const dt = petDetail(p, ps);
-    const foods = Object.keys(p.eats).slice(0, 3);
+    // a moldura tem 3 encaixes: com mais de 3 comidas, pontos embaixo da tigela trocam de página
+    const allFoods = Object.keys(p.eats).filter((k) => foodsBy[k]);
+    const pages = Math.max(1, Math.ceil(allFoods.length / 3));
+    const pg = Math.min(ui.ppPage || 0, pages - 1);
+    const foods = allFoods.slice(pg * 3, pg * 3 + 3);
     const spots = [30, 50, 70];
     const html =
       '<div class="tp-pp" data-pet-card="' + p.id + '">' +
@@ -894,6 +1193,7 @@
           '<small class="tp-pp-bonus">' + esc(dt.bt) + '</small>' +
         '</div>' +
         '<div class="tp-pp-bowl" data-bowl></div>' +
+        (pages > 1 ? '<div class="tp-pp-pg">' + Array.from({ length: pages }, (_, i) => '<button type="button" class="' + (i === pg ? 'on' : '') + '" data-ppg="' + i + '" aria-label="' + (i + 1) + '/' + pages + '"></button>').join('') + '</div>' : '') +
         foods.map((fid, i) => {
           const f = foodsBy[fid], qty = v.food[fid] || 0;
           return '<button type="button" class="tp-pp-food" data-feed="' + p.id + ':' + fid + '" style="left:' + spots[i] + '%"' + (qty < 1 ? ' disabled' : '') + ' aria-label="' + esc(g.nm(f)) + '">' +
@@ -903,7 +1203,8 @@
     openSheet(html, (el) => {
       sheetBackEl.classList.add('pp');
       const ppEl = el.querySelector('.tp-pp'); if (ppEl) ppEl.style.fontSize = (ppEl.offsetWidth * 0.036).toFixed(2) + 'px';
-      el.querySelector('#tpPPClose').onclick = () => { playSfx('click'); closeSheet(); };
+      el.querySelector('#tpPPClose').onclick = () => { playSfx('click'); ui.ppPage = 0; closeSheet(); };
+      el.querySelectorAll('[data-ppg]').forEach((b) => { b.onclick = () => { playSfx('click'); ui.ppPage = +b.dataset.ppg; openPetPage(pid); }; });
       el.querySelectorAll('[data-feed]').forEach((btn) => {
         btn.onclick = () => {
           const parts = btn.dataset.feed.split(':');

@@ -349,10 +349,12 @@
       const ex = nextExpansion(); if (!ex) return fail('expand');
       if (ex.reqKingdom && S.kingdom.built < ex.reqKingdom) return fail('kingdom', { need: ex.reqKingdom });
       if (!spend(ex.cost, 'expand', 'area')) return fail('coins');
-      S.area.pending = { add: ex.add || null, readyAt: now() + (ex.buildMin || 0) * MIN };
+      const readyAt = now() + (ex.buildMin || 0) * MIN;
+      S.area.pending = { add: ex.add || null, readyAt };
       S.templeXp += 10;
-      touch(); emit({ type: 'expandStart', cost: ex.cost, readyAt: S.area.pending.readyAt });
-      return { ok: true, readyAt: S.area.pending.readyAt };
+      // (03/12) guarda readyAt antes do emit: um ouvinte da tela chama view() e, com buildMin 0, a obra já fecha e pending vira null
+      touch(); emit({ type: 'expandStart', cost: ex.cost, readyAt });
+      return { ok: true, readyAt };
     }
 
     // ---------- plantio, rega, adubo e colheita ----------

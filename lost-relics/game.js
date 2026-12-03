@@ -856,7 +856,7 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.42';
+  const GAME_RELEASE = '1.43';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
@@ -5492,12 +5492,13 @@
     const yW2End = pts[WORLDS[1].to - 1][1];
     const yW3End = pts[WORLDS[2].to - 1][1];
     const yW4End = pts[WORLDS[3].to - 1][1];
+    // 02/12: cores por tema de fase (1 raízes = verde, 2 cristais = violeta-azul, 3 águas = turquesa, 4 ruínas = dourado)
     const bgGrad = 'linear-gradient(to top, ' +
-      '#0b2620 0%, #134639 ' + pct(pts[10][1]) + ', ' +
-      '#1b5d4b ' + pct(yW1End) + ', #14555b ' + pct(pts[31][1]) + ', ' +
-      '#114652 ' + pct(yW2End) + ', #123b5c ' + pct(pts[49][1]) + ', ' +
-      '#1c3566 ' + pct(yW3End) + ', #6e5026 ' + pct(pts[66][1]) + ', ' +
-      '#a87b39 ' + pct(pts[78][1]) + ', #c79549 ' + pct(yW4End) + ', ' +
+      '#0b2620 0%, #14513c ' + pct(pts[10][1]) + ', ' +
+      '#1d6147 ' + pct(yW1End) + ', #232a52 ' + pct(pts[31][1]) + ', ' +
+      '#2a2058 ' + pct(yW2End) + ', #1a3a52 ' + pct(pts[49][1]) + ', ' +
+      '#124f5e ' + pct(yW3End) + ', #6e5026 ' + pct(pts[66][1]) + ', ' +
+      '#9c7538 ' + pct(pts[78][1]) + ', #c79549 ' + pct(yW4End) + ', ' +
       '#4a255c ' + pct(yW4End - 280) + ', #1b0e2e 100%)';
 
     inner.style.setProperty('--ns', nsPx.toFixed(1) + 'px');
@@ -5553,8 +5554,38 @@
       fx += '<i class="fx-fly" style="left:' + (Math.random() * w).toFixed(0) + 'px;top:' + (Math.random() * mapH).toFixed(0) + 'px;--d:' + (Math.random() * 8).toFixed(2) + 's;--t:' + (6 + Math.random() * 6).toFixed(2) + 's"></i>';
     }
     const fogHtml = '<div class="map-fog" style="height:' + fogAt(fogPrevIdx).toFixed(0) + 'px"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>';
-    // Camada .map-side-art reservada vazia para receber artes laterais geradas por fora no futuro
-    inner.innerHTML = '<div class="map-side-art" aria-hidden="true"></div><div class="map-pan fx"><div class="map-fx" aria-hidden="true">' + fx + '</div></div>' + fogHtml + '<div class="map-pan nodes">' + trailSvg + html + '</div>';
+    // 03/12: elementos das fases nas duas margens, ao longo do caminho todo (4 artes por fase, repetidas espelhadas).
+    // Cada arte encosta na borda da tela e para antes das fases: a largura sai do espaço livre entre a borda e o
+    // estágio mais próximo naquela altura, então nunca cobre uma fase. No LEVE entra só metade (menos imagens).
+    const lite = document.documentElement.classList.contains('gfx-lite');
+    const nodeR = nsPx * 0.62, gapEl = 8, elStep = lite ? 5.2 : 2.6;
+    const pathXAt = (y0, y1) => { let mn = Infinity, mx = -Infinity; for (const q of pts) { if (q[1] >= y0 && q[1] <= y1) { mn = Math.min(mn, q[0]); mx = Math.max(mx, q[0]); } } return [mn, mx]; };
+    let artHtml = '', themeHtml = '', nEl = 0;
+    for (let p = 0; p < WORLDS.length; p++) {
+      const wd = WORLDS[p];
+      const by = pts[wd.from - 1][1] + Math.round(stepY * 0.42); // no vão entre as estrelas do 1º estágio e o estágio anterior
+      themeHtml += '<div class="map-theme" style="top:' + by.toFixed(0) + 'px"><span>' + T('level') + ' ' + (p + 1) + '</span>' +
+        '<strong>' + T('map.theme' + (p + 1)) + '</strong></div>';
+      let k = 0;
+      for (let f = 1.3; wd.from - 1 + f <= wd.to - 0.6; f += elStep, k++) {
+        const fi = wd.from - 1 + f, i0 = Math.floor(fi), t = fi - i0;
+        const ay = pts[i0][1] + ((pts[Math.min(i0 + 1, pts.length - 1)][1] - pts[i0][1]) * t);
+        const side = (p + k) % 2 ? 'right' : 'left';
+        const piece = k % 4, mirror = Math.floor(k / 4) % 2 === 1;
+        let elW = Math.min(w * 0.56, 240), elH = elW * 0.68;
+        const [mn, mx] = pathXAt(ay - elH * 0.6, ay + elH * 0.6);
+        const free = side === 'left' ? (isFinite(mn) ? mn - nodeR - gapEl : w * 0.4) : (isFinite(mx) ? w - mx - nodeR - gapEl : w * 0.4);
+        elW = Math.min(elW, free / 0.8); if (elW < w * 0.24) continue; // pouco espaço: pula em vez de espremer
+        if (Math.abs(ay - (by + 12)) < elW * 0.5 + 16) continue;        // não cobre a placa do tema
+        artHtml += '<img class="map-el ' + side + (mirror ? ' flip' : '') + '" src="assets/mapa/elementos/f' + (p + 1) + '-' + (piece + 1) + '.webp"' +
+          ' alt="" loading="lazy" decoding="async" style="width:' + elW.toFixed(0) + 'px;top:' + ay.toFixed(0) + 'px;' + side + ':' + (-elW * 0.2).toFixed(0) + 'px">';
+        nEl++;
+      }
+    }
+    // Camada .map-side-art recebe as artes laterais; as placas ficam acima delas e abaixo das fases
+    inner.innerHTML = '<div class="map-side-art" aria-hidden="true">' + artHtml + '</div>' + themeHtml +
+      '<div class="map-pan fx"><div class="map-fx" aria-hidden="true">' + fx + '</div></div>' + fogHtml +
+      '<div class="map-pan nodes">' + trailSvg + html + '</div>';
 
     // Limpa wrappers 3D antigos se existirem
     let port = $('mapPort'), spacer = $('mapSpacer');

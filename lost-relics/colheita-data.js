@@ -56,12 +56,18 @@
     // CAMPO GRANDE (aba Colheita): arte do Design 768x1376 sobre uma grade de 16x29 células; cada zona é um conjunto de retângulos
     // [coluna, linha, largura, altura] sobre a terra livre da arte. A zona 0 é de graça; as outras são abertas em ordem com moedas + tempo.
     iso: {
-      cols: 5, rows: 5,
+      cols: 8, rows: 8, // grade máxima; a tela só mostra o quadrado que cobre as zonas já abertas (mínimo 5x5)
       bg: 'assets/templo/25d/iso-bg.jpg',
       grass: 'assets/templo/25d/iso-tile-grama.png',
       soil: 'assets/templo/25d/iso-tile-terra.png',
       wet: 'assets/templo/25d/iso-tile-terra-molhada.png',
-      sign: 'assets/templo/25d/iso-placa-expandir.png',
+      // 03/12 redesign (docs/design-system-colheita.md): mundo em tela cheia, blocos 2:1 PLANOS (rente ao chão), luz de cima-esquerda. Nenhuma arte tem texto.
+      farm: {
+        bg: 'assets/templo/fazenda/fazenda-fundo.jpg', bgLite: 'assets/templo/fazenda/fazenda-fundo-leve.jpg',
+        soil: 'assets/templo/fazenda/bloco-terra.webp', wet: 'assets/templo/fazenda/bloco-terra-molhada.webp',
+        grass: 'assets/templo/fazenda/bloco-grama.webp',
+        stake: 'assets/templo/fazenda/obj-estaca.webp', totem: 'assets/templo/fazenda/obj-toten.webp', pillar: 'assets/templo/fazenda/obj-pilar.webp',
+      },
       tools: {
         plant: 'assets/templo/25d/tool-semente.png',
         water: 'assets/templo/25d/tool-agua.png',
@@ -72,7 +78,7 @@
       },
     },
     field: {
-      art: 'assets/templo/25d/iso-bg.jpg', cols: 5, rows: 5, baseRows: 5, moduleHeight: 760,
+      art: 'assets/templo/25d/iso-bg.jpg', cols: 8, rows: 8, baseRows: 5, moduleHeight: 760,
       modules: [],
       zones: [
         // 4 blocos iniciais gratis (2x2 no canto superior do losango)
@@ -99,6 +105,20 @@
         { cost: 4400, buildMin: 55, reqKingdom: 5, rects: [[2, 4, 1, 1]] },
         { cost: 5200, buildMin: 60, reqKingdom: 5, rects: [[3, 4, 1, 1]] },
         { cost: 6000, buildMin: 60, reqKingdom: 5, rects: [[4, 4, 1, 1]] },
+        // ---- 03/12: expansões extras (grade 5x5 -> 8x8). Preço por canteiro = 4000 + 100*n (n = nº do canteiro novo, 1..39); zona = soma, arredondada a 100.
+        //      Anel 6x6 (11 canteiros), 7x7 (13), 8x8 (15). Todas exigem Reino Nv. 5. NUNCA reordene/remova zonas acima: saves guardam só o índice (area.done).
+        { cost: 8300, buildMin: 60, reqKingdom: 5, rects: [[3, 5, 2, 1]] },
+        { cost: 13200, buildMin: 60, reqKingdom: 5, rects: [[5, 0, 1, 3]] },
+        { cost: 14100, buildMin: 60, reqKingdom: 5, rects: [[5, 3, 1, 3]] },
+        { cost: 15000, buildMin: 60, reqKingdom: 5, rects: [[0, 5, 3, 1]] },
+        { cost: 15900, buildMin: 75, reqKingdom: 5, rects: [[0, 6, 3, 1]] },
+        { cost: 16800, buildMin: 75, reqKingdom: 5, rects: [[3, 6, 3, 1]] },
+        { cost: 17700, buildMin: 75, reqKingdom: 5, rects: [[6, 4, 1, 3]] },
+        { cost: 25000, buildMin: 75, reqKingdom: 5, rects: [[6, 0, 1, 4]] },
+        { cost: 19800, buildMin: 90, reqKingdom: 5, rects: [[4, 7, 3, 1]] },
+        { cost: 27800, buildMin: 90, reqKingdom: 5, rects: [[7, 0, 1, 4]] },
+        { cost: 29400, buildMin: 90, reqKingdom: 5, rects: [[7, 4, 1, 4]] },
+        { cost: 31000, buildMin: 90, reqKingdom: 5, rects: [[0, 7, 4, 1]] },
       ],
     },
 
@@ -139,8 +159,20 @@
         name: { pt: 'Milho', en: 'Corn', es: 'Maíz', fr: 'Maïs', de: 'Mais', it: 'Mais', id: 'Jagung', ja: 'トウモロコシ' },
       },
       {
+        id: 'trigo', icon: '🌾', art: 'assets/templo/fazenda/fruto-trigo.webp',
+        name: { pt: 'Trigo', en: 'Wheat', es: 'Trigo', fr: 'Blé', de: 'Weizen', it: 'Grano', id: 'Gandum', ja: '小麦' },
+      },
+      {
+        id: 'cenoura', icon: '🥕', art: 'assets/templo/fazenda/fruto-cenoura.webp',
+        name: { pt: 'Cenoura', en: 'Carrot', es: 'Zanahoria', fr: 'Carotte', de: 'Karotte', it: 'Carota', id: 'Wortel', ja: 'ニンジン' },
+      },
+      {
         id: 'abobora', icon: '🎃', art: 'assets/templo/planta-abobora.webp',
         name: { pt: 'Abóbora', en: 'Pumpkin', es: 'Calabaza', fr: 'Citrouille', de: 'Kürbis', it: 'Zucca', id: 'Labu', ja: 'カボチャ' },
+      },
+      {
+        id: 'melancia', icon: '🍉', art: 'assets/templo/fazenda/fruto-melancia.webp',
+        name: { pt: 'Melancia', en: 'Watermelon', es: 'Sandía', fr: 'Pastèque', de: 'Wassermelone', it: 'Anguria', id: 'Semangka', ja: 'スイカ' },
       },
       {
         id: 'banana', icon: '🍌', art: 'assets/templo/planta-banana.webp',
@@ -152,16 +184,43 @@
     plants: [
       {
         id: 'milho', icon: '🌽', art: 'assets/templo/planta-milho.webp',
+        sprites: [1, 2, 3, 4, 5].map((n) => 'assets/templo/fazenda/cul-milho-' + n + '.webp'), // estágios 1..5 no campo (5 = pronto)
+        ready: 'assets/templo/fazenda/pronto-milho.webp', // ícone flutuante "pronto para colher" (borda branca, sem texto)
         name: { pt: 'Milho', en: 'Corn', es: 'Maíz', fr: 'Maïs', de: 'Mais', it: 'Mais', id: 'Jagung', ja: 'トウモロコシ' },
         cost: 20, growMin: 10, yield: 3, food: 'milho',
       },
       {
+        id: 'trigo', icon: '🌾', art: 'assets/templo/fazenda/fruto-trigo.webp',
+        sprites: [1, 2, 3, 4, 5].map((n) => 'assets/templo/fazenda/cul-trigo-' + n + '.webp'),
+        ready: 'assets/templo/fazenda/pronto-trigo.webp',
+        name: { pt: 'Trigo', en: 'Wheat', es: 'Trigo', fr: 'Blé', de: 'Weizen', it: 'Grano', id: 'Gandum', ja: '小麦' },
+        cost: 35, growMin: 30, yield: 4, food: 'trigo',
+      },
+      {
+        id: 'cenoura', icon: '🥕', art: 'assets/templo/fazenda/fruto-cenoura.webp',
+        sprites: [1, 2, 3, 4, 5].map((n) => 'assets/templo/fazenda/cul-cenoura-' + n + '.webp'),
+        ready: 'assets/templo/fazenda/pronto-cenoura.webp',
+        name: { pt: 'Cenoura', en: 'Carrot', es: 'Zanahoria', fr: 'Carotte', de: 'Karotte', it: 'Carota', id: 'Wortel', ja: 'ニンジン' },
+        cost: 45, growMin: 45, yield: 5, food: 'cenoura', reqKingdom: 1,
+      },
+      {
         id: 'abobora', icon: '🎃', art: 'assets/templo/planta-abobora.webp',
+        sprites: [1, 2, 3, 4, 5].map((n) => 'assets/templo/fazenda/cul-abobora-' + n + '.webp'), // estágios 1..5 no campo (5 = pronto)
+        ready: 'assets/templo/fazenda/pronto-abobora.webp', // ícone flutuante "pronto para colher" (borda branca, sem texto)
         name: { pt: 'Abóbora', en: 'Pumpkin', es: 'Calabaza', fr: 'Citrouille', de: 'Kürbis', it: 'Zucca', id: 'Labu', ja: 'カボチャ' },
         cost: 60, growMin: 60, yield: 4, food: 'abobora',
       },
       {
+        id: 'melancia', icon: '🍉', art: 'assets/templo/fazenda/fruto-melancia.webp',
+        sprites: [1, 2, 3, 4, 5].map((n) => 'assets/templo/fazenda/cul-melancia-' + n + '.webp'),
+        ready: 'assets/templo/fazenda/pronto-melancia.webp',
+        name: { pt: 'Melancia', en: 'Watermelon', es: 'Sandía', fr: 'Pastèque', de: 'Wassermelone', it: 'Anguria', id: 'Semangka', ja: 'スイカ' },
+        cost: 110, growMin: 120, yield: 7, food: 'melancia', reqKingdom: 3,
+      },
+      {
         id: 'banana', icon: '🍌', art: 'assets/templo/planta-banana.webp',
+        sprites: [1, 2, 3, 4, 5].map((n) => 'assets/templo/fazenda/cul-banana-' + n + '.webp'), // estágios 1..5 no campo (5 = pronto)
+        ready: 'assets/templo/fazenda/pronto-banana.webp', // ícone flutuante "pronto para colher" (borda branca, sem texto)
         name: { pt: 'Bananeira', en: 'Banana tree', es: 'Platanero', fr: 'Bananier', de: 'Bananenbaum', it: 'Banano', id: 'Pohon pisang', ja: 'バナナの木' },
         cost: 150, growMin: 240, yield: 6, food: 'banana', reqKingdom: 2,
       },
@@ -187,7 +246,7 @@
         id: 'onca', icon: '🐆', art: 'assets/templo/mascote-onca.webp',
         name: { pt: 'Oncinha', en: 'Little Jaguar', es: 'Jaguarcito', fr: 'Petit Jaguar', de: 'Kleiner Jaguar', it: 'Piccolo Giaguaro', id: 'Jaguar Kecil', ja: '子ジャガー' },
         cost: 300,
-        eats: { abobora: 3, milho: 1, banana: 2 },
+        eats: { abobora: 3, melancia: 3, banana: 2, cenoura: 2, milho: 1, trigo: 1 },
         levels: [
           { xp: 0, bonus: { winCoinsPct: 2 } },
           { xp: 10, bonus: { winCoinsPct: 4 } },
@@ -200,7 +259,7 @@
         id: 'macaco', icon: '🐒', art: 'assets/templo/mascote-macaco.webp',
         name: { pt: 'Macaquinho', en: 'Little Monkey', es: 'Monito', fr: 'Petit Singe', de: 'Kleiner Affe', it: 'Scimmietta', id: 'Monyet Kecil', ja: '子ザル' },
         cost: 500, reqKingdom: 3,
-        eats: { banana: 3, milho: 1, abobora: 1 },
+        eats: { banana: 3, melancia: 2, abobora: 1, cenoura: 1, milho: 1, trigo: 1 },
         levels: [
           { xp: 0, bonus: { winCoinsPct: 1 } },
           { xp: 12, bonus: { winCoinsPct: 2, energyMax: 1 } },
@@ -251,6 +310,8 @@
         feed: 'Alimentar', level: 'Nível', maxLevel: 'Nível máximo', bonusWin: '+{n}% moedas por vitória', bonusEnergy: '+{n} energia máx.',
         noHouse: 'Construa a casinha em Colheita → Editar', houseBuilding: 'Casinha em obras', goBuild: 'Ir construir',
         expand: 'Expandir terreno', expanding: 'Terreno em obras', addItem: '+ Item',
+      zoomIn: 'Aproximar', zoomOut: 'Afastar', zoomFit: 'Centralizar',
+      expandShort: 'Expandir', expandInfo: '+{n} canteiros · obra de {t}', expandInstant: '+{n} canteiros · na hora', expandConfirm: 'Abrir área', plotsLbl: 'Canteiros', expandPrev: "Abra a área anterior primeiro",
         pick: 'Toque num espaço livre para colocar', pickMove: 'Toque num espaço livre para mover',
         gotHarvest: 'Colheu +{n} {food}', fed: '{pet} comeu {food}! +{xp} XP', levelUp: '{pet} subiu de nível!',
         dailyTitle: 'Metas de hoje', claim: 'Resgatar', claimed: 'Feito', streak: '{n}d seguidos', templeLvl: 'Templo Nv. {n}',
@@ -270,6 +331,8 @@
         feed: 'Feed', level: 'Level', maxLevel: 'Max level', bonusWin: '+{n}% coins per win', bonusEnergy: '+{n} max energy',
         noHouse: 'Build the hut in Harvest → Edit', houseBuilding: 'Hut building', goBuild: 'Build now',
         expand: 'Expand land', expanding: 'Expanding', addItem: '+ Item',
+      zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomFit: 'Fit view',
+      expandShort: 'Expand', expandInfo: '+{n} plots · {t} to build', expandInstant: '+{n} plots · instant', expandConfirm: 'Open area', plotsLbl: 'Plots', expandPrev: "Open the previous area first",
         pick: 'Tap an open spot to place it', pickMove: 'Tap an open spot to move it',
         gotHarvest: 'Harvested +{n} {food}', fed: '{pet} ate {food}! +{xp} XP', levelUp: '{pet} leveled up!',
         dailyTitle: "Today's goals", claim: 'Claim', claimed: 'Done', streak: '{n}d streak', templeLvl: 'Temple Lv. {n}',
@@ -289,6 +352,8 @@
         feed: 'Alimentar', level: 'Nivel', maxLevel: 'Nivel máximo', bonusWin: '+{n}% monedas por victoria', bonusEnergy: '+{n} energía máx.',
         noHouse: 'Construye su casa en Cosecha → Editar', houseBuilding: 'Casa en obras', goBuild: 'Ir a construir',
         expand: 'Ampliar terreno', expanding: 'Ampliando', addItem: '+ Objeto',
+      zoomIn: 'Acercar', zoomOut: 'Alejar', zoomFit: 'Centrar',
+      expandShort: 'Ampliar', expandInfo: '+{n} parcelas · obra de {t}', expandInstant: '+{n} parcelas · al instante', expandConfirm: 'Abrir zona', plotsLbl: 'Parcelas', expandPrev: "Abre primero la zona anterior",
         pick: 'Toca un espacio libre para colocar', pickMove: 'Toca un espacio libre para mover',
         gotHarvest: 'Cosechaste +{n} {food}', fed: '¡{pet} comió {food}! +{xp} XP', levelUp: '¡{pet} subió de nivel!',
         dailyTitle: 'Metas de hoy', claim: 'Reclamar', claimed: 'Listo', streak: '{n}d seguidos', templeLvl: 'Templo Nv. {n}',
@@ -308,6 +373,8 @@
         feed: 'Nourrir', level: 'Niveau', maxLevel: 'Niveau max', bonusWin: '+{n}% pièces par victoire', bonusEnergy: '+{n} énergie max',
         noHouse: 'Construis l’abri dans Récolte → Éditer', houseBuilding: 'Abri en chantier', goBuild: 'Construire',
         expand: 'Agrandir le terrain', expanding: 'Agrandissement', addItem: '+ Objet',
+      zoomIn: 'Zoom avant', zoomOut: 'Zoom arrière', zoomFit: 'Centrer',
+      expandShort: 'Agrandir', expandInfo: '+{n} parcelles · chantier de {t}', expandInstant: '+{n} parcelles · immédiat', expandConfirm: 'Ouvrir la zone', plotsLbl: 'Parcelles', expandPrev: "Ouvrez d’abord la zone précédente",
         pick: 'Touche une case libre pour placer', pickMove: 'Touche une case libre pour déplacer',
         gotHarvest: 'Récolté +{n} {food}', fed: '{pet} a mangé {food} ! +{xp} XP', levelUp: '{pet} monte de niveau !',
         dailyTitle: 'Objectifs du jour', claim: 'Récupérer', claimed: 'Fait', streak: '{n}j de suite', templeLvl: 'Temple Nv. {n}',
@@ -327,6 +394,8 @@
         feed: 'Füttern', level: 'Stufe', maxLevel: 'Max. Stufe', bonusWin: '+{n}% Münzen pro Sieg', bonusEnergy: '+{n} max. Energie',
         noHouse: 'Baue die Hütte unter Ernte → Bauen', houseBuilding: 'Hütte im Bau', goBuild: 'Jetzt bauen',
         expand: 'Fläche erweitern', expanding: 'Wird erweitert', addItem: '+ Objekt',
+      zoomIn: 'Vergrößern', zoomOut: 'Verkleinern', zoomFit: 'Zentrieren',
+      expandShort: 'Erweitern', expandInfo: '+{n} Beete · Bauzeit {t}', expandInstant: '+{n} Beete · sofort', expandConfirm: 'Gebiet freischalten', plotsLbl: 'Beete', expandPrev: "Schalte zuerst das vorherige Gebiet frei",
         pick: 'Tippe auf ein freies Feld', pickMove: 'Tippe auf das neue Feld',
         gotHarvest: '+{n} {food} geerntet', fed: '{pet} fraß {food}! +{xp} XP', levelUp: '{pet} ist aufgestiegen!',
         dailyTitle: 'Tagesziele', claim: 'Abholen', claimed: 'Fertig', streak: '{n}T Serie', templeLvl: 'Tempel St. {n}',
@@ -346,6 +415,8 @@
         feed: 'Nutri', level: 'Livello', maxLevel: 'Livello max', bonusWin: '+{n}% monete per vittoria', bonusEnergy: '+{n} energia max',
         noHouse: 'Costruisci la tana in Raccolto → Modifica', houseBuilding: 'Tana in costruzione', goBuild: 'Costruisci',
         expand: 'Espandi terreno', expanding: 'In espansione', addItem: '+ Oggetto',
+      zoomIn: 'Ingrandisci', zoomOut: 'Riduci', zoomFit: 'Centra',
+      expandShort: 'Espandi', expandInfo: '+{n} aiuole · lavori di {t}', expandInstant: '+{n} aiuole · subito', expandConfirm: 'Apri area', plotsLbl: 'Aiuole', expandPrev: "Sblocca prima l’area precedente",
         pick: 'Tocca uno spazio libero per posizionare', pickMove: 'Tocca uno spazio libero per spostare',
         gotHarvest: 'Raccolto +{n} {food}', fed: '{pet} ha mangiato {food}! +{xp} XP', levelUp: '{pet} è salito di livello!',
         dailyTitle: 'Obiettivi di oggi', claim: 'Riscatta', claimed: 'Fatto', streak: '{n}g di fila', templeLvl: 'Tempio Lv. {n}',
@@ -365,6 +436,8 @@
         feed: 'Beri makan', level: 'Level', maxLevel: 'Level maks', bonusWin: '+{n}% koin per menang', bonusEnergy: '+{n} energi maks',
         noHouse: 'Bangun rumah di Panen → Edit', houseBuilding: 'Rumah dibangun', goBuild: 'Bangun sekarang',
         expand: 'Perluas lahan', expanding: 'Diperluas', addItem: '+ Item',
+      zoomIn: 'Perbesar', zoomOut: 'Perkecil', zoomFit: 'Tengahkan',
+      expandShort: 'Perluas', expandInfo: '+{n} petak · dibangun {t}', expandInstant: '+{n} petak · langsung', expandConfirm: 'Buka area', plotsLbl: 'Petak', expandPrev: "Buka area sebelumnya dulu",
         pick: 'Ketuk petak kosong untuk memasang', pickMove: 'Ketuk petak kosong untuk memindah',
         gotHarvest: 'Panen +{n} {food}', fed: '{pet} makan {food}! +{xp} XP', levelUp: '{pet} naik level!',
         dailyTitle: 'Target hari ini', claim: 'Ambil', claimed: 'Selesai', streak: '{n}h beruntun', templeLvl: 'Kuil Lv. {n}',
@@ -384,6 +457,8 @@
         feed: 'えさやり', level: 'Lv.', maxLevel: '最大レベル', bonusWin: '勝利コイン +{n}%', bonusEnergy: '最大エネルギー +{n}',
         noHouse: '収穫 → 編集 でおうちを建てよう', houseBuilding: 'おうち建設中', goBuild: '建てに行く',
         expand: '土地を広げる', expanding: '拡張中', addItem: '+ アイテム',
+      zoomIn: '拡大', zoomOut: '縮小', zoomFit: '中央に戻す',
+      expandShort: '拡張', expandInfo: '+{n}区画 · 工事 {t}', expandInstant: '+{n}区画 · すぐ完了', expandConfirm: 'エリアを開く', plotsLbl: '区画', expandPrev: "先に前のエリアを開放してください",
         pick: '空いているマスをタップして配置', pickMove: '移動先の空きマスをタップ',
         gotHarvest: '{food} +{n} を収穫！', fed: '{pet}が{food}を食べた！ +{xp} XP', levelUp: '{pet}がレベルアップ！',
         dailyTitle: '今日の目標', claim: '受け取る', claimed: '達成', streak: '{n}日連続', templeLvl: '神殿 Lv.{n}',
