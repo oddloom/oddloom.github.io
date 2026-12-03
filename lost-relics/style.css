@@ -200,7 +200,7 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
 .boost b { position: absolute; top: 4px; right: 6px; font-family: var(--f-display); font-size: 11px; color: var(--gold-hi); }
 .boost.on { background: rgba(127,199,154,.18); box-shadow: inset 0 0 0 2px var(--jade), 0 0 14px rgba(127,199,154,.35); color: var(--bone); }
 .link-btn { align-self: center; border: 0; background: none; font-family: var(--f-body); font-size: 12px; letter-spacing: .12em; color: var(--gold); text-decoration: underline; text-underline-offset: 4px; padding: 6px; }
-.tool-btn { position: fixed; left: 50%; bottom: max(16px, var(--safe-bottom)); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 4px; padding: 6px 14px 6px 8px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #2b251c, #120f0b); box-shadow: inset 0 0 0 1.5px rgba(212,168,75,.75), 0 6px 16px rgba(0,0,0,.7); font-family: var(--f-display); font-weight: 900; color: var(--gold-hi); }
+.tool-btn { position: fixed; left: 50%; bottom: max(16px, var(--safe-bottom), var(--ad-space)); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 4px; padding: 6px 14px 6px 8px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #2b251c, #120f0b); box-shadow: inset 0 0 0 1.5px rgba(212,168,75,.75), 0 6px 16px rgba(0,0,0,.7); font-family: var(--f-display); font-weight: 900; color: var(--gold-hi); }
 .tool-btn img { width: 40px; height: 40px; }
 .tool-btn.on { box-shadow: inset 0 0 0 2px var(--jade), 0 0 22px rgba(127,199,154,.6); animation: nodeGlow 1.2s ease-in-out infinite; }
 /* martelo pintado (15/10): botão de pedra redondo + martelo + selo com o número; armado = martelo aceso pulsando */
@@ -3454,3 +3454,130 @@ html #screen-map .map-shop-wallet { display: none !important; }
 .node.simple.art-v2.state-dificil::before { background: radial-gradient(circle at 38% 30%, #2f5f96, #0f2137 72%); }
 .node.simple.art-v2.state-dificil .btn-img { filter: drop-shadow(0 0 7px rgba(96,172,255,.6)) drop-shadow(0 4px 5px rgba(0,0,0,.65)); }
 .node.simple.art-v2.state-dificil .map-phase-num { color: #d3e7ff; }
+
+/* ===== 03/12 (Moa): mapa estilo Candy Crush — mundo pintado sem fim, estrada de pedra, pino do jogador e barras de HUD ===== */
+#screen-map.cc { --cc-top: calc(max(8px, var(--safe-top)) + 60px); --cc-dock: 86px; --tilt: 24deg; background: #0e1d1a; }
+#screen-map.cc::before { display: none; }
+#screen-map.cc #mapScroll { top: var(--cc-top); bottom: calc(var(--ad-space) + var(--cc-dock)); }
+#screen-map.cc #mapGlow { display: none; }
+/* barra de cima: Voltar · Fase N ★ · Energia, numa tábua do design system (opaca, o mundo nunca fica embaixo) */
+#screen-map.cc .map-head { left: 0; right: 0; width: 100%; transform: none; height: var(--cc-top); box-sizing: border-box; display: flex; align-items: center; gap: 8px;
+  padding: max(8px, var(--safe-top)) 10px 0; background: url('assets/ui-lr/dz-tabua-rara.webp') center bottom / 100% 100% no-repeat, linear-gradient(#123630, #0b201c);
+  box-shadow: 0 4px 10px rgba(0,0,0,.55); z-index: 46 !important; }
+#screen-map.cc .map-head > #btnMapBack { position: relative; top: auto; left: auto; flex: none; width: 44px; height: 44px; margin: 0; }
+#screen-map.cc .map-title { flex: 1; min-width: 0; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; }
+#screen-map.cc .map-title strong { font-size: clamp(18px, 5.4vw, 26px); white-space: nowrap; }
+#screen-map.cc .map-title small, #screen-map.cc .map-title em { display: none; }
+#screen-map.cc .map-stars { margin: 0; font-size: 15px; color: #fff3c8; text-shadow: 0 1px 2px #000; }
+#screen-map.cc .map-stars img { width: 20px; height: 20px; }
+html #screen-map.cc .map-head .coin-pill.energy-pill { position: relative; left: auto; right: auto; top: auto; bottom: auto; flex: none; width: 118px; height: 40px; padding: 0 12px 0 46px; }
+html #screen-map.cc .map-head .coin-pill.energy-pill img { left: 12px; width: 24px; height: 24px; }
+/* céu com a borda curva do planeta logo abaixo da barra de cima */
+#screen-map.cc .cc-sky { position: absolute; left: 0; right: 0; top: calc(var(--cc-top) - 2px); height: 96px; z-index: 3; pointer-events: none; }
+#screen-map.cc .cc-sky::before { content: ''; position: absolute; inset: 0; background: url('assets/mapa/cc/ceu.webp') 50% 30% / cover no-repeat;
+  -webkit-mask-image: radial-gradient(ellipse 64% 62px at 50% 100%, transparent 97%, #000 100%); mask-image: radial-gradient(ellipse 64% 62px at 50% 100%, transparent 97%, #000 100%); }
+#screen-map.cc .cc-limb { position: absolute; inset: 0; background: radial-gradient(ellipse 64% 62px at 50% 100%, rgba(190,255,236,0) 88%, rgba(200,255,240,.55) 96%, rgba(255,255,255,.85) 98.5%, rgba(255,255,255,0) 100%); }
+/* barra de baixo, acima do banner: Missões · Seguir · Loja · Baú */
+#mapDock.cc-dock { position: absolute; left: 0; right: 0; bottom: var(--ad-space); height: var(--cc-dock); z-index: 46; box-sizing: border-box; padding: 6px 8px 4px;
+  background: url('assets/ui-lr/dz-tabua-rara.webp') center top / 100% 100% no-repeat, linear-gradient(#123630, #0b201c); box-shadow: 0 -4px 10px rgba(0,0,0,.5); }
+#mapDock .cc-dock-in { height: 100%; max-width: 520px; margin: 0 auto; display: flex; align-items: center; justify-content: space-around; gap: 4px; }
+html #screen-map.cc #mapDock .map-missions, html #screen-map.cc #mapDock .map-shop, html #screen-map.cc #mapDock .chest-btn { position: relative; top: auto; right: auto; bottom: auto; left: auto; flex: 0 1 84px; min-width: 0; width: 84px; height: 76px; min-height: 0; margin: 0; z-index: auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+#mapDock .map-missions[hidden], #mapDock .chest-btn[hidden] { display: none; }
+html #screen-map.cc #mapDock .map-missions-ic, html #screen-map.cc #mapDock .map-shop .shop-merchant { width: 52px; height: 48px; object-fit: contain; }
+html #screen-map.cc #mapDock .map-missions-plaque, html #screen-map.cc #mapDock .map-shop-plaque { width: 84px; height: 30px; margin-top: -6px; box-sizing: border-box; padding: 0 6px; }
+#mapDock .map-shop-plaque strong { font-size: 12px; line-height: 13px; max-width: 100%; overflow: hidden; white-space: nowrap; }
+#mapDock .map-shop-wallet { font-size: 10px; line-height: 11px; }
+#mapDock .chest-btn img { width: 54px; height: 54px; opacity: 1; }
+#mapDock .chest-btn small { bottom: -2px; }
+#mapDock .wnext { position: relative; flex: 0 1 140px; min-width: 104px; height: 58px; margin: 0; padding: 0 10px; border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  background: url('assets/ui-lr/placa-ouro.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+#mapDock .wnext .world-next-copy { min-width: 0; width: 100%; }
+#mapDock .wnext strong { display: block; overflow: hidden; white-space: nowrap; text-align: center; font: 900 17px/20px var(--f-display); color: #3a2206; text-shadow: 0 1px 0 rgba(255,240,190,.7); }
+#mapDock .wnext .world-next-light { display: none; }
+#mapDock .wnext:active { transform: scale(.94); }
+#mapDock .wnext.away strong::after { content: ''; display: inline-block; width: 0; height: 0; margin-left: 6px; vertical-align: 2px; border: 6px solid transparent; border-top-color: #3a2206; border-bottom: 0; }
+
+/* mundo */
+#mapInner:is(.cc-map, .cc-board) { position: relative; overflow: visible; background: #24402f; box-shadow: none; transition: none; }
+:is(.cc-map, .cc-board) .cc-layer, :is(.cc-map, .cc-board) .cc-pin-wrap { position: absolute; inset: 0; pointer-events: none; }
+:is(.cc-map, .cc-board) .cc-ground { position: absolute; left: 0; width: 100%; background-repeat: repeat-y; background-size: 100% auto; background-position: 50% 100%; }
+:is(.cc-map, .cc-board) .cc-ground.blend { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 260px); mask-image: linear-gradient(to top, transparent 0, #000 260px); }
+:is(.cc-map, .cc-board) .cc-road { position: absolute; left: 0; overflow: visible; }
+:is(.cc-map, .cc-board) .cc-road path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+:is(.cc-map, .cc-board) .cc-road .r-sh { stroke: rgba(18,10,2,.42); transform: translateY(6px); }
+:is(.cc-map, .cc-board) .cc-road .r-curb { stroke: #6a4724; }
+:is(.cc-map, .cc-board) .cc-road .r-hi { stroke: rgba(255,242,210,.16); }
+:is(.cc-map, .cc-board) .cc-road .r-rune { stroke: rgba(170,255,236,.55); stroke-width: 3.5; stroke-dasharray: 2 14; }
+:is(.cc-map, .cc-board) .cc-road .r-glow { stroke: rgba(255,210,100,.38); stroke-width: 13; }
+:is(.cc-map, .cc-board) .cc-road .r-gold { stroke: #ffd36a; stroke-width: 5; stroke-dasharray: 18 11; animation: ccRune 2.4s linear infinite; }
+@keyframes ccRune { to { stroke-dashoffset: -58; } }
+:is(.cc-map, .cc-board) .cc-at { position: absolute; width: 0; height: 0; }
+:is(.cc-map, .cc-board) .cc-at > img, :is(.cc-map, .cc-board) .cc-at.soon > div { position: absolute; left: 0; bottom: 0; transform: translateX(-50%); display: block; max-width: none; }
+:is(.cc-map, .cc-board) .cc-at.sign > div { position: absolute; left: 0; bottom: 0; transform: translate(-50%, 50%); }
+:is(.cc-map, .cc-board) .cc-prop { filter: drop-shadow(0 7px 6px rgba(0,0,0,.35)); }
+:is(.cc-map, .cc-board) .cc-prop.flip { transform: translateX(-50%) scaleX(-1); }
+:is(.cc-map, .cc-board) .cc-prop.side { opacity: .96; }
+:is(.cc-map, .cc-board) .cc-set, :is(.cc-map, .cc-board) .cc-gate { filter: drop-shadow(0 8px 8px rgba(0,0,0,.4)); }
+:is(.cc-map, .cc-board).still .cc-prop, :is(.cc-map, .cc-board).still .cc-set, :is(.cc-map, .cc-board).still .cc-gate { filter: none; }
+.gfx-lite :is(.cc-map, .cc-board) .cc-road .r-gold, .reduce-motion :is(.cc-map, .cc-board) .cc-road .r-gold { animation: none; }
+@media (prefers-reduced-motion: reduce) { :is(.cc-map, .cc-board) .cc-road .r-gold { animation: none; } }
+:is(.cc-map, .cc-board) .cc-mist { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; background: linear-gradient(to top, rgba(26,14,48,0) 0, rgba(26,14,48,.42) 260px, rgba(26,14,48,.5)); }
+/* placas (texto em HTML, cabe em todas as línguas) */
+:is(.cc-map, .cc-board) .cc-sign { box-sizing: border-box; padding: 9px 12px 10px; text-align: center; background: url('assets/ui-lr/placa-pedra.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 4px 5px rgba(0,0,0,.55)); }
+:is(.cc-map, .cc-board) .cc-sign span { display: block; font: 800 10px/12px var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--gold-hi, #ffe39a); }
+:is(.cc-map, .cc-board) .cc-sign strong { display: block; font: 900 13px/15px var(--f-display); color: #fff6dc; text-shadow: 0 1px 2px #000; overflow-wrap: anywhere; hyphens: auto; }
+:is(.cc-map, .cc-board) .cc-soon { box-sizing: border-box; min-width: 178px; max-width: 250px; padding: 12px 18px 14px; text-align: center; background: url('assets/ui-lr/placa-titulo.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 5px 6px rgba(0,0,0,.6)); }
+:is(.cc-map, .cc-board) .cc-soon strong { display: block; font: 900 17px/19px var(--f-display); color: #ffe7a3; text-shadow: 0 2px 2px #000; }
+:is(.cc-map, .cc-board) .cc-soon small { display: block; font: 700 11px/13px var(--f-body); color: #f2e6cf; text-shadow: 0 1px 2px #000; }
+/* fases */
+:is(.cc-map, .cc-board) .map-pan.nodes { position: absolute; inset: 0; pointer-events: none; }
+:is(.cc-map, .cc-board) .cc-at.n > .node { left: 0; top: 0; pointer-events: auto; }
+html #screen-map.cc .node.simple.art-v2 .map-phase-num { display: flex !important; text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 0 6px rgba(0,0,0,.6); }
+:is(.cc-map, .cc-board) .node.future { opacity: .78; }
+:is(.cc-map, .cc-board) .node .cc-badge { position: absolute; left: 50%; top: -46%; width: 62%; transform: translateX(-50%); pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+:is(.cc-map, .cc-board) .node .cc-badge.skull { width: 46%; top: -30%; left: 88%; }
+:is(.cc-map, .cc-board) .node.arrive { animation: ccArrive .9s ease-out; }
+@keyframes ccArrive { 0% { transform: scale(1); } 35% { transform: scale(1.28); } 100% { transform: scale(1); } }
+/* pino do jogador */
+:is(.cc-map, .cc-board) .cc-pin { position: absolute; width: 0; height: 0; z-index: 60; pointer-events: none; }
+:is(.cc-map, .cc-board) .cc-pin-body { position: absolute; left: 0; bottom: 0; width: 56px; transform: translateX(-50%); transform-origin: 50% 100%; animation: ccPinBob 1.8s ease-in-out infinite; }
+:is(.cc-map, .cc-board) .cc-pin-frame { display: block; width: 100%; filter: drop-shadow(0 5px 5px rgba(0,0,0,.5)); }
+:is(.cc-map, .cc-board) .cc-face { position: absolute; left: 50%; top: 37.5%; width: 46%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; object-fit: cover; }
+:is(.cc-map, .cc-board) .cc-face.exp { object-position: 50% 6%; background: radial-gradient(circle at 50% 40%, #2e7c73, #123b37); }
+:is(.cc-map, .cc-board) .cc-face.gem { object-fit: contain; padding: 2px; box-sizing: border-box; background: radial-gradient(circle at 50% 40%, #2e7c73, #123b37); }
+:is(.cc-map, .cc-board) .cc-pin.walk .cc-pin-body { animation: ccPinHop .32s ease-in-out infinite; }
+@keyframes ccPinBob { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-6px); } }
+@keyframes ccPinHop { 0%, 100% { transform: translateX(-50%) translateY(0) rotate(-4deg); } 50% { transform: translateX(-50%) translateY(-9px) rotate(4deg); } }
+.gfx-lite :is(.cc-map, .cc-board) .cc-pin-body, .reduce-motion :is(.cc-map, .cc-board) .cc-pin-body { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { :is(.cc-map, .cc-board) .cc-pin-body, :is(.cc-map, .cc-board) .node.arrive { animation: none !important; } }
+/* quadro de pé sobre o planeta (objetos, fases, pino): fica parado na área do mapa e é reposicionado pela projeção */
+#mapScroll .cc-board { position: sticky; top: 0; left: 0; width: 100%; z-index: 3; overflow: hidden; pointer-events: none; contain: strict; }
+#mapScroll .cc-board[hidden] { display: none; }
+.cc-board .cc-at { left: 0 !important; top: 0; bottom: auto !important; transform-origin: 0 0; will-change: transform; }
+#mapInner.cc-map { z-index: 1; }
+.cc-layer.ground { z-index: 0; isolation: isolate; }
+.cc-layer.roads { z-index: 1; }
+.cc-map > .cc-mist { z-index: 2; }
+.cc-layer.decos { z-index: 3; }
+.map-pan.nodes.cc-layer { z-index: 4; }
+.cc-pin-wrap { z-index: 5; }
+html #screen-map.cc .node.simple.art-v2 { transform: none; }
+html #screen-map.cc .node.simple.art-v2.arrive { animation: ccArrive .9s ease-out; }
+:is(.cc-map, .cc-board) .cc-soon { min-width: 216px; padding: 14px 28px 16px; }
+/* 03/12: mundo em esfera — céu atrás do globo, chão desenhado no canvas */
+#screen-map.cc.sphere .cc-sky { display: none; }
+#screen-map.cc.sphere #mapScroll .cc-board { background: url('assets/mapa/cc/ceu.webp') 50% 0 / cover no-repeat, #1b1538; }
+#screen-map.cc.sphere #mapInner.cc-map { background: none; }
+.cc-board .cc-globe { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+/* 03/12 v2: pontilhado no lugar da estrada (modo plano), neblina/cinza nos elementos distantes e marcos das fases */
+:is(.cc-map, .cc-board) .cc-road .r-dsh { stroke: rgba(0,0,0,.35); stroke-width: 10.5; stroke-dasharray: 0 17; transform: translateY(2.5px); }
+:is(.cc-map, .cc-board) .cc-road .r-dot { stroke: rgba(255,255,255,.62); stroke-width: 7.5; stroke-dasharray: 0 17; }
+:is(.cc-map, .cc-board) .cc-road .r-dsh.done { stroke: rgba(60,35,0,.45); stroke-width: 11; }
+:is(.cc-map, .cc-board) .cc-road .r-dot.done { stroke: #fff6d8; stroke-width: 8.5; }
+.cc-board .cc-at.fog1 { filter: grayscale(.35) brightness(1.06); opacity: .94; }
+.cc-board .cc-at.fog2 { filter: grayscale(.65) brightness(1.14) contrast(.85); opacity: .82; }
+.cc-board .cc-at.fog3 { filter: grayscale(.9) brightness(1.22) contrast(.75); opacity: .62; }
+.cc-board .cc-at.n.fog3 { opacity: .78; }
+:is(.cc-map, .cc-board) .cc-prop.mark { filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); }
+/* 03/12: Configurações no lugar do Seguir (mesmo formato de Missões) */
+html #screen-map.cc #mapDock .map-settings .map-missions-ic { width: 48px; height: 48px; }

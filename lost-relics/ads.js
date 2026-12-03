@@ -212,8 +212,8 @@
 
   // ---------- banner embaixo (v1.30, só no app) ----------
   // No menu inicial (desde 01/12), no mapa e nas telas de página inteira: Loja (e diamantes), Campeões, Missões e
-  // Desafios. No menu, espera a fila de janelas do dia acabar (hooks.holdMenu) para não piscar. Nunca na partida, no
-  // tutorial, com popup, carregando ou digitando. Quem não vê anúncio de tela cheia (1º dia, "remover anúncios",
+  // Desafios. No menu, espera a fila de janelas do dia acabar (hooks.holdMenu) para não piscar. Desde 03/12 também na
+  // partida (sem popup por cima). Nunca no tutorial, com popup, carregando ou digitando. Quem não vê anúncio de tela cheia (1º dia, "remover anúncios",
   // comprador antigo) também não vê banner.
   // Contrato com o visual: --ad-banner-h no :root = altura do banner em px CSS (0 sem banner ou se falhar) + 'resize'.
   // O banner é uma camada do Android por cima da página, logo acima da barra do sistema: o CSS reserva o espaço.
@@ -236,11 +236,13 @@
   function bannerPlace(doc) {
     const el = (id) => doc.getElementById(id);
     const open = (id) => { const e = el(id); return !!e && !e.hidden; };
-    if (doc.hidden || el('loading') || open('hud') || open('screen-tutorial') || doc.querySelector('.mock-ad, .lr-wait')) return '';
+    if (doc.hidden || el('loading') || open('screen-tutorial') || doc.querySelector('.mock-ad, .lr-wait')) return '';
     const focus = doc.activeElement;
     if (focus && /^(INPUT|TEXTAREA)$/.test(focus.tagName)) return '';
     // janela aberta: só vale se for uma página inteira (loja, campeões, desafios têm a classe shop-page)
     if (open('modal')) { const card = el('modalCard'); return card && card.classList.contains('shop-page') ? 'pagina' : ''; }
+    // 03/12 (Moa): também durante as fases; o tabuleiro e a barra de baixo sobem para caber acima do banner
+    if (open('hud')) return 'fase';
     return open('screen-map') ? 'mapa' : open('screen-menu') ? 'menu' : '';
   }
   function createBanner(o) {

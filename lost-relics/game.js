@@ -1196,7 +1196,10 @@
     const hud = $('hud');
     if (scene === 'play' && level && level.rescue && state && !hud.hidden) rgLayout();
     const top = hud.hidden ? 12 : hud.getBoundingClientRect().bottom + 6;
-    const availH = H - top - 18 - safeInset('bottom'), availW = Math.min(W, 640) - 20;
+    // banner do AdMob embaixo também na fase (03/12): reserva --ad-space (banner + folga) para a moldura não ficar por baixo
+    const adH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ad-banner-h')) || 0;
+    const botRes = Math.max(safeInset('bottom'), adH > 0 ? adH + safeInset('bottom') + 10 : 0);
+    const availH = H - top - 18 - botRes, availW = Math.min(W, 640) - 20;
     const G = window.ART_DATA && ART_DATA.boardGrid;
     if (ART.board && G && state.W === 8 && state.H === 8) {
       // tabuleiro pintado: a moldura ocupa casas extras em volta da grade
@@ -3953,6 +3956,35 @@
     }
   }
   $('btnPause').onclick = openPause;
+  // Configurações (botão do mapa, 03/12): som, música, gráficos, idioma, privacidade dos anúncios e opinião, tudo o que já existia
+  function openSettings() {
+    if (modalOpen()) return;
+    const card = openModal(
+      '<h2 class="plaque-title">' + T('map.settings') + '</h2><div class="orn"><i></i></div>' +
+      '<div class="toggle-row icons"><button class="icon-btn toggle" id="sSfx" type="button">' + $('btnSfx').innerHTML + '</button><button class="icon-btn toggle" id="sMusic" type="button">' + $('btnMusic').innerHTML + '</button></div>' +
+      '<div class="btns"><button class="btn dark small" id="sGfx" type="button"></button>' +
+      '<button class="btn dark small" id="sLang" type="button"></button>' +
+      '<button class="btn dark small" id="sPriv" type="button" hidden></button>' +
+      '<button class="btn dark small" id="sFb" type="button">' + T('fb.btn') + '</button>' +
+      '<button class="btn" id="sClose" type="button">' + T('close') + '</button></div>');
+    const priv = $('adPrivacy');
+    const paint = () => {
+      for (const [id, on, key] of [['#sSfx', Sound.sfx, 'menu.sound'], ['#sMusic', Sound.music, 'menu.music']]) { const b = card.querySelector(id); b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', T(key) + ': ' + T(on ? 'on' : 'off')); }
+      card.querySelector('#sGfx').textContent = T('gfx') + ': ' + T('gfx.' + gfxPref);
+      card.querySelector('#sLang').textContent = T('lang');
+      const pb = card.querySelector('#sPriv'); pb.hidden = !(priv && !priv.hidden); if (priv) pb.textContent = priv.textContent.trim();
+      card.querySelector('h2').textContent = T('map.settings'); card.querySelector('#sFb').textContent = T('fb.btn'); card.querySelector('#sClose').textContent = T('close');
+    };
+    paint();
+    let gfxChanged = false, langChanged = false;
+    card.querySelector('#sSfx').onclick = () => { Sound.setSfx(!Sound.sfx); paint(); Sound.play('click'); };
+    card.querySelector('#sMusic').onclick = () => { Sound.setMusic(!Sound.music); paint(); };
+    card.querySelector('#sGfx').onclick = () => { Sound.play('click'); gfxPref = { auto: 'full', full: 'lite', lite: 'auto' }[gfxPref] || 'auto'; lsSet(GFX_KEY, gfxPref); applyGfx(); gfxChanged = true; paint(); };
+    card.querySelector('#sLang').onclick = () => { Sound.play('click'); I18N.toggle(); paintMenu(); langChanged = true; paint(); };
+    card.querySelector('#sPriv').onclick = () => { Sound.play('click'); Ads.showPrivacy(); };
+    card.querySelector('#sFb').onclick = () => { Sound.play('click'); openFeedback(openSettings); };
+    card.querySelector('#sClose').onclick = () => { Sound.play('click'); closeModal(); if ((gfxChanged || langChanged) && scene === 'map') buildMap(); };
+  }
   $('modal').addEventListener('pointerdown', (e) => { e.stopPropagation(); });
 
   // ---------- loja do templo e vantagens ----------
@@ -5459,246 +5491,515 @@
     const dg = String(id).length;
     return '<img class="btn-img" alt="" src="' + src + '"><span class="num map-phase-num' + (dg > 1 ? ' d' + dg : '') + '" style="transform: translateY(' + numShift(id) + 'em)" aria-label="' + id + '">' + id + '</span>';
   };
+  // 03/12 (Moa): mapa estilo Candy Crush — mundo pintado sem fim num "planeta" que rola, estrada de pedra com trilha
+  // de runas ligando as fases, cenários por zona que se misturam, bichos místicos em pedestais, pino do jogador que
+  // anda até a próxima fase e barras de HUD por cima (nenhuma arte do mundo fica embaixo dos botões).
+  const CC = {
+    dir: 'assets/mapa/cc/',
+    tiles: ['floresta', 'cristais', 'aguas', 'ruinas', 'ceu'],
+    props: [['p-arvore', 'p-cogumelos'], ['p-cristal', 'p-geodo'], ['p-lotus', 'p-cascata'], ['p-arco', 'p-piramide'], ['p-arvore', 'p-lotus', 'p-cristal']],
+    beasts: [['b-cervo', 'b-raposa'], ['b-gato', 'b-dragao'], ['b-lontra', 'b-raposa'], ['b-coruja', 'b-dragao'], ['b-gato', 'b-cervo', 'b-coruja']],
+    sets: ['t-ponte', 't-escada', 't-rio'],
+    ZL: 24,          // fases por zona no território sem fim (depois da última fase real)
+    CHUNK: 30,       // quantas fases futuras entram de cada vez quando a câmera chega perto do topo
+  };
+  // 03/12: qual marco fica ao lado de cada fase (só nas que trazem algo marcante: chefes e o que aparece pela 1ª vez)
+  const CC_MARK = { boss: { boa: 'jiboia', frog: 'sapo', spider: 'aranha', statue: 'estatua', serpent: 'serpente', bat: 'morcego', mummy: 'mumia' },
+    tut: { sand: 'areia', barrel: 'barril', artifact: 'bau', vine: 'cipo', rock: 'rocha', idol: 'idolo', diamond: 'diamante', moss: 'musgo', portal: 'portal', bomb: 'bomba',
+      cavein: 'desabamento', clock: 'ampulheta', puzzle: 'quebracabeca', ritual: 'altar', gate: 'placa', flood: 'onda', storm: 'tempestade', dark: 'lanterna', skull: 'caveira',
+      keg: 'barril', mirror: 'espelho', cart: 'carrinho', spin: 'roda', thief: 'ladrao', statue: 'estatua', serpent: 'serpente', bat: 'morcego', mummy: 'mumia', boa: 'jiboia', frog: 'sapo', spider: 'aranha' } };
+  const markerOf = (L) => {
+    if (!L) return null;
+    if (L.thief) return 'ladrao';
+    if (L.bossKind && CC_MARK.boss[L.bossKind]) return CC_MARK.boss[L.bossKind];
+    if (L.scarab && L.boss) return 'escaravelho';
+    return (L.tut && CC_MARK.tut[L.tut]) || null;
+  };
+  function ccHud() {
+    // Uma vez só: monta a barra de baixo (Missões · Configurações · Loja · Baú) acima do banner e tira os botões do topo
+    const mapa = $('screen-map');
+    if ($('mapDock')) return;
+    const dock = document.createElement('nav');
+    dock.id = 'mapDock';
+    dock.className = 'cc-dock';
+    dock.innerHTML = '<div class="cc-dock-in"></div>';
+    mapa.appendChild(dock);
+    const din = dock.firstChild;
+    const sky = document.createElement('div');
+    sky.className = 'cc-sky'; sky.setAttribute('aria-hidden', 'true');
+    sky.innerHTML = '<i class="cc-limb"></i>';
+    mapa.insertBefore(sky, $('mapScroll').nextSibling);
+    [$('btnMapMissions'), $('btnShop'), $('btnChest')].forEach((b) => b && din.appendChild(b));
+    mapa.classList.add('cc');
+  }
   function buildMap() {
-    const inner = $('mapInner'), scroll = $('mapScroll');
+    const inner = $('mapInner'), scroll = $('mapScroll'), mapa = $('screen-map');
     if (MAP3.cv) MAP3.cv.hidden = true;
     if (MAP3.view && MAP3.view.off) MAP3.view.off();
     MAP3.view = null;
+    ccHud();
 
-    // 02/12: Mapa gigantesco contínuo ("infinito") da Fase 1 até o território futuro da Fase 5,
-    // sem arte nas laterais (gerada por fora depois), com transição atmosférica suave por bioma.
+    const lite = document.documentElement.classList.contains('gfx-lite');
+    const still = lite || REDUCED || document.documentElement.classList.contains('reduce-motion');
     const totalLevels = LEVELS.length;
     const lastId = Math.min(Math.max(1, save.unlocked || 1), totalLevels);
     const curIdx = lastId - 1;
     save.orbAt = curIdx;
 
+    mapa.classList.toggle('sphere', !still);
     const fullW = scroll.clientWidth || W, h = scroll.clientHeight || H;
-    const w = Math.min(fullW, Math.round(h * 0.72));
-    const stepY = 108;        // espaçamento confortável entre estágios
-    const botPad = 150;       // folga abaixo do estágio 1
-    const futurePad = 680;    // espaço reservado acima do último estágio para a Fase 5 futura (em névoa)
-    const mapH = botPad + (totalLevels - 1) * stepY + futurePad;
-    const nsPx = Math.max(46, Math.min(60, w * 0.145));
+    const w = Math.min(fullW, Math.round(h * 0.72));          // coluna jogável (nós e estrada)
+    const tilt = still ? 0 : 1;                                // 1 = mundo em esfera (LEVE e menos movimento: plano)
+    const WW = Math.round(still ? Math.max(fullW, w) : Math.max(fullW, w) * 2.2); // sobra lateral: perto do horizonte o globo mostra mais largura
+    const ox = (WW - w) / 2;
+    const stepY = Math.round(Math.max(104, Math.min(124, w * 0.28)));
+    const GZ = Math.round(stepY * 1.15);                       // vão extra na divisa de zonas (ponte, escada, rio)
+    const botPad = 120;
+    const nsPx = Math.max(54, Math.min(70, w * 0.17));
+    const RW = Math.round(nsPx * 0.92);                        // largura da estrada
 
-    // Posição (x, y) de todos os estágios numa única curva em S suave e centralizada (longe das laterais e da coluna direita)
-    const pts = LEVELS.map((_, i) => [
-      w * (0.45 + 0.085 * Math.sin(i * 0.52 + 0.35)),
-      mapH - botPad - i * stepY,
-    ]);
+    const nW = WORLDS.length;
+    const zoneOf = (i) => (i < totalLevels ? worldOf(i + 1) : nW + Math.floor((i - totalLevels) / CC.ZL));
+    const themeOf = (z) => (z < nW ? z : [4, 0, 1, 2, 3][(z - nW) % 5]);
+    const zoneFrom = (z) => (z < nW ? WORLDS[z].from - 1 : totalLevels + (z - nW) * CC.ZL);
+    const zoneTo = (z) => (z < nW ? WORLDS[z].to - 1 : zoneFrom(z) + CC.ZL - 1);
+    const ptX = (i) => ox + w * (0.5 + 0.2 * Math.sin(i * 0.63 + 0.35) + 0.05 * Math.sin(i * 1.7 + 1.1));
+    const ptY = (i) => { const z = zoneOf(Math.max(0, i)); return botPad + i * stepY + z * GZ + (z >= nW ? GZ * 0.8 : 0); }; // y de baixo pra cima (portão ganha vão maior)
+    const P = (i) => (i < 0 ? [ptX(0), ptY(0) + i * stepY] : [ptX(i), ptY(i)]);
+    // Catmull-Rom -> Bézier: a mesma curva desenha a estrada e guia o pino
+    const seg = (i) => {
+      const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+      return [p1, [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6], p2];
+    };
+    const bez = (s, t) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * s[0][k] + 3 * u * u * t * s[1][k] + 3 * u * t * t * s[2][k] + t * t * t * s[3][k]); };
+    const roadAt = (f) => { const i = Math.floor(f); return bez(seg(i), f - i); };
 
-    // Gradiente contínuo sob medida da Fase 1 (embaixo) até a Fase 5 futura (topo), sem divisa e sem arte lateral
-    const pct = (y) => Math.max(0, Math.min(100, ((mapH - y) / mapH) * 100)).toFixed(2) + '%';
-    const yW1End = pts[WORLDS[0].to - 1][1];
-    const yW2End = pts[WORLDS[1].to - 1][1];
-    const yW3End = pts[WORLDS[2].to - 1][1];
-    const yW4End = pts[WORLDS[3].to - 1][1];
-    // 02/12: cores por tema de fase (1 raízes = verde, 2 cristais = violeta-azul, 3 águas = turquesa, 4 ruínas = dourado)
-    const bgGrad = 'linear-gradient(to top, ' +
-      '#0b2620 0%, #14513c ' + pct(pts[10][1]) + ', ' +
-      '#1d6147 ' + pct(yW1End) + ', #232a52 ' + pct(pts[31][1]) + ', ' +
-      '#2a2058 ' + pct(yW2End) + ', #1a3a52 ' + pct(pts[49][1]) + ', ' +
-      '#124f5e ' + pct(yW3End) + ', #6e5026 ' + pct(pts[66][1]) + ', ' +
-      '#9c7538 ' + pct(pts[78][1]) + ', #c79549 ' + pct(yW4End) + ', ' +
-      '#4a255c ' + pct(yW4End - 280) + ', #1b0e2e 100%)';
+    let NL = Math.max(totalLevels + CC.CHUNK, curIdx + CC.CHUNK); // fases desenhadas (reais + futuras)
+    const MAXL = totalLevels + 60 * CC.ZL;
+    let mapH = ptY(NL - 1) + stepY * 3;
+    const yTop = (yb) => mapH - yb;                            // de baixo (yb) para topo (scrollTop)
 
+    inner.className = 'cc-map' + (still ? ' still' : '');
+    inner.style.cssText = '';
     inner.style.setProperty('--ns', nsPx.toFixed(1) + 'px');
+    inner.style.setProperty('--rw', RW + 'px');
+    inner.style.width = WW + 'px';
+    inner.style.marginLeft = Math.round((fullW - WW) / 2) + 'px';
     inner.style.height = mapH + 'px';
-    inner.style.width = w + 'px';
-    inner.style.margin = '0 auto';
-    inner.classList.remove('gl');
-    inner.style.backgroundImage = bgGrad;
-    inner.style.backgroundSize = '100% 100%';
-    inner.style.backgroundRepeat = 'no-repeat';
-    inner.style.backgroundPosition = '0 0';
-    $('screen-map').style.backgroundImage = 'none';
-    $('screen-map').style.background = '#091815';
-
-    // Neblina acima da fase atual (cobre estágios futuros e o território da Fase 5)
-    const fogAt = (i) => (i >= totalLevels - 1 ? Math.max(120, pts[totalLevels - 1][1] - 95) : (pts[i][1] + pts[i + 1][1]) / 2 + 10);
-    const fogPrevIdx = Math.min(curIdx, Math.max(0, save.fogShown == null ? curIdx : save.fogShown));
-
-    const lock = '<svg class="lock" viewBox="0 0 20 20"><path d="M6 8V6a4 4 0 1 1 8 0v2h1v10H5V8zm2 0h4V6a2 2 0 1 0-4 0z"/></svg>';
-    let html = '';
-    for (let i = 0; i <= curIdx; i++) {
-      const L = LEVELS[i], id = i + 1, st = save.stars[id] || 0;
-      const locked = id > save.unlocked, current = id === save.unlocked && !st;
-      const stateName = locked ? 'bloqueada' : current ? 'atual' : (save.hardBest[id] || (L.boss && st > 0)) ? 'dificil' : 'normal';
-      const cls = 'node simple art-v2 state-' + stateName + (st ? ' done' : '') + (L.boss ? ' boss' : '') + (locked ? ' locked' : '') + (current ? ' current' : '');
-      const starsHtml = st > 0
-        ? '<span class="node-stars" aria-hidden="true">' + [1, 2, 3].map((k) => '<i class="' + (k <= st ? 'on' : '') + '">★</i>').join('') + '</span>'
-        : '';
-      html += '<button type="button" class="' + cls + '" data-id="' + id + '" style="left:' + pts[i][0].toFixed(1) + 'px;top:' + pts[i][1].toFixed(1) + 'px;z-index:' + (current ? 30 : 10 + (i % 18)) + '"' +
-        (locked ? ' disabled' : '') + ' aria-label="' + T('level') + ' ' + id + (locked ? ' (bloqueada)' : '') + '">' +
-        nodeFace(id, stateName) + starsHtml + (locked ? lock : '') + '</button>';
-    }
-
-    // Linha branca pontilhada contínua ligando todos os estágios revelados (1 até curIdx)
-    let trailSvg = '';
-    if (curIdx >= 1) {
-      const tp = pts.slice(0, curIdx + 1);
-      let d = 'M ' + tp[0][0].toFixed(1) + ' ' + tp[0][1].toFixed(1);
-      for (let i = 1; i < tp.length; i++) {
-        const p0 = tp[i - 1], p1 = tp[i];
-        const mx = ((p0[0] + p1[0]) / 2).toFixed(1), my = ((p0[1] + p1[1]) / 2).toFixed(1);
-        d += ' Q ' + p0[0].toFixed(1) + ' ' + my + ' ' + mx + ' ' + my + ' T ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1);
-      }
-      trailSvg = '<svg class="trail" viewBox="0 0 ' + w + ' ' + mapH + '" aria-hidden="true">' +
-        '<path d="' + d + '" fill="none" stroke="rgba(0,0,0,0.34)" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="1 14"/>' +
-        '<path d="' + d + '" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="1 14"/>' +
-      '</svg>';
-    }
-
-    // Vaga-lumes discretos ao longo do mapa contínuo (sem arte nas laterais)
-    let fx = '';
-    for (let k = 0; k < 70; k++) {
-      fx += '<i class="fx-fly" style="left:' + (Math.random() * w).toFixed(0) + 'px;top:' + (Math.random() * mapH).toFixed(0) + 'px;--d:' + (Math.random() * 8).toFixed(2) + 's;--t:' + (6 + Math.random() * 6).toFixed(2) + 's"></i>';
-    }
-    const fogHtml = '<div class="map-fog" style="height:' + fogAt(fogPrevIdx).toFixed(0) + 'px"><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>';
-    // 03/12: elementos das fases nas duas margens, ao longo do caminho todo (4 artes por fase, repetidas espelhadas).
-    // Cada arte encosta na borda da tela e para antes das fases: a largura sai do espaço livre entre a borda e o
-    // estágio mais próximo naquela altura, então nunca cobre uma fase. No LEVE entra só metade (menos imagens).
-    const lite = document.documentElement.classList.contains('gfx-lite');
-    const nodeR = nsPx * 0.62, gapEl = 8, elStep = lite ? 5.2 : 2.6;
-    const pathXAt = (y0, y1) => { let mn = Infinity, mx = -Infinity; for (const q of pts) { if (q[1] >= y0 && q[1] <= y1) { mn = Math.min(mn, q[0]); mx = Math.max(mx, q[0]); } } return [mn, mx]; };
-    let artHtml = '', themeHtml = '', nEl = 0;
-    for (let p = 0; p < WORLDS.length; p++) {
-      const wd = WORLDS[p];
-      const by = pts[wd.from - 1][1] + Math.round(stepY * 0.42); // no vão entre as estrelas do 1º estágio e o estágio anterior
-      themeHtml += '<div class="map-theme" style="top:' + by.toFixed(0) + 'px"><span>' + T('level') + ' ' + (p + 1) + '</span>' +
-        '<strong>' + T('map.theme' + (p + 1)) + '</strong></div>';
-      let k = 0;
-      for (let f = 1.3; wd.from - 1 + f <= wd.to - 0.6; f += elStep, k++) {
-        const fi = wd.from - 1 + f, i0 = Math.floor(fi), t = fi - i0;
-        const ay = pts[i0][1] + ((pts[Math.min(i0 + 1, pts.length - 1)][1] - pts[i0][1]) * t);
-        const side = (p + k) % 2 ? 'right' : 'left';
-        const piece = k % 4, mirror = Math.floor(k / 4) % 2 === 1;
-        let elW = Math.min(w * 0.56, 240), elH = elW * 0.68;
-        const [mn, mx] = pathXAt(ay - elH * 0.6, ay + elH * 0.6);
-        const free = side === 'left' ? (isFinite(mn) ? mn - nodeR - gapEl : w * 0.4) : (isFinite(mx) ? w - mx - nodeR - gapEl : w * 0.4);
-        elW = Math.min(elW, free / 0.8); if (elW < w * 0.24) continue; // pouco espaço: pula em vez de espremer
-        if (Math.abs(ay - (by + 12)) < elW * 0.5 + 16) continue;        // não cobre a placa do tema
-        artHtml += '<img class="map-el ' + side + (mirror ? ' flip' : '') + '" src="assets/mapa/elementos/f' + (p + 1) + '-' + (piece + 1) + '.webp"' +
-          ' alt="" loading="lazy" decoding="async" style="width:' + elW.toFixed(0) + 'px;top:' + ay.toFixed(0) + 'px;' + side + ':' + (-elW * 0.2).toFixed(0) + 'px">';
-        nEl++;
-      }
-    }
-    // Camada .map-side-art recebe as artes laterais; as placas ficam acima delas e abaixo das fases
-    inner.innerHTML = '<div class="map-side-art" aria-hidden="true">' + artHtml + '</div>' + themeHtml +
-      '<div class="map-pan fx"><div class="map-fx" aria-hidden="true">' + fx + '</div></div>' + fogHtml +
-      '<div class="map-pan nodes">' + trailSvg + html + '</div>';
-
-    // Limpa wrappers 3D antigos se existirem
-    let port = $('mapPort'), spacer = $('mapSpacer');
-    if (port) { port.style.cssText = ''; }
-    if (spacer) { spacer.style.height = '0'; }
+    mapa.style.backgroundImage = 'none';
+    mapa.style.background = '#0e1d1a';
     scroll.style.overflowY = 'auto';
+    scroll.style.overflowX = 'hidden';
     scroll.style.touchAction = 'pan-y';
     scroll.style.overscrollBehavior = 'contain';
+    scroll.style.perspective = '';
     inner.style.transform = '';
-    inner.style.willChange = '';
 
-    const maxTop = Math.max(0, mapH - h);
-    const camY = (y) => Math.max(0, Math.min(maxTop, y - h * 0.58));
-    const setTop = (y, smooth) => {
-      if (smooth) scroll.scrollTo({ top: y, behavior: 'smooth' });
-      else scroll.scrollTop = y;
+    const lock = '<svg class="lock" viewBox="0 0 20 20"><path d="M6 8V6a4 4 0 1 1 8 0v2h1v10H5V8zm2 0h4V6a2 2 0 1 0-4 0z"/></svg>';
+    const img = (name, cls, style) => '<img class="' + cls + '" src="' + CC.dir + name + '.webp" alt="" decoding="async" loading="lazy" style="' + style + '">';
+    const at = (x, yb, inner2, cls, z) => '<div class="cc-at' + (cls ? ' ' + cls : '') + '" data-x="' + x.toFixed(1) + '" data-y="' + yb.toFixed(1) + '"' + (z != null ? ' data-k="' + z + '"' : '') +
+      ' style="left:' + x.toFixed(1) + 'px;bottom:' + yb.toFixed(1) + 'px' + (z != null ? ';z-index:' + z : '') + '">' + inner2 + '</div>';
+    const zoneMid = (z) => (ptY(zoneFrom(z)) + ptY(zoneFrom(z) - 1)) / 2;  // meio do vão entre duas zonas
+    const dPath = (a, b, y0, H) => { // trecho a..b em coordenadas locais do svg (topo = y0 + H)
+      const L = (p) => p[0].toFixed(1) + ' ' + (y0 + H - p[1]).toFixed(1);
+      let d = 'M ' + L(P(a));
+      for (let i = a; i < b; i++) { const s = seg(i); d += ' C ' + L(s[1]) + ' ' + L(s[2]) + ' ' + L(s[3]); }
+      return d;
     };
 
-    // Controles de salto: Próximo (Seguir) salta ao último estágio de cada mapa; Anterior (<) volta ao mapa anterior
-    let wn = $('mapWorlds');
-    if (!wn) { wn = document.createElement('div'); wn.id = 'mapWorlds'; wn.innerHTML = '<button type="button" class="wprev"></button><button type="button" class="wnext"></button>'; $('screen-map').appendChild(wn); }
-    const [wp, wx] = wn.querySelectorAll('button');
-    wp.innerHTML = '';
-    wx.innerHTML = '<span class="world-next-copy"><strong>' + T('map.next') + '</strong></span><i class="world-next-light" aria-hidden="true"></i>';
-    fitText(wx.querySelector('strong'), 9);
+    // ---- uma zona (chão pintado + estrada + cenário + fases) ----
+    const zoneHtml = (z) => {
+      const th = themeOf(z), a = zoneFrom(z), b = Math.min(zoneTo(z), NL - 1);
+      if (a > b) return { ground: '', road: '', deco: '', nodes: '' };
+      const g0 = z === 0 ? 0 : zoneMid(z) - 150, g1 = (b + 1 < NL ? zoneMid(z + 1) + 150 : mapH);
+      const tile = CC.dir + 'chao-' + CC.tiles[th] + (lite ? '-leve' : '') + '.webp';
+      const ground = '<div class="cc-ground t-' + CC.tiles[th] + (z ? ' blend' : '') + (z >= nW ? ' future' : '') + '" style="bottom:' + g0.toFixed(0) + 'px;height:' + (g1 - g0).toFixed(0) + 'px;z-index:' + (z + 1) + ';background-image:url(' + tile + ')"></div>';
 
-    // Último estágio alcançável de cada mapa (Fase 1..4)
-    const jumpTargets = WORLDS
-      .filter((wd) => save.unlocked >= wd.from)
-      .map((wd) => Math.min(wd.to, save.unlocked) - 1)
-      .filter((idx, i, arr) => i === 0 || idx !== arr[i - 1]);
+      // estrada: do 1º nó da zona até o 1º da seguinte (sem sobrepor trechos)
+      const ra = z === 0 ? -1 : a, rb = Math.min(b + 1, NL - 1);
+      const y0 = (z === 0 ? P(-1)[1] : ptY(a)) - RW, H = ptY(rb) + RW - y0;
+      const pid = 'ccr' + z;
+      const dAll = dPath(ra, rb, y0, H);
+      const doneTo = Math.min(curIdx, rb), dDone = doneTo > ra ? dPath(ra, doneTo, y0, H) : '';
+      const road = '<svg class="cc-road" style="bottom:' + y0.toFixed(0) + 'px;height:' + H.toFixed(0) + 'px;width:' + WW + 'px" viewBox="0 0 ' + WW + ' ' + H.toFixed(0) + '" aria-hidden="true">' +
+        '<path class="r-dsh" d="' + dAll + '"/><path class="r-dot" d="' + dAll + '"/>' +
+        (dDone ? '<path class="r-dsh done" d="' + dDone + '"/><path class="r-dot done" d="' + dDone + '"/>' : '') +
+      '</svg>';
 
-    const starsOfWorld = (wi) => {
-      const wd = WORLDS[wi]; if (!wd) return 0;
-      let sum = 0;
-      for (let i = wd.from; i <= wd.to; i++) sum += save.stars[i] || 0;
-      return sum;
-    };
-
-    let lastVisWorld = -1;
-    const syncHeaderAndNav = () => {
-      const midY = scroll.scrollTop + h * 0.56;
-      const visWorld = midY < yW4End - 120
-        ? WORLDS.length // território futuro da Fase 5
-        : worldOf(Math.max(1, Math.min(totalLevels, Math.round((mapH - botPad - midY) / stepY) + 1)));
-      if (visWorld !== lastVisWorld) {
-        lastVisWorld = visWorld;
-        const mt = document.querySelector('.map-title'), st = mt && mt.querySelector('strong');
-        if (mt) {
-          mt.classList.add('only-phase');
-          if (st) { st.removeAttribute('data-t'); st.innerHTML = '<span data-t="level">' + T('level') + '</span> ' + (visWorld + 1); }
+      // marcos das fases: ao lado do estágio, algo que representa a novidade daquela fase (chefe, bicho, mecânica)
+      const mk = new Map();
+      for (let i = a; i <= b && i < totalLevels; i++) { const m = markerOf(LEVELS[i]); if (m) mk.set(i, m); }
+      // cenário: no lado livre de cada trecho, alternando objetos e bichos nos pedestais
+      let deco = '';
+      const every = lite ? 2 : 1;
+      for (let i = a; i < b; i += every) {
+        if (i === a || i === b - 1) continue; // perto das divisas ficam a placa e a travessia
+        if (mk.has(i) || mk.has(i + 1)) continue; // o marco da fase ocupa esse lado
+        const m = roadAt(i + 0.5), cx = m[0] - ox;
+        const left = cx > w * 0.5, free = left ? cx - RW / 2 - 10 : w - cx - RW / 2 - 10;
+        const k = i - a, beast = k % 5 === 2;
+        const list = beast ? CC.beasts[th] : CC.props[th];
+        const name = list[Math.floor(k / (beast ? 5 : 1)) % list.length];
+        if (free < 64) continue;
+        const sz = Math.min(beast ? 100 : 128, free * 1.02, w * 0.34);
+        const x = left ? ox + Math.max(sz * 0.5 - 8, free - sz * 0.62) : ox + w - Math.max(sz * 0.5 - 8, free - sz * 0.62);
+        const flip = !beast && (k % 4 === 3) ? ' flip' : '';
+        deco += at(x, m[1] - sz * 0.32, img(name, 'cc-prop' + flip + (beast ? ' beast' : ''), 'width:' + sz.toFixed(0) + 'px'), 'deco', 2);
+        if (!lite && !beast && k % 3 === 1) { // segundo objeto menor do outro lado, para encher como no Candy Crush
+          const m2 = roadAt(i + 0.15), c2 = m2[0] - ox, l2 = c2 > w * 0.5, f2 = l2 ? c2 - RW / 2 - 8 : w - c2 - RW / 2 - 8;
+          if (f2 > 70) {
+            const s2 = Math.min(84, f2 * 0.8), x2 = l2 ? ox - s2 * 0.15 + s2 * 0.5 : ox + w + s2 * 0.15 - s2 * 0.5;
+            deco += at(x2, m2[1] - s2 * 0.3, img(CC.props[th][(k + 1) % CC.props[th].length], 'cc-prop small' + (k % 2 ? ' flip' : ''), 'width:' + s2.toFixed(0) + 'px'), 'deco', 1);
+          }
         }
-        $('mapStars').textContent = visWorld < WORLDS.length ? starsOfWorld(visWorld) : 0;
       }
-
-      // Próximo alvo acima da câmera (último estágio de um mapa acima)
-      const nextTarget = jumpTargets.find((idx) => pts[idx][1] < midY - 70);
-      // Alvo anterior abaixo da câmera (último estágio do mapa anterior, ou estágio 1)
-      const prevCandidates = [0].concat(jumpTargets);
-      let prevTarget = null;
-      for (let k = prevCandidates.length - 1; k >= 0; k--) {
-        if (pts[prevCandidates[k]][1] > midY + 70) { prevTarget = prevCandidates[k]; break; }
+      for (const [i, name] of mk) {
+        const p = P(i), q0 = P(i - 1), q1 = P(Math.min(i + 1, NL - 1));
+        let nx = -(q1[1] - q0[1]), ny = q1[0] - q0[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+        if ((nx > 0) !== (p[0] - ox < w * 0.5)) { nx = -nx; ny = -ny; } // para o lado com mais espaço
+        ny *= 0.35; { const l2 = Math.hypot(nx, ny); nx /= l2; ny /= l2; }
+        const sz = Math.min(76, w * 0.19), dd = nsPx * 0.62 + sz * 0.5;
+        deco += at(p[0] + nx * dd, p[1] + ny * dd - sz * 0.42, img('m-' + name, 'cc-prop mark', 'width:' + sz.toFixed(0) + 'px'), 'deco mark', 3);
       }
-
-      const hasNext = nextTarget != null;
-      const hasPrev = prevTarget != null;
-      wp.hidden = !hasPrev;
-      wx.hidden = !hasNext;
-      wx.disabled = !hasNext;
-      $('screen-map').classList.toggle('has-next', hasNext);
-      wn.classList.toggle('has-next-open', hasNext);
-      wx.classList.toggle('next-open', hasNext);
-      wx.classList.remove('needs-visit');
-      if (hasNext) {
-        const tw = worldOf(nextTarget + 1) + 1;
-        wx.title = T('map.next.label', { world: T('level') + ' ' + tw });
-        wx.setAttribute('aria-label', wx.title);
+      // objetos grandes na sobra lateral (aparecem com a curvatura do planeta)
+      if (!still) for (let i = a + 1; i < b; i += 3) {
+        const m = roadAt(i + 0.3), s = Math.min(170, ox * 0.95);
+        if (s < 60) break;
+        deco += at(ox * 0.45, m[1], img(CC.props[th][i % CC.props[th].length], 'cc-prop side', 'width:' + s.toFixed(0) + 'px'), 'deco', 1);
+        deco += at(WW - ox * 0.45, m[1] + stepY * 1.4, img(CC.props[th][(i + 1) % CC.props[th].length], 'cc-prop side flip', 'width:' + s.toFixed(0) + 'px'), 'deco', 1);
       }
-      if (hasPrev) {
-        const pw = worldOf(prevTarget + 1) + 1;
-        wp.setAttribute('aria-label', T('level') + ' ' + pw);
+      // divisa: travessia (ponte, escada, rio) ou o portão "Em breve" depois da última fase real
+      if (z > 0 && a < NL) {
+        const mid = roadAt(a - 0.5), sw = Math.min(w * 0.7, 300);
+        if (z === nW) {
+          const gw = Math.min(140, w * 0.34);
+          deco += at(mid[0], mid[1] - gw * 0.75, img('i-portao', 'cc-gate', 'width:' + gw.toFixed(0) + 'px'), 'gate', 6);
+          deco += at(ox + w / 2, mid[1] + gw * 0.42, '<div class="cc-soon"><strong>' + T('map.cc.soon') + '</strong><small>' + T('map.theme' + (th + 1)) + ' · ' + T('map.soon.sub') + '</small></div>', 'soon', 34);
+        } else {
+          deco += at(mid[0], mid[1] - sw * 0.27, img(CC.sets[(z - 1) % CC.sets.length], 'cc-set', 'width:' + sw.toFixed(0) + 'px'), 'set', 5);
+        }
+        // placa da zona no lado livre do 1º estágio (no portão o nome já vai na placa Em breve)
+        if (z !== nW) {
+        const p = P(a), cx = p[0] - ox, left = cx > w * 0.5, free = (left ? cx : w - cx) - nsPx * 0.7 - 6;
+        const pw = Math.max(118, Math.min(170, free));
+        const sx = left ? ox + Math.max(pw / 2 + 4, cx - nsPx * 0.7 - 6 - pw / 2) : ox + Math.min(w - pw / 2 - 4, cx + nsPx * 0.7 + 6 + pw / 2);
+        deco += at(sx, p[1] - 22, '<div class="cc-sign" style="width:' + pw.toFixed(0) + 'px"><span data-t="level">' + T('level') + ' ' + (z + 1) + '</span><strong>' + T('map.theme' + (th + 1)) + '</strong></div>', 'sign', 33);
+        }
       }
+      // fases
+      let nodes = '';
+      for (let i = a; i <= b; i++) {
+        const id = i + 1, real = i < totalLevels, L = real ? LEVELS[i] : null, st = real ? save.stars[id] || 0 : 0;
+        const locked = !real || id > save.unlocked, current = real && id === save.unlocked && !st;
+        const stateName = locked ? 'bloqueada' : current ? 'atual' : (save.hardBest[id] || (L.boss && st > 0)) ? 'dificil' : 'normal';
+        const cls = 'node simple art-v2 state-' + stateName + (st ? ' done' : '') + (L && L.boss ? ' boss' : '') + (locked ? ' locked' : '') + (current ? ' current' : '') + (real ? '' : ' future');
+        const starsHtml = st > 0 ? '<span class="node-stars" aria-hidden="true">' + [1, 2, 3].map((k) => '<i class="' + (k <= st ? 'on' : '') + '">★</i>').join('') + '</span>' : '';
+        const badge = L && L.boss ? img(st === 3 ? 'i-coroa' : 'i-caveira', 'cc-badge ' + (st === 3 ? 'crown' : 'skull'), '') : (st === 3 && save.hardBest[id] ? img('i-coroa', 'cc-badge crown', '') : '');
+        const p = P(i);
+        nodes += at(p[0], p[1], '<button type="button" class="' + cls + '" data-id="' + id + '"' + (locked ? ' disabled' : '') +
+          ' aria-label="' + T('level') + ' ' + id + (locked ? ' (' + T('map.locked') + ')' : '') + '">' + nodeFace(id, stateName) + starsHtml + badge + (locked && real ? lock : '') + '</button>', 'n', current ? 40 : 20);
+      }
+      return { ground, road, deco, nodes };
     };
 
-    wx.onclick = () => {
-      const midY = scroll.scrollTop + h * 0.56;
-      const t = jumpTargets.find((idx) => pts[idx][1] < midY - 70);
-      if (t != null) { Sound.play('click'); setTop(camY(pts[t][1]), true); }
-    };
-    wp.onclick = () => {
-      const midY = scroll.scrollTop + h * 0.56;
-      const prevCands = [0].concat(jumpTargets);
-      let t = null;
-      for (let k = prevCands.length - 1; k >= 0; k--) {
-        if (pts[prevCands[k]][1] > midY + 70) { t = prevCands[k]; break; }
+    const tagZ = (s, z) => s.replace(/<(div|svg) class="(cc-ground|cc-road|cc-at)/g, '<$1 data-z="' + z + '" class="$2');
+    let zMax = zoneOf(NL - 1);
+    const parts = { ground: '', road: '', deco: '', nodes: '' };
+    for (let z = 0; z <= zMax; z++) { const r = zoneHtml(z); for (const k in parts) parts[k] += tagZ(r[k], z); }
+    const mist = '<div class="cc-mist" style="bottom:' + zoneMid(nW).toFixed(0) + 'px"></div>';
+    // Chão, estrada e névoa ficam no plano que gira (o "planeta"). Objetos, bichos, placas, fases e o pino ficam de pé
+    // num quadro por cima (dentro da rolagem), reposicionados pela mesma projeção: assim as fases nunca ficam atrás
+    // de um objeto e o toque/arrasto continua rolando o mapa.
+    let board = scroll.querySelector('.cc-board');
+    if (tilt) {
+      if (!board) { board = document.createElement('div'); board.className = 'cc-board'; scroll.insertBefore(board, inner); }
+      board.style.height = h + 'px';
+      board.style.marginBottom = -h + 'px';
+      board.hidden = false;
+      inner.innerHTML = '';
+      board.innerHTML = '<div class="cc-layer decos">' + parts.deco + '</div><div class="map-pan nodes cc-layer">' + parts.nodes + '</div><div class="cc-pin-wrap"></div>';
+    } else {
+      if (board) { board.hidden = true; board.innerHTML = ''; }
+      board = inner;
+      inner.innerHTML = '<div class="cc-layer ground">' + parts.ground + '</div>' + '<div class="cc-layer roads">' + parts.road + '</div>' +
+        '<div class="cc-layer decos">' + parts.deco + '</div>' + mist + '<div class="map-pan nodes cc-layer">' + parts.nodes + '</div><div class="cc-pin-wrap"></div>';
+    }
+
+    // ---- pino do jogador (avatar escolhido na Loja ou o explorador) ----
+    const avm = /^(classic|obsidian|gold|temple|solar):([0-5])$/.exec(save.avatar || '');
+    const face = avm ? '<img class="cc-face gem" alt="" src="' + ART.skinGem(+avm[2], avm[1]) + '">' : '<img class="cc-face exp" alt="" src="assets/mapa/explorador/parado.png">';
+    const pin = document.createElement('div');
+    pin.className = 'cc-at cc-pin';
+    pin.dataset.k = 900;
+    pin.setAttribute('aria-hidden', 'true');
+    pin.innerHTML = '<div class="cc-pin-body"><img class="cc-pin-frame" alt="" src="' + CC.dir + 'i-pino.webp">' + face + '</div>';
+    board.querySelector('.cc-pin-wrap').appendChild(pin);
+
+    // ---- câmera e curvatura ----
+    const camTop = (yb) => Math.max(0, Math.min(mapH - h, yTop(yb) - h * 0.62));
+    const setTop = (y, smooth) => { if (smooth && !still) scroll.scrollTo({ top: y, behavior: 'smooth' }); else scroll.scrollTop = y; };
+    // ---- 03/12 (Moa): o mundo é uma ESFERA que gira com a rolagem ----
+    // Modelo: o chão (zonas + estrada) é enrolado num globo de raio R visto de frente. A linha "âncora" perto do pé
+    // da tela é a frente do globo; subindo, o chão curva para trás até o horizonte, que vai chegando conforme avança.
+    // O chão é pintado em pedaços (chunks) num canvas fora da tela e desenhado em faixas, cada faixa na altura e na
+    // largura que a esfera dá. Objetos, bichos e fases são "papelão": longe ficam deitados (achatados como o chão) e,
+    // ao chegar na frente, levantam e ficam em pé. Tudo 2D (drawImage + transform), leve para Android fraco.
+    const G = { on: !!tilt };
+    const mL = (fullW - WW) / 2;
+    let bbs = [];
+    const collect = () => { bbs = [...board.querySelectorAll('.cc-at')].map((el) => ({ el, x: +el.dataset.x, y: +el.dataset.y, k: +(el.dataset.k || 0), on: true, lie: !el.classList.contains('n') && !el.classList.contains('cc-pin') })); };
+    if (G.on) {
+      G.A = h * 0.86;                                  // linha da frente do globo (tela)
+      G.P = h * 2.6;                                   // distância da câmera
+      G.R = h * 0.92;                                   // raio do globo: mostra ~1,2 tela de mundo até o horizonte
+      G.yOf = (ph) => G.A - G.R * Math.sin(ph) * G.P / (G.P + G.R * (1 - Math.cos(ph)));
+      G.sOf = (ph) => G.P / (G.P + G.R * (1 - Math.cos(ph)));
+      // horizonte = ponto mais alto que a esfera mostra
+      let phH = 0, yH = G.A;
+      for (let ph = 0; ph < 1.6; ph += 0.002) { const y = G.yOf(ph); if (y < yH) { yH = y; phH = ph; } }
+      G.phH = phH; G.yH = yH;
+      let phMin = 0; while (G.yOf(phMin) < h + 6 && phMin > -1) phMin -= 0.002;
+      // faixas de ~3px na tela (mais finas não melhoram nada; mais grossas aparecem degraus)
+      G.bands = [];
+      let a = phMin, ya = G.yOf(a);
+      for (let ph = phMin; ph <= phH; ph += 0.0004) {
+        const y = G.yOf(ph);
+        if (ya - y >= 3 || ph + 0.0004 > phH) { G.bands.push({ d0: a * G.R, d1: ph * G.R, y0: ya, y1: y, s: G.sOf((a + ph) / 2) }); a = ph; ya = y; }
       }
-      if (t != null) { Sound.play('click'); setTop(camY(pts[t][1]), true); }
+      G.Rc = fullW * 0.62;                             // silhueta curva do globo (arco do horizonte)
+      G.dpr = Math.min(window.devicePixelRatio || 1, lite ? 1 : 1.5);
+      G.rs = Math.min(window.devicePixelRatio || 1, 1.25); // resolução dos pedaços do chão
+      G.CH = 1024; G.cache = new Map();
+      board.insertAdjacentHTML('afterbegin', '<canvas class="cc-globe" aria-hidden="true"></canvas>');
+      G.cv = board.querySelector('.cc-globe');
+      G.cv.width = Math.round(fullW * G.dpr); G.cv.height = Math.round(h * G.dpr);
+      G.cv.style.width = fullW + 'px'; G.cv.style.height = h + 'px';
+      G.ctx = G.cv.getContext('2d');
+      // imagens do chão e da estrada (se ainda não carregaram, o pedaço é refeito quando chegarem)
+      G.img = {};
+      const load = (k, src) => { const im = new Image(); im.decoding = 'async'; im.onload = () => { G.cache.clear(); bend(); }; im.src = src; G.img[k] = im; };
+      CC.tiles.forEach((t) => load(t, CC.dir + 'chao-' + t + '.webp'));
+      load('road', CC.dir + 'estrada.webp');
+    }
+    const ready = (im) => im && im.complete && im.naturalWidth > 0;
+    // pinta um pedaço do mundo (yb de k*CH até (k+1)*CH, medido de baixo pra cima)
+    const paintChunk = (k) => {
+      const CH = G.CH, rs = G.rs, c = document.createElement('canvas');
+      c.width = Math.round(WW * rs); c.height = Math.round(CH * rs);
+      const x = c.getContext('2d');
+      x.scale(rs, rs);
+      const y0 = k * CH, y1 = y0 + CH, Y = (yb) => y1 - yb;
+      x.fillStyle = '#24402f'; x.fillRect(0, 0, WW, CH);
+      const tileW = w * 1.45;
+      const drawZone = (z, b0, b1, alpha) => {
+        const im = G.img[CC.tiles[themeOf(z)]]; if (!ready(im)) return;
+        const lo = Math.max(b0, y0), hi = Math.min(b1, y1); if (hi <= lo) return;
+        const tH = tileW * im.naturalHeight / im.naturalWidth;
+        x.save(); x.globalAlpha = alpha; x.beginPath(); x.rect(0, Y(hi), WW, hi - lo); x.clip();
+        const n = Math.ceil((WW / 2) / tileW) + 1;
+        for (let r = Math.floor(lo / tH); r * tH < hi; r++) {
+          for (let j = -n; j <= n; j++) {
+            const tx = WW / 2 - tileW / 2 + j * tileW, ty = Y((r + 1) * tH);
+            if (j & 1) { x.save(); x.translate(tx + tileW, ty); x.scale(-1, 1); x.drawImage(im, 0, 0, tileW, tH + 0.5); x.restore(); }
+            else x.drawImage(im, tx, ty, tileW, tH + 0.5);
+          }
+        }
+        x.restore();
+      };
+      for (let z = 0; z <= zMax; z++) {
+        const a = zoneFrom(z); if (a >= NL) break;
+        const b = Math.min(zoneTo(z), NL - 1);
+        const g0 = z === 0 ? -400 : zoneMid(z) - 150, g1 = b + 1 < NL ? zoneMid(z + 1) + 150 : mapH + 400;
+        if (g1 < y0 || g0 > y1) continue;
+        if (z === 0) { drawZone(z, g0, g1, 1); continue; }
+        const F = 260, n = 13;
+        for (let q = 0; q < n; q++) drawZone(z, g0 + (F * q) / n, g0 + (F * (q + 1)) / n, (q + 0.5) / n);
+        drawZone(z, g0 + F, g1, 1);
+      }
+      // estrada (mesma curva das fases)
+      const iA = Math.max(-1, Math.floor(((y0 - botPad) / stepY)) - 3), iB = Math.min(NL - 1, Math.ceil((y1 - botPad) / stepY) + 2);
+      let i0 = -1; while (i0 < NL - 2 && ptY(i0 + 1) < y0 - RW * 2) i0++;
+      let i1 = i0; while (i1 < NL - 1 && ptY(i1) < y1 + RW * 2) i1++;
+      if (iA > iB) i0 = i1; // nada
+      const L = (p) => [p[0], Y(p[1])];
+      const path = (a2, b2) => { const pa = new Path2D(); const s0 = L(P(a2)); pa.moveTo(s0[0], s0[1]); for (let i = a2; i < b2; i++) { const s = seg(i), c1 = L(s[1]), c2 = L(s[2]), e = L(s[3]); pa.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], e[0], e[1]); } return pa; };
+      if (i1 > i0) {
+        // 03/12 (Moa): sem estrada, só o pontilhado entre os estágios (como no Candy Crush)
+        const all = path(i0, i1), dTo = Math.min(curIdx, i1);
+        x.lineCap = 'round';
+        const dots = (pa, col, wd) => { x.setLineDash([0, 17]); x.lineDashOffset = 0; x.strokeStyle = col; x.lineWidth = wd; x.stroke(pa); };
+        x.save(); x.translate(0, 2.5); dots(all, 'rgba(0,0,0,.35)', 10.5); x.restore();
+        dots(all, 'rgba(255,255,255,.62)', 7.5);
+        if (dTo > i0) { const dn = path(i0, dTo); x.save(); x.translate(0, 2.5); dots(dn, 'rgba(60,35,0,.45)', 11); x.restore(); dots(dn, '#fff6d8', 8.5); }
+        x.setLineDash([]);
+      }
+      // névoa do território futuro (depois do portão)
+      const gm = zoneMid(nW);
+      if (gm < y1) { const lo = Math.max(gm, y0); const gr = x.createLinearGradient(0, Y(gm), 0, Y(gm + 260)); gr.addColorStop(0, 'rgba(26,14,48,0)'); gr.addColorStop(1, 'rgba(26,14,48,.42)'); x.fillStyle = gr; x.fillRect(0, 0, WW, Y(lo)); }
+      return c;
     };
+    const chunk = (k) => {
+      let c = G.cache.get(k);
+      if (!c) { c = paintChunk(k); G.cache.set(k, c); if (G.cache.size > 5) G.cache.delete(G.cache.keys().next().value); }
+      else { G.cache.delete(k); G.cache.set(k, c); }
+      return c;
+    };
+    // desenha o globo para a câmera atual
+    const drawGlobe = (ybA) => {
+      const ctx = G.ctx, dpr = G.dpr, cx = fullW / 2, CH = G.CH, rs = G.rs;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, fullW, h);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, G.yH + G.Rc, G.Rc, 0, Math.PI * 2); ctx.rect(0, G.yH + G.Rc, fullW, h); ctx.clip();
+      for (const b of G.bands) {
+        let lo = ybA + b.d0, hi = ybA + b.d1;
+        const dw = WW * b.s, dx = cx - (WW / 2) * b.s;
+        // a faixa pode cruzar a divisa de dois pedaços
+        while (hi > lo) {
+          const k = Math.floor(lo / CH), top = Math.min(hi, (k + 1) * CH), c = chunk(k);
+          const f0 = (lo - (ybA + b.d0)) / (b.d1 - b.d0 || 1), f1 = (top - (ybA + b.d0)) / (b.d1 - b.d0 || 1);
+          const sy0 = b.y0 + (b.y1 - b.y0) * f0, sy1 = b.y0 + (b.y1 - b.y0) * f1;
+          ctx.drawImage(c, 0, ((k + 1) * CH - top) * rs, WW * rs, (top - lo) * rs, dx, sy1, dw, sy0 - sy1 + 0.6);
+          lo = top;
+        }
+      }
+      // longe = acinzentado + neblina; perto = cor plena
+      const FH = h * 0.5;
+      const gs = ctx.createLinearGradient(0, G.yH, 0, G.yH + FH);
+      gs.addColorStop(0, 'rgba(128,128,128,.9)'); gs.addColorStop(0.55, 'rgba(128,128,128,.35)'); gs.addColorStop(1, 'rgba(128,128,128,0)');
+      ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = gs; ctx.fillRect(0, G.yH, fullW, FH);
+      const gr = ctx.createLinearGradient(0, G.yH, 0, G.yH + FH);
+      gr.addColorStop(0, 'rgba(222,232,246,.82)'); gr.addColorStop(0.3, 'rgba(222,232,246,.42)'); gr.addColorStop(0.7, 'rgba(222,232,246,.1)'); gr.addColorStop(1, 'rgba(222,232,246,0)');
+      ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = gr; ctx.fillRect(0, G.yH, fullW, FH);
+      ctx.restore();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.beginPath(); ctx.arc(cx, G.yH + G.Rc, G.Rc, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.strokeStyle = 'rgba(200,255,240,.35)'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.6; ctx.stroke();
+    };
+    // posição de um ponto do mundo no globo: tela (X, Y), escala e quanto o chão ali está achatado
+    const project = (b, ybA) => {
+      const ph = (b.y - ybA) / G.R;
+      const vis = ph < G.phH - 0.06 && ph > -1;
+      let X = 0, Y = 0, s = 1;
+      if (vis) { s = G.sOf(ph); Y = G.yOf(ph); X = fullW / 2 + (mL + b.x - fullW / 2) * s; }
+      const inDisc = vis && (Y > G.yH + G.Rc || (X - fullW / 2) ** 2 + (Y - G.yH - G.Rc) ** 2 < G.Rc * G.Rc) && Y > -200 && Y < h + 220 && X > -260 && X < fullW + 260;
+      if (inDisc !== b.on) { b.on = inDisc; b.el.style.display = inDisc ? '' : 'none'; }
+      if (!inDisc) return;
+      // papelão: longe fica deitado (achatado como o chão ali), perto levanta e fica em pé
+      const e = 0.002, fl = (G.yOf(ph - e) - G.yOf(ph + e)) / (2 * e * G.R) / s; // achatamento do chão (1 = de frente)
+      const far = Math.max(0, Math.min(1, (ph - 0.16) / 0.5)), lie = far * far * (3 - 2 * far);
+      const sy = b.lie ? s * (1 + (fl - 1) * lie) : b.el.classList.contains('n') ? s * (1 + (fl - 1) * lie * 0.45) : s;
+      b.el.style.transform = 'translate(' + X.toFixed(1) + 'px,' + Y.toFixed(1) + 'px) scale(' + s.toFixed(3) + ',' + Math.max(0.04, sy).toFixed(3) + ')';
+      b.el.style.zIndex = b.k >= 20 ? 2000 + b.k : Math.round(Y + 400);
+      const fq = (Y - G.yH) / h, fog = b.el.classList.contains('cc-pin') ? 0 : fq < 0.1 ? 3 : fq < 0.2 ? 2 : fq < 0.32 ? 1 : 0;
+      if (fog !== b.fog) { if (b.fog) b.el.classList.remove('fog' + b.fog); if (fog) b.el.classList.add('fog' + fog); b.fog = fog; }
+    };
+    let bendRaf = 0;
+    const bendNow = () => {
+      bendRaf = 0;
+      if (!G.on) return;
+      const ybA = mapH - (scroll.scrollTop + G.A);
+      drawGlobe(ybA);
+      for (const b of bbs) project(b, ybA);
+    };
+    const bend = () => { if (G.on && !bendRaf) bendRaf = requestAnimationFrame(bendNow); };
+    let pinAt = curIdx;
+    const pinB = () => bbs.find((b) => b.el === pin);
+    const placePin = (f) => {
+      const p = roadAt(Math.min(f, NL - 1.001)), yb = p[1] + nsPx * 0.42;
+      pin.dataset.x = p[0].toFixed(1); pin.dataset.y = yb.toFixed(1);
+      if (G.on) { const b = pinB(); if (b) { b.x = p[0]; b.y = yb; } }
+      else { pin.style.left = p[0].toFixed(1) + 'px'; pin.style.bottom = yb.toFixed(1) + 'px'; }
+      return p;
+    };
+    if (G.on) collect();
 
-    scroll.onscroll = syncHeaderAndNav;
-
+    // ---- território sem fim: quando a câmera chega perto do topo, entram mais fases (a tela não pula) ----
+    const grow = () => {
+      if (NL >= MAXL || scroll.scrollTop > h * 1.6) return;
+      const oldH = mapH, z0 = zMax;
+      NL = Math.min(MAXL, NL + CC.CHUNK);
+      mapH = ptY(NL - 1) + stepY * 3;
+      zMax = zoneOf(NL - 1);
+      // a última zona aberta é redesenhada inteira (ganhou fases); as novas entram depois
+      const layers = ['ground', 'roads', 'decos', 'nodes'].map((k) => (k === 'ground' || k === 'roads' ? inner : board).querySelector(k === 'nodes' ? '.map-pan.nodes' : '.cc-layer.' + k));
+      inner.querySelectorAll('[data-z="' + z0 + '"]').forEach((e) => e.remove());
+      if (board !== inner) board.querySelectorAll('[data-z="' + z0 + '"]').forEach((e) => e.remove());
+      let add = { ground: '', road: '', deco: '', nodes: '' };
+      for (let z = z0; z <= zMax; z++) { const r = zoneHtml(z); for (const k in add) add[k] += tagZ(r[k], z); }
+      inner.style.height = mapH + 'px';
+      if (!G.on) { layers[0].insertAdjacentHTML('beforeend', add.ground); layers[1].insertAdjacentHTML('beforeend', add.road); } else G.cache.clear();
+      layers[2].insertAdjacentHTML('beforeend', add.deco); layers[3].insertAdjacentHTML('beforeend', add.nodes);
+      scroll.scrollTop += mapH - oldH;
+      if (G.on) { collect(); placePin(pinAt); bend(); }
+    };
+    // ---- cabeçalho (Fase N + estrelas) e Configurações (03/12: o Moa trocou o Seguir pela engrenagem) ----
+    let wx = $('mapSettings');
+    if (!wx) {
+      const old = $('mapWorlds'); if (old) old.remove();
+      const nx = $('mapNext'); if (nx) nx.remove();
+      wx = document.createElement('button'); wx.type = 'button'; wx.id = 'mapSettings'; wx.className = 'map-missions map-settings';
+      wx.innerHTML = '<img class="map-missions-ic" alt="" src="assets/ui-lr/mapa-config.webp"><span class="map-missions-plaque"><strong></strong></span>';
+      const din = $('mapDock').firstChild; din.insertBefore(wx, din.children[1] || null);
+    }
+    wx.querySelector('strong').textContent = T('map.settings');
+    wx.setAttribute('aria-label', T('map.settings'));
+    fitText(wx.querySelector('strong'), 9);
+    wx.onclick = () => { Sound.init(); Sound.play('click'); openSettings(); };
+    const starsOfWorld = (wi) => { const wd = WORLDS[wi]; if (!wd) return 0; let sum = 0; for (let i = wd.from; i <= wd.to; i++) sum += save.stars[i] || 0; return sum; };
+    let lastVis = -1;
+    const sync = () => {
+      bend();
+      grow();
+      const midYb = mapH - (scroll.scrollTop + h * 0.5);
+      let vi = 0; while (vi + 1 < NL && ptY(vi + 1) < midYb) vi++;
+      const vz = zoneOf(vi);
+      if (vz !== lastVis) {
+        lastVis = vz;
+        const mt = document.querySelector('.map-title'), st = mt && mt.querySelector('strong');
+        if (mt) { mt.classList.add('only-phase'); if (st) { st.removeAttribute('data-t'); st.innerHTML = '<span data-t="level">' + T('level') + '</span> ' + (vz + 1); } }
+        $('mapStars').textContent = vz < nW ? starsOfWorld(vz) : 0;
+      }
+    };
+    scroll.onscroll = sync;
     if ($('mapNav')) $('mapNav').hidden = true;
     const back = $('mapBack');
     if (back) back.classList.remove('on');
 
+    // ---- chegada: o pino anda da fase anterior até a nova (a câmera acompanha) ----
+    let from = save.fogShown == null ? curIdx : Math.min(curIdx, save.fogShown);
+    if (curIdx - from > 3) from = curIdx - 1;
+    pinAt = from;
+    placePin(from);
     requestAnimationFrame(() => {
-      setTop(camY(pts[curIdx][1] + (fogPrevIdx < curIdx ? 60 : 0)));
-      syncHeaderAndNav();
-      if (fogPrevIdx < curIdx) {
-        const fog = inner.querySelector('.map-fog');
-        setTimeout(() => { if (fog) fog.style.height = fogAt(curIdx).toFixed(0) + 'px'; Sound.play('idol'); setTop(camY(pts[curIdx][1]), true); }, 600);
-      }
-      save.fogShown = Math.max(save.fogShown || 0, curIdx); persist();
+      setTop(camTop(ptY(from)));
+      sync();
+      if (from < curIdx) {
+        const t0 = performance.now() + (still ? 0 : 450), dur = still ? 0 : 950 * (curIdx - from);
+        const expImg = pin.querySelector('.cc-face.exp');
+        pin.classList.add('walk');
+        const walkId = (buildMap.walk = (buildMap.walk || 0) + 1);
+        const step = (now) => {
+          if (walkId !== buildMap.walk || !pin.isConnected) return;
+          const k = dur ? Math.max(0, Math.min(1, (now - t0) / dur)) : 1;
+          const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+          pinAt = from + (curIdx - from) * e;
+          const p = placePin(pinAt);
+          if (!still) { scroll.scrollTop = camTop(p[1]); bendNow(); }
+          if (expImg && !still) expImg.src = 'assets/mapa/explorador/anda' + (1 + (Math.floor(now / 140) % 3)) + '.png';
+          if (k < 1) requestAnimationFrame(step);
+          else {
+            pin.classList.remove('walk');
+            save.fogShown = Math.max(save.fogShown || 0, curIdx); persist(); // só conta como visto quando o pino chega
+            if (expImg) expImg.src = 'assets/mapa/explorador/parado.png';
+            Sound.play('idol');
+            const cur = inner.querySelector('.node[data-id="' + lastId + '"]');
+            if (cur) { cur.classList.add('arrive'); setTimeout(() => cur.classList.remove('arrive'), 900); }
+          }
+        };
+        requestAnimationFrame(step);
+      } else if ((save.fogShown || 0) < curIdx) { save.fogShown = curIdx; persist(); }
     });
 
     $('mapStarIc').src = ART.icon('star', 44);
@@ -5708,10 +6009,14 @@
     mc.onerror = () => { mc.onerror = null; mc.src = ART.icon('chest', 128); };
     mc.src = 'assets/diaria/bau-dia7.webp';
     paintWallet();
-    const mapa = $('screen-map');
-    mapa.style.setProperty('--map-controls-width', w + 'px');
+    mapa.style.setProperty('--map-controls-width', Math.min(fullW, Math.max(w, 420)) + 'px');
     mapa.style.setProperty('--map-head-height', Math.ceil(mapa.querySelector('.map-head').getBoundingClientRect().height) + 'px');
-    inner.querySelectorAll('.node:not(.locked)').forEach((b) => { b.onclick = () => { Sound.init(); Sound.play('click'); openPre(+b.dataset.id); }; });
+    inner.onclick = null;
+    scroll.onclick = (ev) => {
+      const b = ev.target.closest('.node');
+      if (!b || b.disabled || b.classList.contains('locked')) return;
+      Sound.init(); Sound.play('click'); openPre(+b.dataset.id);
+    };
   }
   $('btnShop').onclick = () => { Sound.init(); openShop(); };
   $('btnEnergy').onclick = () => { Sound.init(); Sound.play('click'); openEnergy(() => {}, () => {}); };
@@ -5839,7 +6144,7 @@
     // #maparolaN: mapa com a fase N aberta, rolado meia tela pra baixo (confere a rolagem nativa e o botão de voltar)
     // #mapavoltaN: abre o mapa na fase N e toca de verdade (elementFromPoint) na seta de mundo; anota o título em body[data-teste]
     else if (/^#mapavolta\d+$/.test(location.hash)) { const u = +location.hash.slice(10); save.unlocked = u; save.fogShown = u - 1; for (let i = 1; i < u; i++) save.stars[i] = 1; openMap();
-      setTimeout(() => { const r = document.querySelector('#mapWorlds .wprev').getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); document.body.dataset.teste = 'toque em: ' + (el && (el.className || el.id || el.tagName)); el && el.click(); setTimeout(() => { document.body.dataset.teste += ' | titulo: ' + document.querySelector('.map-title strong').textContent; if (/Cenote/.test(document.querySelector('.map-title strong').textContent)) { mapWorld = 0; buildMap(); document.body.dataset.teste += ' | sem cortina: ' + document.querySelector('.map-title strong').textContent + ', fases na tela: ' + document.querySelectorAll('#mapInner .node').length; mapWorld = 1; buildMap(); document.body.dataset.teste += ' | volta ao 2: ' + document.querySelector('.map-title strong').textContent; } }, 2500); }, 4000); }
+      setTimeout(() => { const wpv = document.querySelector('#mapNext'); if (!wpv) return; const r = wpv.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); document.body.dataset.teste = 'toque em: ' + (el && (el.className || el.id || el.tagName)); el && el.click(); setTimeout(() => { document.body.dataset.teste += ' | titulo: ' + document.querySelector('.map-title strong').textContent; if (/Cenote/.test(document.querySelector('.map-title strong').textContent)) { mapWorld = 0; buildMap(); document.body.dataset.teste += ' | sem cortina: ' + document.querySelector('.map-title strong').textContent + ', fases na tela: ' + document.querySelectorAll('#mapInner .node').length; mapWorld = 1; buildMap(); document.body.dataset.teste += ' | volta ao 2: ' + document.querySelector('.map-title strong').textContent; } }, 2500); }, 4000); }
     else if (/^#maparola\d*$/.test(location.hash)) { const u = +location.hash.slice(9) || 20; save.unlocked = u; save.fogShown = u - 1; for (let i = 1; i < u; i++) save.stars[i] = (i % 3) + 1; openMap(); setTimeout(() => { $('mapScroll').scrollTop += 700; }, 5000); }
     else if (/^#mapademo\d*$/.test(location.hash)) { const u = +location.hash.slice(9) || 7; save.unlocked = u; save.fogShown = u - 2; for (let i = 1; i < u; i++) save.stars[i] = (i % 3) + 1; openMap(); }
     else if (location.hash === '#reliquias') openRelics();

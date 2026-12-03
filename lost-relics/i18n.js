@@ -7,7 +7,7 @@
       'acct.mesaManaged': 'Esta conta é gerenciada pelo Mesa. Para trocar de conta, volte ao Mesa.',
       'acct.mesaReconnect': 'A conexão com sua conta expirou. Volte ao Mesa e abra o jogo novamente.',
       'acct.mesaOn': 'CONTA DO MESA ✓', 'acct.mesaRetry': 'RECONECTAR PELO MESA',
-      'map.theme1': 'Raízes Místicas', 'map.theme2': 'Cristais Reluzentes', 'map.theme3': 'Águas Mágicas e Lótus', 'map.theme4': 'Ruínas Ancestrais',
+      'map.theme1': 'Raízes Místicas', 'map.theme2': 'Cristais Reluzentes', 'map.theme3': 'Águas Mágicas e Lótus', 'map.theme4': 'Ruínas Ancestrais', 'map.theme5': 'Ilhas do Céu', 'map.cc.soon': 'Em breve', 'map.settings': 'Configurações', 'map.soon.sub': 'Novas fases a caminho', 'map.locked': 'bloqueada',
       'map.next': 'Seguir', 'map.next.label': 'Ir para {world}', 'map.next.locked': 'Vença a fase {level} para abrir o próximo mundo', 'map.shop.label': 'Loja: {n} moedas',
       'title.sub': 'Uma expedição de joias',
      
@@ -118,7 +118,7 @@
       'acct.mesaManaged': 'This account is managed by Mesa. To switch accounts, return to Mesa.',
       'acct.mesaReconnect': 'Your account connection expired. Return to Mesa and reopen the game.',
       'acct.mesaOn': 'MESA ACCOUNT ✓', 'acct.mesaRetry': 'RECONNECT THROUGH MESA',
-      'map.theme1': 'Mystic Roots', 'map.theme2': 'Shining Crystals', 'map.theme3': 'Magic Waters and Lotus', 'map.theme4': 'Ancestral Ruins',
+      'map.theme1': 'Mystic Roots', 'map.theme2': 'Shining Crystals', 'map.theme3': 'Magic Waters and Lotus', 'map.theme4': 'Ancestral Ruins', 'map.theme5': 'Sky Islands', 'map.cc.soon': 'Coming soon', 'map.settings': 'Settings', 'map.soon.sub': 'New levels on the way', 'map.locked': 'locked',
       'map.next': 'Next', 'map.next.label': 'Go to {world}', 'map.next.locked': 'Beat level {level} to unlock the next world', 'map.shop.label': 'Shop: {n} coins',
       'title.sub': 'A jewel expedition',
      
@@ -226,7 +226,7 @@
     es: {
       'bossname.scarab': 'Escarabajo Dorado', 'bossname.jaguar': 'Jaguar de Jade', 'bossname.statue': 'Ídolo de Piedra', 'bossname.frog': 'Sapo', 'bossname.onca': 'Jaguar', 'bossname.spider': 'Araña Tejedora', 'bossname.bat': 'Murciélago', 'bossname.mummy': 'Rey Momia', 'bossname.monkey': 'Mono', 'bossname.boa': 'Boa', 'bossname.serpent': 'Kukulkán',
       'shop.info': 'Sobre {item}', 'acct.mesaManaged': 'Esta cuenta es administrada por Mesa.', 'acct.mesaReconnect': 'Tu conexión expiró. Vuelve a Mesa y abre el juego.', 'acct.mesaOn': 'CUENTA MESA ✓', 'acct.mesaRetry': 'RECONECTAR POR MESA',
-      'map.theme1': 'Raíces Místicas', 'map.theme2': 'Cristales Resplandecientes', 'map.theme3': 'Aguas Mágicas y Loto', 'map.theme4': 'Ruinas Ancestrales',
+      'map.theme1': 'Raíces Místicas', 'map.theme2': 'Cristales Resplandecientes', 'map.theme3': 'Aguas Mágicas y Loto', 'map.theme4': 'Ruinas Ancestrales', 'map.theme5': 'Islas del Cielo', 'map.cc.soon': 'Próximamente', 'map.settings': 'Ajustes', 'map.soon.sub': 'Nuevos niveles en camino', 'map.locked': 'bloqueado',
       'map.next': 'Seguir', 'map.next.label': 'Ir a {world}', 'map.next.locked': 'Supera el nivel {level} para abrir el siguiente mundo', 'map.shop.label': 'Tienda: {n} monedas',
       'title.sub': 'Una expedición de joyas',
       'daily.copied': '¡Texto copiado!', 'share.copyHint': 'Copia el texto para compartir:',
@@ -284,7 +284,7 @@
     },
     fr: {
       'bossname.scarab': 'Scarabée Doré', 'bossname.jaguar': 'Jaguar de Jade', 'bossname.statue': 'Idole de Pierre', 'bossname.frog': 'Grenouille', 'bossname.onca': 'Jaguar', 'bossname.spider': 'Araignée Tisseuse', 'bossname.bat': 'Chauve-souris', 'bossname.mummy': 'Roi Momie', 'bossname.monkey': 'Singe', 'bossname.boa': 'Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'À propos de {item}', 'map.theme1': 'Racines Mystiques', 'map.theme2': 'Cristaux Étincelants', 'map.theme3': 'Eaux Magiques et Lotus', 'map.theme4': 'Ruines Ancestrales', 'map.next': 'Suivant', 'map.shop.label': 'Boutique : {n} pièces', 'title.sub': 'Une expédition de joyaux',
+      'shop.info': 'À propos de {item}', 'map.theme1': 'Racines Mystiques', 'map.theme2': 'Cristaux Étincelants', 'map.theme3': 'Eaux Magiques et Lotus', 'map.theme4': 'Ruines Ancestrales', 'map.theme5': 'Îles Célestes', 'map.cc.soon': 'Bientôt', 'map.settings': 'Réglages', 'map.soon.sub': 'De nouveaux niveaux arrivent', 'map.locked': 'verrouillé', 'map.next': 'Suivant', 'map.shop.label': 'Boutique : {n} pièces', 'title.sub': 'Une expédition de joyaux',
       'menu.back': 'MENU',
       'weekly.btn': "CHAMPIONS", 'weekly.title': 'RECORD HEBDO', 'mode.normal': 'NORMAL', 'mode.hard': 'DIFFICILE', 'records.title': 'RECORDS DIFFICILES', 'rank.you': 'VOUS',
       'menu.play': 'JOUER', 'menu.continue': 'CONTINUER', 'menu.sound': 'SON', 'menu.music': 'MUSIQUE', 'on': 'OUI', 'off': 'NON', 'lang': 'FRANÇAIS',
@@ -320,7 +320,7 @@
     },
     de: {
       'bossname.scarab': 'Goldener Skarabäus', 'bossname.jaguar': 'Jade-Jaguar', 'bossname.statue': 'Stein-Idol', 'bossname.frog': 'Frosch', 'bossname.onca': 'Jaguar', 'bossname.spider': 'Webspinne', 'bossname.bat': 'Fledermaus', 'bossname.mummy': 'Mumienkönig', 'bossname.monkey': 'Affe', 'bossname.boa': 'Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'Über {item}', 'map.theme1': 'Mystische Wurzeln', 'map.theme2': 'Leuchtende Kristalle', 'map.theme3': 'Magische Wasser und Lotus', 'map.theme4': 'Uralte Ruinen', 'map.next': 'Weiter', 'map.shop.label': 'Shop: {n} Münzen', 'title.sub': 'Eine Juwelen-Expedition',
+      'shop.info': 'Über {item}', 'map.theme1': 'Mystische Wurzeln', 'map.theme2': 'Leuchtende Kristalle', 'map.theme3': 'Magische Wasser und Lotus', 'map.theme4': 'Uralte Ruinen', 'map.theme5': 'Himmelsinseln', 'map.cc.soon': 'Demnächst', 'map.settings': 'Einstellungen', 'map.soon.sub': 'Neue Level sind unterwegs', 'map.locked': 'gesperrt', 'map.next': 'Weiter', 'map.shop.label': 'Shop: {n} Münzen', 'title.sub': 'Eine Juwelen-Expedition',
       'menu.back': 'MENÜ',
       'weekly.btn': "CHAMPIONS", 'weekly.title': 'WOCHENREKORD', 'mode.normal': 'NORMAL', 'mode.hard': 'SCHWER', 'records.title': 'SCHWERE REKORDE', 'rank.you': 'DU',
       'menu.play': 'SPIELEN', 'menu.continue': 'WEITER', 'menu.sound': 'TON', 'menu.music': 'MUSIK', 'on': 'AN', 'off': 'AUS', 'lang': 'DEUTSCH',
@@ -356,7 +356,7 @@
     },
     it: {
       'bossname.scarab': 'Scarabeo Dorato', 'bossname.jaguar': 'Giaguaro di Giada', 'bossname.statue': 'Idolo di Pietra', 'bossname.frog': 'Rana', 'bossname.onca': 'Giaguaro', 'bossname.spider': 'Ragno Tessitore', 'bossname.bat': 'Pipistrello', 'bossname.mummy': 'Re Mummia', 'bossname.monkey': 'Scimmia', 'bossname.boa': 'Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'Info su {item}', 'map.theme1': 'Radici Mistiche', 'map.theme2': 'Cristalli Splendenti', 'map.theme3': 'Acque Magiche e Loto', 'map.theme4': 'Rovine Ancestrali', 'map.next': 'Avanti', 'map.shop.label': 'Negozio: {n} monete', 'title.sub': 'Una spedizione di gioielli',
+      'shop.info': 'Info su {item}', 'map.theme1': 'Radici Mistiche', 'map.theme2': 'Cristalli Splendenti', 'map.theme3': 'Acque Magiche e Loto', 'map.theme4': 'Rovine Ancestrali', 'map.theme5': 'Isole del Cielo', 'map.cc.soon': 'Prossimamente', 'map.settings': 'Impostazioni', 'map.soon.sub': 'Nuovi livelli in arrivo', 'map.locked': 'bloccato', 'map.next': 'Avanti', 'map.shop.label': 'Negozio: {n} monete', 'title.sub': 'Una spedizione di gioielli',
       'menu.back': 'MENU',
       'weekly.btn': "CAMPIONI", 'mode.normal': 'NORMALE', 'mode.hard': 'DIFFICILE', 'rank.you': 'TU',
       'menu.play': 'GIOCA', 'menu.continue': 'CONTINUA', 'menu.sound': 'SUONO', 'menu.music': 'MUSICA', 'on': 'SÌ', 'off': 'NO', 'lang': 'ITALIANO',
@@ -386,7 +386,7 @@
     },
     id: {
       'bossname.scarab': 'Kumbang Emas', 'bossname.jaguar': 'Jaguar Giok', 'bossname.statue': 'Idol Batu', 'bossname.frog': 'Katak', 'bossname.onca': 'Jaguar', 'bossname.spider': 'Laba-laba Penenun', 'bossname.bat': 'Kelelawar', 'bossname.mummy': 'Raja Mumi', 'bossname.monkey': 'Kera', 'bossname.boa': 'Ular Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'Tentang {item}', 'map.theme1': 'Akar Mistis', 'map.theme2': 'Kristal Bersinar', 'map.theme3': 'Air Magis dan Teratai', 'map.theme4': 'Reruntuhan Leluhur', 'map.next': 'Lanjut', 'title.sub': 'Ekspedisi permata', 'menu.back': 'MENU',
+      'shop.info': 'Tentang {item}', 'map.theme1': 'Akar Mistis', 'map.theme2': 'Kristal Bersinar', 'map.theme3': 'Air Magis dan Teratai', 'map.theme4': 'Reruntuhan Leluhur', 'map.theme5': 'Pulau Langit', 'map.cc.soon': 'Segera hadir', 'map.settings': 'Pengaturan', 'map.soon.sub': 'Level baru segera datang', 'map.locked': 'terkunci', 'map.next': 'Lanjut', 'title.sub': 'Ekspedisi permata', 'menu.back': 'MENU',
       'weekly.btn': "JUARA", 'mode.normal': 'NORMAL', 'mode.hard': 'SULIT', 'rank.you': 'KAMU',
       'menu.play': 'MAIN', 'menu.continue': 'LANJUT', 'menu.sound': 'SUARA', 'menu.music': 'MUSIK', 'on': 'NYALA', 'off': 'MATI', 'lang': 'INDONESIA',
       'level': 'LEVEL', 'moves': 'LANGKAH', 'score': 'KOIN', 'shop.tab.items': 'Item', 'shop.tab.gems': 'Permata', 'shop.tab.words': 'Kata', 'shop.tab.trail': 'Jejak', 'shop.buy': 'BELI',
@@ -413,7 +413,7 @@
     },
     ja: {
       'bossname.scarab': '黄金のスカラベ', 'bossname.jaguar': '翡翠のジャガー', 'bossname.statue': '石像', 'bossname.frog': 'カエル', 'bossname.onca': 'ジャガー', 'bossname.spider': 'ツチグモ', 'bossname.bat': 'コウモリ', 'bossname.mummy': 'マミーキング', 'bossname.monkey': 'サル', 'bossname.boa': 'ボア', 'bossname.serpent': 'ククルカン',
-      'shop.info': '{item}について', 'map.theme1': '神秘の根', 'map.theme2': '輝く水晶', 'map.theme3': '魔法の水と蓮', 'map.theme4': '古代遺跡', 'map.next': '次へ', 'title.sub': '宝石の探検', 'menu.back': 'メニュー',
+      'shop.info': '{item}について', 'map.theme1': '神秘の根', 'map.theme2': '輝く水晶', 'map.theme3': '魔法の水と蓮', 'map.theme4': '古代遺跡', 'map.theme5': '天空の島', 'map.cc.soon': '近日公開', 'map.settings': '設定', 'map.soon.sub': '新しいステージを準備中', 'map.locked': 'ロック中', 'map.next': '次へ', 'title.sub': '宝石の探検', 'menu.back': 'メニュー',
       'weekly.btn': "王者", 'mode.normal': 'ノーマル', 'mode.hard': 'ハード', 'rank.you': 'あなた',
       'menu.play': 'プレイ', 'menu.continue': 'つづきから', 'menu.sound': '効果音', 'menu.music': '音楽', 'on': 'オン', 'off': 'オフ', 'lang': '日本語',
       'level': 'ステージ', 'moves': '手数', 'score': 'コイン', 'shop.tab.items': 'アイテム', 'shop.tab.gems': '宝石', 'shop.tab.words': '文字', 'shop.tab.trail': '軌跡', 'shop.buy': '購入',
