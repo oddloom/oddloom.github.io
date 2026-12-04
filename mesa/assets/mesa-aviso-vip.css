@@ -1,0 +1,5 @@
+.tela.tela-sala .transmitir[hidden] { display: none; }
+/* Aviso rapido: cabe na tela e, na sala, fica acima da barra de chat */
+.aviso-copia { white-space: normal; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; text-align: center; line-height: 1.35; }
+.tela.tela-sala .aviso-copia { bottom: calc(84px + env(safe-area-inset-bottom)); }
+html.mesa-admob-ativo .tela.tela-sala .aviso-copia { bottom: 84px; }
