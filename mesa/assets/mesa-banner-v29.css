@@ -1,0 +1,3 @@
+/* v29: a tela encolhe pela altura real do banner (antes ficava fixa em 60px e o banner de 64px cobria a barra) */
+html.mesa-admob-ativo #app,
+html.mesa-admob-ativo #app > :is(.tela, .tela-sala) { height: calc(100dvh - max(60px, var(--mesa-admob-reserva))); }
