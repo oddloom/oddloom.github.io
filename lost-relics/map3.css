@@ -55,8 +55,18 @@ html #screen-map.cc.m3 .map-head .coin-pill.energy-pill img { left: 6px; width: 
 .gfx-lite .m3-stage .m3-mist, .reduce-motion .m3-stage .m3-mist, #screen-map.m3-calm .m3-mist, #screen-map.m3-lite .m3-mist { display: none; }
 #screen-map.m3-calm .m3-stage *, #screen-map.m3-calm .m3-return { animation: none !important; transition: none !important; }
 #screen-map.m3-lite .m3-stage .m3-mark { filter: none; }
-@media (prefers-reduced-motion: reduce) { .m3-stage .m3-mist, .m3-stage .m3-leaf, .m3-stage .m3-glint, .m3-stage .cc-pin-body { animation: none !important; } }
-/* marcador do jogador (onça do Design) e selo do avatar */
+@media (prefers-reduced-motion: reduce) { .m3-stage .m3-mist, .m3-stage .m3-leaf, .m3-stage .m3-glint, .m3-stage .m3-aura, .m3-stage .m3-spark { animation: none !important; } #screen-map.m3 .m3-stage .cc-pin .cc-pin-body.m3-pin { animation: none !important; } }
+/* marcador do jogador (joia) e selo da joia escolhida na Loja. Só transform/opacity: não repinta na rolagem */
+#screen-map.m3 .cc-pin:not(.walk) .cc-pin-body.m3-pin { animation: m3GemHop 1.9s ease-in-out infinite; }
+#screen-map.m3 .m3-pin .cc-pin-frame { position: relative; }
+.m3-stage .m3-aura { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: radial-gradient(circle, rgba(214,255,232,.85) 0, rgba(76,240,170,.5) 32%, rgba(60,220,160,0) 68%); animation: m3Aura 1.9s ease-in-out infinite; }
+.m3-stage .m3-spark { position: absolute; left: 68%; top: 18%; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: radial-gradient(ellipse 50% 7% at 50% 50%, #fff 40%, rgba(255,255,255,0) 100%), radial-gradient(ellipse 7% 50% at 50% 50%, #fff 40%, rgba(255,255,255,0) 100%); animation: m3Spark 2.4s ease-in-out infinite; }
+@keyframes m3GemHop { 0%, 62%, 100% { transform: translateX(-50%) translateY(0) scale(1, 1); } 12% { transform: translateX(-50%) translateY(0) scale(1.07, .93); } 32% { transform: translateX(-50%) translateY(-11px) scale(.96, 1.05); } 50% { transform: translateX(-50%) translateY(0) scale(1.05, .95); } 56% { transform: translateX(-50%) translateY(-3px) scale(1, 1); } }
+@keyframes m3Aura { 0%, 100% { opacity: .55; transform: scale(.86); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes m3Spark { 0%, 55%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 72% { opacity: 1; transform: scale(1) rotate(35deg); } 88% { opacity: 0; transform: scale(.4) rotate(60deg); } }
+.gfx-lite #screen-map.m3 .m3-pin .m3-spark, .gfx-lite #screen-map.m3 .m3-pin .m3-aura { animation: none !important; }
+.gfx-lite #screen-map.m3 .m3-pin .m3-spark { display: none; }
+.gfx-lite #screen-map.m3 .cc-pin .cc-pin-body.m3-pin, .reduce-motion #screen-map.m3 .cc-pin .cc-pin-body.m3-pin { animation: none !important; }
 #screen-map.m3 .cc-pin-body.m3-pin { width: 60px; }
 #screen-map.m3 .m3-pin .m3-av { position: absolute; right: -8px; bottom: 16px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; border: 2px solid #ffe08a; background: #123b37; box-shadow: 0 2px 3px rgba(0,0,0,.5); }
 #screen-map.m3 .m3-pin .m3-av .cc-face { position: static; display: block; width: 100%; height: 100%; transform: none; padding: 1px; box-sizing: border-box; object-fit: contain; }

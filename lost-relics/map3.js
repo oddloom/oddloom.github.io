@@ -11,7 +11,7 @@
   // haze = névoa da crista (clara, escura). Sem arquivo, o ambiente usa textura desenhada por código (reserva).
   const R = (n, tone, haze) => { const sfx = n > 1 ? '-' + n : ''; return { sky: 'ceu' + sfx + '.webp', canopy: 'copa' + sfx + '.webp',
     ground: 'chao-' + n + '.webp', lite: 'chao-' + n + '-leve.webp', river: 'rio' + sfx + '.webp', bridge: 'ponte' + sfx + '.webp',
-    marks: ['r' + n + '-m01.webp', 'p' + n + '.webp', 'r' + n + '-m02.webp', 'r' + n + '-m03.webp'], tone, air: tone, haze }; };
+    marks: ['r' + n + '-m01.webp', 'r' + n + '-m04.webp', 'r' + n + '-m02.webp', 'r' + n + '-m03.webp'], tone, air: tone, haze }; };
   const REGIONS = [
     R(1, ['#2f6d3c', '#79c46a'], ['226,238,208', '10,58,48']),     // selva ao amanhecer
     R(2, ['#2a2a4e', '#6d68c4'], ['205,190,245', '22,16,48']),     // caverna de cristais
@@ -28,56 +28,46 @@
   const LENS = [9, 8, 9, 8, 9, 9, 8, 9, 9, 8];   // fases por trecho (varia um pouco pra não ficar mecânico)
   // alt/larg de cada marco e, se tiver, o ponto que brilha (fração x, y)
   const MARK = {
-    'p1.webp': [380 / 233],
-    'p2.webp': [380 / 240],
-    'p3.webp': [380 / 187],
-    'p4.webp': [380 / 187],
-    'p5.webp': [380 / 255],
-    'p6.webp': [380 / 244],
-    'p7.webp': [380 / 208],
-    'p8.webp': [380 / 240],
-    'p9.webp': [380 / 175],
-    'p10.webp': [380 / 223],
-    'r1-m01.webp': [393 / 230, 0.5, 0.2],
+    'r1-m01.webp': [404 / 320, 0.5, 0.24],
     'r1-m02.webp': [345 / 300],
     'r1-m03.webp': [324 / 320],
     'r1-m04.webp': [384 / 320, 0.5, 0.42],
     'r2-m01.webp': [420 / 235, 0.55, 0.16],
     'r2-m02.webp': [420 / 297],
-    'r2-m03.webp': [420 / 235],
+    'r2-m03.webp': [420 / 300, 0.5, 0.2],
     'r2-m04.webp': [420 / 281, 0.5, 0.17],
     'r3-m01.webp': [353 / 320],
     'r3-m02.webp': [405 / 282],
-    'r3-m03.webp': [341 / 320],
-    'r3-m04.webp': [248 / 320],
+    'r3-m03.webp': [320 / 290, 0.5, 0.46],
+    'r3-m04.webp': [328 / 320, 0.5, 0.06],
     'r4-m01.webp': [420 / 277],
     'r4-m02.webp': [337 / 320],
-    'r4-m03.webp': [302 / 320],
+    'r4-m03.webp': [308 / 320],
     'r4-m04.webp': [268 / 320],
     'r5-m01.webp': [372 / 320],
-    'r5-m02.webp': [420 / 249],
+    'r5-m02.webp': [328 / 320, 0.5, 0.2],
     'r5-m03.webp': [420 / 300],
     'r5-m04.webp': [420 / 282],
-    'r6-m01.webp': [420 / 283, 0.5, 0.4],
+    'r6-m01.webp': [294 / 290, 0.5, 0.48],
     'r6-m02.webp': [420 / 253],
-    'r6-m03.webp': [397 / 307],
+    'r6-m03.webp': [358 / 290, 0.5, 0.45],
     'r6-m04.webp': [401 / 319, 0.5, 0.2],
     'r7-m01.webp': [420 / 275],
     'r7-m02.webp': [420 / 294, 0.5, 0.45],
-    'r7-m03.webp': [420 / 257],
+    'r7-m03.webp': [408 / 320, 0.55, 0.33],
     'r7-m04.webp': [301 / 320],
     'r8-m01.webp': [420 / 315],
-    'r8-m02.webp': [376 / 320],
-    'r8-m03.webp': [420 / 250],
+    'r8-m02.webp': [334 / 320, 0.5, 0.1],
+    'r8-m03.webp': [382 / 320, 0.52, 0.18],
     'r8-m04.webp': [391 / 320],
     'r9-m01.webp': [420 / 281],
-    'r9-m02.webp': [420 / 285],
+    'r9-m02.webp': [302 / 290],
     'r9-m03.webp': [420 / 320],
     'r9-m04.webp': [420 / 304],
     'r10-m01.webp': [420 / 308],
     'r10-m02.webp': [326 / 320, 0.5, 0.25],
     'r10-m03.webp': [420 / 305],
-    'r10-m04.webp': [368 / 320],
+    'r10-m04.webp': [334 / 290, 0.5, 0.3],
   };
   const DRUM = { crest: 0.25, base: 0.86, k: 3.2, sq: 1.15, shrink: 1.9, arch: 0.034, seam: 46, skyAt: 0.33, skyRatio: 1520 / 780 };
   const CHUNK = 512;                 // altura (mundo) de cada pedaço do chão pré-pintado
@@ -477,10 +467,10 @@
       markCache.set(z, list); return list;
     }
     const soon = { key: 'soon', wy: zoneMid(gateZ) + stepY * 0.55, wx: 0, h: 70 };
-    // marcador do jogador (avatar escolhido na Loja ou o explorador)
+    // marcador do jogador: uma joia com brilho e pulinho (04/12, sem bichos); a joia escolhida na Loja vira selo
     const pin = document.createElement('div'); pin.className = 'cc-at cc-pin'; pin.setAttribute('aria-hidden', 'true');
     const badge = /cc-face gem/.test(ctx.avatarHtml) ? '<span class="m3-av">' + ctx.avatarHtml + '</span>' : '';
-    pin.innerHTML = '<div class="cc-pin-body m3-pin"><img class="cc-pin-frame" alt="" src="' + DIR + 'marcador.webp">' + badge + '</div>';
+    pin.innerHTML = '<div class="cc-pin-body m3-pin"><i class="m3-aura"></i><img class="cc-pin-frame" alt="" src="' + DIR + 'marcador.webp"><i class="m3-spark"></i>' + badge + '</div>';
     things.appendChild(pin);
 
     function place(it, X, foot, s, anchor, tall, rank) {
@@ -758,6 +748,7 @@
       st.v = clamp((st.mode === 'glide' ? st.v : 0) + push, -5000, 5000); st.mode = 'glide'; kick();
     }, { passive: true });
     on(stage, 'click', (e) => {
+      if (e.target.closest('.m3-return')) { swallow = false; return; } // o botão não passa pelo pointerdown do mapa
       if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); return; }
       const b = e.target.closest('.node');
       if (!b || b.disabled || b.classList.contains('locked')) return;
