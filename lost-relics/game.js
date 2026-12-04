@@ -425,8 +425,8 @@
   // Só visual: o saldo já foi creditado e gravado antes. Sincronização/login da conta não passam por aqui.
   // O número mostrado é sempre "saldo real menos o que ainda está voando", então gastar no meio não desencontra.
   const GAIN_SEL = {
-    coins: ['#modalCard .sp-wallet .sp-coins b', '#modalCard .sp-wallet > .exp-purse b', '#modalCard .best .wallet-row .digits', '#mapCoins'],
-    diamonds: ['#modalCard .sp-wallet .sp-gems b', '#mGems b'],
+    coins: ['#modalCard .sp-wallet .sp-coins b', '#modalCard .sp-wallet > .exp-purse b', '#modalCard .best .wallet-row .digits', '#v3CoinsN', '#mapCoins'],
+    diamonds: ['#modalCard .sp-wallet .sp-gems b', '#mGems b', '#v3GemsN'],
   };
   const gains = {};
   const gainBal = (kind) => (kind === 'coins' ? save.coins : save.diamonds || 0);
@@ -827,7 +827,9 @@
       ch.hidden = false;
       const st = dailyRewardState();
       ch.classList.toggle('ready', st.ready);
-      $('mapChestT').textContent = st.ready ? T('chest.open') : clock(Math.max(0, st.nextAt - Date.now()));
+      const nm = $('mapChestName');
+      if (nm) nm.textContent = st.ready ? T('chest.open') : T('chest.title');
+      $('mapChestT').textContent = st.ready ? '' : clock(Math.max(0, st.nextAt - Date.now()));
     }
   }
   function startMapTick() { clearInterval(mapTick); paintEnergy(); mapTick = setInterval(() => { if (scene === 'map') paintEnergy(); else clearInterval(mapTick); }, 1000); }
@@ -2923,6 +2925,7 @@
 
   // ---------- desenho ----------
   function draw() {
+    if (scene === 'map' && window.LRMap3 && LRMap3.on) return; // o mapa v3 cobre a tela toda: não redesenhar o fundo escondido
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (backdrop) ctx.drawImage(backdrop, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -4233,6 +4236,7 @@
     render();
   }
   function paintWallet() {
+    if ($('v3CoinsN')) { $('v3CoinsN').textContent = save.coins.toLocaleString(); $('v3GemsN').textContent = (save.diamonds || 0).toLocaleString(); }
     const el = $('mapCoins');
     if (el) el.textContent = save.coins.toLocaleString();
     $('mapShopName').textContent = T('shop.title');
@@ -5530,9 +5534,58 @@
     sky.innerHTML = '<i class="cc-limb"></i>';
     mapa.insertBefore(sky, $('mapScroll').nextSibling);
     [$('btnMapMissions'), $('btnShop'), $('btnChest')].forEach((b) => b && din.appendChild(b));
+    // 03/12 (Moa): o baú usa a mesma placa dos outros ícones, com o tempo dentro da placa
+    const ch = $('btnChest');
+    if (ch && !ch.querySelector('.chest-plaque')) {
+      ch.innerHTML = '<img id="mapChestIc" alt=""><span class="map-missions-plaque chest-plaque"><strong id="mapChestName"></strong><small id="mapChestT"></small></span>';
+    }
     mapa.classList.add('cc');
   }
+  function mapSettingsButton() {
+    let wx = $('mapSettings');
+    if (!wx) {
+      const old = $('mapWorlds'); if (old) old.remove();
+      const nx = $('mapNext'); if (nx) nx.remove();
+      wx = document.createElement('button'); wx.type = 'button'; wx.id = 'mapSettings'; wx.className = 'map-missions map-settings';
+      wx.innerHTML = '<img class="map-missions-ic" alt="" src="assets/ui-lr/mapa-config.webp"><span class="map-missions-plaque"><strong></strong></span>';
+      const din = $('mapDock').firstChild; din.insertBefore(wx, din.children[1] || null);
+    }
+    wx.querySelector('strong').textContent = T('map.settings');
+    wx.setAttribute('aria-label', T('map.settings'));
+    fitText(wx.querySelector('strong'), 9);
+    wx.onclick = () => { Sound.init(); Sound.play('click'); openSettings(); };
+  }
+  function mapChestIcon() {
+    const mc = $('mapChestIc');
+    mc.onerror = () => { mc.onerror = null; mc.src = ART.icon('chest', 128); };
+    mc.src = 'assets/diaria/bau-dia7.webp';
+  }
+  // mapa v3 (map3.js), por enquanto só com ?mapa=v3
+  function buildMap3() {
+    ccHud(); mapSettingsButton(); mapChestIcon();
+    const mapa = $('screen-map'), html = document.documentElement.classList;
+    save.orbAt = Math.min(Math.max(1, save.unlocked || 1), LEVELS.length) - 1;
+    const avm = /^(classic|obsidian|gold|temple|solar):([0-5])$/.exec(save.avatar || '');
+    LRMap3.build({
+      screen: mapa, scroll: $('mapScroll'), inner: $('mapInner'), save, persist, LEVELS, WORLDS, T, Sound, nodeFace,
+      avatarHtml: avm ? '<img class="cc-face gem" alt="" src="' + ART.skinGem(+avm[2], avm[1]) + '">' : '<img class="cc-face exp" alt="" src="assets/mapa/explorador/parado.png">',
+      coinImg: COIN_IMG, diamondImg: DIAMOND_IMG,
+      lite: html.contains('gfx-lite'), calm: !!REDUCED || html.contains('reduce-motion'),
+      modalOpen, isMap: () => scene === 'map',
+      openLevel: (id) => { Sound.init(); Sound.play('click'); openPre(id); },
+      openShop: (back, tab) => { Sound.init(); Sound.play('click'); openShop(back, tab); },
+      openSettings: () => { Sound.init(); Sound.play('click'); openSettings(); },
+    });
+    paintWallet();
+    const w = $('mapScroll').clientWidth;
+    mapa.style.setProperty('--map-controls-width', w + 'px');
+    mapa.style.setProperty('--map-head-height', Math.ceil(mapa.querySelector('.map-head').getBoundingClientRect().height) + 'px');
+    if ($('mapNav')) $('mapNav').hidden = true;
+    if ($('mapBack')) $('mapBack').classList.remove('on');
+    $('mapInner').onclick = null; $('mapScroll').onclick = null;
+  }
   function buildMap() {
+    if (window.LRMap3 && LRMap3.on) { buildMap3(); return; }
     const inner = $('mapInner'), scroll = $('mapScroll'), mapa = $('screen-map');
     if (MAP3.cv) MAP3.cv.hidden = true;
     if (MAP3.view && MAP3.view.off) MAP3.view.off();
@@ -5818,20 +5871,47 @@
       }
       // estrada (mesma curva das fases)
       const iA = Math.max(-1, Math.floor(((y0 - botPad) / stepY)) - 3), iB = Math.min(NL - 1, Math.ceil((y1 - botPad) / stepY) + 2);
-      let i0 = -1; while (i0 < NL - 2 && ptY(i0 + 1) < y0 - RW * 2) i0++;
+      let i0 = 0; while (i0 < NL - 2 && ptY(i0 + 1) < y0 - RW * 2) i0++;
       let i1 = i0; while (i1 < NL - 1 && ptY(i1) < y1 + RW * 2) i1++;
       if (iA > iB) i0 = i1; // nada
       const L = (p) => [p[0], Y(p[1])];
-      const path = (a2, b2) => { const pa = new Path2D(); const s0 = L(P(a2)); pa.moveTo(s0[0], s0[1]); for (let i = a2; i < b2; i++) { const s = seg(i), c1 = L(s[1]), c2 = L(s[2]), e = L(s[3]); pa.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], e[0], e[1]); } return pa; };
+      // 03/12 (Moa): pontilhado só ENTRE os estágios — nada abaixo da fase 1 e nada por baixo dos botões/estrelas.
+      // Cada trecho é amostrado e recortado em volta do botão (círculo) e da faixa das 3 estrelas abaixo dele.
+      const nodeClear = (w2, c) => {
+        const r = nsPx * 0.56, dx = w2[0] - c[0], dy = w2[1] - c[1];
+        if (dx * dx + dy * dy < r * r) return true;
+        return dy < 0 && dy > -(nsPx * 0.54 + 26) && Math.abs(dx) < nsPx * 0.46;
+      };
+      const roadRuns = (a2, b2) => {
+        const runs = [];
+        for (let i = a2; i < b2; i++) {
+          const s = seg(i), n0 = P(i), n1 = P(i + 1);
+          let run = [];
+          for (let k = 0; k <= 22; k++) {
+            const p = bez(s, k / 22);
+            const skip = nodeClear(p, n0) || nodeClear(p, n1);
+            if (skip) { if (run.length > 1) runs.push(run); run = []; }
+            else run.push(L(p));
+          }
+          if (run.length > 1) runs.push(run);
+        }
+        return runs;
+      };
+      const strokeRuns = (runs, col, wd, lift) => {
+        x.save(); x.lineCap = 'round'; x.setLineDash([0, 17]); x.lineDashOffset = 0;
+        x.strokeStyle = col; x.lineWidth = wd; if (lift) x.translate(0, lift);
+        for (const run of runs) { x.beginPath(); x.moveTo(run[0][0], run[0][1]); for (let k = 1; k < run.length; k++) x.lineTo(run[k][0], run[k][1]); x.stroke(); }
+        x.restore();
+      };
       if (i1 > i0) {
-        // 03/12 (Moa): sem estrada, só o pontilhado entre os estágios (como no Candy Crush)
-        const all = path(i0, i1), dTo = Math.min(curIdx, i1);
-        x.lineCap = 'round';
-        const dots = (pa, col, wd) => { x.setLineDash([0, 17]); x.lineDashOffset = 0; x.strokeStyle = col; x.lineWidth = wd; x.stroke(pa); };
-        x.save(); x.translate(0, 2.5); dots(all, 'rgba(0,0,0,.35)', 10.5); x.restore();
-        dots(all, 'rgba(255,255,255,.62)', 7.5);
-        if (dTo > i0) { const dn = path(i0, dTo); x.save(); x.translate(0, 2.5); dots(dn, 'rgba(60,35,0,.45)', 11); x.restore(); dots(dn, '#fff6d8', 8.5); }
-        x.setLineDash([]);
+        const all = roadRuns(i0, i1), dTo = Math.min(curIdx, i1);
+        strokeRuns(all, 'rgba(0,0,0,.35)', 10.5, 2.5);
+        strokeRuns(all, 'rgba(255,255,255,.62)', 7.5, 0);
+        if (dTo > i0) {
+          const dn = roadRuns(i0, dTo);
+          strokeRuns(dn, 'rgba(60,35,0,.45)', 11, 2.5);
+          strokeRuns(dn, '#fff6d8', 8.5, 0);
+        }
       }
       // névoa do território futuro (depois do portão)
       const gm = zoneMid(nW);
@@ -5880,19 +5960,27 @@
     // posição de um ponto do mundo no globo: tela (X, Y), escala e quanto o chão ali está achatado
     const project = (b, ybA) => {
       const ph = (b.y - ybA) / G.R;
-      const vis = ph < G.phH - 0.06 && ph > -1;
+      const vis = ph < G.phH - 0.10 && ph > -1;
       let X = 0, Y = 0, s = 1;
-      if (vis) { s = G.sOf(ph); Y = G.yOf(ph); X = fullW / 2 + (mL + b.x - fullW / 2) * s; }
+      if (vis) { s = G.sOf(ph); Y = G.yOf(ph); }
+      const isNode = !b.lie;
+      const isPin = b.el.classList.contains('cc-pin');
+      if (vis && isNode) s = Math.max(s, isPin ? 0.58 : 0.64);
+      if (vis) X = fullW / 2 + (mL + b.x - fullW / 2) * s;
       const inDisc = vis && (Y > G.yH + G.Rc || (X - fullW / 2) ** 2 + (Y - G.yH - G.Rc) ** 2 < G.Rc * G.Rc) && Y > -200 && Y < h + 220 && X > -260 && X < fullW + 260;
       if (inDisc !== b.on) { b.on = inDisc; b.el.style.display = inDisc ? '' : 'none'; }
-      if (!inDisc) return;
+      if (!inDisc) return null;
       // papelão: longe fica deitado (achatado como o chão ali), perto levanta e fica em pé
-      const e = 0.002, fl = (G.yOf(ph - e) - G.yOf(ph + e)) / (2 * e * G.R) / s; // achatamento do chão (1 = de frente)
+      const e = 0.002, fl = (G.yOf(ph - e) - G.yOf(ph + e)) / (2 * e * G.R) / G.sOf(ph); // achatamento do chão (1 = de frente)
       const far = Math.max(0, Math.min(1, (ph - 0.16) / 0.5)), lie = far * far * (3 - 2 * far);
-      const sy = b.lie ? s * (1 + (fl - 1) * lie) : b.el.classList.contains('n') ? s * (1 + (fl - 1) * lie * 0.45) : s;
-      b.el.style.transform = 'translate(' + X.toFixed(1) + 'px,' + Y.toFixed(1) + 'px) scale(' + s.toFixed(3) + ',' + Math.max(0.04, sy).toFixed(3) + ')';
-      b.el.style.zIndex = b.k >= 20 ? 2000 + b.k : Math.round(Y + 400);
-      const fq = (Y - G.yH) / h, fog = b.el.classList.contains('cc-pin') ? 0 : fq < 0.1 ? 3 : fq < 0.2 ? 2 : fq < 0.32 ? 1 : 0;
+      const sy = b.lie ? s * (1 + (fl - 1) * lie) : isNode ? s * Math.max(0.72, 1 + (fl - 1) * lie * 0.55) : s;
+      return { b, X, Y, s, sy, isNode, isPin };
+    };
+    const applyP = (p) => {
+      const b = p.b;
+      b.el.style.transform = 'translate(' + p.X.toFixed(1) + 'px,' + p.Y.toFixed(1) + 'px) scale(' + p.s.toFixed(3) + ',' + Math.max(0.04, p.sy).toFixed(3) + ')';
+      b.el.style.zIndex = b.k >= 20 ? 2000 + b.k : Math.round(p.Y + 400);
+      const fq = (p.Y - G.yH) / h, fog = b.el.classList.contains('cc-pin') ? 0 : fq < 0.1 ? 3 : fq < 0.2 ? 2 : fq < 0.32 ? 1 : 0;
       if (fog !== b.fog) { if (b.fog) b.el.classList.remove('fog' + b.fog); if (fog) b.el.classList.add('fog' + fog); b.fog = fog; }
     };
     let bendRaf = 0;
@@ -5901,7 +5989,20 @@
       if (!G.on) return;
       const ybA = mapH - (scroll.scrollTop + G.A);
       drawGlobe(ybA);
-      for (const b of bbs) project(b, ybA);
+      const recs = [];
+      for (const b of bbs) { const p = project(b, ybA); if (p) recs.push(p); }
+      // near the horizon the sphere squeezes rows more than the button: keep a minimum screen gap
+      const ns = recs.filter((p) => p.isNode && !p.isPin).sort((a, b) => b.Y - a.Y);
+      for (let i = 1; i < ns.length; i++) {
+        const near = ns[i - 1], cur = ns[i];
+        const sc = Math.max(near.s, cur.s), sy = Math.max(near.sy, cur.sy);
+        const gap = nsPx * sy + 15 * sc;
+        if (cur.Y > near.Y - gap) cur.Y = near.Y - gap;
+      }
+      for (const p of recs) {
+        if (p.isNode && p.Y < G.yH + 6) { p.b.on = false; p.b.el.style.display = 'none'; continue; }
+        applyP(p);
+      }
     };
     const bend = () => { if (G.on && !bendRaf) bendRaf = requestAnimationFrame(bendNow); };
     let pinAt = curIdx;
@@ -5935,18 +6036,7 @@
       if (G.on) { collect(); placePin(pinAt); bend(); }
     };
     // ---- cabeçalho (Fase N + estrelas) e Configurações (03/12: o Moa trocou o Seguir pela engrenagem) ----
-    let wx = $('mapSettings');
-    if (!wx) {
-      const old = $('mapWorlds'); if (old) old.remove();
-      const nx = $('mapNext'); if (nx) nx.remove();
-      wx = document.createElement('button'); wx.type = 'button'; wx.id = 'mapSettings'; wx.className = 'map-missions map-settings';
-      wx.innerHTML = '<img class="map-missions-ic" alt="" src="assets/ui-lr/mapa-config.webp"><span class="map-missions-plaque"><strong></strong></span>';
-      const din = $('mapDock').firstChild; din.insertBefore(wx, din.children[1] || null);
-    }
-    wx.querySelector('strong').textContent = T('map.settings');
-    wx.setAttribute('aria-label', T('map.settings'));
-    fitText(wx.querySelector('strong'), 9);
-    wx.onclick = () => { Sound.init(); Sound.play('click'); openSettings(); };
+    mapSettingsButton();
     const starsOfWorld = (wi) => { const wd = WORLDS[wi]; if (!wd) return 0; let sum = 0; for (let i = wd.from; i <= wd.to; i++) sum += save.stars[i] || 0; return sum; };
     let lastVis = -1;
     const sync = () => {
@@ -5958,7 +6048,8 @@
       if (vz !== lastVis) {
         lastVis = vz;
         const mt = document.querySelector('.map-title'), st = mt && mt.querySelector('strong');
-        if (mt) { mt.classList.add('only-phase'); if (st) { st.removeAttribute('data-t'); st.innerHTML = '<span data-t="level">' + T('level') + '</span> ' + (vz + 1); } }
+        // 03/12 (Moa): sem "FASE N" no topo — o nome da região é o título (a contagem de fases nunca aparece)
+        if (mt) { mt.classList.add('only-phase'); if (st) { st.removeAttribute('data-t'); st.textContent = T('map.theme' + (themeOf(vz) + 1)); st.style.fontSize = ''; fitText(st, 9); } }
         $('mapStars').textContent = vz < nW ? starsOfWorld(vz) : 0;
       }
     };
@@ -6005,9 +6096,7 @@
     $('mapStarIc').src = ART.icon('star', 44);
     $('mapCoinIc').src = COIN_IMG;
     $('mapEnergyIc').src = ART.icon('sun', 64);
-    const mc = $('mapChestIc');
-    mc.onerror = () => { mc.onerror = null; mc.src = ART.icon('chest', 128); };
-    mc.src = 'assets/diaria/bau-dia7.webp';
+    mapChestIcon();
     paintWallet();
     mapa.style.setProperty('--map-controls-width', Math.min(fullW, Math.max(w, 420)) + 'px');
     mapa.style.setProperty('--map-head-height', Math.ceil(mapa.querySelector('.map-head').getBoundingClientRect().height) + 'px');

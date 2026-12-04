@@ -7,7 +7,7 @@
       'acct.mesaManaged': 'Esta conta é gerenciada pelo Mesa. Para trocar de conta, volte ao Mesa.',
       'acct.mesaReconnect': 'A conexão com sua conta expirou. Volte ao Mesa e abra o jogo novamente.',
       'acct.mesaOn': 'CONTA DO MESA ✓', 'acct.mesaRetry': 'RECONECTAR PELO MESA',
-      'map.theme1': 'Raízes Místicas', 'map.theme2': 'Cristais Reluzentes', 'map.theme3': 'Águas Mágicas e Lótus', 'map.theme4': 'Ruínas Ancestrais', 'map.theme5': 'Ilhas do Céu', 'map.cc.soon': 'Em breve', 'map.settings': 'Configurações', 'map.soon.sub': 'Novas fases a caminho', 'map.locked': 'bloqueada',
+      'map.theme1': 'Raízes Místicas', 'map.theme2': 'Cristais Reluzentes', 'map.theme3': 'Águas Mágicas e Lótus', 'map.theme4': 'Ruínas Ancestrais', 'map.theme5': 'Ilhas do Céu', 'map.cc.soon': 'Em breve', 'map.settings': 'Ajustes', 'map.soon.sub': 'Novas fases a caminho', 'map.locked': 'bloqueada',
       'map.next': 'Seguir', 'map.next.label': 'Ir para {world}', 'map.next.locked': 'Vença a fase {level} para abrir o próximo mundo', 'map.shop.label': 'Loja: {n} moedas',
       'title.sub': 'Uma expedição de joias',
      
@@ -320,7 +320,7 @@
     },
     de: {
       'bossname.scarab': 'Goldener Skarabäus', 'bossname.jaguar': 'Jade-Jaguar', 'bossname.statue': 'Stein-Idol', 'bossname.frog': 'Frosch', 'bossname.onca': 'Jaguar', 'bossname.spider': 'Webspinne', 'bossname.bat': 'Fledermaus', 'bossname.mummy': 'Mumienkönig', 'bossname.monkey': 'Affe', 'bossname.boa': 'Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'Über {item}', 'map.theme1': 'Mystische Wurzeln', 'map.theme2': 'Leuchtende Kristalle', 'map.theme3': 'Magische Wasser und Lotus', 'map.theme4': 'Uralte Ruinen', 'map.theme5': 'Himmelsinseln', 'map.cc.soon': 'Demnächst', 'map.settings': 'Einstellungen', 'map.soon.sub': 'Neue Level sind unterwegs', 'map.locked': 'gesperrt', 'map.next': 'Weiter', 'map.shop.label': 'Shop: {n} Münzen', 'title.sub': 'Eine Juwelen-Expedition',
+      'shop.info': 'Über {item}', 'map.theme1': 'Mystische Wurzeln', 'map.theme2': 'Leuchtende Kristalle', 'map.theme3': 'Magische Wasser und Lotus', 'map.theme4': 'Uralte Ruinen', 'map.theme5': 'Himmelsinseln', 'map.cc.soon': 'Demnächst', 'map.settings': 'Optionen', 'map.soon.sub': 'Neue Level sind unterwegs', 'map.locked': 'gesperrt', 'map.next': 'Weiter', 'map.shop.label': 'Shop: {n} Münzen', 'title.sub': 'Eine Juwelen-Expedition',
       'menu.back': 'MENÜ',
       'weekly.btn': "CHAMPIONS", 'weekly.title': 'WOCHENREKORD', 'mode.normal': 'NORMAL', 'mode.hard': 'SCHWER', 'records.title': 'SCHWERE REKORDE', 'rank.you': 'DU',
       'menu.play': 'SPIELEN', 'menu.continue': 'WEITER', 'menu.sound': 'TON', 'menu.music': 'MUSIK', 'on': 'AN', 'off': 'AUS', 'lang': 'DEUTSCH',
@@ -356,7 +356,7 @@
     },
     it: {
       'bossname.scarab': 'Scarabeo Dorato', 'bossname.jaguar': 'Giaguaro di Giada', 'bossname.statue': 'Idolo di Pietra', 'bossname.frog': 'Rana', 'bossname.onca': 'Giaguaro', 'bossname.spider': 'Ragno Tessitore', 'bossname.bat': 'Pipistrello', 'bossname.mummy': 'Re Mummia', 'bossname.monkey': 'Scimmia', 'bossname.boa': 'Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'Info su {item}', 'map.theme1': 'Radici Mistiche', 'map.theme2': 'Cristalli Splendenti', 'map.theme3': 'Acque Magiche e Loto', 'map.theme4': 'Rovine Ancestrali', 'map.theme5': 'Isole del Cielo', 'map.cc.soon': 'Prossimamente', 'map.settings': 'Impostazioni', 'map.soon.sub': 'Nuovi livelli in arrivo', 'map.locked': 'bloccato', 'map.next': 'Avanti', 'map.shop.label': 'Negozio: {n} monete', 'title.sub': 'Una spedizione di gioielli',
+      'shop.info': 'Info su {item}', 'map.theme1': 'Radici Mistiche', 'map.theme2': 'Cristalli Splendenti', 'map.theme3': 'Acque Magiche e Loto', 'map.theme4': 'Rovine Ancestrali', 'map.theme5': 'Isole del Cielo', 'map.cc.soon': 'Prossimamente', 'map.settings': 'Opzioni', 'map.soon.sub': 'Nuovi livelli in arrivo', 'map.locked': 'bloccato', 'map.next': 'Avanti', 'map.shop.label': 'Negozio: {n} monete', 'title.sub': 'Una spedizione di gioielli',
       'menu.back': 'MENU',
       'weekly.btn': "CAMPIONI", 'mode.normal': 'NORMALE', 'mode.hard': 'DIFFICILE', 'rank.you': 'TU',
       'menu.play': 'GIOCA', 'menu.continue': 'CONTINUA', 'menu.sound': 'SUONO', 'menu.music': 'MUSICA', 'on': 'SÌ', 'off': 'NO', 'lang': 'ITALIANO',
@@ -386,7 +386,7 @@
     },
     id: {
       'bossname.scarab': 'Kumbang Emas', 'bossname.jaguar': 'Jaguar Giok', 'bossname.statue': 'Idol Batu', 'bossname.frog': 'Katak', 'bossname.onca': 'Jaguar', 'bossname.spider': 'Laba-laba Penenun', 'bossname.bat': 'Kelelawar', 'bossname.mummy': 'Raja Mumi', 'bossname.monkey': 'Kera', 'bossname.boa': 'Ular Boa', 'bossname.serpent': 'Kukulkan',
-      'shop.info': 'Tentang {item}', 'map.theme1': 'Akar Mistis', 'map.theme2': 'Kristal Bersinar', 'map.theme3': 'Air Magis dan Teratai', 'map.theme4': 'Reruntuhan Leluhur', 'map.theme5': 'Pulau Langit', 'map.cc.soon': 'Segera hadir', 'map.settings': 'Pengaturan', 'map.soon.sub': 'Level baru segera datang', 'map.locked': 'terkunci', 'map.next': 'Lanjut', 'title.sub': 'Ekspedisi permata', 'menu.back': 'MENU',
+      'shop.info': 'Tentang {item}', 'map.theme1': 'Akar Mistis', 'map.theme2': 'Kristal Bersinar', 'map.theme3': 'Air Magis dan Teratai', 'map.theme4': 'Reruntuhan Leluhur', 'map.theme5': 'Pulau Langit', 'map.cc.soon': 'Segera hadir', 'map.settings': 'Setelan', 'map.soon.sub': 'Level baru segera datang', 'map.locked': 'terkunci', 'map.next': 'Lanjut', 'title.sub': 'Ekspedisi permata', 'menu.back': 'MENU',
       'weekly.btn': "JUARA", 'mode.normal': 'NORMAL', 'mode.hard': 'SULIT', 'rank.you': 'KAMU',
       'menu.play': 'MAIN', 'menu.continue': 'LANJUT', 'menu.sound': 'SUARA', 'menu.music': 'MUSIK', 'on': 'NYALA', 'off': 'MATI', 'lang': 'INDONESIA',
       'level': 'LEVEL', 'moves': 'LANGKAH', 'score': 'KOIN', 'shop.tab.items': 'Item', 'shop.tab.gems': 'Permata', 'shop.tab.words': 'Kata', 'shop.tab.trail': 'Jejak', 'shop.buy': 'BELI',

@@ -1,0 +1,62 @@
+/* Lost Relics: mapa v3 (tambor). Só vale com #screen-map.m3. */
+#screen-map.cc.m3 #mapScroll { overflow: hidden; touch-action: none; perspective: none; }
+#screen-map.m3 .cc-sky, #screen-map.m3 #mapGlow { display: none; }
+#screen-map.cc.m3.sphere #mapScroll .cc-board.m3-stage { position: absolute; inset: 0; width: auto; height: auto; margin: 0; overflow: hidden; contain: strict; background: #d9e6d3; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+#screen-map.m3 .m3-stage img { -webkit-user-drag: none; }
+.m3-stage .m3-sky { will-change: transform, opacity; position: absolute; left: -4%; width: 108%; top: -8px; bottom: -8px; z-index: 1; pointer-events: none; }
+.m3-stage .m3-copa { will-change: transform, opacity; position: absolute; left: 0; z-index: 2; pointer-events: none; background: repeat-x 0 100% / auto 100%; }
+.m3-stage .m3-copa.drawn { -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+.m3-stage .m3-ground { position: absolute; left: 0; z-index: 15000; pointer-events: none; display: block; }
+.m3-stage .m3-mist { position: absolute; left: -60%; width: 220%; height: 66px; z-index: 15100; pointer-events: none; background: radial-gradient(ellipse 22% 42% at 22% 50%, rgba(240,248,222,.55), transparent 100%), radial-gradient(ellipse 18% 34% at 56% 58%, rgba(240,248,222,.46), transparent 100%), radial-gradient(ellipse 20% 38% at 82% 44%, rgba(240,248,222,.42), transparent 100%); animation: m3Mist 17s ease-in-out infinite alternate; will-change: transform; }
+.m3-stage .m3-leaf { position: absolute; left: 0; top: 0; z-index: 40000; pointer-events: none; will-change: transform; }
+.m3-stage .m3-leaf i { display: block; width: 15px; height: 8px; border-radius: 0 100% 0 100%; background: linear-gradient(135deg, #b6e067, #2f7d46); box-shadow: 0 3px 3px rgba(0,0,0,.25); animation: m3Leaf 6.5s ease-in-out infinite; }
+.m3-stage .m3-things { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.m3-stage.cc-board .cc-at { will-change: transform; pointer-events: none; } /* camada própria: a rolagem não repinta os botões */
+.m3-stage .cc-at.n > .node { pointer-events: auto; }
+.m3-stage .m3-mark { filter: drop-shadow(0 5px 5px rgba(0,0,0,.32)); }
+.m3-stage .m3-glint { position: absolute; width: 18px; height: 18px; margin: 0 0 -9px -9px; border-radius: 50%; background: radial-gradient(circle, #fff 0, rgba(150,255,196,.85) 24%, rgba(80,255,170,0) 70%); animation: m3Glint 2.8s ease-in-out infinite; }
+/* vitória */
+.m3-stage .m3-wait-stars .node-stars { visibility: hidden; }
+.m3-stage .m3-stars-pop .node-stars i { animation: m3Star .5s cubic-bezier(.2, 1.7, .4, 1) both; }
+.m3-stage .m3-stars-pop .node-stars i:nth-child(1) { animation-delay: .08s; }
+.m3-stage .m3-stars-pop .node-stars i:nth-child(2) { animation-delay: .3s; }
+.m3-stage .m3-stars-pop .node-stars i:nth-child(3) { animation-delay: .52s; }
+.m3-stage .m3-unlock .btn-img { animation: m3Unlock .8s cubic-bezier(.2, 1.6, .4, 1) both; }
+.m3-stage .m3-burst { position: absolute; left: 0; top: 0; width: var(--ns); height: var(--ns); margin: calc(var(--ns) / -2) 0 0 calc(var(--ns) / -2); border-radius: 50%; border: 4px solid #ffe08a; box-shadow: 0 0 18px #ffd66a, inset 0 0 14px #fff3c4; pointer-events: none; animation: m3Burst 1.1s ease-out both; }
+.m3-return { position: absolute; right: 10px; bottom: 12px; z-index: 45000; width: 48px; height: 56px; padding: 0; border: 0; background: none; cursor: pointer; opacity: 0; transform: scale(.6); pointer-events: none; transition: opacity .2s, transform .2s; }
+.m3-return.on { opacity: 1; transform: scale(1); pointer-events: auto; }
+.m3-return .cc-pin-frame { display: block; width: 100%; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+.m3-return .cc-face { position: absolute; left: 50%; top: 37.5%; width: 46%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; object-fit: cover; background: radial-gradient(circle at 50% 40%, #2e7c73, #123b37); }
+.m3-return .cc-face.exp { object-position: 50% 6%; }
+.m3-return .cc-face.gem { object-fit: contain; padding: 2px; box-sizing: border-box; }
+@keyframes m3Mist { from { transform: translate3d(-14%, 0, 0); } to { transform: translate3d(14%, 0, 0); } }
+@keyframes m3Leaf { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-22deg); } 50% { transform: translate3d(16px, 18px, 0) rotate(34deg); } }
+@keyframes m3Glint { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.25); } }
+@keyframes m3Star { from { transform: scale(0) rotate(-90deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes m3Unlock { 0% { transform: scale(.55); } 100% { transform: scale(1); } }
+@keyframes m3Burst { from { transform: scale(.7); opacity: 1; } to { transform: scale(2.3); opacity: 0; } }
+/* topo: voltar, moedas, diamantes, ajustes (sem nome de região) */
+#screen-map.cc.m3 .map-head { gap: 5px; padding-left: 6px; padding-right: 6px; }
+#screen-map.cc.m3 .map-title { display: none; }
+#screen-map.cc.m3 .map-head > #btnMapBack { width: 44px; height: 44px; padding: 0; border: 0; background: none; box-shadow: none; }
+#screen-map.cc.m3 .map-head > #btnMapBack img { width: 100%; height: 100%; object-fit: contain; }
+#screen-map.cc.m3 .map-head > #btnMapBack::before, #screen-map.cc.m3 .map-head > #btnMapBack::after { display: none; }
+html #screen-map.cc.m3 .map-head .coin-pill.energy-pill, #screen-map.m3 .v3-pill { flex: 1 1 0; width: auto; min-width: 0; height: 36px; }
+html #screen-map.cc.m3 .map-head .coin-pill.energy-pill { padding: 0 4px 0 28px; }
+html #screen-map.cc.m3 .map-head .coin-pill.energy-pill img { left: 6px; width: 20px; height: 20px; }
+#screen-map.m3 .v3-pill { display: flex; align-items: center; gap: 4px; padding: 0 12px 0 8px; border: 0; background: url('assets/mapa/v3/hud/hud-pilula.webp') center / 100% 100% no-repeat; cursor: pointer; }
+#screen-map.m3 .v3-pill img { flex: none; width: 23px; height: 23px; object-fit: contain; }
+#screen-map.m3 .v3-pill b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-align: center; font: 900 13px/16px var(--f-display); color: #fff3c8; }
+#screen-map.m3 .v3-gear { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+#screen-map.m3 .v3-gear img { width: 100%; height: 100%; object-fit: contain; }
+#screen-map.m3 .map-settings .map-missions-ic { object-fit: contain; }
+/* LEVE e menos movimento: mesmo mapa, sem enfeites */
+.gfx-lite .m3-stage .m3-mist, .reduce-motion .m3-stage .m3-mist, #screen-map.m3-calm .m3-mist, #screen-map.m3-lite .m3-mist { display: none; }
+#screen-map.m3-calm .m3-stage *, #screen-map.m3-calm .m3-return { animation: none !important; transition: none !important; }
+#screen-map.m3-lite .m3-stage .m3-mark { filter: none; }
+@media (prefers-reduced-motion: reduce) { .m3-stage .m3-mist, .m3-stage .m3-leaf, .m3-stage .m3-glint, .m3-stage .cc-pin-body { animation: none !important; } }
+/* marcador do jogador (onça do Design) e selo do avatar */
+#screen-map.m3 .cc-pin-body.m3-pin { width: 60px; }
+#screen-map.m3 .m3-pin .m3-av { position: absolute; right: -8px; bottom: 16px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; border: 2px solid #ffe08a; background: #123b37; box-shadow: 0 2px 3px rgba(0,0,0,.5); }
+#screen-map.m3 .m3-pin .m3-av .cc-face { position: static; display: block; width: 100%; height: 100%; transform: none; padding: 1px; box-sizing: border-box; object-fit: contain; }
+.m3-return { width: 44px; height: 64px; }

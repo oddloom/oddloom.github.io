@@ -3466,7 +3466,8 @@ html #screen-map .map-shop-wallet { display: none !important; }
   box-shadow: 0 4px 10px rgba(0,0,0,.55); z-index: 46 !important; }
 #screen-map.cc .map-head > #btnMapBack { position: relative; top: auto; left: auto; flex: none; width: 44px; height: 44px; margin: 0; }
 #screen-map.cc .map-title { flex: 1; min-width: 0; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; }
-#screen-map.cc .map-title strong { font-size: clamp(18px, 5.4vw, 26px); white-space: nowrap; }
+#screen-map.cc .map-title strong { font-size: clamp(14px, 4.6vw, 24px); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#screen-map.cc .map-title .map-stars { flex: none; }
 #screen-map.cc .map-title small, #screen-map.cc .map-title em { display: none; }
 #screen-map.cc .map-stars { margin: 0; font-size: 15px; color: #fff3c8; text-shadow: 0 1px 2px #000; }
 #screen-map.cc .map-stars img { width: 20px; height: 20px; }
@@ -3487,8 +3488,12 @@ html #screen-map.cc #mapDock .map-missions-ic, html #screen-map.cc #mapDock .map
 html #screen-map.cc #mapDock .map-missions-plaque, html #screen-map.cc #mapDock .map-shop-plaque { width: 84px; height: 30px; margin-top: -6px; box-sizing: border-box; padding: 0 6px; }
 #mapDock .map-shop-plaque strong { font-size: 12px; line-height: 13px; max-width: 100%; overflow: hidden; white-space: nowrap; }
 #mapDock .map-shop-wallet { font-size: 10px; line-height: 11px; }
-#mapDock .chest-btn img { width: 54px; height: 54px; opacity: 1; }
-#mapDock .chest-btn small { bottom: -2px; }
+#mapDock .chest-btn img { width: 48px; height: 48px; opacity: 1; }
+/* 03/12: placa do baú igual às dos outros (tempo dentro), alinhada na mesma linha de base */
+html #screen-map.cc #mapDock .chest-btn .chest-plaque { width: 84px; height: 28px; margin-top: -6px; box-sizing: border-box; padding: 0 4px; flex-direction: column; gap: 0; }
+#mapDock .chest-btn .chest-plaque strong { font: 900 10.5px/12px var(--f-display); color: var(--gold-hi); max-width: 100%; overflow: hidden; white-space: nowrap; }
+#mapDock .chest-btn .chest-plaque small { position: static; transform: none; display: block; font: 900 9px/10px var(--f-display); color: var(--gold-hi); white-space: nowrap; }
+#mapDock .chest-btn.ready .chest-plaque strong { color: #fff3c4; }
 #mapDock .wnext { position: relative; flex: 0 1 140px; min-width: 104px; height: 58px; margin: 0; padding: 0 10px; border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center;
   background: url('assets/ui-lr/placa-ouro.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
 #mapDock .wnext .world-next-copy { min-width: 0; width: 100%; }
