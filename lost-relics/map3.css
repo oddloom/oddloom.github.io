@@ -8,12 +8,12 @@
 .m3-stage .m3-copa.drawn { -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
 .m3-stage .m3-ground { position: absolute; left: 0; z-index: 15000; pointer-events: none; display: block; }
 .m3-stage .m3-mist { position: absolute; left: -60%; width: 220%; height: 66px; z-index: 15100; pointer-events: none; background: radial-gradient(ellipse 22% 42% at 22% 50%, rgba(240,248,222,.55), transparent 100%), radial-gradient(ellipse 18% 34% at 56% 58%, rgba(240,248,222,.46), transparent 100%), radial-gradient(ellipse 20% 38% at 82% 44%, rgba(240,248,222,.42), transparent 100%); animation: m3Mist 17s ease-in-out infinite alternate; will-change: transform; }
-.m3-stage .m3-leaf { position: absolute; left: 0; top: 0; z-index: 40000; pointer-events: none; will-change: transform; }
+.m3-stage .m3-leaf { position: absolute; top: -40px; z-index: 40000; pointer-events: none; will-change: transform; animation: m3Fall linear infinite; }
 .m3-stage .m3-leaf i { display: block; width: 15px; height: 8px; border-radius: 0 100% 0 100%; background: linear-gradient(135deg, #b6e067, #2f7d46); box-shadow: 0 3px 3px rgba(0,0,0,.25); animation: m3Leaf 6.5s ease-in-out infinite; }
 .m3-stage .m3-things { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .m3-stage.cc-board .cc-at { will-change: transform; pointer-events: none; } /* camada própria: a rolagem não repinta os botões */
 .m3-stage .cc-at.n > .node { pointer-events: auto; }
-.m3-stage .m3-mark { filter: drop-shadow(0 5px 5px rgba(0,0,0,.32)); }
+.m3-stage .m3-mark { filter: none; }
 .m3-stage .m3-glint { position: absolute; width: 18px; height: 18px; margin: 0 0 -9px -9px; border-radius: 50%; background: radial-gradient(circle, #fff 0, rgba(150,255,196,.85) 24%, rgba(80,255,170,0) 70%); animation: m3Glint 2.8s ease-in-out infinite; }
 /* vitória */
 .m3-stage .m3-wait-stars .node-stars { visibility: hidden; }
@@ -30,6 +30,7 @@
 .m3-return .cc-face.exp { object-position: 50% 6%; }
 .m3-return .cc-face.gem { object-fit: contain; padding: 2px; box-sizing: border-box; }
 @keyframes m3Mist { from { transform: translate3d(-14%, 0, 0); } to { transform: translate3d(14%, 0, 0); } }
+@keyframes m3Fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, var(--fall, 900px), 0); } }
 @keyframes m3Leaf { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-22deg); } 50% { transform: translate3d(16px, 18px, 0) rotate(34deg); } }
 @keyframes m3Glint { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.25); } }
 @keyframes m3Star { from { transform: scale(0) rotate(-90deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
@@ -60,3 +61,7 @@ html #screen-map.cc.m3 .map-head .coin-pill.energy-pill img { left: 6px; width: 
 #screen-map.m3 .m3-pin .m3-av { position: absolute; right: -8px; bottom: 16px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; border: 2px solid #ffe08a; background: #123b37; box-shadow: 0 2px 3px rgba(0,0,0,.5); }
 #screen-map.m3 .m3-pin .m3-av .cc-face { position: static; display: block; width: 100%; height: 100%; transform: none; padding: 1px; box-sizing: border-box; object-fit: contain; }
 .m3-return { width: 44px; height: 64px; }
+/* 04/12: menu, Templo travado até a fase 10 (cadeado do Design à esquerda, texto livre à direita) */
+#btnTemple.tp-locked { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding-left: 64px; padding-right: 12px; line-height: 1.05; }
+#btnTemple.tp-locked .tp-name { display: block; }
+#btnTemple.tp-locked .tp-msg { display: block; font-size: .56em; font-weight: 700; letter-spacing: 0; text-transform: none; opacity: .92; white-space: normal; }

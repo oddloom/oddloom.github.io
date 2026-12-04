@@ -1,5 +1,5 @@
 /* Lost Relics: motor do mapa v3 (tambor sem fim). Código próprio.
- * Por enquanto liga só com ?mapa=v3 (LRMap3.on). O game.js monta o contexto e chama LRMap3.build(ctx).
+ * Padrão desde 04/12 (LRMap3.on); ?mapa=v2 mostra o mapa antigo. O game.js monta o contexto e chama LRMap3.build(ctx).
  * Regra de desempenho: durante a rolagem nada de relayout. Só transform/opacity nos elementos, um canvas pro chão,
  * ouvintes passivos e requestAnimationFrame apenas enquanto algo se move. */
 (function () {
@@ -11,22 +11,74 @@
   // haze = névoa da crista (clara, escura). Sem arquivo, o ambiente usa textura desenhada por código (reserva).
   const R = (n, tone, haze) => { const sfx = n > 1 ? '-' + n : ''; return { sky: 'ceu' + sfx + '.webp', canopy: 'copa' + sfx + '.webp',
     ground: 'chao-' + n + '.webp', lite: 'chao-' + n + '-leve.webp', river: 'rio' + sfx + '.webp', bridge: 'ponte' + sfx + '.webp',
-    marks: [1, 2, 3, 4].map((k) => 'r' + n + '-m0' + k + '.webp'), tone, air: tone, haze }; };
+    marks: ['r' + n + '-m01.webp', 'p' + n + '.webp', 'r' + n + '-m02.webp', 'r' + n + '-m03.webp'], tone, air: tone, haze }; };
   const REGIONS = [
     R(1, ['#2f6d3c', '#79c46a'], ['226,238,208', '10,58,48']),     // selva ao amanhecer
     R(2, ['#2a2a4e', '#6d68c4'], ['205,190,245', '22,16,48']),     // caverna de cristais
     R(3, ['#3f9fa6', '#bfeee6'], ['236,250,246', '20,92,100']),    // lagoa de lótus
     R(4, ['#b48a52', '#e2c486'], ['252,236,196', '96,64,24']),     // areias douradas
     R(5, ['#3f8f7a', '#9fd8c4'], ['246,246,252', '52,66,108']),    // ilhas nas nuvens
+    R(6, ['#12343f', '#2f6d7a'], ['170,196,255', '10,20,56']),     // noite de lua e vagalumes
+    R(7, ['#c4d6e8', '#eef6ff'], ['244,250,255', '70,100,140']),   // gelo e neve
+    R(8, ['#6b4a22', '#c98a3a'], ['255,226,180', '92,40,20']),     // floresta de outono
+    R(9, ['#7d9a58', '#cfe3a8'], ['232,250,222', '30,92,60']),     // bambuzal
+    R(10, ['#2f6e6a', '#9a7ac0'], ['252,214,236', '52,40,90']),    // floresta encantada em flor
   ];
-  const ORDER = [0, 1, 2, 3, 4];
-  const LENS = [12, 13, 11, 12, 14, 12, 11, 13];   // fases por trecho (varia um pouco pra não ficar mecânico)
+  const ORDER = [0, 5, 2, 7, 1, 6, 3, 9, 8, 4];
+  const LENS = [9, 8, 9, 8, 9, 9, 8, 9, 9, 8];   // fases por trecho (varia um pouco pra não ficar mecânico)
   // alt/larg de cada marco e, se tiver, o ponto que brilha (fração x, y)
-  const MARK = { 'r1-m01.webp': [393 / 230, 0.5, 0.2], 'r1-m02.webp': [345 / 300], 'r1-m03.webp': [354 / 350], 'r1-m04.webp': [402 / 335, 0.5, 0.42],
-    'r2-m01.webp': [480 / 269, 0.55, 0.16], 'r2-m02.webp': [466 / 329], 'r2-m03.webp': [480 / 269], 'r2-m04.webp': [422 / 282, 0.5, 0.17],
-    'r3-m01.webp': [401 / 364], 'r3-m02.webp': [405 / 282], 'r3-m03.webp': [354 / 332], 'r3-m04.webp': [276 / 356],
-    'r4-m01.webp': [480 / 316], 'r4-m02.webp': [394 / 374], 'r4-m03.webp': [343 / 363], 'r4-m04.webp': [310 / 370],
-    'r5-m01.webp': [480 / 317], 'r5-m02.webp': [480 / 289], 'r5-m03.webp': [480 / 293], 'r5-m04.webp': [480 / 317] };
+  const MARK = {
+    'p1.webp': [380 / 233],
+    'p2.webp': [380 / 240],
+    'p3.webp': [380 / 187],
+    'p4.webp': [380 / 187],
+    'p5.webp': [380 / 255],
+    'p6.webp': [380 / 244],
+    'p7.webp': [380 / 208],
+    'p8.webp': [380 / 240],
+    'p9.webp': [380 / 175],
+    'p10.webp': [380 / 223],
+    'r1-m01.webp': [393 / 230, 0.5, 0.2],
+    'r1-m02.webp': [345 / 300],
+    'r1-m03.webp': [324 / 320],
+    'r1-m04.webp': [384 / 320, 0.5, 0.42],
+    'r2-m01.webp': [420 / 235, 0.55, 0.16],
+    'r2-m02.webp': [420 / 297],
+    'r2-m03.webp': [420 / 235],
+    'r2-m04.webp': [420 / 281, 0.5, 0.17],
+    'r3-m01.webp': [353 / 320],
+    'r3-m02.webp': [405 / 282],
+    'r3-m03.webp': [341 / 320],
+    'r3-m04.webp': [248 / 320],
+    'r4-m01.webp': [420 / 277],
+    'r4-m02.webp': [337 / 320],
+    'r4-m03.webp': [302 / 320],
+    'r4-m04.webp': [268 / 320],
+    'r5-m01.webp': [372 / 320],
+    'r5-m02.webp': [420 / 249],
+    'r5-m03.webp': [420 / 300],
+    'r5-m04.webp': [420 / 282],
+    'r6-m01.webp': [420 / 283, 0.5, 0.4],
+    'r6-m02.webp': [420 / 253],
+    'r6-m03.webp': [397 / 307],
+    'r6-m04.webp': [401 / 319, 0.5, 0.2],
+    'r7-m01.webp': [420 / 275],
+    'r7-m02.webp': [420 / 294, 0.5, 0.45],
+    'r7-m03.webp': [420 / 257],
+    'r7-m04.webp': [301 / 320],
+    'r8-m01.webp': [420 / 315],
+    'r8-m02.webp': [376 / 320],
+    'r8-m03.webp': [420 / 250],
+    'r8-m04.webp': [391 / 320],
+    'r9-m01.webp': [420 / 281],
+    'r9-m02.webp': [420 / 285],
+    'r9-m03.webp': [420 / 320],
+    'r9-m04.webp': [420 / 304],
+    'r10-m01.webp': [420 / 308],
+    'r10-m02.webp': [326 / 320, 0.5, 0.25],
+    'r10-m03.webp': [420 / 305],
+    'r10-m04.webp': [368 / 320],
+  };
   const DRUM = { crest: 0.25, base: 0.86, k: 3.2, sq: 1.15, shrink: 1.9, arch: 0.034, seam: 46, skyAt: 0.33, skyRatio: 1520 / 780 };
   const CHUNK = 512;                 // altura (mundo) de cada pedaço do chão pré-pintado
 
@@ -159,7 +211,7 @@
     const copaH = Math.round(h * 0.12), copaTile = Math.round(copaH * 3);
     const copas = [mk('m3-copa'), mk('m3-copa')];
     copas.forEach((e) => { e.style.height = copaH + 'px'; e.style.top = Math.round(yH - copaH * 0.68) + 'px'; e.style.width = (fullW + copaTile) + 'px'; });
-    const dpr = Math.min(window.devicePixelRatio || 1, lite ? 1 : 1.25); // chão pintado: 1,25 basta e alivia o celular
+    const dpr = Math.min(window.devicePixelRatio || 1, lite ? 0.85 : 0.8); // chão pintado: 0,8 basta e alivia o celular
     const T0 = Math.floor(yH) - 2, cvH = Math.ceil(h - T0);
     const cv = document.createElement('canvas'); cv.className = 'm3-ground'; cv.setAttribute('aria-hidden', 'true');
     cv.width = Math.round(fullW * dpr); cv.height = Math.round(cvH * dpr);
@@ -170,9 +222,14 @@
     const bx = buf.getContext('2d');
     const mist = mk('m3-mist'); mist.style.top = Math.round(yH - 24) + 'px';
     const leaves = [];
-    if (!lite && !calm) [[5, 0.16], [90, 0.3], [11, 0.55], [84, 0.72], [3, 0.9], [93, 1.05]].forEach((l, i) => {
-      const e = mk('m3-leaf'); e.innerHTML = '<i style="animation-delay:-' + (i * 1.3).toFixed(1) + 's"></i>';
-      leaves.push({ e, x: l[0] / 100 * fullW, y: l[1] * h, sp: 0.16 + (i % 3) * 0.07, size: 0.8 + (i % 3) * 0.3 });
+    if (!lite && !calm) [[6, 0.12, 0.9], [88, 0.42, 1.15], [14, 0.7, 1], [86, 0.95, 1.25]].forEach((l, i) => {
+      const e = mk('m3-leaf');
+      e.style.left = Math.round(l[0] / 100 * fullW) + 'px';
+      e.style.setProperty('--fall', (h + 80) + 'px');
+      e.style.animationDuration = (7.5 + (i % 3) * 1.6).toFixed(1) + 's';
+      e.style.animationDelay = '-' + (i * 2.1).toFixed(1) + 's';
+      e.innerHTML = '<i style="animation-delay:-' + (i * 1.3).toFixed(1) + 's"></i>';
+      leaves.push({ e });
     });
     const things = mk('m3-things'); things.removeAttribute('aria-hidden');
     scroll.appendChild(stage);
@@ -187,7 +244,7 @@
     const invalidate = () => { if (!st.dead) { st.dirty = true; kick(); } };
 
     // ---------- chão pré-pintado ----------
-    const tw = Math.round(w * 1.15), PW = tw * 2, rs = lite ? 0.75 : Math.min(1, window.devicePixelRatio || 1);
+    const tw = Math.round(w * 1.15), PW = tw * 2, rs = lite ? 0.6 : 0.8;
     const chunks = new Map();
     const seamAt = (wx) => DRUM.seam * Math.cos(2 * Math.PI * wx / PW);   // wx: mundo, 0 = meio da tela
     const dropChunks = () => { chunks.clear(); invalidate(); };
@@ -196,17 +253,27 @@
       if (key === 'ground' && lite && REGIONS[z].lite) f = REGIONS[z].lite;
       return image(DIR + f, dropChunks);
     };
-    function warm() { // fora dos quadros de rolagem: regiões vizinhas e pedaços ao redor da câmera, um por vez
+    function warm() { // fora dos quadros de rolagem: TODOS os ambientes uma vez, depois pedaços ao redor da câmera
       if (st.dead) return;
       if (st.mode !== 'idle' || drag || st.seq) { later(warm, 600); return; }
-      const here = zoneAtY(st.cam + edge * 0.5);
-      for (const e of [E(here), E(here + 1), E(Math.max(0, here - 1))]) {
+      // 1) pré-carrega cada ambiente (chão, rio, ponte, céu, copa) antes de rolar: nenhum decode no meio do movimento
+      // só os ambientes perto da câmera (o anterior, o de agora e os 2 seguintes): com 10 ambientes, carregar todos pesa na memória
+      const zc = zoneAtY(st.cam), near = [];
+      for (let z = Math.max(0, zc - 1); z <= zc + 2; z++) if (!near.includes(E(z))) near.push(E(z));
+      for (const e of near) {
         const key = 'w' + e; if (warmed.has(key)) continue;
-        if (REGIONS[e].ground) { if (!art(e, 'ground')) { later(warm, 200); return; } if (art(e, 'river')) riverStrip(ORDER.indexOf(e)); art(e, 'bridge'); image(DIR + REGIONS[e].sky); image(DIR + REGIONS[e].canopy); }
-        else paintedGround(e);
+        if (REGIONS[e].ground) {
+          if (!art(e, 'ground')) { later(warm, 120); return; }
+          if (REGIONS[e].river && !art(e, 'river')) { later(warm, 120); return; }
+          if (REGIONS[e].bridge) art(e, 'bridge');
+          if (REGIONS[e].sky) image(DIR + REGIONS[e].sky);
+          if (REGIONS[e].canopy) image(DIR + REGIONS[e].canopy);
+          riverStrip(ORDER.indexOf(e));
+        } else paintedGround(e);
         if (!REGIONS[e].canopy) paintedCanopy(e);
-        warmed.add(key); later(warm, 40); return;
+        warmed.add(key); later(warm, 20); return;
       }
+      if (!window.__m3nopre && prebuild()) { later(warm, 40); return; }
       const n0 = Math.floor((st.cam - h * 0.2) / CHUNK), n1 = Math.floor((st.cam + edge) / CHUNK);
       for (const n of [n1 + 1, n0 - 1, n1 + 2]) if (n >= -1 && !chunks.has(n)) { chunk(n); later(warm, 60); return; }
       later(warm, 700);
@@ -234,6 +301,7 @@
       const out = { c, rh, H }; strips.set(e, out); return out;
     }
     function paintChunk(n) {
+      const t0 = window.__m3prof ? performance.now() : 0;
       const c = document.createElement('canvas'); c.width = Math.round(PW * rs); c.height = Math.round(CHUNK * rs);
       const x = c.getContext('2d'); x.scale(rs, rs);
       const y0 = n * CHUNK, y1 = y0 + CHUNK, Y = (wy) => y1 - wy;
@@ -259,6 +327,7 @@
         if (top - sr.H > y1 || top < y0) continue;
         x.drawImage(sr.c, 0, Y(top), PW, sr.H);
       }
+      if (t0) (window.__m3paint = window.__m3paint || []).push([n, +(performance.now() - t0).toFixed(1), Math.round(PW * rs), Math.round(CHUNK * rs)]);
       return c;
     }
     function chunk(n) {
@@ -282,21 +351,26 @@
     for (let a = 0.002, a0 = 0, y0 = A; ; a += 0.002) {
       const end = a >= ac, b = end ? ac : a, y = A - F * rise(b);
       const tall = y0 - y;
-      if (end || tall >= 10 || (tall >= 4 && conv(a0) - conv(b) >= 0.018)) { bands.push({ y0, y1: y, s: conv((a0 + b) / 2), d0: a0 * R, d1: b * R }); a0 = b; y0 = y; }
+      if (end || tall >= 16 || (tall >= 6 && conv(a0) - conv(b) >= 0.032)) { bands.push({ y0, y1: y, s: conv((a0 + b) / 2), d0: a0 * R, d1: b * R }); a0 = b; y0 = y; }
       if (end) break;
     }
     // névoa da crista (segue o arco como um círculo bem grande) e recorte liso da borda do mundo
     const Rc = (cx * cx) / (2 * bulge), deep = h * 0.15;
-    let fade = null, fadeKey = '';
+    const hazeCache = new Map();
     const mixRgb = (p, q, t) => p.split(',').map((v, i) => Math.round(+v + (q.split(',')[i] - v) * t)).join(',');
     function hazeFor(z0, z1, t) {
-      const key = z0 + '|' + z1 + '|' + t.toFixed(2); if (key === fadeKey) return fade;
+      const key = z0 + '|' + z1 + '|' + t.toFixed(2);
+      let cv2 = hazeCache.get(key); if (cv2) return cv2;
       const lo = mixRgb(REGIONS[z0].haze[0], REGIONS[z1].haze[0], t), hi = mixRgb(REGIONS[z0].haze[1], REGIONS[z1].haze[1], t);
-      fade = bx.createRadialGradient(cx, yH + Rc, Rc - deep, cx, yH + Rc, Rc);
-      fade.addColorStop(1, 'rgba(' + lo + ',.95)'); fade.addColorStop(0.88, 'rgba(' + lo + ',.5)'); fade.addColorStop(0.6, 'rgba(' + hi + ',.26)'); fade.addColorStop(0, 'rgba(' + hi + ',0)');
-      fadeKey = key; return fade;
+      const H = deep + bulge * 1.6;
+      cv2 = document.createElement('canvas'); cv2.width = Math.round(fullW); cv2.height = Math.ceil(H);
+      const hx = cv2.getContext('2d'), fg = hx.createRadialGradient(cx, Rc + 4, Rc - deep, cx, Rc + 4, Rc);
+      fg.addColorStop(1, 'rgba(' + lo + ',.95)'); fg.addColorStop(0.88, 'rgba(' + lo + ',.5)'); fg.addColorStop(0.6, 'rgba(' + hi + ',.26)'); fg.addColorStop(0, 'rgba(' + hi + ',0)');
+      hx.fillStyle = fg; hx.fillRect(0, 0, cv2.width, cv2.height);
+      if (hazeCache.size > 24) hazeCache.delete(hazeCache.keys().next().value);
+      hazeCache.set(key, cv2); return cv2;
     }
-    let hz = [0, 0, 0];
+    const hz = [0, 0, 0], hzKey = [-1, -1, -1]; let hzCv = null;
     const sky = new Path2D();
     sky.moveTo(0, yH - 4); sky.lineTo(fullW, yH - 4); sky.lineTo(fullW, yH + arc(fullW) + 1.6); sky.quadraticCurveTo(cx, yH - bulge + 1.6, 0, yH + arc(0) + 1.6); sky.closePath();
     function slice(lo, hi, yLo, yHi, s) { // mundo lo..hi (lo mais perto) desenhado entre as linhas de tela yLo (baixo) e yHi (cima)
@@ -306,7 +380,7 @@
         const n = Math.floor(a / CHUNK), top = Math.min(hi, (n + 1) * CHUNK), c = chunk(n);
         const f0 = (a - lo) / (hi - lo), f1 = (top - lo) / (hi - lo), sy0 = yLo + (yHi - yLo) * f0, sy1 = yLo + (yHi - yLo) * f1;
         const srcY = ((n + 1) * CHUNK - top) * rs, srcH = (top - a) * rs;
-        for (let dx = dx0; dx < fullW; dx += dw) bx.drawImage(c, 0, srcY, c.width, srcH, dx, sy1, dw + 0.6, sy0 - sy1 + 0.7);
+        for (let dx = dx0; dx < fullW; dx += dw) dc.drawImage(c, 0, srcY, c.width, srcH, dx, sy1, dw + 0.6, sy0 - sy1 + 0.7);
         a = top;
       }
     }
@@ -321,35 +395,50 @@
         const bw = Math.min(160, w * 0.4), bh = bw * br.naturalHeight / br.naturalWidth, g0 = p.mid - bh / 2;
         const l = Math.max(lo, g0), t = Math.min(hi, g0 + bh); if (t <= l) continue;
         const sy0 = yLo + (yHi - yLo) * (l - lo) / (hi - lo), sy1 = yLo + (yHi - yLo) * (t - lo) / (hi - lo);
-        bx.drawImage(br, 0, (g0 + bh - t) / bh * br.naturalHeight, br.naturalWidth, (t - l) / bh * br.naturalHeight, cx + (p.wx - bw / 2) * s, sy1, bw * s, sy0 - sy1 + 0.7);
+        dc.drawImage(br, 0, (g0 + bh - t) / bh * br.naturalHeight, br.naturalWidth, (t - l) / bh * br.naturalHeight, cx + (p.wx - bw / 2) * s, sy1, bw * s, sy0 - sy1 + 0.7);
       }
     }
     // colunas do arco: largas no meio (quase plano), estreitas nas bordas
     const cols = [];
     for (let x = 0; x < cv.width;) {
       let n = Math.round(3 * dpr);
-      while (n < 22 * dpr && x + n < cv.width && Math.abs(arc((x + n + 2) / dpr) - arc((x + 2) / dpr)) < 1.15) n += 2;
+      while (n < 34 * dpr && x + n < cv.width && Math.abs(arc((x + n + 2) / dpr) - arc((x + 2) / dpr)) < 2) n += 2;
       n = Math.min(n, cv.width - x);
       cols.push([x, n, arc((x + n / 2) / dpr) * dpr]); x += n;
     }
+    let gp = null, dc = null;
+    const NOWARP = !window.__m3warp;   // arco por colunas desligado: a borda já sai em arco pelo recorte do céu e economiza uma cópia do chão por quadro
     function drawGround(cam) {
-      bx.setTransform(dpr, 0, 0, dpr, 0, -T0 * dpr); bx.clearRect(0, T0, fullW, cvH);
+      const T = window.__m3prof ? performance.now() : 0;
+      const warp = !NOWARP;
+      dc = warp ? bx : g2;
+      if (!warp) g2.globalCompositeOperation = 'source-over';
+      dc.setTransform(dpr, 0, 0, dpr, 0, -T0 * dpr); dc.clearRect(0, T0, fullW, cvH);
       const near = cam - (h + 4 - A) / F * R;
       slice(near, cam, h + 4, A, 1); bridge(near, cam, h + 4, A, 1);
       for (const b of bands) { slice(cam + b.d0, cam + b.d1, b.y0, b.y1, b.s); bridge(cam + b.d0, cam + b.d1, b.y0, b.y1, b.s); }
+      const T1 = T ? performance.now() : 0;
       // arco da crista: o miolo fica mais alto; cada coluna é descida um pouco
-      g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, cv.width, cv.height);
-      const split = Math.round((A - T0) * dpr), crestPx = (yH - T0) * dpr;
-      g2.drawImage(buf, 0, split, cv.width, cv.height - split, 0, split, cv.width, cv.height - split);
-      for (const [x, n, o] of cols) g2.drawImage(buf, x, crestPx, n, split - crestPx + 1, x, crestPx + o - 1.5 * dpr, n + 0.6, split - crestPx - o + 1 + 1.5 * dpr);
+      if (warp) {
+        g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, cv.width, cv.height);
+        const split = Math.round((A - T0) * dpr), crestPx = (yH - T0) * dpr;
+        g2.drawImage(buf, 0, split, cv.width, cv.height - split, 0, split, cv.width, cv.height - split);
+        for (const [x, n, o] of cols) g2.drawImage(buf, x, crestPx, n, split - crestPx + 1, x, crestPx + o - 1.5 * dpr, n + 0.6, split - crestPx - o + 1 + 1.5 * dpr);
+      }
+      const T2 = T ? performance.now() : 0;
       g2.setTransform(dpr, 0, 0, dpr, 0, -T0 * dpr);
-      g2.globalCompositeOperation = 'source-atop'; g2.fillStyle = hazeFor(hz[0], hz[1], hz[2]); g2.fillRect(0, yH - 4, fullW, deep + bulge * 1.6);
+      g2.globalCompositeOperation = 'source-atop'; if (hzKey[0] !== hz[0] || hzKey[1] !== hz[1] || hzKey[2] !== hz[2]) { hzKey[0] = hz[0]; hzKey[1] = hz[1]; hzKey[2] = hz[2]; hzCv = hazeFor(hz[0], hz[1], hz[2]); }
+      g2.drawImage(hzCv, 0, yH - 4, fullW, deep + bulge * 1.6);
       g2.globalCompositeOperation = 'destination-out'; g2.fillStyle = '#000'; g2.fill(sky);
       g2.globalCompositeOperation = 'source-over';
+      if (T) { (window.__m3g = window.__m3g || []).push([+(T1 - T).toFixed(2), +(T2 - T1).toFixed(2), +(performance.now() - T2).toFixed(2)]); }
     }
 
     // ---------- coisas em pé: fases, marcos, placa "em breve", marcador ----------
     const live = new Map();
+    const DISP = !window.__m3vis;      // escondido = display:none (menos camadas pro compositor)
+    const HIDE = (el) => { if (DISP) el.style.display = 'none'; else el.style.visibility = 'hidden'; };
+    const SHOW = (el) => { if (DISP) el.style.display = ''; else el.style.visibility = 'visible'; };
     const img = (src, cls, style) => '<img class="' + cls + '" src="' + src + '" alt="" decoding="async" style="' + (style || '') + '">';
     function nodeState(i) {
       const id = i + 1, real = i < total, L = real ? ctx.LEVELS[i] : null, stars = real ? save.stars[id] || 0 : 0;
@@ -370,7 +459,7 @@
     }
     function make(key, cls, html) {
       let it = live.get(key); if (it) return it;
-      const el = document.createElement('div'); el.className = 'cc-at ' + cls; el.innerHTML = html; el.style.visibility = 'hidden';
+      const el = document.createElement('div'); el.className = 'cc-at ' + cls; el.innerHTML = html; HIDE(el);
       things.appendChild(el);
       it = { key, el, shown: false, z: 0, tf: '' }; live.set(key, it); return it;
     }
@@ -387,7 +476,6 @@
       });
       markCache.set(z, list); return list;
     }
-    function marksNear(cam) { const out = [], z1 = zoneOf(idxAt(cam + edge + 700)); for (let z = zoneOf(idxAt(cam - h * 0.5)); z <= z1; z++) out.push(...zoneMarks(z)); return out; }
     const soon = { key: 'soon', wy: zoneMid(gateZ) + stepY * 0.55, wx: 0, h: 70 };
     // marcador do jogador (avatar escolhido na Loja ou o explorador)
     const pin = document.createElement('div'); pin.className = 'cc-at cc-pin'; pin.setAttribute('aria-hidden', 'true');
@@ -406,21 +494,40 @@
       if (tf !== it.tf) { it.tf = tf; it.el.style.transform = tf; }
       const z = (behind ? 10000 : 20000) - rank;
       if (z !== it.z) { it.z = z; it.el.style.zIndex = z; }
-      if (!it.shown) { it.shown = true; it.el.style.visibility = 'visible'; }
-      return { x: X, y };
+      if (!it.shown) { it.shown = true; SHOW(it.el); }
+      return true;
     }
-    function hide(it) { if (it.shown) { it.shown = false; it.el.style.visibility = 'hidden'; } }
+    function hide(it) { if (it.shown) { it.shown = false; HIDE(it.el); } }
 
-    let shownNodes = [];
+    const shownNodes = [], shownPool = [], nKeys = [];
+    const nKey = (i) => nKeys[i] || (nKeys[i] = 'n' + i);
+    const want = new Set(), list = [];
     const pinItem = { el: pin, shown: true, z: 0, tf: '' };
+    let zb = NaN; // base da ordem de profundidade: muda só a cada 4000 px, então o z-index fica parado durante a rolagem
+    const rankAt = (wy, off) => off + clamp(Math.round((wy - zb) / 5), 0, 1999); // botões 0..1999, marcos 2000..3999 (frente: z 16000..20000, acima do chão 15000)
+    function nodeItem(i) {
+      const it = make(nKey(i), 'n', ''); it.wy = ptY(i);
+      if (!it.html) { it.html = true; it.el.innerHTML = nodeHtml(i); it.starred = !!it.el.querySelector('.node-stars'); applySeqLook(i, it); }
+      return it;
+    }
+    function markItem(m) { const it = make(m.key, 'deco', ''); it.wy = m.wy; if (!it.html) { it.html = true; it.el.innerHTML = m.html(); } return it; }
+    // cria com antecedência (fora da rolagem) os botões e marcos de ~2600 px à frente e atrás: o quadro de rolagem só move, não monta HTML
+    function prebuild() {
+      let made = 0;
+      const i0 = Math.max(0, idxAt(st.cam - h) - 2), i1 = idxAt(st.cam + edge + 2600);
+      for (let i = i0; i <= i1 && made < 3; i++) if (!live.has(nKey(i))) { nodeItem(i); made++; }
+      const z1 = zoneOf(i1);
+      for (let z = zoneOf(i0); z <= z1 && made < 3; z++) for (const m of zoneMarks(z)) if (made < 3 && !live.has(m.key)) { markItem(m); made++; }
+      return made > 0;
+    }
     function layoutThings(cam) {
-      const iLo = Math.max(0, idxAt(cam - h * 0.3) - 1), iHi = idxAt(cam + edge + 900) + 1;
-      const want = new Set();
-      const list = [];
-      let prev = null;
+      const zbNow = Math.floor(cam / 4000) * 4000 - 2000; if (zbNow !== zb) zb = zbNow;
+      const iLo = Math.max(0, idxAt(cam - h * 0.3) - 1), iHi = idxAt(cam + edge + 450) + 1;
+      want.clear();
+      let cnt = 0, prev = null;
       for (let i = iLo; i <= iHi; i++) {
         const d = ptY(i) - cam, c = sAt(d), s = Math.pow(c, DRUM.shrink), r = ns * 0.5 * s;
-        const it = make('n' + i, 'n', ''); if (!it.html) { it.html = true; it.el.innerHTML = nodeHtml(i); it.starred = !!it.el.querySelector('.node-stars'); applySeqLook(i, it); }
+        const it = nodeItem(i);
         want.add(it.key);
         const flat = d <= edge ? (d <= 0 ? A - F * d / R : A - F * rise(d / R)) : yH - (d - edge) * 0.35;
         let foot = flat + r;
@@ -428,24 +535,31 @@
           const gap = ns * (prev.s + s) / 2 + ((it.starred ? 22 : 0) + 16) * s;
           if (foot - r > prev.foot - prev.r - gap) foot = prev.foot - prev.r - gap + r;
         }
-        const n = { i, it, s, r, foot, X: cx + ptX(i) * c };
-        prev = n; list.push(n);
+        const n = list[cnt] || (list[cnt] = {}); cnt++;   // objetos reaproveitados: nada novo por quadro (menos coleta de lixo)
+        n.i = i; n.it = it; n.s = s; n.r = r; n.foot = foot; n.X = cx + ptX(i) * c;
+        prev = n;
       }
-      shownNodes = [];
-      for (const n of list) {
-        if (n.foot - n.r > h + 90) { hide(n.it); n.off = true; } // saiu por baixo (continua valendo pra trilha)
-        else if (!place(n.it, n.X, n.foot, n.s, n.r, 2 * n.r + (n.it.starred ? 20 * n.s : 4), n.i - iLo)) n.hidden = true;
+      list.length = cnt;
+      shownNodes.length = cnt;
+      for (let q = 0; q < cnt; q++) {
+        const n = list[q]; let hidden = false;
+        if (n.foot - n.r > h + 90) hide(n.it); // saiu por baixo (continua valendo pra trilha)
+        else if (!place(n.it, n.X, n.foot, n.s, n.r, 2 * n.r + (n.it.starred ? 20 * n.s : 4), rankAt(ptY(n.i), 0))) hidden = true;
         // posição "virtual" (sem arco) usada pela trilha e pelo marcador
-        shownNodes.push({ i: n.i, x: n.X, y: n.foot - n.r, s: n.s, sy: n.s * Math.max(0.8, Math.min(1, 0.6 + 0.4 * n.s)), stars: n.it.starred && !(st.seq && st.seq.hideStars.has(n.i)), hidden: n.hidden });
+        const o = shownPool[q] || (shownPool[q] = {});
+        o.i = n.i; o.x = n.X; o.y = n.foot - n.r; o.s = n.s; o.sy = n.s * Math.max(0.8, Math.min(1, 0.6 + 0.4 * n.s));
+        o.stars = n.it.starred && !(st.seq && st.seq.hideStars.has(n.i)); o.hidden = hidden;
+        shownNodes[q] = o;
       }
-      for (const m of marksNear(cam)) {
+      const zm1 = zoneOf(idxAt(cam + edge + 700));
+      for (let zm = zoneOf(idxAt(cam - h * 0.5)); zm <= zm1; zm++) for (const m of zoneMarks(zm)) {
         const d = m.wy - cam;
         if (d < -h * 0.45 || d > edge + 700) continue;
         const c = sAt(d), s = d <= 0 ? 1 : Math.pow(c, DRUM.shrink);
         const flat = d <= edge ? (d <= 0 ? A - F * d / R : A - F * rise(d / R)) : yH - (d - edge) * 0.35;
-        const it = make(m.key, 'deco', ''); if (!it.html) { it.html = true; it.el.innerHTML = m.html(); }
+        const it = markItem(m);
         want.add(m.key);
-        place(it, cx + m.wx * c, flat, s, 0, m.h * s, clamp(Math.round(d / 10) + 200, 0, 9000));
+        place(it, cx + m.wx * c, flat, s, 0, m.h * s, rankAt(m.wy, 2000));
       }
       { const d = soon.wy - cam;
         if (d > -h * 0.3 && d < edge + 500) {
@@ -458,40 +572,49 @@
       for (const [key, it] of live) {
         if (want.has(key)) continue;
         hide(it);
-        if (key[0] === 'n') { const i = +key.slice(1); if (i < iLo - 6 || i > iHi + 6) { it.el.remove(); live.delete(key); } }
-        else { it.el.remove(); live.delete(key); }
+        if (key !== 'soon' && Math.abs(it.wy - cam) < 4200) continue;   // longe demais: sai do DOM
+        it.el.remove(); live.delete(key);
       }
     }
 
     // ---------- trilha pontilhada e marcador ----------
+    const OUT = [0, 0];
+    const CB = [0, 0, 0, 0, 0, 0, 0, 0];   // ax ay c1x c1y c2x c2y bx by (sem criar função por trecho)
     function curve(list, j) { // Bézier (Catmull-Rom) entre os botões j e j+1, em tela
       const p0 = list[j - 1] || list[j], a = list[j], b = list[j + 1], p3 = list[j + 2] || b;
-      const c1x = a.x + (b.x - p0.x) / 6, c1y = a.y + (b.y - p0.y) / 6, c2x = b.x - (p3.x - a.x) / 6, c2y = b.y - (p3.y - a.y) / 6;
-      return (t) => { const u = 1 - t; return [u * u * u * a.x + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * b.x, u * u * u * a.y + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * b.y]; };
+      CB[0] = a.x; CB[1] = a.y; CB[2] = a.x + (b.x - p0.x) / 6; CB[3] = a.y + (b.y - p0.y) / 6; CB[4] = b.x - (p3.x - a.x) / 6; CB[5] = b.y - (p3.y - a.y) / 6; CB[6] = b.x; CB[7] = b.y;
+      return at;
     }
+    function at(t) { const u = 1 - t, A3 = u * u * u, B3 = 3 * u * u * t, C3 = 3 * u * t * t, D3 = t * t * t;
+      OUT[0] = A3 * CB[0] + B3 * CB[2] + C3 * CB[4] + D3 * CB[6]; OUT[1] = A3 * CB[1] + B3 * CB[3] + C3 * CB[5] + D3 * CB[7]; return OUT; }
     // ponto da trilha pré-desenhado (sombra + contorno): 1 drawImage por ponto em vez de 3 caminhos
     const dotSprite = (fill, line) => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d');
       x.fillStyle = 'rgba(0,0,0,.34)'; x.beginPath(); x.ellipse(16, 18, 10.4, 10.4, 0, 0, 7); x.fill();
       x.fillStyle = fill; x.beginPath(); x.arc(16, 16, 8, 0, 7); x.fill(); x.lineWidth = 1.6; x.strokeStyle = line; x.stroke(); return c; };
     const dotLit = dotSprite('#ffe08a', 'rgba(110,70,0,.55)'), dotOff = dotSprite('rgba(255,255,255,.92)', 'rgba(30,40,40,.5)');
+    const near = [];
+    function blocked(x, y, r) {
+      for (let q = 0; q < near.length; q++) {
+        const n = near[q], dx = x - n.x, dy = y - n.y, rx = ns * 0.56 * n.s + r, ry = ns * 0.56 * n.sy + r;
+        if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) < 1) return true;
+        if (n.stars && dy > 0 && dy < (ns * 0.54 + 20) * n.sy + r && Math.abs(dx) < ns * 0.48 * n.s + r) return true;
+      }
+      return false;
+    }
     function drawTrail() {
       const list = shownNodes; if (list.length < 2) return;
-      const near = list.filter((n) => n.y > yH - 60 && n.y < h + 220);
-      const blocked = (x, y, r) => near.some((n) => {
-        const dx = x - n.x, dy = y - n.y, rx = ns * 0.56 * n.s + r, ry = ns * 0.56 * n.sy + r;
-        if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) < 1) return true;
-        return n.stars && dy > 0 && dy < (ns * 0.54 + 20) * n.sy + r && Math.abs(dx) < ns * 0.48 * n.s + r;
-      });
+      near.length = 0;
+      for (const n of list) if (n.y > yH - 60 && n.y < h + 220) near.push(n);
       g2.setTransform(dpr, 0, 0, dpr, 0, -T0 * dpr);
       for (let j = 0; j + 1 < list.length; j++) {
         const a = list[j], b = list[j + 1];
         if (Math.max(a.y, b.y) < yH || Math.min(a.y, b.y) > h + 30) continue;
-        const at = curve(list, j);
-        let [px, py] = at(0), acc = 0;
-        for (let q = 1; q <= 120; q++) {
-          const t = q / 120, [x, y] = at(t), s = a.s + (b.s - a.s) * t, sy = a.sy + (b.sy - a.sy) * t;
+        curve(list, j);
+        at(0); let px = OUT[0], py = OUT[1], acc = 0;
+        for (let q = 1; q <= 56; q++) {
+          const t = q / 56; at(t); const x = OUT[0], y = OUT[1], s = a.s + (b.s - a.s) * t, sy = a.sy + (b.sy - a.sy) * t;
           acc += Math.hypot(x - px, y - py); px = x; py = y;
-          if (acc < 12 * s) continue;
+          if (acc < 13 * s) continue;
           acc = 0;
           const u = a.i + t, lit = u <= st.litTo, hot = st.seq && st.seq.walking && lit ? Math.max(0, 1 - (st.litTo - u) / 0.28) : 0;
           const r = (lit ? 4.3 : 3.7) * s * (1 + hot * 0.7);
@@ -505,12 +628,13 @@
     }
     function placePin() {
       const list = shownNodes, f = st.pinF, i = Math.floor(f + 1e-6), t = Math.max(0, f - i);
-      const j = list.findIndex((n) => n.i === i);
+      let j = -1; for (let q = 0; q < list.length; q++) if (list[q].i === i) { j = q; break; }
       if (j < 0 || (t > 0.001 && !list[j + 1])) { hide(pinItem); return; }
       const a = list[j], b = list[j + 1] || a;
       if (a.hidden && (t <= 0.001 || b.hidden)) { hide(pinItem); return; } // a fase dele está atrás da crista
-      const [x, y] = t > 0.001 ? curve(list, j)(t) : [a.x, a.y];
       const s = a.s + (b.s - a.s) * t;
+      let x, y;
+      if (t > 0.001) { curve(list, j)(t); x = OUT[0]; y = OUT[1]; } else { x = a.x; y = a.y; }
       const hop = st.seq && st.seq.walking ? Math.abs(Math.sin(f * Math.PI * 4)) * 12 * s : 0;
       const r = ns * 0.42 * s, foot = y - r - hop;
       place(pinItem, x, foot, Math.max(s, 0.55), 0, 90 * Math.max(s, 0.55), -9000);
@@ -533,7 +657,7 @@
       const t = clamp((far - zoneMid(z + 1) + 300) / 600, 0, 1);
       const e0 = E(z), e1 = E(z + 1), key = e0 + '|' + e1;
       if (key !== skyKey) { skyKey = key; setSky(skies[0], e0); setSky(skies[1], e1); setCopa(copas[0], e0); setCopa(copas[1], e1); }
-      hz = [e0, e1, Math.round(t * 20) / 20];
+      hz[0] = e0; hz[1] = e1; hz[2] = Math.round(t * 20) / 20;
       const op = t.toFixed(3);
       if (skies[1].dataset.op !== op) { skies[1].dataset.op = op; skies[1].style.opacity = op; copas[1].style.opacity = op; copas[0].style.opacity = (1 - t * t).toFixed(3); }
       if (!calm) {
@@ -541,17 +665,21 @@
         skies[0].style.transform = tf; skies[1].style.transform = tf;
         const copa = 'translate3d(' + (-mod(cam * 0.07, copaTile)).toFixed(1) + 'px,0,0)';
         copas[0].style.transform = copa; copas[1].style.transform = copa;
-        for (const l of leaves) l.e.style.transform = 'translate3d(' + l.x.toFixed(0) + 'px,' + (mod(l.y + cam * (DRUM.sq + l.sp), h + 80) - 40).toFixed(1) + 'px,0) scale(' + l.size + ')';
       }
     }
 
     function render() {
-      const cam = st.cam;
+      const cam = st.cam, pf = window.__m3prof ? performance.now() : 0;
       parallax(cam);
-      drawGround(cam);
-      layoutThings(cam);
+      const p1 = pf ? performance.now() : 0;
+      if (!window.__m3noground) drawGround(cam);
+      const p2 = pf ? performance.now() : 0;
+      if (!window.__m3nothings) layoutThings(cam);
+      const p3 = pf ? performance.now() : 0;
       drawTrail();
+      const p4 = pf ? performance.now() : 0;
       placePin();
+      if (pf) { const p5 = performance.now(); (window.__m3p = window.__m3p || []).push([p1 - pf, p2 - p1, p3 - p2, p4 - p3, p5 - p4]); }
       backBtn.classList.toggle('on', !st.seq && Math.abs(cam - camFor(curIdx)) > stepY * 4);
       st.drawnCam = cam; st.dirty = false;
       prepaint();
@@ -717,7 +845,7 @@
     st.api = {
       get cam() { return st.cam; }, set cam(v) { st.mode = 'idle'; st.cam = v; invalidate(); },
       get mode() { return st.mode; }, get seq() { return st.seq && { from: st.seq.from, to: st.seq.to, unlocked: st.seq.unlocked }; },
-      camFor, camMin, camMax, frames: st.frames, live: () => live.size,
+      camFor, camMin, camMax, frames: st.frames, live: () => live.size, bands: bands.length, cols: cols.length,
     };
   }
 
@@ -742,7 +870,7 @@
   }
 
   window.LRMap3 = {
-    on: /[?&]mapa=v3\b/.test(location.search),
+    on: !/[?&]mapa=(v2|antigo)\b/.test(location.search),   // 04/12: o v3 é o padrão; ?mapa=v2 volta ao mapa antigo
     build, destroy,
     get state() { return S && S.api; },
   };

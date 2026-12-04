@@ -858,7 +858,7 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.44';
+  const GAME_RELEASE = '1.45';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
@@ -4740,6 +4740,44 @@
   }
 
   // ---------- menu ----------
+  // 04/12: o Templo (Reino, Colheita, Mascotes) só abre depois da fase TEMPLE_AT. Cadeado do Design (f1-cadeado.js)
+  const TEMPLE_AT = 10;
+  const templeOpen = () => (save.unlocked || 1) > TEMPLE_AT;
+  let tpLock = null, tpFreeing = false, tpRetry = 0, tpCalm = 0;
+  function paintTempleBtn() {
+    const tpBtn = $('btnTemple'); if (!tpBtn || tpFreeing) return;
+    const open = templeOpen();
+    // quem viu o cadeado e acabou de passar da fase: mostra fechado mais uma vez e abre com animação
+    const pending = open && save.templeLockSeen && !save.templeFreed && !!window.F1Cadeado;
+    if (open && !pending) {
+      if (!save.templeFreed) { save.templeFreed = true; persist(); }
+      tpLock = null; tpBtn.classList.remove('tp-locked');
+      const tpReady = !!(window.LRTemple && LRTemple.hasAttention());
+      tpBtn.textContent = T('menu.temple') + (tpReady ? ' !' : '');
+      tpBtn.classList.toggle('prize-ready', tpReady);
+      tpBtn.removeAttribute('aria-disabled');
+      return;
+    }
+    tpBtn.classList.add('tp-locked'); tpBtn.classList.remove('prize-ready');
+    tpBtn.setAttribute('aria-disabled', 'true');
+    tpBtn.innerHTML = '<span class="tp-name">' + T('menu.temple') + '</span><small class="tp-msg">' + T('temple.lock', { n: TEMPLE_AT }) + '</small>';
+    tpLock = window.F1Cadeado ? F1Cadeado.mount(tpBtn, { base: 'assets/fase1/', lado: 'esquerda', reduced: !!REDUCED || document.documentElement.classList.contains('reduce-motion') }) : null;
+    if (!open) { if (!save.templeLockSeen) { save.templeLockSeen = true; persist(); } return; }
+    tpCalm = 0; clearTimeout(tpRetry); tpRetry = setTimeout(tryFreeTemple, 700);
+  }
+  // abre o cadeado só com o menu na tela e ~2 s sem janela (boas-vindas, missões...), pra animação ser vista
+  function tryFreeTemple() {
+    if (tpFreeing || !tpLock || save.templeFreed || !templeOpen()) return;
+    if (scene !== 'menu' || $('screen-menu').hidden) return;   // a próxima ida ao menu repinta e tenta de novo
+    if (modalOpen()) { tpCalm = 0; tpRetry = setTimeout(tryFreeTemple, 700); return; }
+    if (++tpCalm < 3) { tpRetry = setTimeout(tryFreeTemple, 700); return; }
+    tpFreeing = true;
+    Sound.play('create');
+    Promise.resolve(tpLock.liberar()).then(() => {
+      tpFreeing = false; save.templeFreed = true; persist();
+      paintTempleBtn(); showPraise(T('temple.unlocked'), 'info');
+    });
+  }
   function paintMenu() {
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T(el.dataset.t); });
     const adPrivacy = $('adPrivacy');
@@ -4763,12 +4801,7 @@
     const drOpen = dailyRewardState().ready, chBtn = $('btnChallenges');
     chBtn.textContent = T('chal.btn') + (drOpen || relicPending().coins || missionsReady() ? ' !' : '');
     chBtn.classList.toggle('prize-ready', drOpen);
-    const tpBtn = $('btnTemple');
-    if (tpBtn) {
-      const tpReady = !!(window.LRTemple && LRTemple.hasAttention());
-      tpBtn.textContent = T('menu.temple') + (tpReady ? ' !' : '');
-      tpBtn.classList.toggle('prize-ready', tpReady);
-    }
+    paintTempleBtn();
     $('btnFeedback').textContent = T('fb.btn');
     if ($('btnTutorial')) $('btnTutorial').textContent = T('guide.btn');
     const storeBtn = $('btnPlayStore');
@@ -5285,7 +5318,11 @@
       track,
     });
   }
-  if ($('btnTemple')) $('btnTemple').onclick = () => { Sound.init(); Sound.play('click'); if (window.LRTemple) LRTemple.open(); };
+  if ($('btnTemple')) $('btnTemple').onclick = () => {
+    Sound.init();
+    if (!templeOpen() || tpFreeing) { if (tpFreeing) return; Sound.play('click'); if (tpLock) tpLock.negar(); showPraise(T('temple.lock', { n: TEMPLE_AT }), 'info'); return; }
+    Sound.play('click'); if (window.LRTemple) LRTemple.open();
+  };
   if ($('btnTutorial')) $('btnTutorial').onclick = () => { Sound.init(); Sound.play('click'); openTutorial(); };
   $('btnFeedback').onclick = () => { Sound.init(); Sound.play('click'); openFeedback(); };
   $('btnSfx').onclick = () => { Sound.init(); Sound.setSfx(!Sound.sfx); paintMenu(); Sound.play('click'); };
@@ -5560,7 +5597,7 @@
     mc.onerror = () => { mc.onerror = null; mc.src = ART.icon('chest', 128); };
     mc.src = 'assets/diaria/bau-dia7.webp';
   }
-  // mapa v3 (map3.js), por enquanto só com ?mapa=v3
+  // mapa v3 (map3.js): padrão desde 04/12; ?mapa=v2 volta ao antigo
   function buildMap3() {
     ccHud(); mapSettingsButton(); mapChestIcon();
     const mapa = $('screen-map'), html = document.documentElement.classList;
