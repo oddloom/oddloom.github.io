@@ -3721,7 +3721,7 @@
     if (!hardMode) save.coins += earned;
     if (Number.isInteger(id) && !level.puzzle) missionEvent({ type: 'win', stars, hard: hardMode, level: id, specials: runStats.specials });
     persist();
-    if (!hardMode && level.boss) maybeReview();
+    if (!hardMode && level.boss) { maybeReview(); if (window.LRSantuario) LRSantuario.bossWin(bossKindOf(level)); }
     Sound.play('win'); buzz([30, 60, 30, 60, 90]);
     setTimeout(() => Sound.voice('win', I18N.lang), 350);
     const last = id === LEVELS.length;

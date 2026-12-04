@@ -227,6 +227,9 @@
         setTimeout(() => { if (ui.open) toast('★ ' + g.T('levelUp', { pet: g.nm(pet) })); }, 900);
       }
     });
+    if (root.LRSantuario) {
+      root.LRSantuario.init(H, g, { back: () => open(), harvest: () => { open(); ui.tab = 'harvest'; render(); }, close: () => close(), fmtNum });
+    }
     return true;
   }
 
@@ -235,6 +238,7 @@
     const sv = H.getSave();
     if (sv && sv.colheita) g.hydrate(sv.colheita);
     if (ui.open) render();
+    if (root.LRSantuario) root.LRSantuario.refresh();
   }
 
   function act(fn, srcEl) {
@@ -314,7 +318,16 @@
     if (bind) bind(sheetEl);
   }
 
+  // sai do Templo para o Santuário sem fechar a janela do jogo
+  function openSantuario() {
+    clearInterval(tickIv); tickIv = 0; stopZoo();
+    ui.open = false; ui.sheetOpen = false; ui.sel = null; ui.edit = false;
+    cardEl = rootEl = sheetBackEl = sheetEl = toastEl = null;
+    root.LRSantuario.open();
+  }
+
   function handleBack() {
+    if (root.LRSantuario && root.LRSantuario.isOpen()) return root.LRSantuario.handleBack();
     if (!ui.open) return false;
     if (ui.sheetOpen) { closeSheet(); return true; }
     if (ui.sel) { ui.sel = null; render(); return true; }
@@ -386,11 +399,11 @@
       '<div class="menu-buttons tp-hub">' +
         '<button type="button" class="btn dark" id="tpGoKingdom">' + esc(T('tabKingdom')) + '</button>' +
         '<button type="button" class="btn dark" id="tpGoHarvest">' + esc(T('tabHarvest')) + (harvestBadge ? ' !' : '') + '</button>' +
-        '<button type="button" class="btn dark" id="tpGoPets">' + esc(T('tabPets')) + '</button>' +
+        '<button type="button" class="btn dark" id="tpGoPets">' + esc(root.LRSantuario ? root.LRSantuario.title() : T('tabPets')) + (root.LRSantuario && root.LRSantuario.hasAttention() ? ' !' : '') + '</button>' +
       '</div>';
     body.querySelector('#tpGoKingdom').onclick = () => { playSfx('click'); ui.tab = 'kingdom'; ui.sel = null; render(); };
     body.querySelector('#tpGoHarvest').onclick = () => { playSfx('click'); ui.tab = 'harvest'; ui.sel = null; render(); };
-    body.querySelector('#tpGoPets').onclick = () => { playSfx('click'); ui.tab = 'pets'; ui.edit = false; ui.sel = null; render(); };
+    body.querySelector('#tpGoPets').onclick = () => { playSfx('click'); if (root.LRSantuario) { openSantuario(); return; } ui.tab = 'pets'; ui.edit = false; ui.sel = null; render(); };
   }
 
   function renderFoodsStrip(v) {
@@ -1319,9 +1332,9 @@
 
   root.LRTemple = {
     init, open, close, handleBack, syncFromSave,
-    isOpen: () => ui.open,
+    isOpen: () => ui.open || !!(root.LRSantuario && root.LRSantuario.isOpen()),
     bonuses: () => (g ? g.bonuses() : { winCoinsPct: 0, energyMax: 0 }),
-    hasAttention: () => (g ? g.hasAttention() : false),
+    hasAttention: () => (g ? g.hasAttention() || !!(root.LRSantuario && root.LRSantuario.hasAttention()) : false),
     _engine: () => g,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

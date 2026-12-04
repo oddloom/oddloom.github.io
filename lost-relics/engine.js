@@ -1425,6 +1425,11 @@
       if (ca && cb) out.colheita = ((+ca.rev || 0) > (+cb.rev || 0) || ((+ca.rev || 0) === (+cb.rev || 0) && (+ca.updatedAt || 0) > (+cb.updatedAt || 0))) ? ca : cb;
       else out.colheita = cb || ca;
     }
+    if (older.santuario || newer.santuario) { // Santuário (bichos e ovos): vale a versão mais mexida; ovos de chefe já ganhos nunca se perdem
+      const sa = older.santuario, sb = newer.santuario;
+      if (sa && sb) out.santuario = ((+sa.rev || 0) > (+sb.rev || 0) || ((+sa.rev || 0) === (+sb.rev || 0) && (+sa.updatedAt || 0) > (+sb.updatedAt || 0))) ? sa : sb;
+      else out.santuario = sb || sa;
+    }
     if (newer.avatar == null && older.avatar != null) out.avatar = older.avatar;
     if (out.avatar != null && out.avatar !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(String(out.avatar))) out.avatar = '';
     return out;

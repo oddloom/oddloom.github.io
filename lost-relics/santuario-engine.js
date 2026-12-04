@@ -1,0 +1,285 @@
+// Lógica do Santuário (sem tela). O estado fica em save.santuario; moedas = save.coins; diamantes = save.diamonds.
+// Comida só vem da Colheita (opts.colheita: instância do motor Colheita).
+(function (root) {
+  'use strict';
+  const MIN = 60e3, HOUR = 3600e3;
+
+  function create(opts) {
+    const D = opts.data;
+    const now = opts.now || (() => Date.now());
+    const rng = opts.rng || Math.random;
+    const C = opts.colheita;
+    const getSave = opts.getSave;
+    const persist = opts.persist || (() => {});
+    const listeners = [];
+    const emit = (e) => { listeners.forEach((f) => { try { f(e); } catch (x) {} }); };
+    const SPEC = {}; D.species.forEach((s) => { SPEC[s.id] = s; });
+    const SECT = {}; D.sectors.forEach((s) => { SECT[s.id] = s; });
+    const fail = (error, extra) => Object.assign({ ok: false, error }, extra || {});
+    const whole = (v) => Math.max(0, Math.floor(+v || 0));
+
+    const fresh = () => ({ v: 1, rev: 0, updatedAt: now(), seq: 0, pets: {}, eggs: [], nest: null, bought: {}, stash: [], bosses: {}, album: {}, ftue: 0 });
+
+    function state() {
+      const sv = getSave(); if (!sv) return null;
+      let s = sv.santuario;
+      if (!s || s.v !== 1) { s = sv.santuario = fresh(); }
+      ['pets', 'bought', 'bosses', 'album'].forEach((k) => { if (!s[k] || typeof s[k] !== 'object') s[k] = {}; });
+      ['eggs', 'stash'].forEach((k) => { if (!Array.isArray(s[k])) s[k] = []; });
+      migrate(s);
+      return s;
+    }
+    // Oncinha e Macaquinho já adotados na tela antiga chegam como Adultos (nunca perdem XP). Pode rodar quantas vezes for.
+    function migrate(s) {
+      if (!C) return;
+      let changed = false;
+      D.species.forEach((sp) => {
+        if (!sp.legacy) return;
+        const old = C.legacyPet(sp.legacy);
+        if (!old || s.pets[sp.id]) return;
+        s.pets[sp.id] = newPet(Math.max(old.xp, D.xp[sp.rarity][D.adultLevel - 1]), true);
+        // quem já tinha o bicho não precisa do ovo de onça do começo
+        changed = true;
+      });
+      if (changed) touch(s);
+    }
+    function newPet(xp, legacy) {
+      const t = now();
+      return { xp, born: t, fedAt: 0, fedN: 0, playedAt: 0, giftAt: t, legacy: legacy ? 1 : 0 };
+    }
+    function touch(s) { s.rev = (+s.rev || 0) + 1; s.updatedAt = now(); persist(); }
+
+    const coins = () => whole((getSave() || {}).coins);
+    const diamonds = () => whole((getSave() || {}).diamonds);
+    function addCoins(n, why) { if (!n) return; const sv = getSave(); sv.coins = Math.max(0, whole(sv.coins) + n); emit({ type: 'coins', delta: n, why }); }
+    function addDiamonds(n, why) { if (!n) return; const sv = getSave(); sv.diamonds = Math.max(0, whole(sv.diamonds) + n); emit({ type: 'diamonds', delta: n, why }); }
+
+    const kingdom = () => (C ? C.kingdomLevel() : 0);
+    const sectorOpen = (id) => !!SECT[id] && kingdom() >= SECT[id].kingdom;
+
+    function levelOf(sp, xp) { const t = D.xp[sp.rarity]; let lv = 0; t.forEach((req, i) => { if (xp >= req) lv = i; }); return lv + 1; }
+    function foodXp(sp, food) { return sp.fav.indexOf(food) >= 0 ? D.feed.fav : sp.like.indexOf(food) >= 0 ? D.feed.like : D.feed.other; }
+
+    function fedInfo(p) {
+      const w = D.feed.windowH * HOUR;
+      if (!p.fedAt || now() - p.fedAt >= w || p.fedAt > now() + w) return { left: D.feed.max, waitMs: 0 };
+      const left = Math.max(0, D.feed.max - p.fedN);
+      return { left, waitMs: left ? 0 : p.fedAt + w - now() };
+    }
+    function playWait(p) { const w = D.play.cooldownH * HOUR; return !p.playedAt || p.playedAt > now() + w ? 0 : Math.max(0, p.playedAt + w - now()); }
+    function giftAmount(sp, p) {
+      if (levelOf(sp, p.xp) < D.adultLevel) return 0;
+      const h = Math.min(D.gift.capH, Math.max(0, now() - p.giftAt) / HOUR);
+      return Math.floor(h * D.gift.perHour[sp.rarity] + 1e-9);
+    }
+
+    function petView(id) {
+      const s = state(), sp = SPEC[id], p = s && s.pets[id]; if (!sp || !p) return null;
+      const t = D.xp[sp.rarity], level = levelOf(sp, p.xp), next = t[level] != null ? t[level] : null, prev = t[level - 1];
+      const f = fedInfo(p);
+      return {
+        id, sector: sp.sector, rarity: sp.rarity, xp: p.xp, level, nextXp: next,
+        pct: next == null ? 100 : Math.round((p.xp - prev) / (next - prev) * 100),
+        stage: level >= D.adultLevel ? 'adulto' : 'filhote',
+        feedLeft: f.left, feedWaitMs: f.waitMs, playWaitMs: playWait(p), gift: giftAmount(sp, p),
+      };
+    }
+
+    // ---------- ovos ----------
+    // espécies que ainda podem sair de um ovo (setor + raridade), descontando os ovos já guardados ou no ninho
+    function missing(sector, rarity) {
+      const s = state();
+      return D.species.filter((x) => x.sector === sector && x.rarity === rarity && !s.pets[x.id]);
+    }
+    function pending(sector, rarity) {
+      const s = state();
+      return s.eggs.concat(s.nest ? [s.nest] : []).filter((e) => e.sector === sector && e.rarity === rarity).length;
+    }
+    const canGetEgg = (sector, rarity) => missing(sector, rarity).length > pending(sector, rarity);
+    function eggPrice(sector, rarity) {
+      const s = state();
+      return rarity === 'r' ? { diamonds: D.egg.rareDiamonds } : { coins: D.egg.commonBase + D.egg.commonStep * whole(s.bought[sector]) };
+    }
+    function pushEgg(s, sector, rarity, extra) {
+      const egg = Object.assign({ uid: 'e' + (++s.seq) + '-' + now().toString(36), sector, rarity }, extra || {});
+      s.eggs.push(egg); return egg;
+    }
+    function buyEgg(sector, rarity) {
+      const s = state();
+      if (!sectorOpen(sector) || (rarity !== 'c' && rarity !== 'r')) return fail('other');
+      if (!canGetEgg(sector, rarity)) return fail('soldout');
+      const price = eggPrice(sector, rarity);
+      if (price.coins != null) {
+        if (coins() < price.coins) return fail('coins');
+        addCoins(-price.coins, 'egg'); s.bought[sector] = whole(s.bought[sector]) + 1;
+      } else {
+        if (diamonds() < price.diamonds) return fail('diamonds');
+        addDiamonds(-price.diamonds, 'egg');
+      }
+      const egg = pushEgg(s, sector, rarity);
+      touch(s); emit({ type: 'egg', egg });
+      return { ok: true, egg };
+    }
+    function toNest(uid) {
+      const s = state();
+      if (s.nest) return fail('busy');
+      const i = s.eggs.findIndex((e) => e.uid === uid); if (i < 0) return fail('other');
+      if (!sectorOpen(s.eggs[i].sector)) return fail('kingdom', { need: SECT[s.eggs[i].sector].kingdom });
+      const e = s.eggs.splice(i, 1)[0];
+      s.nest = Object.assign({}, e, { setAt: now(), readyAt: now() + (e.instant ? 0 : D.hatchMin[e.rarity] * MIN) });
+      if (e.ftue && s.ftue === 1) s.ftue = 2;
+      touch(s); emit({ type: 'nest' });
+      return { ok: true };
+    }
+    function hatch() {
+      const s = state(), e = s.nest; if (!e) return fail('other');
+      if (now() < e.readyAt) return fail('notready');
+      let pool = missing(e.sector, e.rarity);
+      if (e.species) pool = pool.filter((x) => x.id === e.species);
+      if (!pool.length) pool = missing(e.sector, e.rarity);
+      s.nest = null;
+      if (!pool.length) { // a conta já ganhou o bicho por outro caminho (ex.: migração): devolve o preço do ovo
+        if (e.rarity === 'r') addDiamonds(D.egg.rareDiamonds, 'refund'); else addCoins(D.egg.commonBase, 'refund');
+        touch(s); return fail('soldout');
+      }
+      const sp = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+      s.pets[sp.id] = newPet(0);
+      if (e.ftue && s.ftue === 2) s.ftue = 3;
+      touch(s); emit({ type: 'hatch', pet: sp.id, rarity: sp.rarity });
+      return { ok: true, pet: sp.id };
+    }
+
+    // ---------- alimentar, brincar, presentes ----------
+    function afterXp(sp, p, before) {
+      const level = levelOf(sp, p.xp), grew = before < D.adultLevel && level >= D.adultLevel;
+      if (grew) p.giftAt = now(); // presentes começam quando vira adulto
+      if (p.legacy && C) C.syncPetXp(sp.legacy, p.xp); // bônus antigo da Oncinha/Macaquinho continua subindo
+      return { level, levelUp: level > before, grew };
+    }
+    function feed(petId, food) {
+      const s = state(), sp = SPEC[petId], p = s.pets[petId]; if (!sp || !p) return fail('other');
+      const f = fedInfo(p); if (!f.left) return fail('full', { waitMs: f.waitMs });
+      if (!C || !C.useFood(food, 1)) return fail('food');
+      if (f.left === D.feed.max) { p.fedAt = now(); p.fedN = 0; }
+      p.fedN++;
+      const gain = foodXp(sp, food), before = levelOf(sp, p.xp);
+      // presente acumulado de adulto não se perde ao comer
+      p.xp += gain;
+      const r = afterXp(sp, p, before);
+      let step = false;
+      if (s.ftue === 3 && p.fedN >= D.ftueCorn) { s.ftue = 4; step = true; }
+      if (s.ftue === 3 && !step && !(C.food()[food] > 0)) s.ftue = 4;
+      touch(s); emit(Object.assign({ type: 'feed', pet: petId, food, xp: gain }, r));
+      return Object.assign({ ok: true, xp: gain }, r);
+    }
+    const canPlay = (petId) => { const s = state(), p = s.pets[petId]; return !!p && (playWait(p) === 0 || s.ftue === 4); };
+    // score de 0 a 1 (desempenho no minijogo)
+    function finishPlay(petId, score) {
+      const s = state(), sp = SPEC[petId], p = s.pets[petId]; if (!sp || !p) return fail('other');
+      if (!canPlay(petId)) return fail('wait');
+      const k = Math.max(0, Math.min(1, +score || 0));
+      const won = Math.round(D.play.coinsMin + (D.play.coinsMax - D.play.coinsMin) * k);
+      const before = levelOf(sp, p.xp);
+      p.playedAt = now(); p.xp += D.play.xp;
+      const r = afterXp(sp, p, before);
+      if (s.ftue === 4) s.ftue = 5;
+      addCoins(won, 'play');
+      touch(s); emit(Object.assign({ type: 'play', pet: petId, coins: won, xp: D.play.xp }, r));
+      return Object.assign({ ok: true, coins: won, xp: D.play.xp }, r);
+    }
+    // presente do tutorial: filhote ainda não deixa presentes, então vale 1 hora de um adulto comum
+    const ftueGift = () => D.gift.perHour.c;
+    function collectGift(petId) {
+      const s = state(), sp = SPEC[petId], p = s.pets[petId]; if (!sp || !p) return fail('other');
+      if (s.ftue === 5) {
+        const n = giftAmount(sp, p) || ftueGift();
+        p.giftAt = now(); s.ftue = 6; addCoins(n, 'gift'); touch(s); emit({ type: 'gift', pet: petId, coins: n });
+        return { ok: true, coins: n };
+      }
+      const n = giftAmount(sp, p); if (!n) return fail('notready');
+      const rate = D.gift.perHour[sp.rarity];
+      // guarda a fração que ainda não virou moeda; no teto de 8 h recomeça do zero
+      p.giftAt = now() - p.giftAt >= D.gift.capH * HOUR ? now() : p.giftAt + Math.round(n / rate * HOUR);
+      addCoins(n, 'gift'); touch(s); emit({ type: 'gift', pet: petId, coins: n });
+      return { ok: true, coins: n };
+    }
+    function giftTotal() { const s = state(); return Object.keys(s.pets).reduce((a, id) => a + (SPEC[id] ? giftAmount(SPEC[id], s.pets[id]) : 0), 0); }
+
+    // ---------- álbum e chefes ----------
+    function albumView() {
+      const s = state();
+      return D.sectors.map((sec) => {
+        const list = D.species.filter((x) => x.sector === sec.id);
+        const complete = list.every((x) => !!s.pets[x.id]);
+        return { sector: sec.id, species: list.map((x) => ({ id: x.id, rarity: x.rarity, owned: !!s.pets[x.id] })), complete, claimed: !!s.album[sec.id] };
+      });
+    }
+    function claimAlbum(sector) {
+      const s = state(), page = albumView().find((a) => a.sector === sector);
+      if (!page || !page.complete || page.claimed) return fail('other');
+      const i = D.sectors.findIndex((x) => x.id === sector), next = D.sectors[i + 1];
+      s.album[sector] = 1;
+      // prêmio: ovo raro do próximo setor (o que ainda não abriu fica guardado)
+      if (next && canGetEgg(next.id, 'r')) pushEgg(s, next.id, 'r');
+      else s.stash.push({ sector: next ? next.id : 'cenote', rarity: 'r', from: 'album' });
+      touch(s); emit({ type: 'albumClaim', sector });
+      return { ok: true };
+    }
+    function bossWin(kind) {
+      const sector = D.bossEgg[kind]; if (!sector) return fail('other');
+      const s = state(); if (!s || s.bosses[kind]) return fail('other');
+      s.bosses[kind] = 1; s.stash.push({ sector, rarity: 'r', from: 'boss:' + kind });
+      touch(s); emit({ type: 'bossEgg', sector });
+      return { ok: true, sector };
+    }
+
+    // ---------- primeira visita ----------
+    function startFtue() {
+      const s = state(); if (!s || s.ftue) return s ? s.ftue : 0;
+      if (s.pets.onca) { // veterano: já tem a onça, vai direto à comida
+        s.ftue = 3; s.pets.onca.fedAt = 0; s.pets.onca.fedN = 0;
+      } else if (canGetEgg('felinos', 'c')) {
+        s.eggs = s.eggs.filter((e) => !e.ftue);
+        pushEgg(s, 'felinos', 'c', { ftue: 1, instant: 1, species: 'onca' }); s.ftue = 1;
+      } else s.ftue = 8;
+      if (s.ftue < 8 && C && !s.corn) { s.corn = 1; C.giveFood('milho', D.ftueCorn); }
+      touch(s);
+      return s.ftue;
+    }
+    function setFtue(n) { const s = state(); if (n > s.ftue) { s.ftue = n; touch(s); } }
+    // o pet usado no tutorial
+    function ftuePet() { const s = state(); return s.pets.onca ? 'onca' : Object.keys(s.pets)[0] || null; }
+
+    function view() {
+      const s = state();
+      return {
+        coins: coins(), diamonds: diamonds(), kingdom: kingdom(), ftue: s.ftue,
+        eggs: s.eggs.slice(),
+        nest: s.nest ? Object.assign({}, s.nest, { msLeft: Math.max(0, s.nest.readyAt - now()) }) : null,
+        sectors: D.sectors.map((sec) => ({
+          id: sec.id, open: sectorOpen(sec.id), reqKingdom: sec.kingdom,
+          pets: D.species.filter((x) => x.sector === sec.id && s.pets[x.id]).map((x) => petView(x.id)),
+          shop: ['c', 'r'].map((r) => ({ rarity: r, price: eggPrice(sec.id, r), available: canGetEgg(sec.id, r), complete: !missing(sec.id, r).filter((x) => x.rarity === r).length })),
+        })),
+        stash: s.stash.slice(), gifts: giftTotal(), album: albumView(),
+        food: C ? C.food() : {},
+      };
+    }
+    function hasAttention() {
+      const sv = getSave(); if (!sv || !sv.santuario) return false;
+      const s = state();
+      if (s.nest && now() >= s.nest.readyAt) return true;
+      return Object.keys(s.pets).some((id) => SPEC[id] && levelOf(SPEC[id], s.pets[id].xp) >= D.adultLevel && now() - s.pets[id].giftAt >= D.gift.capH * HOUR);
+    }
+
+    return {
+      data: D, now, state, view, petView, levelOf, foodXp, on: (f) => { listeners.push(f); },
+      coins, diamonds, sectorOpen, eggPrice, canGetEgg, buyEgg, toNest, hatch, feed, canPlay, finishPlay,
+      collectGift, giftTotal, albumView, claimAlbum, bossWin, startFtue, setFtue, ftuePet, hasAttention,
+    };
+  }
+
+  const api = { create };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.Santuario = api;
+})(typeof window !== 'undefined' ? window : globalThis);

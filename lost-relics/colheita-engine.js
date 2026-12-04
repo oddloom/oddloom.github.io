@@ -487,6 +487,16 @@
       if (after > before) emit({ type: 'levelUp', pet: petId, level: after });
       return { ok: true, xp: per * qty, level: after, levelUp: after > before };
     }
+    // ---------- ligação com o Santuário (santuario-engine.js): comida sai daqui; Oncinha/Macaquinho antigos migram ----------
+    function useFood(foodId, qty) {
+      normalize(); qty = Math.max(1, Math.floor(qty || 1));
+      if (!FOODS[foodId] || (S.food[foodId] || 0) < qty) return false;
+      S.food[foodId] -= qty; S.templeXp += 5 * qty; touch();
+      return true;
+    }
+    function giveFood(foodId, qty) { normalize(); if (!FOODS[foodId]) return; S.food[foodId] = (S.food[foodId] || 0) + Math.max(0, Math.floor(qty || 0)); touch(); }
+    function legacyPet(petId) { normalize(); const st = S.pets[petId]; return st && st.unlocked ? { xp: st.xp || 0 } : null; }
+    function syncPetXp(petId, xp) { const st = S.pets[petId]; if (st && st.unlocked && xp > (st.xp || 0)) { st.xp = xp; touch(); } }
     function bonuses() {
       normalize(); const sum = { winCoinsPct: 0, energyMax: 0 };
       D.pets.forEach((p) => {
@@ -569,7 +579,8 @@
       data: D, T, nm, get lang() { return getLang(); }, setLang: (l) => { curLang = l; }, now,
       view, on: (f) => { listeners.push(f); }, coins, canPlace, itemCost, count, hasAttention,
       place, move, remove, expandArea, buildKingdom, plant, water, fertilize, harvest, feed, unlockPet, claimDaily,
-      bonuses, winCoins, grantWin, save, load, hydrate, reset,
+      bonuses, winCoins, grantWin, save, load, hydrate, reset, useFood, giveFood, legacyPet, syncPetXp,
+      foodStock: () => { normalize(); return Object.assign({}, S.food); }, kingdomBuilt: () => { normalize(); return S.kingdom.built; },
       serialize: () => JSON.parse(JSON.stringify(S)), _state: () => S,
       grantCoins: (n) => { addCoins(n, 'gift', 'gift'); touch(); },
     };
