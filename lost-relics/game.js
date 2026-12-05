@@ -5203,6 +5203,11 @@
     Sound.play('chest'); showPraise(drRewardLabel(r), 'info');
   }
   const CHAL_ART = { curse: 'faixa-maldicao', exp: 'faixa-expedicao', rush: 'faixa-chefes' };
+  function rescueCardHTML() {
+    return '<li class="chal chal-rescue"><div class="chal-scene" style="background-image:url(' + RG_ART('inicio') + ')"></div>' +
+      '<div class="chal-txt"><b>' + T('rg.title') + '</b><span>' + T('rg.carddesc') + '</span></div>' +
+      '<div class="chal-foot"><small>' + T('rg.cardfoot') + '</small><button class="chal-go" type="button" data-rescue="1">' + T('play') + '</button></div></li>';
+  }
   function openChallenges() {
     const pend = relicPending(), withMissions = !!window.LRMissions, tab = withMissions ? chalTab : 'chal', ready = missionsReady();
     const old = $('modalCard').querySelector('.sp-list[data-chtab="' + tab + '"]'), keep = old && !$('modal').hidden ? old.scrollTop : 0;
