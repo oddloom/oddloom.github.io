@@ -19,6 +19,8 @@
     // o item cujo ícone vem de assets/skins-lr/ticketN/ é o conjunto exclusivo: aqui vira o leque com as 6 joias
     const premios = (op.premios || []).map((p) => ({ marco: p.marco, itens: (p.itens || []).map((x) => { const m = /skins-lr\/ticket(\d+)\//.exec(x.img || ''); return m ? Object.assign({}, x, { img: BASE() + 'conjunto' + m[1] + '.webp', conjunto: true }) : x; }) }));
     const N = premios.length > 1 ? premios.length : 7, dia = Math.max(1, Math.min(N, op.dia | 0 || 1)), tx = op.textos || {};
+    const resgatado = !!op.resgatado;
+    const carimbos = Math.max(0, Math.min(N, op.carimbos == null ? dia - 1 : op.carimbos | 0));
     const calmo = op.calmo != null ? !!op.calmo : !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const T = (k, d) => (tx[k] != null ? tx[k] : d);
     const nDia = (n) => String(T('dia', 'Dia {n}')).replace('{n}', n);
@@ -42,18 +44,18 @@
     grade.style.setProperty('--linhas', Math.ceil((N - 1) / 3));
     const casas = [];
     for (let d = 1; d <= N; d++) {
-      const p = premios[d - 1] || { itens: [] }, it = p.itens || [], marcado = d < dia;
-      const li = el(d === N ? 'div' : 'li', 'tk-casa' + (d === N ? ' final' : '') + (p.marco && d !== N ? ' marco' : '') + (marcado ? ' marcado' : '') + (d === dia ? ' hoje' : ''));
+      const p = premios[d - 1] || { itens: [] }, it = p.itens || [], marcado = d <= carimbos;
+      const li = el(d === N ? 'div' : 'li', 'tk-casa' + (d === N ? ' final' : '') + (p.marco && d !== N ? ' marco' : '') + (marcado ? ' marcado' : '') + (d === dia && (!resgatado || marcado) ? ' hoje' : ''));
       if (d === N) {
         const conj = it.find((x) => x.conjunto), outro = it.find((x) => !x.conjunto);
         if (!conj) li.classList.add('sem-conjunto');
         li.innerHTML = '<span class="tk-fita tk-fit">' + esc(fitaFinal) + '</span>' +
-          '<span class="tk-grande"><img class="tk-bau" alt="" src="' + BASE() + 'bau.webp"><b>' + esc(outro ? '×' + outro.qtd : '') + '</b></span>' +
+          '<span class="tk-grande"><img class="tk-bau" alt="" src="' + BASE() + 'bau.webp"><b>' + esc(outro && !marcado ? '×' + outro.qtd : '') + '</b></span>' +
           (conj ? '<span class="tk-grande joia"><i class="tk-raios"></i><img class="tk-joia" alt="' + esc(conj.nome) + '" src="' + conj.img + '"><em class="tk-fit">' + esc(T('exclusivo', 'Exclusivo')) + '</em></span>' : '') +
           '<span class="tk-num tk-fit">' + esc(nDia(N)) + '</span>';
       } else {
         li.innerHTML = '<span class="tk-disco"><span class="tk-premio n' + Math.min(3, it.length) + '">' + it.slice(0, 3).map((x) => '<img alt="' + esc(x.nome) + '" src="' + x.img + '">').join('') + '</span>' +
-          (it[0] ? '<b class="tk-qtd">' + esc(it.length > 1 ? '+' + it.length : '×' + it[0].qtd) + '</b>' : '') + '</span><span class="tk-num tk-fit">' + esc(nDia(d)) + '</span>';
+          (it[0] && !marcado ? '<b class="tk-qtd">' + esc(it.length > 1 ? '+' + it.length : '×' + it[0].qtd) + '</b>' : '') + '</span><span class="tk-num tk-fit">' + esc(nDia(d)) + '</span>';
       }
       const sorte = SORTE[(d - 1) % SORTE.length];
       const marca = Object.assign(el('img', 'tk-marca'), { src: BASE() + 'selo' + sorte[4] + '.webp', alt: marcado ? '✓' : '' });
@@ -65,8 +67,10 @@
     cartao.append(corpo, canhoto);
     const hoje = premios[dia - 1] || { itens: [] };
     const painel = el('section', 'tk-hoje' + (hoje.marco ? ' marco' : '') + (dia === N ? ' final' : ''),
-      '<img class="tk-fundo" alt="" src="' + BASE() + 'aviso.webp"><h3 class="tk-fit">' + esc(T('hoje', 'Prêmio de hoje')) + ' · ' + esc(nDia(dia)) + '</h3><ul>' +
-      (hoje.itens || []).map((x) => '<li' + (x.conjunto ? ' class="conj"' : '') + '><img alt="" src="' + x.img + '"><b>+' + esc(x.qtd) + '</b><span>' + esc(x.nome) + '</span></li>').join('') + '</ul>');
+      '<img class="tk-fundo" alt="" src="' + BASE() + 'aviso.webp">' +
+      (resgatado ? '<h3 class="tk-fit">' + esc(T('resgatado', 'Prêmio de hoje já recebido')) + '</h3>'
+        : '<h3 class="tk-fit">' + esc(T('hoje', 'Prêmio de hoje')) + ' · ' + esc(nDia(dia)) + '</h3><ul>' +
+          (hoje.itens || []).map((x) => '<li' + (x.conjunto ? ' class="conj"' : '') + '><img alt="" src="' + x.img + '"><b>+' + esc(x.qtd) + '</b><span>' + esc(x.nome) + '</span></li>').join('') + '</ul>'));
     const botao = el('button', 'tk-btn', '<span class="tk-fit">' + esc(T('continuar', 'Continuar')) + '</span>');
     botao.type = 'button'; botao.disabled = true;
     wrap.append(cartao, painel, botao);
@@ -100,6 +104,12 @@
       ovl.style.pointerEvents = 'none';
     };
     botao.onclick = fechar;
+
+    if (resgatado) {
+      botao.disabled = false;
+      botao.focus({ preventScroll: true });
+      return { fechar, elemento: ovl };
+    }
 
     // ---------- sequência ----------
     const casa = casas[dia - 1], marca = casa.querySelector('.tk-marca'), sorte = SORTE[(dia - 1) % SORTE.length], alvo = dia === N ? casa : casa.querySelector('.tk-disco');

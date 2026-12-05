@@ -586,7 +586,7 @@
     if (p.jewelSet && !p.dupe) ticketNewSet = p.jewelSet;
     gainFx('coins', save.coins - c0, rect, 120); gainFx('diamonds', (save.diamonds || 0) - d0, rect, 300);
   }
-  let ticketShownDay = 0; // abre sozinho uma vez por dia
+  let ticketShownDay = 0, ticketShowTimer = 0, ticketSyncPending = false;
   let ticketNewSet = ''; // conjunto de joias que acabou de sair: oferece usar quando o ticket fecha
   function useGemSkin(value) {
     save.skins.gem = value; persist(); applySkins();
@@ -602,19 +602,21 @@
   }
   function openTicket(back) {
     const st = ticketNow();
-    if (ticketOpen() || !st.due || !window.TicketAventura) return false;
-    ticketShownDay = drDayKey(new Date());
-    Sound.init();
+    if (ticketOpen() || !window.TicketAventura) return false;
+    ticketShownDay = st.today;
+    if (st.due) Sound.init();
     TicketAventura.abrir({
       dia: st.day,
+      carimbos: st.stamps,
+      resgatado: !st.due,
       premios: LR.ticketPrizes(st.card).map((p, i) => ({ itens: ticketItems(i + 1, st.card), marco: !!p.mark })),
       pausado: st.paused,
       numero: String(st.card * LR.TICKET_DAYS + st.day).padStart(6, '0'),
       calmo: calm(),
-      textos: { titulo: T('tk.title'), sub: T('tk.sub'), dia: T('tk.day'), hoje: T('tk.today'), premioFinal: T('tk.final'), exclusivo: T('tk.excl'), continuar: T('tk.go'), pausado: T('tk.paused') },
+      textos: { titulo: T('tk.title'), sub: T('tk.sub'), dia: T('tk.day'), hoje: T('tk.today'), resgatado: T('tk.claimed'), premioFinal: T('tk.final'), exclusivo: T('tk.excl'), continuar: T('tk.go'), pausado: T('tk.paused') },
       aoImpacto: () => { Sound.play('chest'); buzz([30, 40, 70]); },
       aoRasgar: () => Sound.play('rock'),
-      aoCarimbar: ticketGrant,
+      aoCarimbar: st.due ? ticketGrant : null,
       aoFechar: () => {
         const set = ticketNewSet, next = () => { if (scene === 'menu') paintMenu(); if (back) back(); };
         ticketNewSet = '';
@@ -623,7 +625,16 @@
     });
     return true;
   }
-  const ticketAutoDue = () => ticketShownDay !== drDayKey(new Date()) && save.unlocked > 1 && ticketNow().due;
+  const ticketAutoDue = () => !!window.TicketAventura && ticketShownDay !== drDayKey(new Date()) && (save.unlocked > 1 || !!cloud);
+  const ticketCanOpen = () => (scene === 'map' || (scene === 'menu' && !welcomeHold)) &&
+    !ticketSyncPending && !document.hidden && !modalOpen() && !ticketOpen() && ticketAutoDue();
+  function queueTicket() {
+    if (ticketShowTimer || !ticketCanOpen()) return;
+    ticketShowTimer = setTimeout(() => {
+      ticketShowTimer = 0;
+      if (ticketCanOpen()) openTicket(null);
+    }, 350);
+  }
   // ---------- onça mascote (29/11) ----------
   // fica dentro do layout (nunca flutua sobre botão ou tabuleiro); o ✕ esconde naquela tela e fica salvo no aparelho
   const MC_KEY = 'lr.mascot.off';
@@ -843,6 +854,8 @@
     lsSet(CLOUD_KEY, JSON.stringify(cloud));
     track('login', { result: 'ok', via: auto ? 'auto' : 'menu' });
     if (auto) track('login_prompt', { result: 'ok' });
+    ticketShownDay = 0;
+    queueTicket();
     syncRanking();
   }
   // site: botão oficial do Google (a janela de login é dele); o token volta pelo callback
@@ -3817,6 +3830,7 @@
       } catch (e) {}
     }
     m.hidden = true; syncMapAttention();
+    queueTicket();
   }
   // festa da vitória: gemas coloridas estouram e caem (só transform/opacity, some sozinho em ~2 s)
   function winBurst(n) {
@@ -4733,6 +4747,7 @@
   function popQueueEnd() {
     welcomeHold = false;
     if (scene === 'menu' && !$('screen-menu').hidden) menuPops();
+    else queueTicket();
   }
   function openWelcome() {
     if (!festaDue()) return popQueueEnd();
@@ -4811,7 +4826,7 @@
     if (!LR.prizePending(save).diamonds) return;
     prizeTimer = setTimeout(() => {
       if (scene !== 'menu' || $('screen-menu').hidden) return;
-      if (modalOpen()) return queuePrizeNotice();
+      if (modalOpen() || ticketOpen()) return queuePrizeNotice();
       showPrizeNotice();
     }, 900);
   }
@@ -5566,10 +5581,14 @@
   }
   function menuPops() {
     queuePrizeNotice();
-    if (!welcomeHold && ticketAutoDue()) setTimeout(() => { if (scene === 'menu' && !modalOpen() && ticketAutoDue()) openTicket(null); }, 350);
+    queueTicket();
   }
   // voltou para o app num outro dia, parado no menu: o carimbo de hoje aparece
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && scene === 'menu' && !$('screen-menu').hidden && !modalOpen()) menuPops(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (scene === 'menu') menuPops();
+    else queueTicket();
+  });
   // 04/12: quem nunca terminou uma partida vai de Jogar direto para a fase 1 (sem mapa nem janela da fase no meio)
   const firstTime = () => isNewPlayer() && !save.matches;
   let firstStarting = false;
@@ -5631,6 +5650,7 @@
     buildMap();
     startMapTick();
     syncMapAttention();
+    queueTicket();
   }
   // ---------- pacote extra (15/10) ----------
   // A abertura só baixa e monta o essencial (joias, tabuleiro, interface). Chefes, bichos, barra de vida e o mapa 3D
@@ -6605,7 +6625,24 @@
     else if (location.hash === '#derrotademo') { startLevel(1); setTimeout(() => { showLose(); const x = document.getElementById('mExtra'); if (x) x.hidden = false; }, 900); }
     else if (location.hash === '#pontosdemo') { startLevel(1); setTimeout(() => { state.score = 1290; renderHUD(); floats.push({ x: cellX(3), y: cellY(4), text: '+90', num: 90, color: '#ffe08a', t: 0, hold: true }); }, 900); }
     else if (location.hash === '#vitoriademo') { startLevel(1); setTimeout(() => { state.score = 16900; showWin(); }, 1200); setTimeout(() => document.querySelectorAll('.stars-big img').forEach((im, i) => { if (i < 2) { im.src = ART.nodeImg('vstar') || im.src; im.classList.add('on'); } }), 2600); }
-    else { if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data); welcomeHold = festaDue() || missionsPopDue(); openMenu(); takeResume(); iapInit(); const synced = syncRanking(); startWebPay(); if (welcomeHold) maybeWelcome(synced); setTimeout(() => checkAppUpdate(), 1200); }
+    else {
+      if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data);
+      ticketSyncPending = !!cloud;
+      welcomeHold = festaDue() || missionsPopDue();
+      openMenu();
+      takeResume();
+      iapInit();
+      const synced = syncRanking();
+      if (ticketSyncPending) {
+        Promise.race([synced, new Promise((ok) => setTimeout(ok, 3000))]).finally(() => {
+          ticketSyncPending = false;
+          queueTicket();
+        });
+      }
+      startWebPay();
+      if (welcomeHold) maybeWelcome(synced);
+      setTimeout(() => checkAppUpdate(), 1200);
+    }
     requestAnimationFrame(frame);
   }
   $('loadingTxt').textContent = T('loading');
