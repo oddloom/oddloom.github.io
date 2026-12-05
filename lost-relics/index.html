@@ -144,22 +144,32 @@
   // uma "barra" = uma logo: o recorte sobe de baixo para cima (só transform, segue liso com a thread ocupada)
   function barra(raiz) {
     var corte = raiz.querySelector('.lrc-corte'), dentro = corte.firstElementChild, num = raiz.querySelector('.lrc-pct');
-    var p = 0, visto = 0, raf = 0;
+    var p = 0, visto = 0, raf = 0, aoCheio = null;
+    // o número anda no máximo 3 pontos por quadro, até o 100%: depois de uma trava ele continua de onde parou, sem salto
     function conta() {
-      visto = Math.min(p, visto + Math.max(0.006, (p - visto) * 0.2));
+      var passo = Math.min(0.025, Math.max(p === 1 ? 0.025 : 0.006, (p - visto) * 0.2));
+      visto = Math.min(p, visto + passo);
       num.textContent = Math.floor(visto * 100 + 0.0001) + '%';
       raf = visto < p ? w.requestAnimationFrame(conta) : 0;
+      if (visto === 1 && aoCheio) aoCheio();
     }
-    return function (v) {
+    return function (v, cheio) {
       v = Math.min(1, v);
-      if (!(v > p)) return; // nunca volta
+      if (cheio) aoCheio = cheio;
+      if (!(v > p)) { if (cheio && visto === 1) cheio(); return; } // nunca volta
       p = v;
       corte.style.transform = 'translateY(' + ((1 - p) * 100).toFixed(2) + '%)';
       dentro.style.transform = 'translateY(' + ((p - 1) * 100).toFixed(2) + '%)';
       raiz.setAttribute('data-progresso', String(Math.floor(p * 100)));
-      if (p === 1) { visto = 1; num.textContent = '100%'; }
-      else if (!raf) raf = w.requestAnimationFrame(conta);
+      if (!raf) raf = w.requestAnimationFrame(conta);
     };
+  }
+  // chama "sair" uma vez, quando o número chega a 100% (no mínimo "minimo" ms, para o preenchimento fechar); com a
+  // aba escondida o quadro não vem, então há um teto de tempo
+  function encher(enche, minimo, sair) {
+    var t0 = Date.now(), foi = false, teto = setTimeout(ja, 5000);
+    function ja() { if (foi) return; foi = true; clearTimeout(teto); sair(); }
+    enche(1, function () { setTimeout(ja, Math.max(60, minimo - (Date.now() - t0))); });
   }
   var abre = barra(tela.querySelector('.lrc'));
 
@@ -210,8 +220,7 @@
     return promessa.then(function (v) {
       limpa();
       if (!el) return v;
-      enche(1);
-      return new Promise(function (ok) { setTimeout(function () { el.remove(); ok(v); }, 320); });
+      return new Promise(function (ok) { encher(enche, 320, function () { el.remove(); ok(v); }); });
     }, function (e) { limpa(); if (el) el.remove(); throw e; });
   }
 
@@ -227,8 +236,7 @@
     baixar: baixar,
     espera: espera,
     fim: function () { // só aqui chega a 100%: espera o preenchimento encostar no topo e sai
-      abre(1);
-      setTimeout(function () { tela.classList.add('done'); setTimeout(function () { tela.remove(); }, 300); }, 340);
+      encher(abre, 340, function () { tela.classList.add('done'); setTimeout(function () { tela.remove(); }, 300); });
     },
     iniciar: function (pacote, resto) {
       d.removeEventListener('load', contaScript, true);
