@@ -81,6 +81,52 @@ html .modal .card.shop-page.sant-page, html.ui-kit .modal .card.shop-page.sant-p
 .st-gift img { width: 100%; height: 100%; }
 .st-wrap .st-empty { color: #f7f2e4; margin: 20% auto 0; width: max-content; max-width: 90%; padding: 8px 14px; border-radius: 14px; background: rgba(6,24,17,.82); font: 800 13px var(--f-body); text-align: center; }
 
+/* Trilha da copa: cada grupo ocupa sua própria área, sem alterar o save. */
+.st-habitats { position: relative; z-index: 2; display: flex; justify-content: center; gap: 8px; padding: 5px 0; }
+.st-habitats button { min-height: 38px; padding: 6px 16px; border: 1px solid #c9a761; border-radius: 20px; background: #173e30; color: #f7eac9; font: 800 13px var(--f-body); box-shadow: 0 3px 6px #07170eb0; }
+.st-habitats button[aria-pressed="true"] { color: #30220d; background: linear-gradient(#ffe6a0, #c6903b); box-shadow: inset 0 1px #fff3c5, 0 3px 0 #684a1e; }
+.st-habitats button:focus-visible, .st-wrap button:focus-visible { outline: 3px solid #ffe59a; outline-offset: 3px; }
+.st-pet { transition: none; }
+.st-pet-hit { filter: drop-shadow(0 8px 4px rgba(0,0,0,.28)); }
+.st-pet .st-spr { transform-origin: 50% 90%; animation: stBreathe 3s ease-in-out infinite; }
+.st-pet.fly .st-spr { animation: stSoar 1s ease-in-out infinite; }
+@keyframes stBreathe { 50% { transform: scaleX(var(--fx, 1)) scaleY(1.025); } }
+@keyframes stSoar { 50% { transform: scaleX(var(--fx, 1)) translateY(-5px); } }
+.st-center { margin: 8px 0; border: 1px solid #d5ae5c99; border-radius: 28px; background: linear-gradient(180deg, transparent 30%, #0c2519aa), url('assets/santuario/revisao-altar.jpg') center 53% / cover; box-shadow: inset 0 0 24px #03130c88, 0 5px 15px #0006; }
+.st-nest { margin-top: 0; }
+.st-sector { border-radius: 22px 22px 15px 15px; box-shadow: 0 5px 0 #3c3018, 0 9px 14px #0009, inset 0 -48px 35px -10px #061c13ed; }
+.st-sheet { border-radius: 28px 28px 0 0; box-shadow: 0 -9px 35px #0008, inset 0 3px #f5d68c44; }
+.st-tool, .st-sector, .st-btn { transition: transform .18s ease, filter .18s ease; }
+.st-tool:active, .st-sector:active { transform: translateY(3px) scale(.98); }
+@media (prefers-reduced-motion: reduce) { .st-pet .st-spr { animation: none; } }
+
+/* O santuário é um cenário contínuo: entradas e altar são controles reais. */
+.st-world { position: relative; flex: 1; min-height: 0; }
+.st-world .st-sectors { position: absolute; inset: 0; display: block; pointer-events: none; }
+.st-world .st-sector { position: absolute; width: 30%; height: clamp(70px, 15vh, 128px); padding: 1px 2px 5px; border: 0; border-radius: 50%; background: radial-gradient(ellipse at center, #143d30bb 0%, #13342688 52%, transparent 74%); box-shadow: none; pointer-events: auto; }
+.st-world .st-place-cats { left: 1%; top: 0; }
+.st-world .st-place-birds { right: 1%; top: 0; }
+.st-world .st-place-monkeys { right: 1%; top: 26%; }
+.st-world .st-sector .st-spr { bottom: 18px; height: 75%; filter: drop-shadow(0 4px 3px #06180bd9); }
+.st-world .st-sector .st-spr.ghost { filter: brightness(.5) opacity(.7) drop-shadow(0 3px 2px #000); }
+.st-world .st-sector b { padding: 3px 9px; border-radius: 12px; background: #0b281fdc; box-shadow: inset 0 0 0 1px #d8b763; font-size: clamp(11px, 3vw, 14px); }
+.st-world .st-sector small { top: 0; font-size: 9px; }
+.st-world .st-center { position: absolute; inset: 16% 0 0; display: flex; align-items: center; justify-content: center; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; pointer-events: none; }
+.st-world .st-nest { width: min(52%, 210px, 29vh); margin-top: 8vh; pointer-events: auto; }
+.st-world .st-nest-info { bottom: -15px; }
+.st-world .st-badge { width: 30px; height: 30px; }
+.st-practice-hint { display: block; flex-basis: 100%; color: #f8e8b9; font: 700 11px/1.3 var(--f-body); }
+.st-actions { flex-wrap: wrap; }
+.st-explore-hint { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); padding: 4px 10px; border-radius: 20px; background: #0b271fc9; color: #f7eac9; white-space: nowrap; font: 700 11px var(--f-body); pointer-events: none; }
+.st-call-ring { position: absolute; z-index: 1; width: 36px; height: 18px; border: 2px solid #f8db7e; border-radius: 50%; transform: translate(-50%,-50%); pointer-events: none; animation: stCall .7s ease-out forwards; }
+@keyframes stCall { from { opacity: 1; transform: translate(-50%,-50%) scale(.5); } to { opacity: 0; transform: translate(-50%,-50%) scale(2); } }
+.st-monkey-play { position: absolute; width: min(54%, 210px); left: 23%; bottom: 3%; filter: drop-shadow(0 8px 5px #0008); transform-origin: center bottom; }
+.st-monkey-play.jump { animation: stMonkeyJump .45s ease; }
+@keyframes stMonkeyJump { 45% { transform: translateY(-22px) rotate(-4deg); } }
+.st-fruit { position: absolute; width: clamp(52px, 17vw, 80px); aspect-ratio: 1; transform: translate(-50%,-50%); border: 0; padding: 3px; background: radial-gradient(circle,#ffe588b3,transparent 70%); filter: drop-shadow(0 4px 5px #0008); touch-action: manipulation; cursor: pointer; }
+.st-fruit img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+@media (max-height: 600px) { .st-world .st-sector { height: 66px; } .st-world .st-nest { margin-top: 6vh; } }
+
 /* janelas de baixo */
 .st-sheet-back { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; background: rgba(3,12,9,.55); }
 .st-sheet-back[hidden] { display: none; }

@@ -20,8 +20,8 @@
     // 1ª vitória contra o chefe: ovo guardado do setor ligado (os setores abrem numa próxima etapa)
     bossEgg: { spider: 'toca', serpent: 'ruinas', frog: 'cenote' },
     sectors: [
-      { id: 'felinos', kingdom: 0, game: 'novelo', bg: A + 'bg-felinos', eggs: { c: A + 'ovo-felinos-c.webp', r: A + 'ovo-felinos-r.webp' }, name: L('Felinos', 'Felines', 'Felinos', 'Félins', 'Raubkatzen', 'Felini', 'Kucing Hutan', 'ネコ科') },
-      { id: 'aves', kingdom: 1, game: 'canto', bg: A + 'bg-aves', eggs: { c: A + 'ovo-aves-c.webp', r: A + 'ovo-aves-r.webp' }, name: L('Aves e Copa', 'Birds & Canopy', 'Aves y Copa', 'Oiseaux et Canopée', 'Vögel & Wipfel', 'Uccelli e Chioma', 'Burung & Tajuk', '鳥と樹冠') },
+      { id: 'felinos', kingdom: 0, game: 'novelo', bg: A + 'cena-felinos', eggs: { c: A + 'ovo-felinos-c.webp', r: A + 'ovo-felinos-r.webp' }, name: L('Felinos', 'Felines', 'Felinos', 'Félins', 'Raubkatzen', 'Felini', 'Kucing Hutan', 'ネコ科') },
+      { id: 'aves', kingdom: 1, game: 'canto', bg: A + 'cena-aves', eggs: { c: A + 'ovo-aves-c.webp', r: A + 'ovo-aves-r.webp' }, name: L('Aves e Copa', 'Birds & Canopy', 'Aves y Copa', 'Oiseaux et Canopée', 'Vögel & Wipfel', 'Uccelli e Chioma', 'Burung & Tajuk', '鳥と樹冠') },
     ],
     species: [
       { id: 'onca', sector: 'felinos', rarity: 'c', fav: ['abobora', 'melancia'], like: ['banana', 'cenoura'], legacy: 'onca', name: L('Onça', 'Jaguar', 'Jaguar', 'Jaguar', 'Jaguar', 'Giaguaro', 'Jaguar', 'ジャガー') },
@@ -38,6 +38,14 @@
   };
 
   const TX = {
+    freePlay: L('Brincar à vontade', 'Play for fun', 'Jugar por diversión', 'Jouer pour le plaisir', 'Zum Spaß spielen', 'Gioca per divertimento', 'Main santai', 'じゆうにあそぶ'),
+    noPrize: L('Brincadeira livre · sem prêmio', 'Just for fun · no reward', 'Juego libre · sin premio', 'Jeu libre · sans récompense', 'Freies Spiel · ohne Belohnung', 'Gioco libero · senza premio', 'Main santai · tanpa hadiah', 'じゆうにあそぶ・ごほうびなし'),
+    playAgain: L('Brincar de novo', 'Play again', 'Jugar de nuevo', 'Rejouer', 'Nochmal spielen', 'Gioca ancora', 'Main lagi', 'もういちど'),
+    exploreHint: L('Toque no chão para chamar', 'Tap the ground to call', 'Toca el suelo para llamar', 'Touche le sol pour appeler', 'Tippe auf den Boden', 'Tocca il terreno per chiamare', 'Ketuk tanah untuk memanggil', '地面をタップして呼ぼう'),
+    ft2bMonkey: L('Toque em Macacos.', 'Tap Monkeys.', 'Toca Monos.', 'Touche Singes.', 'Tippe auf Affen.', 'Tocca Scimmie.', 'Ketuk Monyet.', '「サル」をタップ。'),
+    ft2bBird: L('Toque em Aves.', 'Tap Birds.', 'Toca Aves.', 'Touche Oiseaux.', 'Tippe auf Vögel.', 'Tocca Uccelli.', 'Ketuk Burung.', '「鳥」をタップ。'),
+    birdsHabitat: L('Aves', 'Birds', 'Aves', 'Oiseaux', 'Vögel', 'Uccelli', 'Burung', '鳥'),
+    monkeyHabitat: L('Macacos', 'Monkeys', 'Monos', 'Singes', 'Affen', 'Scimmie', 'Monyet', 'サル'),
     title: L('Santuário', 'Sanctuary', 'Santuario', 'Sanctuaire', 'Heiligtum', 'Santuario', 'Suaka', '聖域'),
     back: L('Voltar', 'Back', 'Volver', 'Retour', 'Zurück', 'Indietro', 'Kembali', '戻る'),
     close: L('Fechar', 'Close', 'Cerrar', 'Fermer', 'Schließen', 'Chiudi', 'Tutup', '閉じる'),
