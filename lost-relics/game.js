@@ -683,7 +683,12 @@
       }
     }
     if (ch) ch.hidden = true; // 04/12: o Ticket Aventura abre sozinho, sem ícone
+    paintChalBadge();
   }
+  // Desafios abrem depois de passar esta fase (o Templo usa TEMPLE_AT); o '!' é relíquia esperando resgate
+  const CHAL_DOCK_AT = 3;
+  const chalUnlocked = () => (save.unlocked || 1) > CHAL_DOCK_AT;
+  function paintChalBadge() { const b = $('mapChalBadge'); if (b) b.hidden = !(chalUnlocked() && relicPending().coins); }
   function startMapTick() { clearInterval(mapTick); paintEnergy(); mapTick = setInterval(() => { if (scene === 'map') paintEnergy(); else clearInterval(mapTick); }, 1000); }
 
   // ---------- conta Google opcional + progresso na nuvem (30/10, só no app) ----------
@@ -5158,7 +5163,7 @@
     $('btnPause').setAttribute('aria-label', T('pause'));
     paintAccount();
     const chBtn = $('btnChallenges');
-    chBtn.textContent = T('chal.btn') + (relicPending().coins || missionsReady() ? ' !' : '');
+    chBtn.textContent = T('chal.btn') + (relicPending().coins ? ' !' : '');
     chBtn.classList.remove('prize-ready');
     paintTempleBtn();
     $('btnFeedback').textContent = T('fb.btn');
@@ -5252,7 +5257,7 @@
   const missionDay = () => String(drDayKey(new Date()));
   const missionEvent = (ev) => { if (window.LRMissions) LRMissions.record(save, ev, missionDay(), Records.week()); };
   const missionsReady = () => (window.LRMissions ? LRMissions.pending(save, missionDay(), Records.week()) : 0);
-  let chalTab = 'missions';
+  let chalTab = 'chal'; // 05/12 (Moa): Missões e Desafios são telas separadas; quem abre escolhe qual
   // arte da tela Desafios ("diário de expedição", 28/11): assets/ui-lr/dz-*.webp
   const dz = (n) => 'assets/ui-lr/dz-' + n + '.webp';
   function missionPrize(r) {
@@ -5299,7 +5304,7 @@
       '<div class="chal-foot"><small>' + T('rg.cardfoot') + '</small><button class="chal-go" type="button" data-rescue="1">' + T('play') + '</button></div></li>';
   }
   function openChallenges() {
-    const pend = relicPending(), withMissions = !!window.LRMissions, tab = withMissions ? chalTab : 'chal', ready = missionsReady();
+    const pend = relicPending(), tab = window.LRMissions ? chalTab : 'chal';
     const old = $('modalCard').querySelector('.sp-list[data-chtab="' + tab + '"]'), keep = old && !$('modal').hidden ? old.scrollTop : 0;
     const rows = () => Object.keys(CHAL).map((k) => {
       const c = CHAL[k], open = chalOpen(k);
@@ -5314,12 +5319,11 @@
     }).join('');
     const purse = (img, n, name) => '<span class="exp-purse"><img class="coin" alt="' + name + '" src="' + img + '"><b>' + n.toLocaleString() + '</b></span>';
     const card = openModal('<header class="sp-head"><button type="button" class="sp-back" id="mBack" aria-label="' + T('menu.back') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
-      '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span class="fit">' + T('chal.title') + '</span></h2>' +
+      '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span class="fit">' + T(tab === 'missions' ? 'ms.tab' : 'chal.title') + '</span></h2>' +
       '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '<button type="button" class="exp-gems" id="mGems" aria-label="' + T('shop.tab.diamonds') + ': ' + (save.diamonds || 0) + '">' + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</button></div></header>' +
-      (withMissions ? '<nav class="ch-tabs ms-tabs"><button type="button" data-ctab="missions"' + (tab === 'missions' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('ms.tab') + '</span>' + (ready ? '<i class="ms-dot">' + ready + '</i>' : '') + '</button><button type="button" data-ctab="chal"' + (tab === 'chal' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('chal.title') + '</span></button></nav>' : '') +
       '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? mcHero('missions', 'missoes', T('mc.missions')) + missionsHTML()
         : '<ul class="chal-list">' + oncinhaCardHTML() + rescueCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
-    card.classList.add('shop-page', 'exp-page');
+    card.classList.add('shop-page', 'exp-page', tab === 'missions' ? 'exp-missions' : 'exp-chal');
     // textos longos (alemão, francês) encolhem até caber na placa
     const fit = () => card.querySelectorAll('.fit').forEach((el) => {
       el.style.fontSize = ''; el.classList.toggle('long', el.parentElement.tagName === 'H2' && el.textContent.length > 12);
@@ -5327,14 +5331,13 @@
       for (let px = parseFloat(getComputedStyle(el).fontSize); px > 8 && el.getBoundingClientRect().width > max; ) el.style.fontSize = (px -= 0.5) + 'px';
     });
     fit(); if (document.fonts) document.fonts.ready.then(fit);
-    if (!EXTRA.done) extraReady().then(() => { if (card.querySelector('.ms-tabs') && card.classList.contains('exp-page') && !$('modal').hidden) openChallenges(); });
+    if (!EXTRA.done) extraReady().then(() => { if (card.querySelector('[data-chtab]') && card.classList.contains('exp-page') && !$('modal').hidden) openChallenges(); });
     if (keep) card.querySelector('.sp-list').scrollTop = keep;
     mcBind(card, 'missions');
     const onGo = card.querySelector('[data-oncinha]');
     if (onGo) onGo.onclick = () => { Sound.init(); Sound.play('click'); startOncinha(); };
     const rgGo = card.querySelector('[data-rescue]');
     if (rgGo) rgGo.onclick = () => { Sound.init(); Sound.play('click'); startRescue(true); };
-    card.querySelectorAll('[data-ctab]').forEach((b) => { b.onclick = () => { if (chalTab === b.dataset.ctab) return; Sound.play('click'); chalTab = b.dataset.ctab; openChallenges(); }; });
     card.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => {
       b.disabled = true; claimMission(b.dataset.ms); paintMenu();
       // a recompensa já foi gravada; aqui é só o baú abrindo antes de redesenhar a tela
@@ -5468,7 +5471,7 @@
       '<div class="btns"><button class="btn" id="mAgain" type="button">' + T('retry') + '</button><button class="btn dark small" id="mBack" type="button">' + T('chal.btn') + '</button></div>');
     gainFx('coins', coins, card.querySelector('.save-summary'), 600); gainFx('diamonds', dems, card.querySelector('.save-summary'), 850);
     card.querySelector('#mAgain').onclick = () => { Sound.play('click'); closeModal(); Ads.interstitial(() => startRun(type), { level: 0, placement: 'run_again' }); };
-    card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); run = null; Ads.interstitial(() => wipe(() => { openMenu(); openChallenges(); }), { level: 0, placement: 'run_back' }); };
+    card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); run = null; Ads.interstitial(() => wipe(() => { openMenu(); chalTab = 'chal'; openChallenges(); }), { level: 0, placement: 'run_back' }); };
   }
   let menuReadySent = false;
   const TUT_TOTAL = 16, TUT_OPTIONAL = 14, TUT_SKIP = 7; // TUT_SKIP: fim do essencial // da página 14 em diante é opcional (modos, ranking e conta)
@@ -5668,7 +5671,7 @@
   };
   $('btnWeekly').onclick = () => { Sound.init(); Sound.play('click'); openChampions(); };
   $('btnAccount').onclick = () => { Sound.init(); Sound.play('click'); openAccount(); };
-  $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); openChallenges(); };
+  $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); if (!chalUnlocked()) return showPraise(T('dock.locked', { n: CHAL_DOCK_AT }), 'info'); chalTab = 'chal'; openChallenges(); };
   if (window.LRTemple) {
     LRTemple.init({
       pushNow: () => cloudPush(true), // envia já (despedida do Santuário)
@@ -5962,8 +5965,8 @@
     fitText(wx.querySelector('strong'), 9);
     wx.onclick = () => { Sound.init(); Sound.play('click'); openSettings(); };
   }
-  // 05/12 (Moa): Desafios e Templo na barra de baixo, travados até a fase que libera. Ordem: Missões · Desafios · Ajustes · Templo · Loja
-  const CHAL_DOCK_AT = 3; // Desafios abrem depois de passar esta fase (o Templo usa TEMPLE_AT)
+  // 05/12 (Moa): Desafios e Templo na barra de baixo, travados até a fase que libera. Ordem: Missões · Desafios · Templo · Loja
+  // (Ajustes saiu da barra: a engrenagem do topo abre a mesma tela)
   function mapDockExtras() {
     const din = $('mapDock').firstChild;
     const make = (id, art, before, name, at, go) => {
@@ -5980,8 +5983,10 @@
       b.setAttribute('aria-label', T(name) + (open ? '' : ': ' + msg));
       b.onclick = () => { Sound.init(); Sound.play('click'); if (!((save.unlocked || 1) > at)) return showPraise(msg, 'info'); go(); };
     };
-    make('mapChal', 'assets/ui-lr/dz-bussola.webp', () => $('mapSettings'), 'dock.chal', CHAL_DOCK_AT, () => { chalTab = 'chal'; openChallenges(); });
+    make('mapChal', 'assets/ui-lr/dz-bussola.webp', () => $('btnShop'), 'dock.chal', CHAL_DOCK_AT, () => { chalTab = 'chal'; openChallenges(); });
     make('mapTemple', 'assets/templo/casa-onca.webp', () => $('btnShop'), 'dock.temple', TEMPLE_AT, () => { if (window.LRTemple) LRTemple.open(); });
+    if (!$('mapChalBadge')) $('mapChal').insertAdjacentHTML('beforeend', '<i id="mapChalBadge" class="map-missions-badge" hidden>!</i>');
+    paintChalBadge();
   }
   function mapChestIcon() {
     const mc = $('mapChestIc');
@@ -5990,7 +5995,7 @@
   }
   // mapa v3 (map3.js): padrão desde 04/12; ?mapa=v2 volta ao antigo
   function buildMap3() {
-    ccHud(); mapSettingsButton(); mapDockExtras(); mapChestIcon();
+    ccHud(); if ($('mapSettings')) $('mapSettings').remove(); mapDockExtras(); mapChestIcon();
     const mapa = $('screen-map'), html = document.documentElement.classList;
     save.orbAt = Math.min(Math.max(1, save.unlocked || 1), LEVELS.length) - 1;
     const avm = /^(classic|obsidian|gold|temple|solar):([0-5])$/.exec(save.avatar || '');
@@ -6665,7 +6670,8 @@
     else if (/^#maparola\d*$/.test(location.hash)) { const u = +location.hash.slice(9) || 20; save.unlocked = u; save.fogShown = u - 1; for (let i = 1; i < u; i++) save.stars[i] = (i % 3) + 1; openMap(); setTimeout(() => { $('mapScroll').scrollTop += 700; }, 5000); }
     else if (/^#mapademo\d*$/.test(location.hash)) { const u = +location.hash.slice(9) || 7; save.unlocked = u; save.fogShown = u - 2; for (let i = 1; i < u; i++) save.stars[i] = (i % 3) + 1; openMap(); }
     else if (location.hash === '#reliquias') openRelics();
-    else if (location.hash === '#desafios') openChallenges();
+    else if (location.hash === '#desafios') { chalTab = 'chal'; openChallenges(); }
+    else if (location.hash === '#missoes') { chalTab = 'missions'; openChallenges(); }
     else if (/^#loja/.test(location.hash)) { const m2 = /^#loja-(\w+)(?:-(\w+))?/.exec(location.hash); if (m2 && m2[2]) { save.skins[{ gems: 'gem', words: 'word', trail: 'trail' }[m2[1]]] = m2[2]; applySkins(); } openMap(); openShop(null, m2 ? m2[1] : null); }
     // #pelesN: fase N com a skin de joia/rastro dada (#peles3-gold-fire), pra print
     else if (/^#peles\d+/.test(location.hash)) { const m2 = /^#peles(\d+)-(\w+)-(\w+)/.exec(location.hash); save.skins.gem = m2[2]; save.skins.trail = m2[3]; applySkins(); startLevel(+m2[1]); let n = 0; const iv = setInterval(() => { if (n === 70) blastFx({ special: 'lineH', x: 3, y: 4, area: [] }); stepTime(0.05); update(0.05); draw(); if (++n > 74) clearInterval(iv); }, 50); }

@@ -3781,3 +3781,8 @@ html .card.shop-vault .sp-item.sp-kit { display:grid; grid-template-columns:minm
 .shop-vault .sp-kit-was { display:inline-flex; align-items:center; gap:4px; color:#5c4a2e; font:700 12px/1 var(--f-body); }
 .shop-vault .sp-kit-was img { width:16px; height:16px; }
 html.ui-kit .card.shop-vault .sp-item.sp-kit .sp-act button.sp-buy { width:100%; min-height:46px; border-color:transparent; }
+
+/* 05/12 (Moa): Missões e Desafios separados, cada tela com o seu fundo (arte do jogo) */
+html .card.shop-page.exp-page.exp-missions, html.ui-kit .card.shop-page.exp-page.exp-missions { background: linear-gradient(180deg, rgba(7,17,13,.78), rgba(7,17,13,.94) 55%), url(assets/ui-lr/dr-fundo.webp) center top / cover, #07110d; }
+html .card.shop-page.exp-page.exp-chal, html.ui-kit .card.shop-page.exp-page.exp-chal { background: linear-gradient(180deg, rgba(7,17,13,.8), rgba(7,17,13,.95) 55%), url(assets/ui-lr/rg2-fundo.webp) center top / cover, #07110d; }
+#mapDock .map-extra { position: relative; }
