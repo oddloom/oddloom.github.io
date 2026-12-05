@@ -187,8 +187,15 @@
     const sAt = (d) => conv(clamp(d / R, 0, ac));
     // quanto o chão aparece achatado na distância d: 1 = de frente, 0 = na crista
     const fore = (d) => { if (d <= 0) return 1; const a = d / R; return a >= ac ? 0 : ((1 + k) * Math.cos(a) - k) / (1 + k * (1 - Math.cos(a))); };
-    const tiltAt = (d) => Math.max(0.16, Math.pow(clamp(fore(d) / 0.9, 0, 1), 0.75)); // botão deitando com a curva
-    const fadeAt = (d) => clamp((fore(d) - 0.02) / 0.2, 0, 1);                  // e sumindo no horizonte
+    const tiltAt = (d) => Math.max(0.38, Math.pow(clamp(fore(d) / 0.9, 0, 1), 0.75)); // botão deitando com a curva (nunca vira disco fantasma)
+    // 05/12: o que está em pé NÃO fica translúcido nem parado na borda: segue o chão até a crista e desce por trás do planeta
+    // (o chão pintado cobre a base). footAt = linha do apoio na tela; abaixo de yH = já está do outro lado.
+    const surf = (d) => (d <= 0 ? A - F * d / R : A - F * rise(d / R));
+    const dA = edge * 0.5, dB = edge * 0.77, yA = surf(dA);
+    const bend = Math.max(1, (surf(dA - 1) - yA) * (dB - dA) / (yA - yH));   // mesma velocidade do chão no ponto de emenda
+    const SINK = 0.62;                                                       // px de tela que desce por px de mapa
+    const footAt = (d) => (d <= dA ? surf(d) : d < dB ? yH + (yA - yH) * Math.pow((dB - d) / (dB - dA), bend) : yH - (d - dB) * SINK);
+    const farAt = (d) => clamp((d - edge * 0.36) / (dB - edge * 0.36), 0, 1); // 0 = perto, 1 = na curva
     const bulge = h * DRUM.arch;
     const arc = (X) => { const u = (X - cx) / cx; return bulge * Math.min(1.5, u * u); };
     const lift = (X, Y) => arc(X) * clamp((A - Y) / (A - yH), 0, 1);
@@ -487,18 +494,16 @@
     pin.innerHTML = '<div class="cc-pin-body m3-pin"><i class="m3-aura"></i><img class="cc-pin-frame" alt="" src="' + DIR + 'marcador.webp' + '"><i class="m3-spark"></i>' + badge + '</div>';
     things.appendChild(pin);
 
-    function place(it, X, foot, s, anchor, tall, rank, sq = 1, op = 1, roll = 0) {
+    function place(it, X, foot, s, anchor, tall, rank, sq = 1, roll = 0, lean = 1) {
       // foot = linha da superfície onde o objeto apoia. Acima da crista ele está atrás do tambor: o canvas do chão o cobre.
       const sink = yH - foot;
       if (sink >= tall) { hide(it); return null; }
       const behind = sink > 0;
       const fy = behind ? yH + sink + arc(X) : foot + lift(X, foot);
       const y = fy - anchor;
-      let tf = 'translate3d(' + X.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) scale(' + s.toFixed(3) + ')';
+      // roll antes da escala: o objeto se inclina junto com o arco; lean < 1: deita para trás na curva
+      let tf = 'translate3d(' + X.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)' + (roll ? ' rotate(' + roll.toFixed(1) + 'deg)' : '') + ' scale(' + s.toFixed(3) + (lean < 0.999 ? ',' + (s * lean).toFixed(3) : '') + ')';
       if (sq < 0.995) tf += ' perspective(' + Math.round(ns * 4) + 'px) rotateX(' + (Math.acos(sq) * 180 / Math.PI).toFixed(1) + 'deg)';
-      if (roll) tf += ' rotate(' + roll.toFixed(1) + 'deg)';
-      const o = Math.round(op * 25) / 25;
-      if (o !== (it.op === undefined ? 1 : it.op)) { it.op = o; it.el.style.opacity = o >= 1 ? '' : o; }
       if (tf !== it.tf) { it.tf = tf; it.el.style.transform = tf; }
       const z = (behind ? 10000 : 20000) - rank;
       if (z !== it.z) { it.z = z; it.el.style.zIndex = z; }
@@ -537,14 +542,13 @@
         const d = ptY(i) - cam, c = sAt(d), s = Math.pow(c, DRUM.shrink), sq = tiltAt(d), r = ns * 0.5 * s * sq;
         const it = nodeItem(i);
         want.add(it.key);
-        const flat = d <= edge ? (d <= 0 ? A - F * d / R : A - F * rise(d / R)) : yH - (d - edge) * 0.35;
-        let foot = flat + r;
+        let foot = footAt(d) + (d < dA ? r : r * (1 - farAt(d)));   // perto da curva o botão assenta no apoio
         if (prev) { // sem sobrepor: quem não cabe vai pra trás da crista
           const gap = ns * (prev.s * prev.sq + s * sq) / 2 + ((it.starred ? 22 : 0) + 16) * s * sq;
           if (foot - r > prev.foot - prev.r - gap) foot = prev.foot - prev.r - gap + r;
         }
         const n = list[cnt] || (list[cnt] = {}); cnt++;   // objetos reaproveitados: nada novo por quadro (menos coleta de lixo)
-        n.i = i; n.it = it; n.s = s; n.sq = sq; n.op = fadeAt(d); n.r = r; n.foot = foot; n.X = cx + ptX(i) * c;
+        n.i = i; n.it = it; n.s = s; n.sq = sq; n.op = 1; n.r = r; n.foot = foot; n.X = cx + ptX(i) * c;
         prev = n;
       }
       list.length = cnt;
@@ -552,8 +556,10 @@
       for (let q = 0; q < cnt; q++) {
         const n = list[q]; let hidden = false;
         if (n.foot - n.r > h + 90) hide(n.it); // saiu por baixo (continua valendo pra trilha)
-        else if (n.op < 0.04) { hide(n.it); hidden = true; }  // já virou a curva
-        else if (!place(n.it, n.X, n.foot, n.s, n.r, 2 * n.r + (n.it.starred ? 20 * n.s * n.sq : 4), rankAt(ptY(n.i), 0), n.sq, n.op)) hidden = true;
+        else { // as estrelas ficam abaixo do disco: entram na conta para descerem junto, sem saltar na crista
+          const st2 = n.it.starred ? 20 * n.s * n.sq : 0;
+          if (!place(n.it, n.X, n.foot + st2, n.s, n.r + st2, 2 * n.r + st2 + 4, rankAt(ptY(n.i), 0), n.sq)) hidden = true;
+        }
         // posição "virtual" (sem arco) usada pela trilha e pelo marcador
         const o = shownPool[q] || (shownPool[q] = {});
         o.i = n.i; o.x = n.X; o.y = n.foot - n.r; o.s = n.s; o.sy = n.s * Math.max(0.8, Math.min(1, 0.6 + 0.4 * n.s)) * n.sq; o.sq = n.sq; o.op = n.op;
@@ -564,26 +570,23 @@
       for (let zm = zoneOf(idxAt(cam - h * 0.5)); zm <= zm1; zm++) for (const m of zoneMarks(zm)) {
         const d = m.wy - cam;
         if (d < -h * 0.45 || d > edge + 700 || m.wy >= ptY(lim)) continue;
-        const c = sAt(d), distante = 1 - clamp(fore(d) / .68, 0, 1);
-        const nevoa = distante * distante;
-        const s = d <= 0 ? 1 : Math.pow(c, DRUM.shrink) * (1 - .12 * nevoa);
-        const flat = d <= edge ? (d <= 0 ? A - F * d / R : A - F * rise(d / R)) : yH - (d - edge) * .42;
-        const atras = Math.max(0, d - edge);
-        const op = (1 - nevoa * .55) * (1 - clamp(atras / (m.h * s * 1.4), 0, 1));
-        if (op < .045) continue;
-        const X = cx + m.wx * c, it = markItem(m);
-        const ar = Math.min(3, Math.round(nevoa * 3));
+        const c = sAt(d), far = farAt(d), curva = far * far;
+        const s = d <= 0 ? 1 : Math.pow(c, DRUM.shrink) * (1 - .1 * curva);
+        const lean = 1 - .2 * curva, foot = footAt(d) + 3 * s + m.h * s * .19 * far;   // na curva a base entra no chão (abaixo da borda): nunca pousada no ar
+        if (yH - foot >= m.h * s * lean * 1.08) continue;                      // já passou inteiro para o outro lado
+        const X = cx + m.wx * c, it = markItem(m), u = (X - cx) / cx;
+        const ar = Math.min(3, Math.round(far * 3));
         if (it.ar !== ar) { it.ar = ar; it.el.dataset.ar = String(ar); }
         want.add(m.key);
-        place(it, X, flat + 2 - nevoa * 3, s, 0, m.h * s, rankAt(m.wy, 2000), 1, op, (X - cx) / cx * nevoa * 5);
+        const tilt = Math.atan(2 * bulge * u / cx) * 180 / Math.PI * curva;    // em pé sobre o arco
+        place(it, X, foot, s, 0, m.h * s * lean * 1.08, rankAt(m.wy, 2000), 1, tilt, lean);
       }
       { const d = soon.wy - cam;
         if (lim >= total - 1 && d > -h * 0.3 && d < edge + 500) {
           const c = sAt(d), s = d <= 0 ? 1 : Math.pow(c, DRUM.shrink * 0.8);
           const it = make('soon', 'soon', ''); if (!it.html) { it.html = true; it.el.innerHTML = '<div class="cc-soon"><strong>' + T('map.cc.soon') + '</strong><small>' + T('map.soon.sub') + '</small></div>'; }
           want.add('soon');
-          const flat = d <= edge ? (d <= 0 ? A - F * d / R : A - F * rise(d / R)) : yH - (d - edge) * 0.35;
-          place(it, cx, flat, s, 0, 80 * s, 1);
+          place(it, cx, footAt(d), s, 0, 80 * s, 1);
         } }
       for (const [key, it] of live) {
         if (want.has(key)) continue;
@@ -654,9 +657,8 @@
       let x, y;
       if (t > 0.001) { curve(list, j)(t); x = OUT[0]; y = OUT[1]; } else { x = a.x; y = a.y; }
       const hop = st.seq && st.seq.walking ? Math.abs(Math.sin(f * Math.PI * 4)) * 12 * s : 0;
-      const r = ns * 0.42 * s * (a.sq + (b.sq - a.sq) * t), foot = y - r - hop, op = clamp((a.op + (b.op - a.op) * t - 0.35) / 0.65, 0, 1);
-      if (op < 0.04) { hide(pinItem); return; }
-      place(pinItem, x, foot, Math.max(s, 0.55), 0, 90 * Math.max(s, 0.55), -9000, 1, op);
+      const r = ns * 0.42 * s * (a.sq + (b.sq - a.sq) * t), foot = y - r - hop;
+      place(pinItem, x, foot, Math.max(s, 0.55), 0, 90 * Math.max(s, 0.55), -9000);
     }
 
     // ---------- céu, copa e folhas (paralaxe) ----------

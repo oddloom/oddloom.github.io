@@ -3748,3 +3748,17 @@ html.ui-kit .card.shop-vault .sp-pack .sp-act .sp-buy img.coin { filter:none; }
   html .card.shop-vault .sp-pack-hero { min-height:142px; grid-template-columns:minmax(0,1fr) minmax(96px,.95fr); gap:7px;}
   html .card.shop-vault .sp-pack { gap:4px; padding:7px; }
 }
+
+/* 05/12: Desafios e Templo na barra de baixo; cinco itens cabem em 320 px */
+html #screen-map.cc #mapDock .map-missions, html #screen-map.cc #mapDock .map-shop, html #screen-map.cc #mapDock .chest-btn { flex: 1 1 0; width: auto; max-width: 84px; }
+html #screen-map.cc #mapDock .map-missions-plaque, html #screen-map.cc #mapDock .map-shop-plaque, html #screen-map.cc #mapDock .chest-btn .chest-plaque { width: 100%; padding-left: 3px; padding-right: 3px; }
+#mapDock .cc-dock-in { gap: 3px; }
+#mapDock .dock-art { position: relative; display: flex; align-items: flex-end; justify-content: center; width: 52px; height: 48px; }
+#mapDock .dock-art .dock-lock, #mapDock .dock-art .dock-at { display: none; }
+#mapDock .map-extra.dock-locked .dock-art .map-missions-ic { filter: grayscale(.85) brightness(.55); }
+#mapDock .map-extra.dock-locked .dock-art .dock-lock { display: block; position: absolute; left: 50%; top: 4px; width: 24px; height: 28px; margin-left: -12px; object-fit: contain; }
+#mapDock .map-extra.dock-locked .dock-art .dock-at { display: block; position: absolute; left: 50%; top: -4px; transform: translateX(-50%); white-space: nowrap; font: 900 9px/11px var(--f-display); color: var(--gold-hi); text-shadow: 0 1px 2px #000; }
+@media(max-width:359px) { html #screen-map.cc #mapDock .cc-dock-in strong { font-size: 10px; letter-spacing: 0; } }
+.chal-oncinha .chal-scene, .exp-page .chal-oncinha .chal-scene { background-position: right center; }
+/* 05/12 (Moa): preço do pacote sem borda dourada */
+html.ui-kit .card.shop-vault .sp-pack-hero .sp-act button.sp-buy, html.ui-kit .card.shop-vault .sp-pack-hero .sp-act button.sp-buy:is(:hover,:focus-visible) { border-color: transparent; }

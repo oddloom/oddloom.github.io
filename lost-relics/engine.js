@@ -1462,6 +1462,35 @@
     return true;
   }
 
+  // Despedida do Santuário: cada despedida é um lançamento permanente em santuario.rel ('onca#1' = { c: moedas, at }).
+  // Regra: as moedas de um save já incluem todos os lançamentos do santuario dele. Ao juntar, quem não estava no save que
+  // forneceu as moedas é somado uma vez, e o bicho daquela geração sai. Nunca paga duas vezes nem some sem pagar.
+  function mergeReleases(out, older, newer) {
+    const sa = older.santuario, sb = newer.santuario;
+    const rel = Object.assign({}, sa && sa.rel, sb && sb.rel);
+    const keys = Object.keys(rel);
+    if (!keys.length) return;
+    const wallet = newer.coins != null ? newer : older, paid = (wallet.santuario && wallet.santuario.rel) || {};
+    for (const k of keys) if (!paid[k] && (older.coins != null || newer.coins != null)) out.coins = whole(out.coins) + whole(rel[k].c);
+    const best = out.santuario, other = best === sa ? sb : sa;
+    const san = Object.assign({}, best, { rel, pets: Object.assign({}, best.pets), seen: Object.assign({}, sa && sa.seen, sb && sb.seen),
+      released: Object.assign({}, best.released), gone: Object.assign({}, best.gone) });
+    const last = {};
+    for (const k of keys) { const i = k.lastIndexOf('#'), id = k.slice(0, i), n = whole(k.slice(i + 1)); if (!last[id] || n > last[id].n) last[id] = { n, at: +rel[k].at || 0 }; }
+    for (const id in last) {
+      const { n, at } = last[id];
+      // bicho sem geração: criado antes da despedida ou recriado pela migração de um app antigo = geração 1;
+      // nascido depois da despedida num app antigo = bicho novo
+      const gen = (p) => whole(p.gen) || (!p.legacy && +p.born > at ? n + 1 : 1);
+      const alive = [best.pets, other && other.pets, san.pets].map((m) => m && m[id]).find((p) => p && gen(p) > n);
+      if (alive) san.pets[id] = Object.assign({}, alive, { gen: gen(alive) }); else delete san.pets[id];
+      san.released[id] = 1; san.gone[id] = n; san.seen[id] = 1;
+    }
+    const same = (x) => JSON.stringify([x.rel, x.pets, x.seen, x.gone, x.released]);
+    if (same(san) !== same(best)) san.rev = Math.max(+(sa && sa.rev) || 0, +(sb && sb.rev) || 0) + 1;
+    out.santuario = san;
+  }
+
   // Junta dois saves da mesma conta (celular + site): progresso nunca volta; o resto (moedas, itens, skins em uso) fica do mais recente
   function mergeSaves(a, b) {
     if (!a) return b; if (!b) return a;
@@ -1512,6 +1541,7 @@
       if (rescuePet && !out.santuario.pets?.onca) {
         out.santuario = { ...out.santuario, pets: { ...out.santuario.pets, onca: rescuePet } };
       }
+      mergeReleases(out, older, newer);
     }
     if (newer.avatar == null && older.avatar != null) out.avatar = older.avatar;
     if (out.avatar != null && out.avatar !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(String(out.avatar))) out.avatar = '';
@@ -1535,7 +1565,17 @@
     if (!account) return device; // conta nova: o progresso do aparelho vai inteiro para ela
     if (!device || owner === 'same') return mergeSaves(device, account);
     const at = Math.max(now || Date.now(), (+account.savedAt || 0) + 1, (+device.savedAt || 0) + 1);
-    const out = mergeSaves(device, Object.assign({}, account, { savedAt: at })); // a conta entra como o save mais recente
+    const guest = owner !== 'other';
+    const real = guest && ((+device.unlocked || 1) >= GUEST_KEEP_UNLOCKED || paidWithMoney(device));
+    const keepAccount = !guest || (!real && (+account.unlocked || 1) >= (+device.unlocked || 1));
+    let side = device;
+    const mineRel = (device.santuario && device.santuario.rel) || {}, accRel = (account.santuario && account.santuario.rel) || {};
+    if (keepAccount && Object.keys(mineRel).some((k) => !accRel[k])) { // moedas do aparelho descartadas: as despedidas dele também
+      side = Object.assign({}, device);
+      if (account.santuario) delete side.santuario; // vale o Santuário da conta, com os bichos dela
+      else side.santuario = Object.assign({}, device.santuario, { rel: {}, released: {}, gone: {} });
+    }
+    const out = mergeSaves(side, Object.assign({}, account, { savedAt: at })); // a conta entra como o save mais recente
 
     // diamantes: o saldo da conta mais o que o aparelho comprou sem conta e não gastou (nunca o saldo de outra conta)
     const mine = whole(device.diamonds), accIap = account.iapDone || {};
@@ -1549,9 +1589,6 @@
     }
     out.diamonds = whole(account.diamonds) + Math.min(bought, mine);
 
-    const guest = owner !== 'other';
-    const real = guest && ((+device.unlocked || 1) >= GUEST_KEEP_UNLOCKED || paidWithMoney(device));
-    const keepAccount = !guest || (!real && (+account.unlocked || 1) >= (+device.unlocked || 1));
     if (keepAccount) {
       // o que foi resgatado no aparelho foi descartado junto com as moedas: vale o estado da conta (nada é pago duas vezes)
       out.dailyReward = Object.assign({}, account.dailyReward || { day: 0, last: 0, streak: 0 });
@@ -1595,9 +1632,9 @@
     const d = new Date(now), today = ticketKey(d);
     d.setDate(d.getDate() - 1);
     const yest = ticketKey(d), t = save.ticket || { card: 0, n: 0, last: 0 };
-    // quem já pegou a recompensa diária antiga hoje começa o ticket amanhã
-    const old = !save.ticket && save.dailyReward && save.dailyReward.last === today;
-    const due = !old && today > (+t.last || 0); // relógio voltado não dá carimbo de novo
+    // 05/12: só o próprio ticket diz se o carimbo de hoje já saiu. A data da recompensa diária antiga (que pode vir da nuvem,
+    // de um app antigo) travava o primeiro carimbo com "já recebido" sem nada ter sido carimbado
+    const due = today > (+t.last || 0); // relógio voltado não dá carimbo de novo
     const full = t.n >= TICKET_DAYS;
     const card = (+t.card || 0) + (due && full ? 1 : 0), n = due && full ? 0 : +t.n || 0;
     return { due, card, day: due ? n + 1 : n || 1, stamps: n, paused: due && n > 0 && t.last < yest, today };

@@ -24,7 +24,7 @@
       const sv = getSave(); if (!sv) return null;
       let s = sv.santuario;
       if (!s || s.v !== 1) { s = sv.santuario = fresh(); }
-      ['pets', 'bought', 'bosses', 'album'].forEach((k) => { if (!s[k] || typeof s[k] !== 'object') s[k] = {}; });
+      ['pets', 'bought', 'bosses', 'album', 'seen', 'released', 'gone', 'rel'].forEach((k) => { if (!s[k] || typeof s[k] !== 'object') s[k] = {}; });
       ['eggs', 'stash'].forEach((k) => { if (!Array.isArray(s[k])) s[k] = []; });
       migrate(s);
       return s;
@@ -36,8 +36,8 @@
       D.species.forEach((sp) => {
         if (!sp.legacy) return;
         const old = C.legacyPet(sp.legacy);
-        if (!old || s.pets[sp.id]) return;
-        s.pets[sp.id] = newPet(Math.max(old.xp, D.xp[sp.rarity][D.adultLevel - 1]), true);
+        if (!old || s.pets[sp.id] || s.released[sp.id]) return;
+        s.pets[sp.id] = born(s, sp.id, Math.max(old.xp, D.xp[sp.rarity][D.adultLevel - 1]), true);
         // quem já tinha o bicho não precisa do ovo de onça do começo
         changed = true;
       });
@@ -47,6 +47,8 @@
       const t = now();
       return { xp, born: t, fedAt: 0, fedN: 0, playedAt: 0, giftAt: t, legacy: legacy ? 1 : 0 };
     }
+    // geração: 1 para o primeiro bicho da espécie; sobe a cada despedida (identifica qual bicho saiu ao juntar aparelhos)
+    function born(s, id, xp, legacy) { return Object.assign(newPet(xp, legacy), { gen: whole(s.gone && s.gone[id]) + 1 }); }
     function touch(s) { s.rev = (+s.rev || 0) + 1; s.updatedAt = now(); persist(); }
 
     const coins = () => whole((getSave() || {}).coins);
@@ -125,7 +127,7 @@
     function grantPet(id) {
       const s = state();
       if (!s || !D.species.some((x) => x.id === id) || s.pets[id]) return fail('soldout');
-      s.pets[id] = newPet(0); touch(s);
+      s.pets[id] = born(s, id, 0); touch(s);
       return { ok: true };
     }
     function grantEgg(sector, rarity) {
@@ -158,7 +160,7 @@
         touch(s); return fail('soldout');
       }
       const sp = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
-      s.pets[sp.id] = newPet(0);
+      s.pets[sp.id] = born(s, sp.id, 0);
       if (e.ftue && s.ftue === 2) s.ftue = 3;
       touch(s); emit({ type: 'hatch', pet: sp.id, rarity: sp.rarity });
       return { ok: true, pet: sp.id };
@@ -218,6 +220,28 @@
       addCoins(n, 'gift'); touch(s); emit({ type: 'gift', pet: petId, coins: n });
       return { ok: true, coins: n };
     }
+    // A despedida ? opt-in, apenas de adultos, e preserva o hist?rico do ?lbum.
+    function releasePreview(id) {
+      const s = state(), sp = SPEC[id], p = s && s.pets[id];
+      if (!sp || !p || s.ftue < 8 || levelOf(sp, p.xp) < D.adultLevel) return fail('other');
+      const maximum = levelOf(sp, p.xp) >= D.xp[sp.rarity].length;
+      const bonus = D.gift.perHour[sp.rarity] * D.gift.capH * (maximum ? 2 : 1);
+      const pending = giftAmount(sp, p);
+      return { ok: true, bonus, pending, total: bonus + pending, maximum };
+    }
+    function releasePet(id) {
+      const preview = releasePreview(id); if (!preview.ok) return preview;
+      const s = state();
+      s.seen[id] = 1;
+      s.released[id] = 1; // impede que a migra??o da Colheita recrie o animal legado
+      const gen = Math.max(whole(s.pets[id].gen) || 1, whole(s.gone[id]) + 1);
+      s.gone[id] = gen;
+      s.rel[id + '#' + gen] = { c: preview.total, at: now() }; // lançamento permanente: ver mergeReleases no engine.js
+      delete s.pets[id];
+      addCoins(preview.total, 'pet_release'); touch(s);
+      emit({ type: 'petRelease', pet: id, coins: preview.total, maximum: preview.maximum });
+      return preview;
+    }
     function giftTotal() { const s = state(); return Object.keys(s.pets).reduce((a, id) => a + (SPEC[id] ? giftAmount(SPEC[id], s.pets[id]) : 0), 0); }
 
     // ---------- álbum e chefes ----------
@@ -225,8 +249,8 @@
       const s = state();
       return D.sectors.map((sec) => {
         const list = D.species.filter((x) => x.sector === sec.id);
-        const complete = list.every((x) => !!s.pets[x.id]);
-        return { sector: sec.id, species: list.map((x) => ({ id: x.id, rarity: x.rarity, owned: !!s.pets[x.id] })), complete, claimed: !!s.album[sec.id] };
+        const complete = list.every((x) => !!s.pets[x.id] || !!s.seen[x.id]);
+        return { sector: sec.id, species: list.map((x) => ({ id: x.id, rarity: x.rarity, owned: !!s.pets[x.id], seen: !!s.pets[x.id] || !!s.seen[x.id] })), complete, claimed: !!s.album[sec.id] };
       });
     }
     function claimAlbum(sector) {
@@ -290,7 +314,7 @@
     return {
       data: D, now, state, view, petView, levelOf, foodXp, on: (f) => { listeners.push(f); },
       coins, diamonds, sectorOpen, eggPrice, canGetEgg, buyEgg, grantEgg, grantPet, toNest, hatch, feed, canPlay, finishPlay,
-      collectGift, giftTotal, albumView, claimAlbum, bossWin, startFtue, setFtue, ftuePet, hasAttention,
+      collectGift, giftTotal, releasePreview, releasePet, albumView, claimAlbum, bossWin, startFtue, setFtue, ftuePet, hasAttention,
     };
   }
 

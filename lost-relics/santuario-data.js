@@ -38,6 +38,22 @@
   };
 
   const TX = {
+    penHint: L('Toque num criadouro para cuidar dos bichos.', 'Tap a habitat to care for its animals.', 'Toca un hábitat para cuidar a sus animales.', 'Touche un habitat pour soigner ses animaux.', 'Tippe auf ein Gehege, um die Tiere zu pflegen.', 'Tocca un recinto per curare gli animali.', 'Ketuk kandang untuk merawat hewan.', '飼育場をタップしてお世話しよう。'),
+    nursery: L('Berçário', 'Nursery', 'Guardería', 'Pouponnière', 'Kinderstube', 'Nursery', 'Penetasan', '育て場'),
+    overview: L('Mapa', 'Map', 'Mapa', 'Carte', 'Karte', 'Mappa', 'Peta', 'マップ'),
+    raise: L('+ Criar filhote', '+ Raise a baby', '+ Criar una cría', '+ Élever un bébé', '+ Baby aufziehen', '+ Alleva un cucciolo', '+ Rawat bayi', '＋こどもを育てる'),
+    mystery: L('Mistério lendário', 'Legendary mystery', 'Misterio legendario', 'Mystère légendaire', 'Legendäres Rätsel', 'Mistero leggendario', 'Misteri legendaris', '伝説のひみつ'),
+    growing: L('Filhotes crescendo', 'Growing babies', 'Crías creciendo', 'Bébés qui grandissent', 'Wachsende Babys', 'Cuccioli in crescita', 'Bayi yang tumbuh', '育ちざかり'),
+    nestWait: L('O ovo está chocando.', 'The egg is incubating.', 'El huevo se está incubando.', 'L’œuf est en incubation.', 'Das Ei wird ausgebrütet.', 'L’uovo è in cova.', 'Telur sedang dierami.', '卵をあたためています。'),
+    nestReady: L('O ovo está pronto!', 'The egg is ready!', '¡El huevo está listo!', 'L’œuf est prêt !', 'Das Ei ist bereit!', 'L’uovo è pronto!', 'Telur sudah siap!', '卵の準備ができた！'),
+    releaseMax: L('Nível máximo: recompensa em dobro!', 'Max level: double reward!', 'Nivel máximo: ¡recompensa doble!', 'Niveau max : récompense doublée !', 'Max. Stufe: doppelte Belohnung!', 'Livello massimo: ricompensa doppia!', 'Level maks: hadiah dobel!', '最大レベル：ごほうび2倍！'),
+    release: L('Despedir', 'Release', 'Liberar', 'Libérer', 'Freilassen', 'Libera', 'Lepaskan', 'お別れ'),
+    releaseTitle: L('Despedir de {pet}?', 'Release {pet}?', '¿Liberar a {pet}?', 'Libérer {pet} ?', '{pet} freilassen?', 'Liberare {pet}?', 'Lepaskan {pet}?', '{pet}とお別れしますか？'),
+    releaseExplain: L('O animal sai do criadouro. O registro fica no álbum e você poderá criar outro depois.', 'The animal leaves its habitat. Its album record stays, and you can raise another later.', 'El animal deja el hábitat. Su registro queda en el álbum y podrás criar otro después.', 'L’animal quitte son habitat. Son souvenir reste dans l’album et tu pourras en élever un autre.', 'Das Tier verlässt sein Gehege. Der Albumeintrag bleibt und du kannst später ein anderes aufziehen.', 'L’animale lascia il recinto. Il ricordo resta nell’album e potrai allevarne un altro.', 'Hewan meninggalkan kandang. Catatannya tetap di album dan kamu bisa merawat yang lain.', 'どうぶつは飼育場を出ます。アルバムには残り、また別の子を育てられます。'),
+    releaseReward: L('Recompensa: {n} moedas', 'Reward: {n} coins', 'Recompensa: {n} monedas', 'Récompense : {n} pièces', 'Belohnung: {n} Münzen', 'Ricompensa: {n} monete', 'Hadiah: {n} koin', 'ごほうび：{n}コイン'),
+    releasePending: L('Inclui {n} moedas de presentes acumulados.', 'Includes {n} coins in accumulated gifts.', 'Incluye {n} monedas de regalos acumulados.', 'Comprend {n} pièces de cadeaux accumulés.', 'Enthält {n} Münzen angesammelter Geschenke.', 'Include {n} monete di regali accumulati.', 'Termasuk {n} koin hadiah terkumpul.', 'たまったプレゼント{n}コインを含みます。'),
+    releaseDone: L('{pet} partiu em segurança.', '{pet} has safely departed.', '{pet} partió a salvo.', '{pet} est parti en sécurité.', '{pet} ist sicher aufgebrochen.', '{pet} è partito al sicuro.', '{pet} pergi dengan selamat.', '{pet}は元気に旅立ちました。'),
+    cancel: L('Cancelar', 'Cancel', 'Cancelar', 'Annuler', 'Abbrechen', 'Annulla', 'Batal', 'キャンセル'),
     freePlay: L('Brincar à vontade', 'Play for fun', 'Jugar por diversión', 'Jouer pour le plaisir', 'Zum Spaß spielen', 'Gioca per divertimento', 'Main santai', 'じゆうにあそぶ'),
     noPrize: L('Brincadeira livre · sem prêmio', 'Just for fun · no reward', 'Juego libre · sin premio', 'Jeu libre · sans récompense', 'Freies Spiel · ohne Belohnung', 'Gioco libero · senza premio', 'Main santai · tanpa hadiah', 'じゆうにあそぶ・ごほうびなし'),
     playAgain: L('Brincar de novo', 'Play again', 'Jugar de nuevo', 'Rejouer', 'Nochmal spielen', 'Gioca ancora', 'Main lagi', 'もういちど'),

@@ -627,7 +627,7 @@
   }
   const ticketAutoDue = () => !!window.TicketAventura && ticketShownDay !== drDayKey(new Date()) && (save.unlocked > 1 || !!cloud);
   const ticketCanOpen = () => (scene === 'map' || (scene === 'menu' && !welcomeHold)) &&
-    !ticketSyncPending && !document.hidden && !modalOpen() && !ticketOpen() && ticketAutoDue();
+    !ticketSyncPending && !document.hidden && !modalOpen() && !ticketOpen() && !(window.LRTemple && LRTemple.isOpen()) && ticketAutoDue();
   function queueTicket() {
     if (ticketShowTimer || !ticketCanOpen()) return;
     ticketShowTimer = setTimeout(() => {
@@ -1093,7 +1093,7 @@
   function finishRun(result, extra) {
     if (runEnded || !level || !state) return;
     runEnded = true;
-    if (!level.rescue) save.matches = (save.matches || 0) + 1; // grava junto com o resultado da partida
+    if (!level.rescue && !level.oncinha) save.matches = (save.matches || 0) + 1; // grava junto com o resultado da partida
     if (window.LRRetention && Number.isInteger(level.id) && !level.puzzle && !level.run) LRRetention.recTick(save);
     track('level_end', Object.assign({
       level: Number.isInteger(level.id) ? level.id : 0,
@@ -1125,9 +1125,10 @@
     if (FILE_GEM_SKINS.includes(save.skins.gem) || save.skins.board === 'forest') await withSpin(skinsReady());
     runCharged = !!charged;
     const hardAllowed = Number.isInteger(id) && !!hard && !!save.stars[id];
-    let Ld = id === 'resgate' ? LR.rescueLevel() : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : levelMode(id, hardAllowed);
+    let Ld = id === 'resgate' ? LR.rescueLevel() : id === 'oncinha' ? levelMode(ONCA_FASE, false) : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : levelMode(id, hardAllowed);
     if (id === 1 && !hardAllowed && f1HookOn()) Ld = f1Level(Ld); // 04/12: fase 1 "o filhote e a água"
     if (id === ONCA_FASE && !hardAllowed && f1UmaOn()) Ld = oncaLevel(Ld);
+    if (id === 'oncinha') Ld = Object.assign(oncaLevel(levelMode(ONCA_FASE, false)), { id: 'oncinha', oncinha: true, boss: false, tut: null });
     if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river) && !EXTRA.done) await withSpin(extraReady());
     level = Ld;
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
@@ -2653,7 +2654,7 @@
       aoDrenar: (n) => { if (f1 === cur && state) state.score += n * 30; },
       aoJogada: () => f1UmaMove(cur),
       aoVitoria: (etapa) => { if (etapa === 'fim') f1UmaWin(cur); },
-      aoDerrota: () => { if (f1 !== cur || !state) return; finishRun('lose', { reason: 'water' }); breakStreak(); cur.over = false; p.hidden = false; } }); // na tela de derrota a pausa volta: é a saída para o mapa
+      aoDerrota: () => { if (f1 !== cur || !state) return; finishRun('lose', { reason: 'water' }); if (!cur.L.oncinha) breakStreak(); cur.over = false; p.hidden = false; } }); // na tela de derrota a pausa volta: é a saída para o mapa
     p = document.createElement('button'); p.type = 'button'; p.className = 'f1u-pausa'; p.setAttribute('aria-label', T('pause')); p.innerHTML = $('btnPause').innerHTML;
     p.onclick = openPause; area.querySelector('.f1u-palco').appendChild(p);
     // "Tentar de novo": é uma partida nova para o jogo também (medição de início, jogadas e pontos do zero)
@@ -2663,10 +2664,10 @@
       const again = () => {
         state.score = 0; state.moves = cur.L.moves; cur.moves = 0; cur.over = false; p.hidden = false;
         runStartedAt = Date.now(); runEnded = false; runStats.left = 0;
-        track('level_start', { level: cur.L.id, mode: 'normal', moves: state.moves });
+        track('level_start', { level: Number.isInteger(cur.L.id) ? cur.L.id : 0, mode: runMode(), moves: state.moves });
         cur.m.reiniciar();
       };
-      if (!cur.L.dificil) again();
+      if (!cur.L.dificil || cur.L.oncinha) again();
       else payEnergy(cur.L.id, false, (c) => { if (f1 !== cur) return; runCharged = !!c; closeModal(); again(); }, () => wipe(openMap));
     }, true);
     // voltando de outro app, o vídeo do filhote precisa ser chamado de novo
@@ -2698,8 +2699,25 @@
     runStats.left = state.moves;
     for (const g of state.goals) if (g.type === 'pebble') g.count = g.target;
     state.score = Math.max(state.score, cur.L.stars[2]);
-    if (cur.L.dificil && !save.oncaPrize) oncaPrize(() => { if (f1 === cur) showWin(); });
-    else showWin();
+    const done = () => { if (f1 !== cur) return; if (cur.L.oncinha) oncinhaWin(); else showWin(); };
+    if (cur.L.oncinha) finishRun('win');
+    if (cur.L.dificil && !save.oncaPrize) oncaPrize(done);
+    else done();
+  }
+  // 05/12 (Moa): o resgate do filhote também é o 1º desafio. Não mexe no progresso, não gasta energia; a 1ª vitória vale o mascote
+  function startOncinha() { closeModal(); wipe(() => startLevel('oncinha')); }
+  function oncinhaLeave() { abandonRun('map'); closeModal(); wipe(() => { openMap(); chalTab = 'chal'; openChallenges(); }); }
+  function oncinhaWin() {
+    const card = openModal('<h2 class="plaque-title">' + T('onca.ch.win') + '</h2><div class="orn"><i></i></div><i class="onca-spr onca-art"></i><p>' + T('onca.ch.wintext') + '</p>' +
+      '<div class="btns"><button class="btn" id="mAgain" type="button">' + T('rg.again') + '</button><button class="btn dark small" id="mChal" type="button">' + T('rg.tochal') + '</button></div>');
+    card.querySelector('#mAgain').onclick = () => { Sound.play('click'); startOncinha(); };
+    card.querySelector('#mChal').onclick = () => { Sound.play('click'); oncinhaLeave(); };
+  }
+  function oncinhaCardHTML() {
+    if (!f1UmaOn()) return '';
+    return '<li class="chal chal-rescue chal-oncinha"><div class="chal-scene" style="background-image:url(assets/ui-lr/resgate-onca.webp)"></div>' +
+      '<div class="chal-txt"><b>' + T('onca.ch.title') + '</b><span>' + T('onca.ch.desc') + '</span></div>' +
+      '<div class="chal-foot"><small>' + T(save.oncaPrize ? 'rg.cardfoot' : 'onca.ch.foot') + '</small><button class="chal-go" type="button" data-oncinha="1">' + T('play') + '</button></div></li>';
   }
   const ONCA_MOEDAS = 500;
   const oncaPreHTML = () => (save.oncaPrize ? '' : '<div class="onca-pre"><i class="onca-spr"></i><span>' + T('onca.pre') + '</span></div>');
@@ -4236,6 +4254,10 @@
     card.querySelector('#mMap').onclick = () => { Sound.play('click'); abandonRun('map'); breakStreak(); closeModal(); wipe(openMap); };
     card.querySelector('#mSfx').onclick = () => { Sound.setSfx(!Sound.sfx); paint(); };
     card.querySelector('#mMusic').onclick = () => { Sound.setMusic(!Sound.music); paint(); };
+    if (level.oncinha) { // resgate do filhote em Desafios: sem energia nem sequência
+      card.querySelector('#mRestart').onclick = () => { Sound.play('click'); abandonRun('restart'); startOncinha(); };
+      const volta = card.querySelector('#mMap'); volta.textContent = T('rg.tochal'); volta.onclick = () => { Sound.play('click'); oncinhaLeave(); };
+    }
     if (level.rescue) { // sem energia no resgate: recomeçar é direto, e a saída volta para Desafios
       card.querySelector('#mRestart').onclick = () => { Sound.play('click'); abandonRun('restart'); startRescue(false); };
       const back = card.querySelector('#mMap'); back.textContent = T('rg.tochal'); back.onclick = () => { Sound.play('click'); rgLeave(); };
@@ -5236,7 +5258,7 @@
   const CHAL_ART = { curse: 'faixa-maldicao', exp: 'faixa-expedicao', rush: 'faixa-chefes' };
   function rescueCardHTML() {
     return '<li class="chal chal-rescue"><div class="chal-scene" style="background-image:url(' + RG_ART('inicio') + ')"></div>' +
-      '<div class="chal-txt"><b>' + T('rg.title') + '</b><span>' + T('rg.carddesc') + '</span></div>' +
+      '<div class="chal-txt"><b>' + T('rg.cardtitle') + '</b><span>' + T('rg.carddesc') + '</span></div>' +
       '<div class="chal-foot"><small>' + T('rg.cardfoot') + '</small><button class="chal-go" type="button" data-rescue="1">' + T('play') + '</button></div></li>';
   }
   function openChallenges() {
@@ -5259,7 +5281,7 @@
       '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '<button type="button" class="exp-gems" id="mGems" aria-label="' + T('shop.tab.diamonds') + ': ' + (save.diamonds || 0) + '">' + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</button></div></header>' +
       (withMissions ? '<nav class="ch-tabs ms-tabs"><button type="button" data-ctab="missions"' + (tab === 'missions' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('ms.tab') + '</span>' + (ready ? '<i class="ms-dot">' + ready + '</i>' : '') + '</button><button type="button" data-ctab="chal"' + (tab === 'chal' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('chal.title') + '</span></button></nav>' : '') +
       '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? mcHero('missions', 'missoes', T('mc.missions')) + missionsHTML()
-        : '<ul class="chal-list">' + rescueCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
+        : '<ul class="chal-list">' + oncinhaCardHTML() + rescueCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
     card.classList.add('shop-page', 'exp-page');
     // textos longos (alemão, francês) encolhem até caber na placa
     const fit = () => card.querySelectorAll('.fit').forEach((el) => {
@@ -5271,6 +5293,8 @@
     if (!EXTRA.done) extraReady().then(() => { if (card.querySelector('.ms-tabs') && card.classList.contains('exp-page') && !$('modal').hidden) openChallenges(); });
     if (keep) card.querySelector('.sp-list').scrollTop = keep;
     mcBind(card, 'missions');
+    const onGo = card.querySelector('[data-oncinha]');
+    if (onGo) onGo.onclick = () => { Sound.init(); Sound.play('click'); startOncinha(); };
     const rgGo = card.querySelector('[data-rescue]');
     if (rgGo) rgGo.onclick = () => { Sound.init(); Sound.play('click'); startRescue(true); };
     card.querySelectorAll('[data-ctab]').forEach((b) => { b.onclick = () => { if (chalTab === b.dataset.ctab) return; Sound.play('click'); chalTab = b.dataset.ctab; openChallenges(); }; });
@@ -5610,10 +5634,11 @@
   $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); openChallenges(); };
   if (window.LRTemple) {
     LRTemple.init({
+      pushNow: () => cloudPush(true), // envia já (despedida do Santuário)
       getSave: () => save,
       persist,
       paintWallet,
-      paintMenu,
+      paintMenu: () => { paintMenu(); queueTicket(); }, // ao sair do Templo, o ticket que esperava aparece
       paintEnergy,
       openModal,
       closeModal,
@@ -5900,6 +5925,27 @@
     fitText(wx.querySelector('strong'), 9);
     wx.onclick = () => { Sound.init(); Sound.play('click'); openSettings(); };
   }
+  // 05/12 (Moa): Desafios e Templo na barra de baixo, travados até a fase que libera. Ordem: Missões · Desafios · Ajustes · Templo · Loja
+  const CHAL_DOCK_AT = 3; // Desafios abrem depois de passar esta fase (o Templo usa TEMPLE_AT)
+  function mapDockExtras() {
+    const din = $('mapDock').firstChild;
+    const make = (id, art, before, name, at, go) => {
+      let b = $(id);
+      if (!b) {
+        b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'map-missions map-extra';
+        b.innerHTML = '<span class="dock-art"><img class="map-missions-ic" alt="" src="' + art + '"><img class="dock-lock" alt="" src="assets/ui-lr/cadeado.webp"><small class="dock-at"></small></span><span class="map-missions-plaque"><strong></strong></span>';
+        din.insertBefore(b, before());
+      }
+      const open = (save.unlocked || 1) > at, label = b.querySelector('strong'), msg = T('dock.locked', { n: at });
+      b.classList.toggle('dock-locked', !open);
+      label.textContent = T(name); fitText(label, 8);
+      b.querySelector('.dock-at').textContent = T('dock.at', { n: at });
+      b.setAttribute('aria-label', T(name) + (open ? '' : ': ' + msg));
+      b.onclick = () => { Sound.init(); Sound.play('click'); if (!((save.unlocked || 1) > at)) return showPraise(msg, 'info'); go(); };
+    };
+    make('mapChal', 'assets/ui-lr/dz-bussola.webp', () => $('mapSettings'), 'dock.chal', CHAL_DOCK_AT, () => { chalTab = 'chal'; openChallenges(); });
+    make('mapTemple', 'assets/templo/casa-onca.webp', () => $('btnShop'), 'dock.temple', TEMPLE_AT, () => { if (window.LRTemple) LRTemple.open(); });
+  }
   function mapChestIcon() {
     const mc = $('mapChestIc');
     mc.onerror = () => { mc.onerror = null; mc.src = ART.icon('chest', 128); };
@@ -5907,7 +5953,7 @@
   }
   // mapa v3 (map3.js): padrão desde 04/12; ?mapa=v2 volta ao antigo
   function buildMap3() {
-    ccHud(); mapSettingsButton(); mapChestIcon();
+    ccHud(); mapSettingsButton(); mapDockExtras(); mapChestIcon();
     const mapa = $('screen-map'), html = document.documentElement.classList;
     save.orbAt = Math.min(Math.max(1, save.unlocked || 1), LEVELS.length) - 1;
     const avm = /^(classic|obsidian|gold|temple|solar):([0-5])$/.exec(save.avatar || '');

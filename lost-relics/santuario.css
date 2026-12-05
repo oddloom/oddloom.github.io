@@ -350,3 +350,72 @@ html .modal .card.shop-page.sant-page, html.ui-kit .modal .card.shop-page.sant-p
 .st-wrap .st-toast { border-style:solid; border-color:transparent; border-width:7px 14px; border-image:url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 9px 18px stretch; border-radius:0; background:none; box-shadow:none; }
 .st-wrap .st-food { border:1px solid #9a8a5c99; background:#0e2c23c7; }
 .st-wrap .st-food.fav { border-color:#f4cc70; box-shadow:inset 0 0 0 1px #f4cc70; }
+/* Confirmação explícita antes de despedir um animal adulto. */
+.st-release-overlay { position:absolute; inset:0; z-index:9; display:grid; place-items:center; padding:18px; background:#06150dc9; }
+.st-release-dialog { width:100%; max-width:390px; padding:14px 13px; border-style:solid; border-color:transparent; border-width:16px; border-image:url('assets/ui-lr/dz-tabua-rara.webp') 46 52 fill / 20px stretch; filter:drop-shadow(0 8px 14px #000a); color:#f8eed0; text-align:center; }
+.st-release-dialog h3 { margin:2px 0 10px; }
+.st-release-dialog p { margin:8px 0; font:700 13px/1.35 var(--f-body); }
+.st-release-dialog strong { display:block; color:#ffe4a1; font:900 15px/1.3 var(--f-body); }
+.st-release-actions { display:flex; justify-content:center; gap:5px; margin-top:10px; }
+.st-release-actions .st-btn { flex:1; min-width:0; padding:5px; font-size:12px; }
+.st-actions .st-release { min-width:100px; }
+
+/* Mapa dos criadouros: piso isométrico único, quatro recintos encaixados. */
+.st-wrap[data-screen="hub"] .st-bg { background-position: center; filter: saturate(.9) brightness(.8); }
+.st-yard { flex: 1 0 auto; display: flex; justify-content: center; align-items: center; padding: 2px 0 6px; }
+.st-view { position: relative; width: min(100%, 500px, 54vh); aspect-ratio: 360 / 312; overflow: hidden; }
+.st-map { position: absolute; inset: 0; container-type: inline-size; transform-origin: 0 0; transition: transform .45s cubic-bezier(.3,.7,.2,1); cursor: pointer; }
+.st-map.zoom { cursor: default; }
+.st-map.zoom .st-gate { display: none; }
+.st-map.zoom .st-nest-info { transform: translate(-50%, -50%) scale(.62); }
+.st-yard:has(.zoom) .st-view { border-radius: 18px; background: radial-gradient(#2c5a35, #10281a); box-shadow: inset 0 0 0 1.5px #ad9454, 0 6px 14px #0009; }
+.st-terrain { position: absolute; inset: 0; width: 100%; height: 100%; }
+.st-map .st-prop { position: absolute; transform: translate(-50%, -90%); pointer-events: none; filter: drop-shadow(2px 3px 2px #112514aa); }
+.st-ani { position: absolute; display: block; aspect-ratio: 1; transform: translate(-50%, -90%); pointer-events: none; }
+.st-ani::before { content: ""; position: absolute; left: 22%; right: 22%; bottom: 4%; height: 11%; border-radius: 50%; background: radial-gradient(closest-side, #0a180ea8, transparent); }
+.st-ani .st-spr { position: relative; width: 100%; height: 100%; filter: drop-shadow(1px 2px 1px #11251499); }
+.st-ani .st-spr.st-passada-ativa { background: none; }
+.st-ani.fly .st-spr { translate: 0 -8%; }
+.st-ani .st-spr { transition: translate .25s ease; }
+.st-map .st-nest { position: absolute; width: 17%; aspect-ratio: 1; margin: 0; transform: translate(-50%, -66%); z-index: 200; }
+.st-map .st-nest-info { position: absolute; left: 50%; right: auto; bottom: auto; top: 86%; transform: translate(-50%, -50%); z-index: 401; white-space: nowrap; }
+.st-map .st-nest-info .st-btn { min-height: 34px; padding: 3px 12px; font-size: 12px; }
+.st-gate { position: absolute; z-index: 400; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 62px; min-height: 40px; padding: 0; border: 0; background: none; cursor: pointer; white-space: nowrap; }
+.st-gate span { display: flex; align-items: center; gap: 3px; border-style: solid; border-color: transparent; border-width: 5px 10px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 7px 15px stretch; padding: 0 1px; color: #fff2cd; font: 900 clamp(10px, 3.4cqw, 15px)/1.2 var(--f-body); text-shadow: 0 1px 2px #000; filter: drop-shadow(0 2px 3px #07160eaa); }
+.st-gate[aria-pressed="true"] span { border-image-source: url('assets/ui-lr/placa-ouro.webp'); }
+.st-gate.locked { filter: saturate(.4) brightness(.8); }
+.st-gate img { width: 14px; height: 14px; object-fit: contain; }
+.st-gate .st-badge { position: absolute; width: 22px; height: 22px; top: 50%; right: -15px; margin-top: -13px; }
+
+.st-info { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin-bottom: 4px; text-align: center; }
+.st-info.open { padding: 5px 8px 7px; border-radius: 14px; background: linear-gradient(#234337f2, #11281ff2); box-shadow: inset 0 0 0 1.5px #ad9454; }
+.st-info header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.st-info header h3 { margin: 0; font: 900 16px var(--f-display); color: #ffe9a8; text-align: left; }
+.st-wrap .st-info header .st-btn { min-height: 34px; padding: 0 4px; font-size: 12px; }
+.st-info h4 { margin: 4px 0; font: 800 12px var(--f-body); color: #cfe8dd; }
+.st-wrap .st-tip { display: inline-block; margin: 4px 0; padding: 4px 11px; border-radius: 12px; background: #0b281fd9; color: #f7eac9; font: 800 12px/1.3 var(--f-body); }
+.st-residents { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+.st-res { position: relative; min-width: 0; }
+.st-res-open { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 54px; padding: 3px 6px; border: 1px solid #6e8d6c; border-radius: 10px; background: linear-gradient(#17443a, #0c2a21); color: #fff0c9; text-align: left; }
+button.st-res-open { cursor: pointer; }
+button.st-res-open:active { transform: scale(.97); }
+.st-res-open .st-spr { flex: none; width: 46px; height: 46px; }
+.st-res-open span:not(.st-spr) { min-width: 0; }
+.st-res-open b { display: block; font: 900 12.5px/1.15 var(--f-body); overflow-wrap: anywhere; }
+.st-res-open small { display: block; margin-top: 2px; color: #c2dcaa; font: 700 10.5px/1.15 var(--f-body); }
+.st-res.empty .st-res-open { border-style: dashed; background: #0b221bd9; }
+.st-res.empty .st-spr { filter: brightness(0) opacity(.45); }
+.st-res.empty button small { color: #ffd978; }
+.st-res-gift { position: absolute; top: -7px; right: -5px; width: 36px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; animation: stFloat 1.4s ease-in-out infinite; }
+.st-res-gift img { width: 100%; height: 100%; object-fit: contain; }
+.st-wrap[data-screen="hub"] .st-basket { margin: 0 0 6px; }
+.st-wrap .st-release-dialog .st-max { color: #ffe27a; font-weight: 900; }
+@media (max-height: 620px) {
+  .st-yard { padding: 0 0 2px; }
+  .st-view { width: min(100%, 47vh); }
+  .st-res-open { min-height: 46px; }
+  .st-res-open .st-spr { width: 36px; height: 36px; }
+  .st-wrap[data-screen="hub"] .st-basket { margin: 0 0 3px; }
+  .st-wrap[data-screen="hub"] .st-basket .st-lbl { display: none; }
+  .st-wrap .st-tip { font-size: 11px; margin: 2px 0; }
+}
