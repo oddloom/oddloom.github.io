@@ -5298,11 +5298,7 @@
     Sound.play('chest'); showPraise(drRewardLabel(r), 'info');
   }
   const CHAL_ART = { curse: 'faixa-maldicao', exp: 'faixa-expedicao', rush: 'faixa-chefes' };
-  function rescueCardHTML() {
-    return '<li class="chal chal-rescue"><div class="chal-scene" style="background-image:url(' + RG_ART('inicio') + ')"></div>' +
-      '<div class="chal-txt"><b>' + T('rg.cardtitle') + '</b><span>' + T('rg.carddesc') + '</span></div>' +
-      '<div class="chal-foot"><small>' + T('rg.cardfoot') + '</small><button class="chal-go" type="button" data-rescue="1">' + T('play') + '</button></div></li>';
-  }
+  // 05/12 (Moa): o desafio da lava saiu da lista; o que o jogador ganhou nele continua no save
   function openChallenges() {
     const pend = relicPending(), tab = window.LRMissions ? chalTab : 'chal';
     const old = $('modalCard').querySelector('.sp-list[data-chtab="' + tab + '"]'), keep = old && !$('modal').hidden ? old.scrollTop : 0;
@@ -5322,7 +5318,7 @@
       '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span class="fit">' + T(tab === 'missions' ? 'ms.tab' : 'chal.title') + '</span></h2>' +
       '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '<button type="button" class="exp-gems" id="mGems" aria-label="' + T('shop.tab.diamonds') + ': ' + (save.diamonds || 0) + '">' + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</button></div></header>' +
       '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? mcHero('missions', 'missoes', T('mc.missions')) + missionsHTML()
-        : '<ul class="chal-list">' + oncinhaCardHTML() + rescueCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
+        : '<ul class="chal-list">' + oncinhaCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
     card.classList.add('shop-page', 'exp-page', tab === 'missions' ? 'exp-missions' : 'exp-chal');
     // textos longos (alemão, francês) encolhem até caber na placa
     const fit = () => card.querySelectorAll('.fit').forEach((el) => {
@@ -5336,8 +5332,6 @@
     mcBind(card, 'missions');
     const onGo = card.querySelector('[data-oncinha]');
     if (onGo) onGo.onclick = () => { Sound.init(); Sound.play('click'); startOncinha(); };
-    const rgGo = card.querySelector('[data-rescue]');
-    if (rgGo) rgGo.onclick = () => { Sound.init(); Sound.play('click'); startRescue(true); };
     card.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => {
       b.disabled = true; claimMission(b.dataset.ms); paintMenu();
       // a recompensa já foi gravada; aqui é só o baú abrindo antes de redesenhar a tela
