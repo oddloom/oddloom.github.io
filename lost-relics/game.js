@@ -77,7 +77,7 @@
   ];
   const itemImg = (it, size) => ART.nodeImg(it.art) || ART.icon(it.icon, size);
   // aplica as skins em uso (joia e rastro trocam a arte no art.js; palavra troca as imagens do anúncio e dos elogios)
-  const FILE_GEM_SKINS = ['solar'];
+  const FILE_GEM_SKINS = ['solar', 'ticket1', 'ticket2']; // ticket1/2: só saem no Ticket Aventura
   // tabuleiro de floresta: moldura em 9 fatias + uma pedra por casa. 'in' = borda interna da moldura na imagem
   const FOREST = { in: [177,182,540,540], frame: null, tile: null, wait: null };
   function loadForest() {
@@ -522,32 +522,9 @@
     }, wait || 0);
     setTimeout(() => arrive(left), (wait || 0) + 2400);
   }
-  // ---------- recompensa diária de 7 dias (Expedição Diária) ----------
+  // ---------- Ticket Aventura: cartão de 7 carimbos no lugar da recompensa diária ----------
+  // Regra e prêmios ficam em engine.js (LR.TICKET_CARDS), a mesma tabela que o servidor usa. A tela é o módulo do Design (ticket-aventura.js).
   const drDayKey = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-  const drNextMidnight = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d.getTime(); };
-  const DAILY_REWARDS = [
-    { day: 1, coins: 50 },
-    { day: 2, item: 'hammer', qty: 1 },
-    { day: 3, coins: 80 },
-    { day: 4, item: 'dyn', qty: 1 },
-    { day: 5, coins: 120, energy: 1 },
-    { day: 6, item: 'seal', qty: 1, item2: 'moves', qty2: 1 },
-    { day: 7, coins: 250, diamonds: 5, item: 'orb', qty: 1, item2: 'hammer', qty2: 1, grand: true },
-  ];
-  function dailyRewardState() {
-    const dr = save.dailyReward || (save.dailyReward = { day: 0, last: 0, streak: 0 });
-    const today = drDayKey(new Date()), yest = drDayKey(new Date(Date.now() - 864e5));
-    if (dr.last === today) {
-      return { ready: false, claimedToday: true, currentDay: dr.day || 1, claimedUntil: dr.day || 1, broken: false, lostDay: 0, nextAt: drNextMidnight() };
-    }
-    if (dr.last === yest && dr.day >= 1) {
-      const next = (dr.day % 7) + 1;
-      return { ready: true, claimedToday: false, currentDay: next, claimedUntil: next === 1 ? 0 : dr.day, broken: false, lostDay: 0, nextAt: 0 };
-    }
-    const lost = dr.last && dr.day >= 1 && dr.day < 7 ? dr.day : 0;
-    return { ready: true, claimedToday: false, currentDay: 1, claimedUntil: 0, broken: !!lost, lostDay: lost, nextAt: 0 };
-  }
-  const chestReady = () => dailyRewardState().ready;
   function drShopItem(id) { return SHOP.find((x) => x.id === id); }
   function drRewardLabel(r) {
     const parts = [];
@@ -569,77 +546,84 @@
     if (r.item2) save.items[r.item2] = (save.items[r.item2] || 0) + (r.qty2 || 1);
     return coins;
   }
-  // 29/11: "trilha da expedição" (arte assets/ui-lr/dr-*.webp): pedras do dia 1 ao 6 e o Grande Baú no dia 7.
-  // Só o visual: os prêmios, o resgate e os anúncios continuam os de cima.
-  const drArt = (n) => 'assets/ui-lr/dr-' + n + '.webp';
-  const DR_BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1 4 14h6l-1 9 11-14h-7z"/></svg>';
-  function drParts(r) {
-    const out = [], coins = r.energy && !ENERGY_ON ? r.coins + 30 : r.coins;
-    const img = (src, name) => '<img alt="' + name + '" src="' + src + '">';
-    const item = (id, qty) => { const it = drShopItem(id); return { ic: img(it ? itemImg(it, 80) : COIN_IMG, T('item.' + id)), n: '×' + qty, plus: '+' + qty }; };
-    if (coins) out.push({ ic: img(COIN_IMG, T('shop.coins')), n: String(coins), plus: '+' + coins });
-    if (r.diamonds) out.push({ ic: img(DIAMOND_IMG, T('shop.tab.diamonds')), n: String(r.diamonds), plus: '+' + r.diamonds });
-    if (r.energy && ENERGY_ON) out.push({ ic: DR_BOLT, n: String(r.energy), plus: '+' + r.energy });
-    if (r.item) out.push(item(r.item, r.qty || 1));
-    if (r.item2) out.push(item(r.item2, r.qty2 || 1));
+  const TK_BOLT = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M14 1 4 14h6l-1 9 11-14h-7z" fill="#ffd54a" stroke="#7a4b00" stroke-width="1.4" stroke-linejoin="round"/></svg>');
+  const ticketNow = () => LR.ticketState(save, Date.now());
+  const ticketOpen = () => !!document.querySelector('.tk-ovl');
+  const sanctuary = () => (window.LRSantuario && LRSantuario._engine()) || null;
+  // o que aparece em cada casa; ovo e energia mostram o que a pessoa vai receber de verdade
+  function ticketItems(day, card) {
+    const p = LR.ticketPrizes(card)[day - 1], out = [], lang = I18N.lang;
+    const D = window.COLHEITA_DATA || { foods: [], supplies: [] }, nm = (x) => (x && x.name && (x.name[lang] || x.name.en)) || '';
+    const add = (img, qtd, nome) => out.push({ img, qtd, nome });
+    if (p.egg) {
+      const S = sanctuary();
+      if (!S || S.canGetEgg(p.egg, 'r')) add('assets/santuario/ovo-' + p.egg + '-r.webp', 1, T('tk.egg'));
+      else add(DIAMOND_IMG, p.eggDiamonds, T('shop.tab.diamonds'));
+    }
+    const hasSet = p.jewelSet && (save.owned || []).includes('gem.' + p.jewelSet);
+    if (p.jewelSet && !hasSet) add('assets/skins-lr/' + p.jewelSet + '/topaz.webp', 1, T('codex.gem.' + p.jewelSet));
+    if (p.coins) add(COIN_IMG, p.coins, T('shop.coins'));
+    if (p.diamonds) add(DIAMOND_IMG, hasSet ? p.dupeDiamonds : p.diamonds, T('shop.tab.diamonds'));
+    if (p.water) { const w = D.supplies.find((x) => x.id === 'agua'); add((w && w.art) || COIN_IMG, p.water, nm(w)); }
+    for (const id in p.food || {}) { const f = D.foods.find((x) => x.id === id); add((f && f.art) || COIN_IMG, p.food[id], nm(f)); }
+    for (const id in p.items || {}) { const it = drShopItem(id), one = 'item.' + id + '.one'; add(it ? itemImg(it, 128) : COIN_IMG, p.items[id], p.items[id] === 1 && T(one) !== one ? T(one) : T('item.' + id)); }
+    if (p.energy) { if (ENERGY_ON) add(TK_BOLT, p.energy, T('tk.energy')); else add(COIN_IMG, p.energyCoins, T('shop.coins')); }
     return out;
   }
-  const drChips = (r) => drParts(r).map((p) => '<span class="dr-p">' + p.ic + '<b>' + p.n + '</b></span>').join('');
-  // prêmio de hoje em uma linha: um item só (ou só itens) vai com o nome; vários com moedas vão em ícone + quantidade
-  function drPrizeLine(r) {
-    const p = drParts(r);
-    if (p.length === 1) return p[0].ic + '<b>' + drRewardLabel(r) + '</b>';
-    if (!r.coins && !r.diamonds) return p.map((x) => x.ic).join('') + '<b>' + drRewardLabel(r) + '</b>';
-    return p.map((x) => '<span class="dr-got">' + x.ic + '<b>' + x.plus + '</b></span>').join('');
+  // carimbo + prêmio gravados de uma vez, na batida; se o app fechar antes, o carimbo continua esperando
+  function ticketGrant(rect) {
+    const r = LR.ticketStamp(save, Date.now());
+    if (!r) return;
+    const p = r.prize, c0 = r.coinsBefore, d0 = r.diamondsBefore;
+    if (p.energy) { if (ENERGY_ON) { energyNow(); save.energy.n += p.energy; } else save.coins += p.energyCoins; }
+    const farm = window.LRTemple && LRTemple._engine(), S = sanctuary();
+    if (farm && p.water) farm.giveWater(p.water);
+    if (farm) for (const id in p.food || {}) farm.giveFood(id, p.food[id]);
+    if (p.egg && !(S && S.grantEgg(p.egg, 'r').ok)) save.diamonds = (save.diamonds || 0) + p.eggDiamonds;
+    persist(); paintWallet(); paintEnergy(); askNotes(); scheduleNotes();
+    track('chest_open', { streak: r.day });
+    if (p.diamonds || p.egg || p.jewelSet) cloudPush(true);
+    if (p.jewelSet && !p.dupe) ticketNewSet = p.jewelSet;
+    gainFx('coins', save.coins - c0, rect, 120); gainFx('diamonds', (save.diamonds || 0) - d0, rect, 300);
   }
-  // v: done = último dia resgatado; now = dia que dá pra pegar (0 = nenhum); next = o de amanhã; lost = até onde ia a sequência pausada
-  function drTrailHTML(v) {
-    const lost = (d) => d <= v.lost && d !== v.now;
-    const cls = (d) => (d <= v.done ? ' done' : '') + (d === v.now ? ' now' : '') + (d === v.next ? ' next' : '') + (lost(d) ? ' lost' : '');
-    const flag = (d) => (d === v.now || d === v.next ? '<em class="dr-flag dr-fit">' + T(d === v.now ? 'dr.today' : 'dr.tomorrow') + '</em>' : '');
-    const seal = (d) => (d <= v.done || lost(d) ? '<img class="dr-seal" alt="' + (d <= v.done ? '✓' : '') + '" src="' + dz('selo') + '">' : '');
-    const stone = (r) => '<li class="dr-st' + cls(r.day) + '" data-day="' + r.day + '">' + flag(r.day) +
-      '<div class="dr-disc"><img class="dr-rock" alt="" src="' + drArt(r.day === v.now ? 'pedra-hoje' : 'pedra') + '"><div class="dr-loot n' + drParts(r).length + '">' + drChips(r) + '</div>' + seal(r.day) + '</div>' +
-      '<span class="dr-day dr-fit">' + T('dr.day', { n: r.day }) + '</span></li>';
-    return '<svg class="dr-road" aria-hidden="true"><path class="all"/><path class="walk"/></svg>' +
-      '<ol class="dr-row">' + DAILY_REWARDS.slice(0, 3).map(stone).join('') + '</ol><ol class="dr-row back">' + DAILY_REWARDS.slice(3, 6).map(stone).join('') + '</ol>' +
-      '<div class="dr-grand' + cls(7) + '" data-day="7">' + flag(7) + '<div class="dr-ribbon dr-fit">' + T('dr.day', { n: 7 }) + ' · ' + T('dr.grand') + '</div>' +
-      '<img class="dr-chest" alt="" src="' + drArt('bau-grande') + '"><div class="dr-prizes">' + drChips(DAILY_REWARDS[6]) + '</div>' + seal(7) + '</div>' +
-      '<img class="dr-cub" alt="" src="' + drArt('onca-guia') + '">';
+  let ticketShownDay = 0; // abre sozinho uma vez por dia
+  let ticketNewSet = ''; // conjunto de joias que acabou de sair: oferece usar quando o ticket fecha
+  function useGemSkin(value) {
+    save.skins.gem = value; persist(); applySkins();
+    skinsReady().then(() => { applySkins(); });
   }
-  // trilha pontilhada, onça ao lado da pedra de hoje (ou de amanhã) e textos longos encolhidos pra caber
-  function drLayout(card, walked) {
-    const body = card.querySelector('.dr-body');
-    if (!body || !body.isConnected || !body.clientWidth) return;
-    card.querySelectorAll('.dr-fit').forEach((el) => {
-      el.style.fontSize = '';
-      if (!el.clientWidth) return;
-      let f = parseFloat(getComputedStyle(el).fontSize);
-      while (el.scrollWidth > el.clientWidth + 1 && f > 8) el.style.fontSize = (f -= .5) + 'px';
+  function offerNewSet(set, then) {
+    const card = openModal('<h2 class="plaque-title">' + T('tk.set.new') + '</h2><div class="orn"><i></i></div><p>' + T('codex.gem.' + set) + '</p>' +
+      '<div class="tk-set">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" src="assets/skins-lr/' + set + '/' + k + '.webp">').join('') + '</div>' +
+      '<p class="info-line">' + T('tk.set.note') + '</p><div class="btns"><button class="btn" id="mUse" type="button">' + T('tk.set.use') + '</button><button class="btn dark small" id="mLater" type="button">' + T('tk.set.later') + '</button></div>');
+    const done = () => { closeModal(); if (then) then(); };
+    card.querySelector('#mUse').onclick = () => { Sound.play('click'); useGemSkin(set); done(); };
+    card.querySelector('#mLater').onclick = () => { Sound.play('click'); done(); };
+  }
+  function openTicket(back) {
+    const st = ticketNow();
+    if (ticketOpen() || !st.due || !window.TicketAventura) return false;
+    ticketShownDay = drDayKey(new Date());
+    Sound.init();
+    TicketAventura.abrir({
+      dia: st.day,
+      premios: LR.ticketPrizes(st.card).map((p, i) => ({ itens: ticketItems(i + 1, st.card), marco: !!p.mark })),
+      pausado: st.paused,
+      numero: String(st.card * LR.TICKET_DAYS + st.day).padStart(6, '0'),
+      calmo: calm(),
+      textos: { titulo: T('tk.title'), sub: T('tk.sub'), dia: T('tk.day'), hoje: T('tk.today'), premioFinal: T('tk.final'), exclusivo: T('tk.excl'), continuar: T('tk.go'), pausado: T('tk.paused') },
+      aoImpacto: () => { Sound.play('chest'); buzz([30, 40, 70]); },
+      aoRasgar: () => Sound.play('rock'),
+      aoCarimbar: ticketGrant,
+      aoFechar: () => {
+        const set = ticketNewSet, next = () => { if (scene === 'menu') paintMenu(); if (back) back(); };
+        ticketNewSet = '';
+        if (set) offerNewSet(set, next); else next();
+      },
     });
-    // medidas pelo layout (offset), sem sofrer com escala de animação
-    const box = (el) => { let x = 0, y = 0; for (let e = el; e && e !== body; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
-    const mid = (d) => { const b = box(body.querySelector(d === 7 ? '.dr-chest' : '[data-day="' + d + '"] .dr-disc')); return [Math.round(b.x + b.w / 2), Math.round(b.y + b.h * .62)]; };
-    const trilha = (to) => {
-      let s = 'M' + mid(1);
-      for (let d = 2; d <= to; d++) {
-        const a = mid(d - 1), b = mid(d);
-        s += d === 4 ? ' C' + [a[0] + 62, a[1] + 8] + ' ' + [b[0] + 62, b[1] - 8] + ' ' + b : d === 7 ? ' Q' + [a[0] - 6, b[1] - 20] + ' ' + b : ' L' + b;
-      }
-      return s;
-    };
-    body.querySelector('.dr-road .all').setAttribute('d', trilha(7));
-    body.querySelector('.dr-road .walk').setAttribute('d', trilha(Math.max(1, walked)));
-    const cub = body.querySelector('.dr-cub');
-    const alvo = body.querySelector('.dr-st.now .dr-disc, .dr-st.next .dr-disc, .dr-grand.now .dr-chest, .dr-grand.next .dr-chest');
-    cub.hidden = !alvo;
-    if (!alvo) return;
-    const t = box(alvo), w = cub.offsetWidth, grande = alvo.classList.contains('dr-chest');
-    // baú deitado (tela baixa): a onça senta na ponta da faixa, sem cobrir os prêmios
-    const painel = box(body.querySelector('.dr-grand')), deitado = grande && t.w < painel.w / 2;
-    cub.style.left = Math.round(deitado ? painel.x + painel.w - w : Math.min(body.clientWidth - w + 5, t.x + t.w - w * (grande ? .12 : .5))) + 'px';
-    cub.style.top = Math.round(deitado ? painel.y - w * .86 : t.y + (grande ? t.h - w * 1.05 : -w * .42)) + 'px';
+    return true;
   }
+  const ticketAutoDue = () => ticketShownDay !== drDayKey(new Date()) && save.unlocked > 1 && ticketNow().due;
   // ---------- onça mascote (29/11) ----------
   // fica dentro do layout (nunca flutua sobre botão ou tabuleiro); o ✕ esconde naquela tela e fica salvo no aparelho
   const MC_KEY = 'lr.mascot.off';
@@ -668,145 +652,7 @@
     x.setAttribute('aria-label', T('mc.hide'));
     img.src = mcSrc(page === 0 ? 'ola' : page === total - 1 ? 'comemorando' : 'apontando');
   }
-  let dailyAutoShown = false;
-  let drBack = null; // para onde voltar ao fechar (null = fica no menu)
-  function openDailyReward(auto, back) {
-    if (back !== undefined) drBack = back; else if (!auto) drBack = null;
-    if (!auto) { Sound.init(); Sound.play('click'); }
-    const st = dailyRewardState();
-    const today = drDayKey(new Date()), yest = drDayKey(new Date(Date.now() - 864e5));
-    const nextOf = (d) => (d < 7 ? d + 1 : 0); // depois do baú a trilha recomeça; não marca "amanhã" em pedra já selada
-    const view = st.ready ? { done: st.claimedUntil, now: st.currentDay, next: 0, lost: st.broken ? st.lostDay : 0 }
-      : { done: st.claimedUntil, now: 0, next: nextOf(st.claimedUntil), lost: 0 };
-    let walked = st.ready ? st.currentDay - 1 : st.claimedUntil;
-    const prize = DAILY_REWARDS[st.currentDay - 1];
-    const drSub = '<p class="dr-sub' + (st.ready && st.broken ? ' warn' : '') + '">' + (st.ready ? (st.broken ? T('dr.broken', { n: st.lostDay }) : T('dr.sub')) : T('dr.back')) + '</p>';
-    const drToday = '<p class="dr-today' + (st.ready ? '' : ' got') + '">' + (st.ready ? '' : '<span class="dr-gotlbl">' + T('dr.got') + '</span>') + drPrizeLine(prize) + '</p>';
-    const drHero = st.ready && st.broken ? '' : mcHero('daily', 'bau', T(st.ready ? 'mc.daily' : 'mc.dailyDone'), drToday);
-    const card = openModal(
-      '<header class="dr-head"><div class="dr-top"><span class="dr-eyebrow dr-fit">' + T('dr.eyebrow') + '</span><button class="dr-x" id="mDrX" type="button" aria-label="' + T('close') + '">✕</button></div>' +
-        '<h2 class="dr-title dr-fit">' + T('dr.title') + '</h2>' +
-        (drHero || drSub) + '</header>' +
-      '<section class="dr-body">' + drTrailHTML(view) + '</section>' +
-      '<footer class="dr-foot">' +
-        (drHero ? '' : drToday) +
-        '<p class="dr-count" id="drNext" hidden></p>' +
-        (st.ready ? '<button class="dr-claim" id="mDrClaim" type="button"><span class="dr-fit">' + T('dr.claim', { n: st.currentDay }) + '</span></button>' : '') +
-        (st.ready && st.broken ? '<button class="dr-plate recover" id="mDrRecover" type="button" hidden><span class="dr-fit">' + T('dr.recover', { n: st.lostDay + 1 }) + '</span><small class="dr-fit">▶ ' + T('dr.adSub') + '</small></button>' : '') +
-        '<button class="dr-plate double" id="mDrDouble" type="button" hidden></button>' +
-        '<button class="dr-close' + (st.ready ? ' link' : '') + '" id="mDrClose" type="button">' + T('close') + '</button>' +
-      '</footer>'
-    );
-    card.classList.add('dr-page');
-    card.classList.toggle('mc-on', !!drHero);
-    card.classList.toggle('broken', st.ready && st.broken);
-    const relayout = () => drLayout(card, walked);
-    relayout();
-    mcBind(card, 'daily', (hero) => {
-      card.querySelector('.dr-foot').prepend(hero.querySelector('.dr-today'));
-      hero.insertAdjacentHTML('afterend', drSub); hero.remove(); card.classList.remove('mc-on');
-      if (claimedNow) { const s = card.querySelector('.dr-sub'); s.classList.remove('warn'); s.textContent = T('dr.back'); }
-      relayout();
-    });
-    if (window.ResizeObserver) new ResizeObserver(relayout).observe(card.querySelector('.dr-body'));
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
-    let iv = null, claimedNow = false;
-    const countdown = (nextAt) => {
-      const el = card.querySelector('#drNext');
-      const paintCd = () => {
-        if ($('modal').hidden || !card.isConnected || !el.isConnected) return clearInterval(iv);
-        const left = nextAt - Date.now();
-        if (left <= 0) { clearInterval(iv); return openDailyReward(true); }
-        const parts = T('dr.next', { t: '|' }).split('|'), time = document.createElement('b');
-        time.textContent = clock(left);
-        el.replaceChildren(parts[0].trim() + ' ', time, (parts[1] || '').trim());
-      };
-      el.hidden = false;
-      iv = setInterval(paintCd, 1000); paintCd();
-    };
-    if (!st.ready) countdown(st.nextAt);
-    const close = () => { Sound.play('click'); if (iv) clearInterval(iv); closeModal(); const back = drBack; drBack = null; if (back) back(); };
-    card.querySelector('#mDrClose').onclick = close;
-    card.querySelector('#mDrX').onclick = close;
-    if (st.ready && st.broken) {
-      Ads.offerReward({
-        level: 0,
-        placement: 'daily_reward_recover',
-        anchor: card.querySelector('#mDrRecover'),
-        onAvailable(show) {
-          const b = card.querySelector('#mDrRecover');
-          if (!b) return;
-          b.hidden = false;
-          b.onclick = () => { Sound.play('click'); b.disabled = true; show(); };
-        },
-        onReward() {
-          save.dailyReward.last = yest;
-          save.dailyReward.day = st.lostDay;
-          persist();
-          showPraise(T('dr.recovered'), 'info');
-          openDailyReward(true);
-        },
-        onSkip() { const b = card.querySelector('#mDrRecover'); if (b) b.disabled = false; },
-      });
-    }
-    const claimBtn = card.querySelector('#mDrClaim');
-    if (claimBtn) {
-      let claimed = false, doubled = false;
-      claimBtn.onclick = () => {
-        if (claimed) return;
-        claimed = true;
-        Sound.init(); Sound.play('win'); buzz([20, 40, 60]);
-        const r = DAILY_REWARDS[st.currentDay - 1];
-        const dr = save.dailyReward, from = rectOf(claimBtn), dem0 = save.diamonds || 0;
-        dr.day = st.currentDay;
-        dr.last = today;
-        dr.streak = st.broken ? 1 : (dr.streak || 0) + 1;
-        const coinsGot = drGrant(r, 1);
-        persist();
-        track('chest_open', { streak: dr.day });
-        paintWallet(); paintEnergy(); paintMenu(); askNotes(); scheduleNotes();
-        showPraise(T('dr.got') + ' ' + drRewardLabel(r), 'info');
-        claimBtn.remove();
-        const rec = card.querySelector('#mDrRecover'); if (rec) rec.remove();
-        walked = r.day;
-        card.querySelector('.dr-body').innerHTML = drTrailHTML({ done: r.day, now: 0, next: nextOf(r.day), lost: 0 });
-        const line = card.querySelector('.dr-today'); line.classList.add('got'); line.insertAdjacentHTML('afterbegin', '<span class="dr-gotlbl">' + T('dr.got') + '</span>');
-        claimedNow = true;
-        const subEl = card.querySelector('.dr-sub'); if (subEl) { subEl.classList.remove('warn'); subEl.textContent = T('dr.back'); }
-        const mcText = card.querySelector('.mc-daily .mc-say > p'); if (mcText) mcText.textContent = T('mc.dailyDone');
-        card.querySelector('#mDrClose').classList.remove('link');
-        countdown(drNextMidnight());
-        relayout();
-        gainFx('coins', coinsGot, from, 150); gainFx('diamonds', (save.diamonds || 0) - dem0, from, 350);
-        if (coinsGot > 0) {
-          Ads.offerReward({
-            level: 0,
-            placement: 'chest_double_coins',
-            anchor: card.querySelector('#mDrDouble'),
-            onAvailable(show) {
-              const b = card.querySelector('#mDrDouble');
-              if (!b || doubled) return;
-              b.innerHTML = '<span class="dr-fit">' + T('chest.double', { n: coinsGot }) + '</span><small class="dr-fit">▶ ' + T('chest.doubleAd') + '</small>';
-              b.hidden = false;
-              relayout();
-              b.onclick = () => { if (doubled) return; Sound.play('click'); b.disabled = true; show(); };
-            },
-            onReward() {
-              if (doubled) return;
-              doubled = true;
-              save.coins += coinsGot; persist(); paintWallet();
-              const b = card.querySelector('#mDrDouble'), from = rectOf(b); if (b) b.remove();
-              gainFx('coins', coinsGot, from, 150);
-              showPraise(T('chest.doubled', { n: coinsGot }), 'info');
-            },
-            onSkip() { const b = card.querySelector('#mDrDouble'); if (b && !doubled) b.disabled = false; },
-          });
-        }
-      };
-    }
-  }
-  const openChest = () => openDailyReward(false);
-  // ---------- mapa: energia (esquerda) e recompensa diária (abaixo das moedas) ----------
+  // ---------- mapa: energia (esquerda) ----------
   let mapTick = null;
   function paintEnergy() {
     const b = $('btnEnergy'), ch = $('btnChest'), ms = $('btnMapMissions');
@@ -823,14 +669,7 @@
         $('mapEnergyT').textContent = left ? clock(left) : '';
       }
     }
-    if (ch) {
-      ch.hidden = false;
-      const st = dailyRewardState();
-      ch.classList.toggle('ready', st.ready);
-      const nm = $('mapChestName');
-      if (nm) nm.textContent = st.ready ? T('chest.open') : T('chest.title');
-      $('mapChestT').textContent = st.ready ? '' : clock(Math.max(0, st.nextAt - Date.now()));
-    }
+    if (ch) ch.hidden = true; // 04/12: o Ticket Aventura abre sozinho, sem ícone
   }
   function startMapTick() { clearInterval(mapTick); paintEnergy(); mapTick = setInterval(() => { if (scene === 'map') paintEnergy(); else clearInterval(mapTick); }, 1000); }
 
@@ -858,7 +697,7 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.46';
+  const GAME_RELEASE = '1.48';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
@@ -909,7 +748,7 @@
   function whenMenuFree(show) {
     let free = 0;
     const look = () => {
-      const dailyPending = !dailyAutoShown && save.unlocked > 1 && dailyRewardState().ready;
+      const dailyPending = ticketAutoDue() || ticketOpen();
       free = !welcomeHold && !dailyPending && scene === 'menu' && !$('screen-menu').hidden && !modalOpen() ? free + 1 : 0;
       if (free >= 2) return show();
       setTimeout(look, 400);
@@ -1170,7 +1009,8 @@
       await ln.cancel({ notifications: [{ id: 101 }, { id: 102 }, { id: 103 }] });
       const list = [], now = Date.now() + 60e3, full = ENERGY_ON ? energyFullAt() : 0;
       const note = (id, body, at) => ({ id, title: 'Lost Relics', body, largeIcon: 'ic_notif_emerald', schedule: { at }, isExactNotification: false });
-      for (const x of LRRetention.dailyNotes(Date.now(), save.dailyReward)) if (x.at.getTime() > now) list.push(note(x.id, T(x.text, { n: x.n }), x.at));
+      const tk = save.ticket;
+      for (const x of LRRetention.dailyNotes(Date.now(), tk ? { day: tk.n, last: tk.last } : save.dailyReward, LR.TICKET_DAYS, true)) if (x.at.getTime() > now) list.push(note(x.id, T(x.text, { n: x.n }), x.at));
       if (full > now) list.push(note(101, T('note.energy'), new Date(full)));
       if (list.length) await ln.schedule({ notifications: list });
     } catch (e) {}
@@ -1197,6 +1037,7 @@
   function fitBoard() {
     const hud = $('hud');
     if (scene === 'play' && level && level.rescue && state && !hud.hidden) rgLayout();
+    if (scene === 'play' && level && level.hook && state && !hud.hidden) f1Layout();
     const top = hud.hidden ? 12 : hud.getBoundingClientRect().bottom + 6;
     // banner do AdMob embaixo também na fase (03/12): reserva --ad-space (banner + folga) para a moldura não ficar por baixo
     const adH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ad-banner-h')) || 0;
@@ -1223,6 +1064,7 @@
     }
     S = Math.round(cs * dpr);
     buildBoardLayer();
+    if (scene === 'play' && level && level.hook && state && !hud.hidden) f1Place();
   }
 
   // ---------- estado da partida ----------
@@ -1230,7 +1072,7 @@
   let runStartedAt = 0, runEnded = false, tutorialMove = null;
   let vis = new Map(), dying = [], parts = [], floats = [], glints = [];
   let shake = 0, hint = null, idle = 0, selected = null, drag = null, usedExtra = false, praiseLevel = 0, glintClock = 0;
-  const modalOpen = () => !$('modal').hidden;
+  const modalOpen = () => !$('modal').hidden || !!document.querySelector('.tk-ovl');
   function syncMapAttention() {
     $('screen-map').classList.toggle('map-attention-active', scene === 'map' && !modalOpen() && !document.hidden);
   }
@@ -1267,10 +1109,12 @@
   async function startLevel(id, boosts, hard, charged) {
     loadWords(); // sem esperar: não atrasa a fase
     if (ART.whenReady) await withSpin(ART.whenReady()); // a animação só aparece se a espera passar de 300 ms
-    if (save.skins.gem === 'solar' || save.skins.board === 'forest') await withSpin(skinsReady());
+    if (FILE_GEM_SKINS.includes(save.skins.gem) || save.skins.board === 'forest') await withSpin(skinsReady());
     runCharged = !!charged;
     const hardAllowed = Number.isInteger(id) && !!hard && !!save.stars[id];
-    const Ld = id === 'resgate' ? LR.rescueLevel() : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : levelMode(id, hardAllowed);
+    let Ld = id === 'resgate' ? LR.rescueLevel() : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : levelMode(id, hardAllowed);
+    if (id === 1 && !hardAllowed && f1HookOn()) Ld = f1Level(Ld); // 04/12: fase 1 "o filhote e a água"
+    if (id === ONCA_FASE && !hardAllowed && f1UmaOn()) Ld = oncaLevel(Ld);
     if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river) && !EXTRA.done) await withSpin(extraReady());
     level = Ld;
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
@@ -1278,7 +1122,7 @@
     state = level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : LR.createState(level, level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
     runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0, specials: 0 };
     if (level.run) applyBoosts(boosts || {}); // desafio: só o poder escolhido entre as etapas
-    else if (!level.rescue && !level.weekly && !level.hard && !level.puzzle) { applyBoosts(boosts || {}); applyStreak(); applyRelicPower(); } // modos competitivos são iguais pra todos: sem loja nem trilha
+    else if (!level.rescue && !level.weekly && !level.hard && !level.puzzle && !(level.hook && f1UmaOn())) { applyBoosts(boosts || {}); applyStreak(); applyRelicPower(); } // modos competitivos são iguais pra todos: sem loja nem trilha
     hammerMode = false;
     RUIN_KEYS.forEach(nodeImgObj);
     if (level.portals) { nodeImgObj('portal0'); nodeImgObj('portal1'); }
@@ -1298,11 +1142,22 @@
     if (level.weekly || level.rescue) { $('goals').innerHTML = ''; chipEls = []; }
     $('hud').classList.toggle('rg', !!level.rescue);
     if (level.rescue) rgReset();
+    f1Setup();
     renderHUD();
     fitBoard();
     Ads.gameplay(true);
     track('level_start', { level: Number.isInteger(level.id) ? level.id : 0, mode: runMode(), moves: state.moves });
     busy = true;
+    if (level.hook && f1 && f1.uma) { // tabuleiro do módulo: o do engine fica parado por baixo
+      await withSpin(f1.m.pronto);
+      if (level === Ld && scene === 'play') busy = false;
+      return;
+    }
+    if (level.hook && f1) { // fase 1: a cena entra pronta, com as joias ainda fora da tela
+      for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) if (state.grid[y][x]) V(state.grid[y][x], x, y - state.H - 1);
+      await withSpin(f1.c.pronto);
+      if (level !== Ld || scene !== 'play' || !state) return;
+    }
     const proms = [];
     for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
       const p = state.grid[y][x];
@@ -1321,6 +1176,7 @@
     // resumo de 3 s quando o tabuleiro fica pronto (depois da entrada do chefe, pra não brigar com ela)
     // 29/10 (pedido dele): fase 1 sem tutorial; o jogo é intuitivo e a trava "mexa só a que pisca" atrapalhava
     if (level.rescue) { if (rgAskIntro && scene === 'play' && level === Ld) rgIntro(); }
+    else if (level.hook && scene === 'play' && level === Ld) f1Guide();
     else if (!level.weekly && scene === 'play' && level === Ld) briefLevel(level);
   }
 
@@ -1358,11 +1214,11 @@
     if (below + 64 < innerHeight) { tutTip.style.top = below + 'px'; tutTip.style.transform = 'translateX(-50%)'; }
     else { tutTip.style.top = Math.max(8, oy - 12) + 'px'; tutTip.style.transform = 'translate(-50%,-100%)'; }
   }
-  function showTutorialTip() {
+  function showTutorialTip(text) {
     if (tutTip) return;
     tutTip = document.createElement('div');
     tutTip.className = 'tut-tip';
-    tutTip.textContent = T('tutorial.follow');
+    tutTip.textContent = text || T('tutorial.follow');
     document.body.appendChild(tutTip);
     placeTutorialTip();
   }
@@ -1527,6 +1383,7 @@
       busy = false; return;
     }
     if (level.weekly || level.hard) weeklyReplay.push([a[0], a[1], b[0], b[1]]);
+    if (level.hook) { f1Hand(false); if (tutorialMove) { tutorialMove = null; hideTutorialTip(); } hint = null; }
     if (tutorialMove) {
       tutorialMove = null; hint = null; save.tutorialDone = 1; persist();
       hideTutorialTip();
@@ -1551,6 +1408,9 @@
     if (ev.type === 'batdark') { Sound.play('create'); bossAnims[ev.idx] = { type: 'fly', t0: now, from: ev.from ? [cellX(ev.from[0]), cellY(ev.from[1])] : null }; return wait(0.4); }
     if (ev.type === 'fall') return onFall(ev);
     if (ev.type === 'collect') return onCollect(ev);
+    if (ev.type === 'drain') return onDrain(ev);
+    if (ev.type === 'pour') return onPour(ev);
+    if (ev.type === 'water') return onWater(ev);
     if (ev.type === 'shuffle') return onShuffle();
     if (ev.type === 'convert') return onConvert(ev);
     if (ev.type === 'bossland') { bossAnims[ev.idx] = null; return Promise.resolve(); }
@@ -1575,13 +1435,14 @@
     if (ev.kind !== 'armed') Sound.play('match', ev.cascade);
     if (ev.removed.length) Sound.play('glass', Math.min(3, 1 + Math.floor(ev.removed.length / 6) + (ev.blasts.length ? 1 : 0)));
     buzz(ev.blasts.length ? 35 : 12);
+    if (level.hook) later(0.1, () => f1Hit(ev.removed));
     for (const b of ev.blasts) later(b.wave * WAVE, () => blastFx(b));
     for (const r of ev.removed) {
       const d = r.wave * WAVE;
       const v = vis.get(r.piece.id) || { x: r.x, y: r.y, s: 1, a: 1, sq: 0 };
       vis.delete(r.piece.id);
       dying.push({ p: r.piece, v: { x: r.x, y: r.y, s: v.s, a: 1, sq: 0 }, t: -d, dur: 0.26 });
-      later(d + 0.06, () => burst(r.x, r.y, r.piece));
+      later(d + 0.06, () => (r.piece.kind === 'pebble' ? pedraCai(r.x, r.y, 5) : burst(r.x, r.y, r.piece)));
     }
     let rockSnd = false, sandSnd = false, vineSnd = false;
     for (const r of ev.rocks) later(r.wave * WAVE, () => {
@@ -2191,7 +2052,7 @@
     const [x, y] = ev.to, p = state.grid[y][x];
     if (p) { const v = V(p, x, y); v.s = 0; tween(v, { s: 1 }, 0.35, 'back'); }
     leaves(x, y); Sound.play('vine'); buzz([20]);
-    await wait(0.4);
+    await new Promise((r) => setTimeout(r, 400));
   }
   async function onGates(ev) {
     Sound.play('rock'); buzz([30, 40, 60]); addShake(0.6);
@@ -2586,13 +2447,378 @@
       () => { Sound.play('click'); rgLeave(); });
   }
 
+  // ---------- 04/12: fase 1 "o filhote e a água" (cena do Design: f1-agua.js) ----------
+  // O filhote está preso numa câmara que vai enchendo de água. Um poço de pedrinhas desce pela coluna da esquerda e escorre
+  // entre as joias: cada combinação encostada solta pedrinhas, o poço baixa e a porta abre. Tutorial passo a passo, sem derrota.
+  // Só liga para todos depois do OK do Moa (F1_HOOK_LIVE); até lá, prévia com ?fase1=agua.
+  const F1_HOOK_LIVE = false;
+  const f1HookOn = () => !!(window.F1Uma || window.F1Agua) && (F1_HOOK_LIVE || /[?&]fase1=(uma|engine|agua|fuga|onca)\b/.test(location.search));
+  const F1_BASE = 'assets/fase1/agua/', F1_AGUA = [0, 3, 5, 7]; // altura da água na cena em cada estágio (3 = afogou)
+  // semente fixa: as duas jogadas guiadas saem sempre iguais. 3 jogadas sem descer pedra = a água sobe um estágio; no 3º, perdeu
+  const F1_NIVEL = { moves: 25, colors: 5, fixedSeed: 153, pebbles: { stock: 14, min: 0, max: 9, hold: 11, water: { every: 3, max: 2 } },
+    layout: ['ooo.....', 'ooo.....', 'ooo.....', 'oo......', 'oo......', 'o.......', '........', '........'] };
+  const F1_SFX = { quebra: ['rock', 0.35], pedras: ['sand', 0.5], abre: ['idol', 0], pulo: ['create', 0], premio: ['chest', 0] };
+  let f1 = null, gravel = [], pedraImg = null;
+  const pedraCache = {};
+  function f1Level(L) { return Object.assign({}, L, F1_NIVEL, { hook: true, tut: null, goals: [{ type: 'pebble', f1: true }], stars: [200, 400, 600] }); }
+  // fase difícil do filhote: mesma cena numa das primeiras fases, com derrota; a primeira vitória dá o mascote Onça
+  const ONCA_FASE = 6;
+  const oncaLevel = (L) => Object.assign(f1Level(L), { dificil: true });
+  const f1Frac = () => { const g = state && state.goals[0]; return g && g.target ? Math.min(1, g.count / g.target) : 0; };
+  const f1Left = () => Math.ceil((1 - f1Frac()) * 100);
+  function f1Sound(n) {
+    const m = F1_SFX[n]; if (!m || !f1) return;
+    const t = performance.now() / 1000;
+    if (m[1] && t - (f1.snd[n] || -9) < m[1]) return;
+    f1.snd[n] = t; Sound.play(m[0]);
+  }
+  function f1Setup() {
+    f1Close();
+    if (!level.hook) return;
+    if (f1UmaOn()) { f1UmaSetup(); return; }
+    if (!pedraImg) { pedraImg = new Image(); pedraImg.src = F1_BASE + 'pedrinhas.webp'; }
+    $('hud').classList.add('f1'); document.documentElement.classList.add('f1-ativa'); // letreiros ficam sobre o tabuleiro
+    const el = document.createElement('div'); el.id = 'f1Scene'; el.setAttribute('aria-hidden', 'true'); // reserva a altura no painel
+    const host = document.createElement('div'); host.id = 'f1Host'; host.setAttribute('aria-hidden', 'true'); // cena por cima do topo do tabuleiro
+    $('hud').append(el, host);
+    const lite = document.documentElement.classList.contains('gfx-lite') || LITE;
+    const reduced = !!REDUCED || document.documentElement.classList.contains('reduce-motion');
+    f1 = { el, host, c: null, moves: 0, step: 3, pend: false, hand: null, key: '', snd: {}, tipT: 0 };
+    f1.c = F1Agua.mount(host, { base: F1_BASE, lite, reduced, evento: f1Sound });
+  }
+  function f1Close() {
+    f1Hand(false);
+    gravel = [];
+    if (f1) { clearTimeout(f1.tipT); if (level && level.hook) { tutorialMove = null; hideTutorialTip(); } if (f1.volta) document.removeEventListener('visibilitychange', f1.volta); try { f1.c && f1.c.destroy(); f1.m && f1.m.destruir(); } catch (e) {} f1.el.remove(); f1.host.remove(); f1 = null; }
+    $('hud').classList.remove('f1'); document.documentElement.classList.remove('f1-ativa', 'f1uma-ativa');
+  }
+  // escala da arte (780x582): o poço (centro em 118) cai sobre a coluna 0 e a cena cobre a tela até a direita
+  function f1Escala(cell, left) {
+    const w = Math.min(W, 640), x = Math.round((W - w) / 2), col = left + cell * 0.5 - x;
+    const s = Math.max(w * 1.045 / 780, (w - col) / 662);
+    return { s, x, w, artX: col - 118 * s };
+  }
+  // altura reservada no painel para a cena (antes de o tabuleiro ser medido)
+  function f1Layout() {
+    if (!f1 || f1.uma) return;
+    const G2 = window.ART_DATA && ART_DATA.boardGrid;
+    let cell = Math.min((W - 20) / 8, 80), boardH = cell * 8;
+    if (ART.board && G2) {
+      const px = G2.w / 8, py = G2.h / 8;
+      const L = (G2.x - G2.visX0) / px, R = (G2.visX1 - G2.x - G2.w) / px, Tp = (G2.y - G2.visY0) / py, B = (G2.visY1 - G2.y - G2.h) / py;
+      const crop = W < 560 ? Math.max(1.4, L + R - 1.1) : 1.4;
+      cell = Math.floor(Math.min(W / (8 + L + R - crop), 80));
+      boardH = cell * (8 + Tp * 0.45 + B * 0.9);
+    }
+    const adH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ad-banner-h')) || 0;
+    const botRes = Math.max(safeInset('bottom'), adH > 0 ? adH + safeInset('bottom') + 10 : 0);
+    const rest = $('hud').getBoundingClientRect().height - f1.el.getBoundingClientRect().height;
+    const free = H - rest - 6 - 18 - botRes - boardH;
+    const s = f1Escala(cell, (W - cell * 8) / 2).s;
+    f1.el.style.height = Math.round(Math.max(366 * s, Math.min(free, 572 * s))) + 'px'; // aperta cortando o teto (até 190 px da arte)
+  }
+  // com o tabuleiro medido: a cena termina na primeira fileira e o poço da arte desemboca na coluna 0
+  function f1Place() {
+    if (!f1 || !f1.c) return;
+    const hud = $('hud').getBoundingClientRect(), ph = f1.el.getBoundingClientRect();
+    const k = f1Escala(cs, ox), h = Math.round(Math.min(oy - ph.top, 582 * k.s)), top = oy - h;
+    const key = [k.x, top, k.w, h, k.s.toFixed(4), k.artX.toFixed(1), Math.round(hud.left), Math.round(hud.top)].join();
+    if (key === f1.key) return;
+    f1.key = key;
+    Object.assign(f1.host.style, { left: (k.x - hud.left) + 'px', top: (top - hud.top) + 'px', width: k.w + 'px', height: h + 'px' });
+    document.documentElement.style.setProperty('--f1-top', Math.round(top) + 'px');
+    f1.c.layout({ x: k.artX, y: h - 582 * k.s, s: k.s });
+    if (f1.hand && hint) f1Hand(true, hint);
+    if (tutTip) placeTutorialTip();
+  }
+
+  // ---- pedrinhas no tabuleiro ----
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  // uma casa cheia de pedrinhas, desenhada uma vez por tamanho (4 variações)
+  function pedraCasa(id) {
+    if (!pedraImg || !pedraImg.complete || !pedraImg.naturalWidth) return null;
+    const v = id % 4, key = S + ':' + v;
+    if (pedraCache[key]) return pedraCache[key];
+    const t = Math.round(S * 1.12), c = document.createElement('canvas'); c.width = c.height = t;
+    const g = c.getContext('2d'); let sem = 11 + v * 97;
+    const al = () => (sem = (sem * 48271) % 2147483647) / 2147483647;
+    g.fillStyle = 'rgba(16,22,18,.9)'; ART.roundRect(g, t * 0.07, t * 0.07, t * 0.86, t * 0.86, t * 0.2); g.fill();
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const d = t * (0.31 + al() * 0.08), px = t * (0.17 + i * 0.22 + (j % 2) * 0.03) + (al() - 0.5) * t * 0.07, py = t * (0.17 + j * 0.22) + (al() - 0.5) * t * 0.07;
+      g.save(); g.translate(px, py); g.rotate(al() * 6.3); g.drawImage(pedraImg, ((al() * 6) | 0) * 96, 0, 96, 96, -d / 2, -d / 2, d, d); g.restore();
+    }
+    return (pedraCache[key] = c);
+  }
+  function pedraSolta(k) {
+    const key = 's' + S + ':' + k;
+    if (pedraCache[key]) return pedraCache[key];
+    if (!pedraImg || !pedraImg.complete || !pedraImg.naturalWidth) return null;
+    const t = Math.round(S * 0.34), c = document.createElement('canvas'); c.width = c.height = t;
+    c.getContext('2d').drawImage(pedraImg, k * 96, 0, 96, 96, 0, 0, t, t);
+    return (pedraCache[key] = c);
+  }
+  // as pedrinhas soltas caem pela frente das joias e somem embaixo do tabuleiro
+  function pedraCai(x, y, n) {
+    const max = LITE ? 30 : 80;
+    for (let i = 0; i < n && gravel.length < max; i++) gravel.push({ x: cellX(x) + rnd(-0.32, 0.32) * cs, y: cellY(y) + rnd(-0.32, 0.32) * cs,
+      vx: rnd(-0.7, 0.7) * cs, vy: rnd(-1.5, 1.5) * cs, d: cs * rnd(0.24, 0.36), k: (Math.random() * 6) | 0, r: rnd(0, 6), vr: rnd(-8, 8) });
+  }
+  function gravelStep(dt) {
+    const fim = oy + cs * 9.5;
+    for (let i = gravel.length - 1; i >= 0; i--) {
+      const p = gravel[i];
+      p.vy += cs * 34 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      if (p.y > fim) gravel.splice(i, 1);
+    }
+  }
+  function drawGravel() {
+    const base = oy + cs * 8;
+    for (const p of gravel) {
+      const im = pedraSolta(p.k); if (!im) continue;
+      ctx.globalAlpha = p.y > base ? Math.max(0, 1 - (p.y - base) / (cs * 1.5)) : 1;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.drawImage(im, -p.d / 2, -p.d / 2, p.d, p.d); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+  async function onDrain(ev) {
+    ev.items.forEach((it, i) => later(i * 0.035, () => {
+      if (it.pit) { pedraCai(0, 0, 3); pedraCai(0, 3, 3); return; }
+      vis.delete(it.piece.id); pedraCai(it.x, it.y, 5);
+    }));
+    for (const it of ev.items) if (!it.pit) dying.push({ p: it.piece, v: { x: it.x, y: it.y, s: 1, a: 1, sq: 0 }, t: 0, dur: 0.22, kind: 'drain' });
+    f1Sound('pedras');
+    if (f1 && f1.c) { f1.c.golpe(ev.items.length); f1.c.progresso(f1Frac()); }
+    renderHUD();
+    await wait(0.1 + Math.min(0.2, ev.items.length * 0.025));
+  }
+  // o poço repõe o tabuleiro: a joia dá lugar a um punhado de pedrinhas que vem de cima
+  async function onPour(ev) {
+    ev.items.forEach((it, i) => {
+      dying.push({ p: it.old, v: { x: it.x, y: it.y, s: 1, a: 1, sq: 0 }, t: -i * 0.04, dur: 0.2 });
+      const v = V(it.piece, it.x, it.y); v.y = it.y - 1.1; v.s = 0.4; v.a = 0;
+      tween(v, { y: it.y, s: 1, a: 1 }, 0.24, 'in', i * 0.04);
+    });
+    f1Sound('pedras');
+    await wait(0.26 + ev.items.length * 0.04);
+  }
+  // a jogada não desceu pedra: a água sobe um estágio
+  async function onWater(ev) {
+    if (!f1 || !f1.c) return;
+    f1.c.agua(F1_AGUA[Math.min(3, ev.well)]); f1.c.susto(); f1Sound('pedras'); buzz([40, 50, 40]);
+    if (!ev.drowned) showPraise(T(ev.well >= 2 ? 'f1.water2' : 'f1.water'), 'info');
+    await wait(0.55);
+  }
+  // joias e pedrinhas quebradas numa combinação
+  function f1Hit(removed) {
+    if (!f1 || !f1.c) return;
+    const n = removed.reduce((s, r) => s + (r.piece.kind === 'pebble' ? 1 : 0), 0);
+    if (n) { f1Sound('pedras'); f1.c.golpe(n); f1.c.progresso(f1Frac()); }
+  }
+
+  // ---- ritmo, tutorial e vitória ----
+  function f1AfterMove() {
+    if (!f1 || !f1.c) return;
+    f1.moves++;
+    f1.c.progresso(f1Frac());
+    if (LR.isWon(state)) return;
+    if (f1.step < 3) { f1.step++; f1.pend = true; if (f1.step === 3) { save.tutorialDone = 1; persist(); track('tutorial_complete', { level: 1, mode: 'normal' }); } }
+  }
+  // ---------- 05/12: fase 1 com tabuleiro próprio do Design (f1-uma.js): pedras e joias caem juntas, filhote em vídeo ----------
+  // O módulo cobre a tela por cima da fase; vitória, derrota, recompensas e medições continuam sendo as do jogo.
+  // ?fase1=engine mostra a versão anterior (tabuleiro do engine com a cena em sprites).
+  const f1UmaOn = () => !!window.F1Uma && f1HookOn() && !/[?&]fase1=engine\b/.test(location.search);
+  const F1U_BASE = 'assets/fase1/uma/', F1U_TEXTOS = ['dica', 'dicaAgua', 'pedras', 'agua', 'venceu', 'continuar', 'perdeu', 'denovo'];
+  function f1UmaSetup() {
+    const host = document.createElement('div'); host.id = 'f1Uma';
+    const area = document.createElement('div'); area.className = 'f1u-area'; host.appendChild(area);
+    document.body.appendChild(host); document.documentElement.classList.add('f1uma-ativa'); // esconde o que ficou por baixo
+    const cur = f1 = { uma: true, L: level, el: host, host, c: null, m: null, moves: 0, combo: 0, over: false, hand: null, snd: {}, tipT: 0, volta: null };
+    const textos = {}; for (const k of F1U_TEXTOS) textos[k] = T('f1u.' + k);
+    let p = null;
+    cur.m = F1Uma.montar(area, { base: F1U_BASE, textos, modo: level.dificil ? 'dificil' : 'tutorial',
+      aoSom: (n) => f1UmaSound(cur, n),
+      aoDrenar: (n) => { if (f1 === cur && state) state.score += n * 30; },
+      aoJogada: () => f1UmaMove(cur),
+      aoVitoria: (etapa) => { if (etapa === 'fim') f1UmaWin(cur); },
+      aoDerrota: () => { if (f1 !== cur || !state) return; finishRun('lose', { reason: 'water' }); breakStreak(); cur.over = false; p.hidden = false; } }); // na tela de derrota a pausa volta: é a saída para o mapa
+    p = document.createElement('button'); p.type = 'button'; p.className = 'f1u-pausa'; p.setAttribute('aria-label', T('pause')); p.innerHTML = $('btnPause').innerHTML;
+    p.onclick = openPause; area.querySelector('.f1u-palco').appendChild(p);
+    // "Tentar de novo": é uma partida nova para o jogo também (medição de início, jogadas e pontos do zero)
+    host.addEventListener('click', (e) => {
+      if (!e.target.closest || !e.target.closest('.f1u-fim.perdeu button') || f1 !== cur) return;
+      e.stopPropagation(); Sound.play('click');
+      const again = () => {
+        state.score = 0; state.moves = cur.L.moves; cur.moves = 0; cur.over = false; p.hidden = false;
+        runStartedAt = Date.now(); runEnded = false; runStats.left = 0;
+        track('level_start', { level: cur.L.id, mode: 'normal', moves: state.moves });
+        cur.m.reiniciar();
+      };
+      if (!cur.L.dificil) again();
+      else payEnergy(cur.L.id, false, (c) => { if (f1 !== cur) return; runCharged = !!c; closeModal(); again(); }, () => wipe(openMap));
+    }, true);
+    // voltando de outro app, o vídeo do filhote precisa ser chamado de novo
+    cur.volta = () => { if (!document.hidden) host.querySelectorAll('video').forEach((v) => { if (v.style.opacity === '1' && v.paused && !v.ended) v.play().catch(() => {}); }); };
+    document.addEventListener('visibilitychange', cur.volta);
+  }
+  function f1UmaMove(cur) {
+    if (f1 !== cur || !state) return;
+    cur.moves++; cur.combo = 0;
+    state.moves = Math.max(0, cur.L.moves - cur.moves);
+    if (cur.L.id === 1 && cur.moves === 2 && !save.stars[1]) { save.tutorialDone = 1; persist(); track('tutorial_complete', { level: 1, mode: 'normal' }); }
+  }
+  function f1UmaSound(cur, n) {
+    if (f1 !== cur) return;
+    if (n === 'joia') Sound.play('match', (cur.combo = 1));
+    else if (n === 'combo') { Sound.play('match', ++cur.combo); buzz(12); }
+    else if (n === 'nao') Sound.play('bad');
+    else if (n === 'escorre') f1Sound('pedras');
+    else if (n === 'pedras') f1Sound('quebra');
+    else if (n === 'agua') { Sound.play('sand'); buzz([40, 50, 40]); }
+    else if (n === 'vitoria' || n === 'derrota') { // a partida acabou: sem pausa enquanto o filme final roda
+      cur.over = true; const p = cur.host.querySelector('.f1u-pausa'); if (p) p.hidden = true;
+      Sound.play(n === 'vitoria' ? 'idol' : 'lose');
+    }
+  }
+  function f1UmaWin(cur) {
+    if (f1 !== cur || level !== cur.L || scene !== 'play' || !state) return;
+    if (modalOpen()) closeModal();
+    runStats.left = state.moves;
+    for (const g of state.goals) if (g.type === 'pebble') g.count = g.target;
+    state.score = Math.max(state.score, cur.L.stars[2]);
+    if (cur.L.dificil && !save.oncaPrize) oncaPrize(() => { if (f1 === cur) showWin(); });
+    else showWin();
+  }
+  const ONCA_MOEDAS = 500;
+  const oncaPreHTML = () => (save.oncaPrize ? '' : '<div class="onca-pre"><i class="onca-spr"></i><span>' + T('onca.pre') + '</span></div>');
+  // o mascote entra no Santuário na hora; quem já tem a Onça leva moedas no lugar
+  function oncaPrize(next) {
+    const S = sanctuary(), got = !!(S && S.grantPet('onca').ok);
+    if (S) save.oncaPrize = 1; // sem o Santuário carregado o prêmio fica para a próxima vitória
+    else return next();
+    const coinsBefore = save.coins;
+    if (!got) save.coins += ONCA_MOEDAS;
+    persist(); cloudPush(true); Sound.play('chest'); buzz([30, 40, 70]);
+    const card = openModal('<h2 class="plaque-title">' + T(got ? 'onca.won' : 'onca.dupe') + '</h2><div class="orn"><i></i></div><i class="onca-spr onca-art"></i><p>' + T(got ? 'onca.won.say' : 'onca.dupe.say', { n: ONCA_MOEDAS }) + '</p><div class="btns"><button class="btn" id="mOnca" type="button">' + T('tk.go') + '</button></div>');
+    if (!got) gainFx('coins', save.coins - coinsBefore, card.querySelector('.onca-art').getBoundingClientRect(), 200);
+    card.querySelector('#mOnca').onclick = () => { Sound.play('click'); closeModal(); next(); };
+  }
+  // texto do passo, abaixo do tabuleiro
+  function f1Tip(text, secs) {
+    if (!f1) return;
+    clearTimeout(f1.tipT); hideTutorialTip(); showTutorialTip(text);
+    tutTip.classList.add('f1-tip');
+    if (secs) f1.tipT = setTimeout(hideTutorialTip, secs * 1000);
+  }
+  // passos 1 e 2: só vale a jogada da mão (trocar, depois juntar 3); passo 3: jogo livre, a mão volta se parar
+  function f1Step() {
+    if (!f1 || !state) return;
+    const mv = f1BestMove(); if (!mv) return;
+    hint = mv; idle = 0;
+    if (f1.step < 3) { tutorialMove = mv; f1Tip(T('f1.t' + f1.step)); f1Hand(true, mv); }
+    else { f1Tip(T('f1.t3'), 4.5); f1Hand(true, mv); }
+  }
+  // quem já venceu a fase 1 não precisa das duas jogadas travadas
+  function f1Guide() {
+    if (!f1 || busy || !state) return;
+    f1.step = save.stars[1] ? 3 : 1;
+    f1Step();
+  }
+  function f1Idle() {
+    if (f1 && !f1.uma && !f1.hand && hint && idle > 3.2 && !modalOpen()) f1Hand(true, hint);
+  }
+  // a água chegou lá em cima (ou acabaram as jogadas): sem comprar jogadas, é tentar de novo
+  async function f1Defeat() {
+    f1Hand(false); hideTutorialTip();
+    const cur = f1, L = level; if (!cur || !cur.c) return;
+    cur.c.agua(F1_AGUA[3]); cur.c.susto();
+    finishRun('lose', { reason: state.drowned ? 'water' : 'moves' });
+    Sound.play('lose');
+    await wait(1.1); if (f1 !== cur || level !== L || scene !== 'play') return;
+    const card = openModal('<div class="eyebrow">' + T('level') + ' 1</div><h2 class="plaque-title">' + T('f1.lose') + '</h2><div class="orn"><i></i></div><p>' + T('f1.lose.say') + '</p>' +
+      '<div class="btns"><button class="btn" id="mRetry" type="button">' + T('f1.retry') + '</button><button class="btn dark small" id="mMap" type="button">' + T('map') + '</button></div>');
+    card.classList.add('f1-lose');
+    card.querySelector('#mRetry').onclick = () => { Sound.play('click'); closeModal(); startLevel(1); };
+    card.querySelector('#mMap').onclick = () => { Sound.play('click'); closeModal(); wipe(openMap); };
+  }
+  async function f1Victory() {
+    f1Hand(false); hideTutorialTip();
+    const cur = f1; if (!cur || !cur.c) return;
+    await wait(0.25); if (f1 !== cur) return;
+    try { await cur.c.vitoria(); } catch (e) {}
+    await wait(0.2);
+  }
+  // jogada sugerida: a combinação que encosta em mais pedrinhas (e, no empate, a mais baixa, embaixo delas)
+  function f1BestMove() {
+    let best = null, top = -1;
+    for (const mv of LR.allMoves(state)) {
+      const [a, b] = mv, pa = state.grid[a[1]][a[0]], pb = state.grid[b[1]][b[0]];
+      state.grid[a[1]][a[0]] = pb; state.grid[b[1]][b[0]] = pa;
+      const hit = new Set(); let v = 0;
+      for (const g of LR.findGroups(state)) for (const [x, y] of g.cells) {
+        v += y + 2;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = LR.inside(state, x + dx, y + dy) && state.grid[y + dy][x + dx]; if (q && q.kind === 'pebble') hit.add(q.id); }
+        for (let yy = y - 1; yy >= 0; yy--) { const q = state.grid[yy][x]; if (q && q.kind === 'pebble') { v += 3; break; } }
+      }
+      state.grid[a[1]][a[0]] = pa; state.grid[b[1]][b[0]] = pb;
+      v += hit.size * 100;
+      if (v > top) { top = v; best = mv; }
+    }
+    return best;
+  }
+  // com a jogada travada, o resto do tabuleiro escurece e as duas casas ganham contorno
+  function drawTutorialFocus() {
+    if (!tutorialMove || busy) return;
+    const [a, b] = tutorialMove, x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), w = Math.abs(a[0] - b[0]) + 1, h = Math.abs(a[1] - b[1]) + 1;
+    const X = ox + x0 * cs, Y = oy + y0 * cs;
+    ctx.fillStyle = 'rgba(4,8,6,.5)';
+    ctx.fillRect(ox, oy, cs * state.W, y0 * cs);
+    ctx.fillRect(ox, Y + h * cs, cs * state.W, (state.H - y0 - h) * cs);
+    ctx.fillRect(ox, Y, x0 * cs, h * cs);
+    ctx.fillRect(X + w * cs, Y, (state.W - x0 - w) * cs, h * cs);
+    ctx.strokeStyle = 'rgba(255,226,140,' + (0.75 + 0.25 * Math.sin(now * 6)) + ')'; ctx.lineWidth = Math.max(2, cs * 0.07);
+    ART.roundRect(ctx, X + 1, Y + 1, w * cs - 2, h * cs - 2, cs * 0.2); ctx.stroke();
+  }
+  // 04/12: quem é novo e ainda não mexeu na fase 1 vê a mesma mão apontando uma jogada boa, depois do resumo do objetivo
+  let firstHand = null, firstHandKey = '';
+  function firstHandTick() {
+    const want = scene === 'play' && state && level && level.id === 1 && !level.hook && !level.hard && !level.weekly && !level.rescue && !level.puzzle &&
+      !busy && !drag && hint && idle > 3.5 && state.moves === level.moves && !modalOpen() && isNewPlayer();
+    const key = want ? [cs, ox, oy, hint].join() : '';
+    if (key === firstHandKey) return;
+    if (firstHand) { firstHand.remove(); firstHand = null; }
+    firstHandKey = key;
+    if (want) firstHand = handAt(hint);
+  }
+  function f1Hand(on, mv) {
+    if (f1 && f1.hand) { f1.hand.remove(); f1.hand = null; }
+    if (!on || !f1 || !mv) return;
+    f1.hand = handAt(mv);
+  }
+  function handAt(mv) {
+    const h = document.createElement('div'); h.className = 'f1-hand'; h.setAttribute('aria-hidden', 'true');
+    const cr = canvas.getBoundingClientRect();
+    const ax = cr.left + ox + (mv[0][0] + 0.5) * cs, ay = cr.top + oy + (mv[0][1] + 0.5) * cs, bx = cr.left + ox + (mv[1][0] + 0.5) * cs, by = cr.top + oy + (mv[1][1] + 0.5) * cs;
+    h.style.cssText = 'left:' + ax + 'px;top:' + ay + 'px;--dx:' + (bx - ax) + 'px;--dy:' + (by - ay) + 'px';
+    h.innerHTML = '<svg viewBox="0 0 64 64"><path d="M26 6c3 0 5 2 5 5v18l2-1c2-1 5 0 6 2l1 2 2-1c2-1 5 0 6 2l1 2 2-1c3-1 6 1 6 4v10c0 9-6 16-15 16h-6c-5 0-9-2-12-6L10 40c-2-2-2-5 0-7s5-2 7 0l4 4V11c0-3 2-5 5-5z" fill="#fff" stroke="#3a2a12" stroke-width="3" stroke-linejoin="round"/></svg>';
+    document.body.appendChild(h);
+    return h;
+  }
   async function afterMove() {
+    if (level.hook) f1AfterMove();
     renderHUD();
     if (state.cursed) { showLose(); return; } // ídolo amaldiçoado zerou
     if (level.weekly && state.moves <= 0) { showWeekly(); return; }
+    if (level.hook && LR.isWon(state)) { // o filhote escapou: cena da vitória no lugar da sobra de jogadas
+      const L = level; runStats.left = state.moves;
+      await f1Victory();
+      if (level !== L || scene !== 'play' || !state) return;
+      state.score = Math.max(state.score + Math.min(state.moves, 6) * 40, L.stars[2]); renderHUD(); showWin(); return;
+    }
     if (LR.isWon(state)) { runStats.left = state.moves; if (!level.run && !level.rescue) await treasureRush(); showWin(); return; } // nos desafios as jogadas que sobram seguem pra próxima etapa
+    if (level.hook && (state.drowned || state.moves <= 0)) { await f1Defeat(); return; } // fase 1 do filhote: água no alto ou sem jogadas
     if (state.moves <= 0) { showLose(); return; }
     busy = false;
+    if (level.hook && f1 && f1.pend) { f1.pend = false; f1Step(); }
   }
 
   async function treasureRush() {
@@ -2903,6 +3129,7 @@
         if (p.rot != null) p.rot += p.vr * dt;
       }
     }
+    if (gravel.length) gravelStep(dt);
     for (let i = floats.length - 1; i >= 0; i--) { if (floats[i].hold) continue; floats[i].t += dt; if (floats[i].t > 0.9) floats.splice(i, 1); }
     for (let i = dying.length - 1; i >= 0; i--) { dying[i].t += dt; if (dying[i].t >= dying[i].dur) dying.splice(i, 1); }
     for (let i = glints.length - 1; i >= 0; i--) { glints[i].t += dt; if (glints[i].t > 0.7) glints.splice(i, 1); }
@@ -2918,19 +3145,22 @@
       if (!busy && !modalOpen()) {
         idle += dt;
         const limit = level.id === 1 ? 1.5 : level.id <= 3 ? 3 : 6;
-        if (idle > limit && !hint) hint = LR.findMove(state);
+        if (idle > limit && !hint) hint = level.hook ? f1BestMove() : LR.findMove(state);
+        if (level.hook) f1Idle();
       }
     }
+    firstHandTick();
   }
 
   // ---------- desenho ----------
   function draw() {
+    if (f1 && f1.uma && scene === 'play') return; // o tabuleiro do módulo cobre a tela: nada a desenhar por baixo
     if (scene === 'map' && window.LRMap3 && LRMap3.on) return; // o mapa v3 cobre a tela toda: não redesenhar o fundo escondido
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (backdrop) ctx.drawImage(backdrop, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!LITE) drawEmbers(lastDt);
-    if (scene === 'play' && state) { drawBoard(); drawIntro(); }
+    if (scene === 'play' && state && !(f1 && f1.uma)) { drawBoard(); drawIntro(); }
   }
 
   let emberC = null;
@@ -3081,12 +3311,14 @@
       const q = Math.min(1, d.t / d.dur);
       const v = Object.assign({}, d.v);
       if (d.kind === 'collect') { v.y = d.v.y - q * 0.8; v.s = 1 + q * 0.4; v.a = 1 - q; }
+      else if (d.kind === 'drain') { v.y = d.v.y + q * q * 0.7; v.s = 1 - q * 0.5; v.a = 1 - q; }
       else { v.s = d.v.s * (q < 0.3 ? 1 + q * 0.8 : 1.24 * (1 - (q - 0.3) / 0.7)); v.a = 1 - q * q; }
       drawPiece(d.p, v, 1);
     }
     if (state.bosses && state.bosses.length) drawBosses();
     drawHammerFx();
     drawParts();
+    if (level.hook) { drawTutorialFocus(); drawGravel(); }
     ctx.restore();
     drawFloats();
   }
@@ -3101,6 +3333,12 @@
     // joia que a onça transformou em pedra: pedra pintada com a marca verde da garra
     // joia engolida pela jiboia: bolo de escamas com a joia brilhando dentro
     // Musgo Vivo (16/10): o bloco de musgo pintado das ruínas, com um brilho verde que pulsa (está vivo, cresce)
+    if (p.kind === 'pebble') {
+      const im = pedraCasa(p.id);
+      if (im) ctx.drawImage(im, cx - w * 0.56, cy - h * 0.56, w * 1.12, h * 1.12);
+      else { ctx.fillStyle = '#5d6a62'; ART.roundRect(ctx, cx - w * 0.44, cy - h * 0.44, w * 0.88, h * 0.88, cs * 0.2); ctx.fill(); }
+      ctx.globalAlpha = 1; return;
+    }
     if (p.kind === 'gate' || p.kind === 'keg') {
       // arte pintada quando chegar; até lá, bloco de pedra com barras (portão) ou barril escuro com brilho (barril)
       const im = nodeImgObj(p.kind);
@@ -3430,9 +3668,10 @@
   // musgo e Pedido do Sacerdote usam a arte pintada (bloco de musgo, ícones da loja)
   const MAKE_ART = { line: 'ixarrow', barrel: 'ixseal', idol: 'ixorb', nova: 'ixorb' };
   const goalIcon = (g, size, L) => (g.type === 'boss' && ART.nodeImg(BOSS_SPR[bossKindOf(L || level)].idle)) ||
-    (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
+    (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
   const goalIconKey = (g) => (g.type === 'score' ? 'star' : g.type === 'collect' ? 'gem' + g.color : g.type === 'sand' ? 'sand' : g.type === 'rock' ? 'rock' : g.type === 'vine' ? 'vine' : g.type === 'ritual' ? 'gem' + g.order[0] : g.type === 'plate' ? 'sand' : g.type === 'light' ? 'idol' : 'chest');
   function goalLeft(g) {
+    if (g.f1) return f1Left(); // fase 1: quanto falta da coluna, em %
     if (g.type === 'score') return Math.max(0, g.target - state.score);
     if (g.type === 'sand') return LR.sandLeft(state);
     if (g.type === 'moss') return LR.countKind(state, 'moss'); // o musgo cresce: falta o que tem no tabuleiro
@@ -3525,11 +3764,11 @@
     state.goals.forEach((g, i) => {
       const left = goalLeft(g), el = chipEls[i];
       if (!el) return;
-      const done = LR.goalDone(state, g);
+      const done = g.f1 ? left === 0 : LR.goalDone(state, g);
       el.classList.toggle('done', done);
       if (g.type === 'ritual') { const im = el.querySelector('img'), k = 'gem' + g.order[state.ritualI % g.order.length]; if (im && im.dataset.k !== k) { im.dataset.k = k; im.src = ART.icon(k, 80); } } // a cor pedida agora
       // meta de pontos mostra quanto FALTA (desce a cada jogada), como as outras metas
-      el.querySelector('b').textContent = done ? '✓' : left.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US');
+      el.querySelector('b').textContent = done ? '✓' : left.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') + (g.f1 ? '%' : '');
       if (lastLeft[i] != null && left !== lastLeft[i]) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
       lastLeft[i] = left;
     });
@@ -3594,10 +3833,11 @@
     setTimeout(() => host.remove(), 2400);
   }
   const goalText = (g, L) => {
+    if (g.f1) return T('f1.goal');
     if (g.type === 'collect') return T('goal.collect', { n: g.target }) + ' ' + I18N.gem(g.color);
     if (g.type === 'make') return T('goal.make.' + g.special, { n: g.target });
     if (g.type === 'boss' && bossKindOf(L || level) !== 'scarab') return T('goal.' + bossKindOf(L || level));
-    const s = T('goal.' + g.type, { n: g.type === 'score' ? g.target.toLocaleString() : g.target });
+    const s = T('goal.' + g.type, { n: g.type === 'score' ? g.target.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') : g.target });
     return s.replace('baú(s)', g.target === 1 ? 'baú' : 'baús').replace('chest(s)', g.target === 1 ? 'chest' : 'chests');
   };
   const TUT_ART = { moss: 'ruin2', make: 'ixseal', bomb: 'ixorb', nova: 'ixorb', portal: 'ixorb', river: 'ixseal', puzzle: 'ixseal', clock: 'ixorb' }; // tutoriais das fases 21+ com arte pintada
@@ -3632,7 +3872,9 @@
     track('pre_level_open', { level: id, mode: hard ? 'hard' : 'normal' });
     const hardOpen = !!save.stars[id], hardMode = !!hard && hardOpen;
     preOpen = { id, hard: hardMode };
-    const L = levelMode(id, hardMode);
+    let L = levelMode(id, hardMode);
+    if (id === 1 && !hardMode && f1HookOn()) L = f1Level(L); // a janela mostra a mesma meta da fase com a onça
+    if (id === ONCA_FASE && !hardMode && f1UmaOn()) L = oncaLevel(L);
     const tutKey = tutKeyOf(L);
     prePuzzle = !!L.puzzle;
     const rows = goalRowsHTML(L);
@@ -3651,10 +3893,11 @@
       '<button type="button" id="mInfo" class="info-dot" aria-label="' + T('info.btn') + '" aria-expanded="false">i</button></div>' +
       '<div class="pre-body"><div class="pre-main">' +
         (L.boss ? '<div class="boss-tag">' + T('boss') + '</div>' : '') +
-        (!hardMode ? sealLine(L) : '') +
+        (!hardMode && !(L.hook && f1UmaOn()) ? sealLine(L) : '') +
         '<div class="goal-list">' + rows + '</div>' +
-        '<div class="pre-moves">' + T('pre.moves', { n: '<b>' + L.moves + '</b>' }) + '</div>' +
-        (hardMode ? '<div class="weekly-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' : boostPicker()) +
+        (L.dificil ? oncaPreHTML() : '') +
+        (L.hook && f1UmaOn() ? '' : '<div class="pre-moves">' + T('pre.moves', { n: '<b>' + L.moves + '</b>' }) + '</div>' +
+        (hardMode ? '<div class="weekly-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' : boostPicker())) +
       '</div><div class="pre-info">' + infoHTML + '</div></div>' +
       '<div class="btns"><button class="btn" id="mPlay" type="button">' + T('play') + '</button>' +
       '<button class="btn dark small" id="mMap" type="button">' + T('map') + '</button></div>');
@@ -3696,10 +3939,11 @@
     if (level.rescue) return rescueEnd(true);
     if (level.run) return runStageWon();
     Ads.gameplay(false);
-    finishRun('win');
+    finishRun('win', { moves_left: runStats.left }); // 04/12: sobra de antes da chuva de tesouro (ela zera o contador)
     refundEnergy();
     const id = level.id, hardMode = !!level.hard, stars = LR.stars(state);
     const weeklyBest = hardMode ? hardWeeklyScores() : null;
+    const firstClear = !hardMode && !(save.stars[id] > 0); // para os avisos de marco
     const prevBest = hardMode ? (weeklyBest[id] || 0) : (save.best[id] || 0), isNew = state.score > prevBest && prevBest > 0;
     if (hardMode) {
       save.hardBest[id] = Math.max(save.hardBest[id] || 0, state.score);
@@ -3787,7 +4031,13 @@
     // 29/11: o convite de login saiu da fase 3 (bem no começo) para depois do 1º chefe; continua sendo uma vez só
     const loginDue = !hardMode && id >= LOGIN_PROMPT_LEVEL && APP && CLOUD_ON && !MESA_ACCOUNT && !cloud && !save.loginPrompted && !lsGet('lr.loginAsked');
     const fbDue = !hardMode && (save.matches || 0) >= 3 && !save.fbPrompted && !save.fbTip && !save.feedbackRewarded;
+    const markDue = firstClear && (id === 3 || id === TEMPLE_AT) && !(save.marks || {})[id];
     const runPostWin = (after, placement) => {
+      if (markDue && !(save.marks || {})[id]) {
+        save.marks = Object.assign({}, save.marks, { [id]: 1 }); persist();
+        openMilestone(id, () => runPostWin(after, placement));
+        return;
+      }
       if (loginDue) {
         save.loginPrompted = 1; lsSet('lr.loginAsked', '1'); persist();
         track('login_prompt', { result: 'shown', level: id });
@@ -3805,7 +4055,7 @@
     };
     if (next) next.onclick = () => {
       Sound.play('click'); closeModal();
-      runPostWin(() => openPre(id + 1), 'win_next');
+      runPostWin(() => (level && level.hook ? wipe(openMap) : openPre(id + 1)), 'win_next'); // fase 1 da onça: o mapa leva até a fase 2
     };
     const share = card.querySelector('#mShare');
     if (share) share.onclick = async () => {
@@ -3847,6 +4097,25 @@
       send();
     }
     for (let i = 0; i < stars; i++) { await wait(0.35); lightStar(imgs[i]); Sound.play('star', i); }
+  }
+
+  // 04/12 (Moa): avisos de marco, uma vez, ao passar a fase 3 (o que vem pela frente) e a do Templo
+  const CHAL_NOTICE_AT = 0; // linha dos Desafios na janela da fase 3: aguarda decisão do Moa (0 = não mostra)
+  function openMilestone(id, after) {
+    const temple = id === TEMPLE_AT, art = temple ? 'fase10' : 'fase3';
+    const card = popOpen('mk-pop',
+      popBanner(art) +
+      '<h2 class="metal">' + T(temple ? 'mk10.title' : 'mk3.title') + '</h2>' +
+      '<p class="pop-say">' + (temple ? T('mk10.body') : T('mk3.temple', { n: TEMPLE_AT }) + (CHAL_NOTICE_AT ? '<br>' + T('mk3.chal', { n: CHAL_NOTICE_AT }) : '')) + '</p>' +
+      '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T(temple ? 'mk10.go' : 'mk3.go') + '</button>' +
+      (temple ? '<button class="btn dark small" id="mWelcomePlay" type="button">' + T('mk.later') + '</button>' : '') + '</div>');
+    const banner = card.querySelector('.pop-banner'), img = banner && banner.querySelector('img');
+    if (img) img.onerror = () => banner.remove();
+    track('milestone', { level: id, result: 'shown' });
+    const seguir = () => { Sound.play('click'); closeModal(); after(); };
+    card.querySelector('#mWelcomeX').onclick = seguir;
+    card.querySelector('#mWelcomeTut').onclick = temple ? () => { Sound.play('click'); closeModal(); wipe(openMenu); } : seguir; // no menu o cadeado do Templo se quebra
+    const later = card.querySelector('#mWelcomePlay'); if (later) later.onclick = seguir;
   }
 
   // convite para o ranking: "jogue no Difícil uma fase que você já venceu". Só em fim de partida; quem fecha vê cada vez menos
@@ -3930,7 +4199,7 @@
   }
 
   function openPause() {
-    if (scene !== 'play' || modalOpen() || busy) return;
+    if (scene !== 'play' || modalOpen() || busy || (f1 && f1.uma && f1.over)) return;
     Sound.play('click');
     const card = openModal(
       '<h2 class="plaque-title">' + T('pause') + '</h2><div class="orn"><i></i></div>' +
@@ -4013,7 +4282,10 @@
       { id: 'gem.gold', art: 'skgold', value: 'gold', gems: 100 },
       // gems = preço em diamantes. Quem já é dono (moedas ou compra antiga na Play) continua dono
       { id: 'gem.temple', art: 'sktemple', value: 'temple', gems: 150 },
-      { id: 'gem.solar', art: 'assets/skins-lr/solar/topaz.webp', value: 'solar', gems: 150 }] },
+      { id: 'gem.solar', art: 'assets/skins-lr/solar/topaz.webp', value: 'solar', gems: 150 },
+      // conjuntos do Ticket Aventura: sem preço; aparecem na lista só para quem ganhou
+      { id: 'gem.ticket1', art: 'assets/skins-lr/ticket1/topaz.webp', value: 'ticket1', ticket: true },
+      { id: 'gem.ticket2', art: 'assets/skins-lr/ticket2/topaz.webp', value: 'ticket2', ticket: true }] },
     { id: 'words', icon: 'ixorb', slot: 'word', skins: [
       { id: 'word.solar', art: 'p3', value: null },
       { id: 'word.rare', art: 'wr_p3', value: 'rare', gems: 100 },
@@ -4056,7 +4328,7 @@
         ? SHOP.map((it) => ({ key: it.id, img: itemImg(it, 128), name: T('item.' + it.id), desc: T('item.' + it.id + '.d'),
           note: T('shop.have', { n: save.items[it.id] || 0 }), btn: 'buy', price: it.price, it,
           sec: it.price <= SHOP_CHEAP_MAX ? 'shop.sec.cheap' : 'shop.sec.top' }))
-        : T0.skins.map((sk) => ({ key: sk.id, img: art(sk.art), sk, strip: sk.value === 'solar',
+        : T0.skins.filter((sk) => !sk.ticket || owns(sk)).map((sk) => ({ key: sk.id, img: art(sk.art), sk, strip: FILE_GEM_SKINS.includes(sk.value) ? sk.value : '',
           name: T('codex.' + sk.id), desc: sk.soon ? T('codex.soon.d') : '',
           note: !sk.soon && !inUse(sk) && owns(sk) ? T('codex.owned') : '',
           btn: sk.soon ? 'soon' : inUse(sk) ? 'inuse' : owns(sk) ? 'use' : 'buy', price: sk.gems || sk.price, gems: !!sk.gems,
@@ -4082,7 +4354,7 @@
       const row = (o) => '<li class="sp-item' + (o.btn === 'soon' ? ' soon' : '') + (o.btn === 'inuse' ? ' on' : '') + '">' +
         '<div class="sp-art"><img alt="" src="' + o.img + '"></div>' +
         '<div class="sp-text"><b>' + o.name + '</b>' + (o.desc ? '<span>' + o.desc + '</span>' : '') +
-        (o.strip ? '<span class="sp-strip">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" src="assets/skins-lr/solar/' + k + '.webp">').join('') + '</span>' : '') + (o.note ? '<small>' + o.note + '</small>' : '') +'</div>' +
+        (o.strip ? '<span class="sp-strip">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" src="assets/skins-lr/' + o.strip + '/' + k + '.webp">').join('') + '</span>' : '') + (o.note ? '<small>' + o.note + '</small>' : '') +'</div>' +
         '<div class="sp-act">' + action(o) + '</div>' + (o.key === 'gem.classic' ? avatarRow() : '') + '</li>';
       const list = order.map((sec) => {
         const group = offers.filter((o) => o.sec === sec);
@@ -4193,6 +4465,7 @@
   const BACK_CLOSERS = ['mBack', 'mDrX', 'mWelcomeX', 'rgBack', 'mResume', 'mFbBack', 'mEnBack', 'mFbnLater', 'mAcSkip', 'mUpdLater', 'mDrClose', 'mPrizeOk', 'mMap'];
   function androidBack() {
     if (document.hidden || document.getElementById('loading')) return 'ignorado';
+    if (ticketOpen()) { const b = document.querySelector('.tk-btn'); if (b && !b.disabled) b.click(); return 'ticket'; }
     if (tutState.open) { closeTutorial(false); return 'tutorial'; }
     if (modalOpen()) {
       if (window.LRTemple && LRTemple.handleBack()) return 'templo';
@@ -4461,8 +4734,8 @@
       (gift ? '<div class="w-gift"><small>' + T('welcome.gift') + '</small><div><span><img alt="" src="' + COIN_IMG + '"><b>+' + LR.WELCOME.coins + '</b><i>' + T('shop.coins') + '</i></span>' +
         '<span><img alt="" src="' + itemImg(hammer, 64) + '"><b>+' + LR.WELCOME.hammer + '</b><i>' + T('welcome.hammers') + '</i></span></div></div>' +
         '<p class="mc-w-fb">' + T('welcome.feedback') + '</p>' : '') +
-      '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T(novo ? 'welcome.tutorial' : 'pop.next') + '</button>' +
-      '<button class="btn dark small" id="mWelcomePlay" type="button">' + T('welcome.play') + '</button></div>');
+      '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T(novo ? 'welcome.play' : 'pop.next') + '</button>' +
+      '<button class="btn dark small" id="mWelcomePlay" type="button">' + T(novo ? 'welcome.tutorial' : 'welcome.play') + '</button></div>');
     // o presente voa para o saldo quando a janela fecha
     const leave = (how) => {
       const from = gift ? rectOf(card.querySelector('.w-gift span img')) : null;
@@ -4475,12 +4748,14 @@
       setTimeout(() => { if (popFree()) openMissionsPop(); else welcomeHold = false; }, gift ? 1700 : 330);
     };
     card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); next('close'); };
+    const jogar = () => { leave('play'); welcomeHold = false; $('btnPlay').click(); };
+    const guia = () => { leave('tutorial'); welcomeHold = false; openTutorial(); };
     card.querySelector('#mWelcomeTut').onclick = () => {
       Sound.init(); Sound.play('click');
       if (!novo) return next('next');
-      leave('tutorial'); welcomeHold = false; openTutorial();
+      jogar();
     };
-    card.querySelector('#mWelcomePlay').onclick = () => { leave('play'); welcomeHold = false; $('btnPlay').click(); };
+    card.querySelector('#mWelcomePlay').onclick = () => { Sound.init(); if (novo) { Sound.play('click'); return guia(); } jogar(); };
   }
   function openMissionsPop() {
     if (!missionsPopDue()) return popQueueEnd();
@@ -4499,7 +4774,6 @@
     card.querySelector('#mWelcomePlay').onclick = () => { Sound.play('click'); close(); };
     card.querySelector('#mWelcomeTut').onclick = () => {
       Sound.init(); Sound.play('click'); closeModal(); welcomeHold = false;
-      dailyAutoShown = true; // a Recompensa Diária está na própria aba que vai abrir
       chalTab = 'missions'; openChallenges();
     };
   }
@@ -4785,11 +5059,7 @@
     const going = save.unlocked > 1; // botão principal: maior, com seta e, para quem já começou, a fase em que parou
     $('btnPlay').innerHTML = '<span class="play-main">' + T(going ? 'menu.continue' : 'menu.play') + '</span>'; // 30/11: só o nome, centrado
     const drBtn = $('btnDailyReward');
-    if (drBtn) {
-      const drSt = dailyRewardState();
-      drBtn.classList.toggle('ready', drSt.ready);
-      drBtn.textContent = T('dr.btn') + (drSt.ready ? ' !' : '');
-    }
+    if (drBtn) drBtn.hidden = true;
     $('btnWeekly').textContent = T('weekly.btn');
     for (const [id, on, key] of [['btnSfx', Sound.sfx, 'menu.sound'], ['btnMusic', Sound.music, 'menu.music']]) {
       const b = $(id); b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', T(key) + ': ' + T(on ? 'on' : 'off')); b.title = T(key);
@@ -4797,10 +5067,9 @@
     $('btnLang').textContent = T('lang');
     $('btnPause').setAttribute('aria-label', T('pause'));
     paintAccount();
-    // 30/11: a Recompensa Diária mora aqui dentro (a Jogada do Dia saiu em 01/12); o botão avisa quando há prêmio
-    const drOpen = dailyRewardState().ready, chBtn = $('btnChallenges');
-    chBtn.textContent = T('chal.btn') + (drOpen || relicPending().coins || missionsReady() ? ' !' : '');
-    chBtn.classList.toggle('prize-ready', drOpen);
+    const chBtn = $('btnChallenges');
+    chBtn.textContent = T('chal.btn') + (relicPending().coins || missionsReady() ? ' !' : '');
+    chBtn.classList.remove('prize-ready');
     paintTempleBtn();
     $('btnFeedback').textContent = T('fb.btn');
     if ($('btnTutorial')) $('btnTutorial').textContent = T('guide.btn');
@@ -4934,16 +5203,6 @@
     Sound.play('chest'); showPraise(drRewardLabel(r), 'info');
   }
   const CHAL_ART = { curse: 'faixa-maldicao', exp: 'faixa-expedicao', rush: 'faixa-chefes' };
-  function rewardBarHTML() {
-    const ready = dailyRewardState().ready;
-    return '<button type="button" class="hoje-card ' + (ready ? 'ready' : 'got') + '" data-hoje="reward"><img alt="" src="assets/ui-lr/dr-bau-grande.webp">' +
-      '<span class="hoje-txt"><b>' + T('dr.btn') + '</b><small>' + T(ready ? 'hoje.ready' : 'hoje.claimed') + '</small></span>' + (ready ? '<i class="hoje-dot" aria-hidden="true">!</i>' : '') + '</button>';
-  }
-  function rescueCardHTML() {
-    return '<li class="chal chal-rescue"><div class="chal-scene" style="background-image:url(' + RG_ART('inicio') + ')"></div>' +
-      '<div class="chal-txt"><b>' + T('rg.title') + '</b><span>' + T('rg.carddesc') + '</span></div>' +
-      '<div class="chal-foot"><small>' + T('rg.cardfoot') + '</small><button class="chal-go" type="button" data-rescue="1">' + T('play') + '</button></div></li>';
-  }
   function openChallenges() {
     const pend = relicPending(), withMissions = !!window.LRMissions, tab = withMissions ? chalTab : 'chal', ready = missionsReady();
     const old = $('modalCard').querySelector('.sp-list[data-chtab="' + tab + '"]'), keep = old && !$('modal').hidden ? old.scrollTop : 0;
@@ -4962,8 +5221,8 @@
     const card = openModal('<header class="sp-head"><button type="button" class="sp-back" id="mBack" aria-label="' + T('menu.back') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
       '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span class="fit">' + T('chal.title') + '</span></h2>' +
       '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '<button type="button" class="exp-gems" id="mGems" aria-label="' + T('shop.tab.diamonds') + ': ' + (save.diamonds || 0) + '">' + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</button></div></header>' +
-      (withMissions ? '<nav class="ch-tabs ms-tabs"><button type="button" data-ctab="missions"' + (tab === 'missions' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('ms.tab') + '</span>' + (ready || dailyRewardState().ready ? '<i class="ms-dot">' + (ready + (dailyRewardState().ready ? 1 : 0)) + '</i>' : '') + '</button><button type="button" data-ctab="chal"' + (tab === 'chal' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('chal.title') + '</span></button></nav>' : '') +
-      '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? rewardBarHTML() + mcHero('missions', 'missoes', T('mc.missions')) + missionsHTML()
+      (withMissions ? '<nav class="ch-tabs ms-tabs"><button type="button" data-ctab="missions"' + (tab === 'missions' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('ms.tab') + '</span>' + (ready ? '<i class="ms-dot">' + ready + '</i>' : '') + '</button><button type="button" data-ctab="chal"' + (tab === 'chal' ? ' class="on" aria-current="page"' : '') + '><span class="fit">' + T('chal.title') + '</span></button></nav>' : '') +
+      '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? mcHero('missions', 'missoes', T('mc.missions')) + missionsHTML()
         : '<ul class="chal-list">' + rescueCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
     card.classList.add('shop-page', 'exp-page');
     // textos longos (alemão, francês) encolhem até caber na placa
@@ -4976,8 +5235,6 @@
     if (!EXTRA.done) extraReady().then(() => { if (card.querySelector('.ms-tabs') && card.classList.contains('exp-page') && !$('modal').hidden) openChallenges(); });
     if (keep) card.querySelector('.sp-list').scrollTop = keep;
     mcBind(card, 'missions');
-    const hojeR = card.querySelector('[data-hoje="reward"]');
-    if (hojeR) hojeR.onclick = () => openDailyReward(false, () => openChallenges());
     const rgGo = card.querySelector('[data-rescue]');
     if (rgGo) rgGo.onclick = () => { Sound.init(); Sound.play('click'); startRescue(true); };
     card.querySelectorAll('[data-ctab]').forEach((b) => { b.onclick = () => { if (chalTab === b.dataset.ctab) return; Sound.play('click'); chalTab = b.dataset.ctab; openChallenges(); }; });
@@ -5250,7 +5507,7 @@
     }
     const scr = $('screen-tutorial');
     if (scr) scr.hidden = true;
-    const go = toGame ? openMap : openMenu;
+    const go = toGame ? (firstTime() ? playFirst : openMap) : openMenu;
     if (fromPop || REDUCED) go(); else wipe(go);
   }
   function openTutorial(startPage = 0, immediate = false) {
@@ -5288,20 +5545,29 @@
   }
   function menuPops() {
     queuePrizeNotice();
-    if (!welcomeHold && !dailyAutoShown && save.unlocked > 1 && dailyRewardState().ready) {
-      dailyAutoShown = true;
-      setTimeout(() => { if (scene === 'menu' && $('modal').hidden && dailyRewardState().ready) openDailyReward(true, null); }, 350);
-    }
+    if (!welcomeHold && ticketAutoDue()) setTimeout(() => { if (scene === 'menu' && !modalOpen() && ticketAutoDue()) openTicket(null); }, 350);
   }
-  if ($('btnDailyReward')) $('btnDailyReward').onclick = () => openDailyReward(false);
+  // voltou para o app num outro dia, parado no menu: o carimbo de hoje aparece
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && scene === 'menu' && !$('screen-menu').hidden && !modalOpen()) menuPops(); });
+  // 04/12: quem nunca terminou uma partida vai de Jogar direto para a fase 1 (sem mapa nem janela da fase no meio)
+  const firstTime = () => isNewPlayer() && !save.matches;
+  let firstStarting = false;
+  function playFirst() {
+    if (firstStarting) return;
+    payEnergy(1, false, (charged) => {
+      persist(); firstStarting = true;
+      Promise.resolve(startLevel(1, {}, false, charged)).finally(() => { firstStarting = false; });
+    }, () => { openMap(); openPre(1); });
+  }
   $('btnPlay').onclick = () => {
     Sound.init(); Sound.play('click');
+    if (firstStarting) return;
     track('play_tap', { level: save.unlocked || 1 });
-    wipe(() => { openMap(); if (save.unlocked === 1 && !save.stars[1]) openPre(1); });
+    wipe(() => { if (firstTime()) return playFirst(); openMap(); if (save.unlocked === 1 && !save.stars[1]) openPre(1); });
   };
   $('btnWeekly').onclick = () => { Sound.init(); Sound.play('click'); openChampions(); };
   $('btnAccount').onclick = () => { Sound.init(); Sound.play('click'); openAccount(); };
-  $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); if (dailyRewardState().ready) chalTab = 'missions'; openChallenges(); };
+  $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); openChallenges(); };
   if (window.LRTemple) {
     LRTemple.init({
       getSave: () => save,
@@ -5337,6 +5603,7 @@
     Ads.gameplay(false);
     track('map_open', { level: save.unlocked || 1 });
     tutState.open = false;
+    f1Close();
     scene = 'map'; state = null; updateHammerBtn();
     $('hud').hidden = true; $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; $('screen-map').hidden = false;
     paintMenu();
@@ -6146,7 +6413,6 @@
   }
   $('btnShop').onclick = () => { Sound.init(); openShop(); };
   $('btnEnergy').onclick = () => { Sound.init(); Sound.play('click'); openEnergy(() => {}, () => {}); };
-  $('btnChest').onclick = openChest;
   if ($('btnMapMissions')) $('btnMapMissions').onclick = () => { Sound.init(); Sound.play('click'); chalTab = 'missions'; openChallenges(); };
   // ---------- laço principal ----------
   let last = performance.now(), lastDt = 0.016;
@@ -6155,10 +6421,11 @@
     last = t; lastDt = dt;
     stepTime(dt);
     update(dt);
+    if (f1 && f1.uma && (scene !== 'play' || level !== f1.L)) f1Close(); // saiu da fase: tira o tabuleiro do módulo
     draw();
     probeGfx(dt);
     // a dica do tutorial some se o jogador sair da fase, e acompanha o tabuleiro se a tela mudar de tamanho
-    if (tutTip) { if (scene !== 'play' || !tutorialMove) hideTutorialTip(); else placeTutorialTip(); }
+    if (tutTip) { if (scene !== 'play' || (!tutorialMove && !(f1 && tutTip.classList.contains('f1-tip')))) hideTutorialTip(); else placeTutorialTip(); }
     requestAnimationFrame(frame);
   }
 

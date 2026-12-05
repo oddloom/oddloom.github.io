@@ -7,7 +7,8 @@
   const at = (base, days, hour) => { const d = new Date(base); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; };
 
   // dr = save.dailyReward { day, last }. Devolve até 2 avisos: o próximo e um de volta, 2 dias depois.
-  function dailyNotes(now, dr) {
+  // cycle = tamanho do ciclo; keep = perder um dia não zera (Ticket Aventura)
+  function dailyNotes(now, dr, cycle = 7, keep = false) {
     const today = new Date(now), claimedToday = !!dr && dr.last === key(today);
     let first;
     if (claimedToday) first = at(today, 1, NOTE_HOUR);
@@ -15,9 +16,9 @@
     else if (today.getHours() < 20) first = at(today, 0, 21); // saiu sem resgatar perto do horário: ainda dá tempo hoje
     else first = at(today, 1, NOTE_HOUR);
     // a sequência só está de pé no dia do aviso se o último resgate foi na véspera dele
-    const alive = !!dr && dr.day >= 1 && dr.last === key(at(first, -1, 12));
+    const alive = !!dr && dr.day >= 1 && (keep || dr.last === key(at(first, -1, 12)));
     return [
-      alive ? { id: 102, at: first, text: 'note.daily', n: (dr.day % 7) + 1 } : { id: 102, at: first, text: 'note.back' },
+      alive ? { id: 102, at: first, text: 'note.daily', n: (dr.day % cycle) + 1 } : { id: 102, at: first, text: 'note.back' },
       { id: 103, at: at(first, 2, NOTE_HOUR), text: 'note.back' },
     ];
   }

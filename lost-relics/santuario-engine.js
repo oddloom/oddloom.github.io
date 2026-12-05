@@ -120,6 +120,21 @@
       touch(s); emit({ type: 'egg', egg });
       return { ok: true, egg };
     }
+    // ovo de presente (Ticket Aventura): só se ainda houver bicho dessa raridade para nascer
+    // bicho dado direto, já nascido (prêmio da fase difícil do filhote)
+    function grantPet(id) {
+      const s = state();
+      if (!s || !D.species.some((x) => x.id === id) || s.pets[id]) return fail('soldout');
+      s.pets[id] = newPet(0); touch(s);
+      return { ok: true };
+    }
+    function grantEgg(sector, rarity) {
+      const s = state();
+      if (!canGetEgg(sector, rarity)) return fail('soldout');
+      const egg = pushEgg(s, sector, rarity);
+      touch(s); emit({ type: 'egg', egg });
+      return { ok: true, egg };
+    }
     function toNest(uid) {
       const s = state();
       if (s.nest) return fail('busy');
@@ -274,7 +289,7 @@
 
     return {
       data: D, now, state, view, petView, levelOf, foodXp, on: (f) => { listeners.push(f); },
-      coins, diamonds, sectorOpen, eggPrice, canGetEgg, buyEgg, toNest, hatch, feed, canPlay, finishPlay,
+      coins, diamonds, sectorOpen, eggPrice, canGetEgg, buyEgg, grantEgg, grantPet, toNest, hatch, feed, canPlay, finishPlay,
       collectGift, giftTotal, albumView, claimAlbum, bossWin, startFtue, setFtue, ftuePet, hasAttention,
     };
   }

@@ -25,7 +25,10 @@
   const platform = root.LR_PLATFORM || (native ? 'android' : (root.matchMedia && root.matchMedia('(display-mode: standalone)').matches ? 'pwa' : 'web'));
   // teste local (servidor em 127.0.0.1/localhost ou código-fonte sem build) não envia: a fila funciona, mas nada sai.
   // O app Android também roda em "localhost", por isso ele fica de fora da regra.
-  const devRun = (!native && (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))) || (root.LR_BUILD || 'dev') === 'dev';
+  // 04/12: aparelho do Test Lab da Google (o robô que testa cada versão enviada à Play) não é jogador: nada é enviado.
+  // O aviso vem do MainActivity (window.LRTestLab).
+  const testLab = !!(native && root.LRTestLab);
+  const devRun = testLab || (!native && (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))) || (root.LR_BUILD || 'dev') === 'dev';
 
   const query = new URLSearchParams(location.search);
   let campaign = {};
@@ -74,7 +77,9 @@
     finally { sending = false; }
   }
   // Espelho opcional para Firebase Analytics (somente app Android, somente após consentimento UMP).
-  // Lista branca fechada de 6 eventos (tutorial_complete, level_start, level_end, level_5_complete, level_10_complete, map_unlock).
+  // Lista branca fechada: tutorial_begin, tutorial_complete, play_tap, pre_level_open, level_start, level_end, level_fail,
+  // level_abandon, level_1_complete, level_5_complete, level_10_complete, map_unlock (04/12, aprovado pelo Moa; só números e palavras fixas).
+  // level_end leva success 'true' | 'false'.
   // Nenhum dado pessoal (nome, apelido, e-mail, ID de conta, anonId ou texto livre) é enviado.
   const FB_ONCE_KEY = 'lostrelics.fb.once.v1';
   let fbOnce = {};
@@ -103,16 +108,42 @@
     return true;
   };
   const fbEnqueue = (item) => {
-    if (!native) return;
+    if (!native || testLab) return;
     if (item.onceKey && fbOnce[item.onceKey]) return;
     if (fbConsent === true) { fbDeliver(item); return; }
     if (fbConsent === false) return;
     if (item.onceKey && fbPending.some((x) => x.onceKey === item.onceKey)) return;
     if (fbPending.length < 12) fbPending.push(item);
   };
+  const FB_MODES = ['normal', 'hard', 'weekly', 'rescue'];
+  const FB_REASONS = ['map', 'restart', 'pagehide', 'leave'];
+  const fbInt = (v, max) => Math.min(max, Math.max(0, Math.floor(Number(v) || 0)));
+  const fbMode = (m) => (FB_MODES.includes(m) ? m : 'normal');
+  const fbSecs = (p) => fbInt((Number(p.duration_ms) || 0) / 1000, 86400);
   function mirrorToFirebase(name, params) {
     if (!native) return;
     const p = params || {};
+    if (name === 'tutorial_begin') {
+      fbEnqueue({ name: 'tutorial_begin', params: {}, onceKey: 'tutorial_begin' });
+      return;
+    }
+    if (name === 'play_tap' || name === 'pre_level_open') {
+      const lvl = Number(p.level);
+      if (Number.isInteger(lvl) && lvl >= 1) {
+        const q = { level: lvl };
+        if (name === 'pre_level_open') q.mode = fbMode(p.mode);
+        fbEnqueue({ name, params: q });
+      }
+      return;
+    }
+    if (name === 'level_abandon') {
+      const lvl = Number(p.level);
+      if (Number.isInteger(lvl) && lvl >= 1) {
+        fbEnqueue({ name: 'level_abandon', params: { level_name: 'L' + lvl, level: lvl, mode: fbMode(p.mode),
+          reason: FB_REASONS.includes(p.result) ? p.result : 'leave', moves_left: fbInt(p.moves_left, 999), duration_s: fbSecs(p) } });
+      }
+      return;
+    }
     if (name === 'tutorial_complete') {
       fbEnqueue({ name: 'tutorial_complete', params: {}, onceKey: 'tutorial_complete' });
       return;
@@ -127,9 +158,11 @@
     if (name === 'level_end') {
       const lvl = Number(p.level);
       if (Number.isInteger(lvl) && lvl >= 1) {
-        const win = p.result === 'win' ? 1 : 0;
+        const win = p.result === 'win';
         const score = Math.max(0, Math.floor(Number(p.score) || 0));
-        fbEnqueue({ name: 'level_end', params: { level_name: 'L' + lvl, level: lvl, success: win, score } });
+        fbEnqueue({ name: 'level_end', params: { level_name: 'L' + lvl, level: lvl, success: String(win), score, moves_left: fbInt(p.moves_left, 999), duration_s: fbSecs(p) } });
+        if (p.result === 'lose') fbEnqueue({ name: 'level_fail', params: { level_name: 'L' + lvl, level: lvl, mode: fbMode(p.mode), moves_left: fbInt(p.moves_left, 999), duration_s: fbSecs(p) } });
+        if (win && lvl === 1) fbEnqueue({ name: 'level_1_complete', params: {}, onceKey: 'level_1_complete' });
         if (win && lvl === 5) fbEnqueue({ name: 'level_5_complete', params: {}, onceKey: 'level_5_complete' });
         if (win && lvl === 10) fbEnqueue({ name: 'level_10_complete', params: {}, onceKey: 'level_10_complete' });
       }
@@ -143,7 +176,7 @@
     }
   }
   function setAnalyticsConsent(granted) {
-    const allow = !!granted;
+    const allow = !!granted && !testLab; // no Test Lab o Firebase fica desligado
     fbConsent = allow;
     if (!native) return;
     const fb = getFbPlugin();

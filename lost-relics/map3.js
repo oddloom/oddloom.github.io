@@ -192,8 +192,10 @@
     const bulge = h * DRUM.arch;
     const arc = (X) => { const u = (X - cx) / cx; return bulge * Math.min(1.5, u * u); };
     const lift = (X, Y) => arc(X) * clamp((A - Y) / (A - yH), 0, 1);
-    const camFor = (f) => yAt(f) - h * 0.24;
-    const camMin = camFor(0), camMax = camFor(total + 4000);
+    const camFor = (f) => yAt(f) - h * 0.36; // 04/12: um pouco mais alto, a névoa ocupa o resto
+    // 04/12 (Moa): o mapa só existe até a fase liberada; dali pra cima é névoa escura e a câmera não sobe
+    const lim = curIdx;
+    const camMin = camFor(0), camMax = Math.max(camMin, camFor(lim));
 
     // ---------- DOM ----------
     const stage = document.createElement('div');
@@ -226,6 +228,9 @@
       leaves.push({ e });
     });
     const things = mk('m3-things'); things.removeAttribute('aria-hidden');
+    const FOG_H = Math.ceil(h * 1.5), FOG_SOFT = 150;
+    const fog = mk('m3-unknown'); fog.style.height = FOG_H + 'px';
+    let fogTf = '';
     scroll.appendChild(stage);
 
     const st = {
@@ -474,7 +479,7 @@
     // marcador do jogador: uma joia com brilho e pulinho (04/12, sem bichos); a joia escolhida na Loja vira selo
     const pin = document.createElement('div'); pin.className = 'cc-at cc-pin'; pin.setAttribute('aria-hidden', 'true');
     const badge = /cc-face gem/.test(ctx.avatarHtml) ? '<span class="m3-av">' + ctx.avatarHtml + '</span>' : '';
-    pin.innerHTML = '<div class="cc-pin-body m3-pin"><i class="m3-aura"></i><img class="cc-pin-frame" alt="" src="' + DIR + 'marcador.webp"><i class="m3-spark"></i>' + badge + '</div>';
+    pin.innerHTML = '<div class="cc-pin-body m3-pin"><i class="m3-aura"></i><img class="cc-pin-frame" alt="" src="' + DIR + 'marcador.webp' + '"><i class="m3-spark"></i>' + badge + '</div>';
     things.appendChild(pin);
 
     function place(it, X, foot, s, anchor, tall, rank, sq = 1, op = 1) {
@@ -511,15 +516,15 @@
     // cria com antecedência (fora da rolagem) os botões e marcos de ~2600 px à frente e atrás: o quadro de rolagem só move, não monta HTML
     function prebuild() {
       let made = 0;
-      const i0 = Math.max(0, idxAt(st.cam - h) - 2), i1 = idxAt(st.cam + edge + 2600);
+      const i0 = Math.max(0, idxAt(st.cam - h) - 2), i1 = Math.min(lim, idxAt(st.cam + edge + 2600));
       for (let i = i0; i <= i1 && made < 3; i++) if (!live.has(nKey(i))) { nodeItem(i); made++; }
       const z1 = zoneOf(i1);
-      for (let z = zoneOf(i0); z <= z1 && made < 3; z++) for (const m of zoneMarks(z)) if (made < 3 && !live.has(m.key)) { markItem(m); made++; }
+      for (let z = zoneOf(i0); z <= z1 && made < 3; z++) for (const m of zoneMarks(z)) if (made < 3 && m.wy < ptY(lim) && !live.has(m.key)) { markItem(m); made++; }
       return made > 0;
     }
     function layoutThings(cam) {
       const zbNow = Math.floor(cam / 4000) * 4000 - 2000; if (zbNow !== zb) zb = zbNow;
-      const iLo = Math.max(0, idxAt(cam - h * 0.3) - 1), iHi = idxAt(cam + edge + 450) + 1;
+      const iLo = Math.max(0, idxAt(cam - h * 0.3) - 1), iHi = Math.min(lim, idxAt(cam + edge + 450) + 1);
       want.clear();
       let cnt = 0, prev = null;
       for (let i = iLo; i <= iHi; i++) {
@@ -552,7 +557,7 @@
       const zm1 = zoneOf(idxAt(cam + edge + 700));
       for (let zm = zoneOf(idxAt(cam - h * 0.5)); zm <= zm1; zm++) for (const m of zoneMarks(zm)) {
         const d = m.wy - cam;
-        if (d < -h * 0.45 || d > edge + 700) continue;
+        if (d < -h * 0.45 || d > edge + 700 || m.wy >= ptY(lim)) continue;
         const c = sAt(d), s = d <= 0 ? 1 : Math.pow(c, DRUM.shrink);
         const flat = d <= edge ? (d <= 0 ? A - F * d / R : A - F * rise(d / R)) : yH - (d - edge) * 0.35;
         const it = markItem(m);
@@ -560,7 +565,7 @@
         place(it, cx + m.wx * c, flat, s, 0, m.h * s, rankAt(m.wy, 2000));
       }
       { const d = soon.wy - cam;
-        if (d > -h * 0.3 && d < edge + 500) {
+        if (lim >= total - 1 && d > -h * 0.3 && d < edge + 500) {
           const c = sAt(d), s = d <= 0 ? 1 : Math.pow(c, DRUM.shrink * 0.8);
           const it = make('soon', 'soon', ''); if (!it.html) { it.html = true; it.el.innerHTML = '<div class="cc-soon"><strong>' + T('map.cc.soon') + '</strong><small>' + T('map.soon.sub') + '</small></div>'; }
           want.add('soon');
@@ -669,6 +674,14 @@
       }
     }
 
+    // a névoa começa logo acima do marcador da última fase liberada e anda junto com o chão
+    function placeFog(cam) {
+      const d = ptY(lim) - cam, c = sAt(d), s = Math.pow(c, DRUM.shrink);
+      const flat = d <= edge ? (d <= 0 ? A - F * d / R : A - F * rise(d / R)) : yH - (d - edge) * 0.35;
+      const solid = flat - ns * 1.05 * Math.max(s, 0.55) - FOG_SOFT * 0.78; // dali pra cima nada aparece
+      const tf = 'translate3d(0,' + Math.round(Math.max(solid + FOG_SOFT, h * 0.12) - FOG_H) + 'px,0)';
+      if (tf !== fogTf) { fogTf = tf; fog.style.transform = tf; }
+    }
     function render() {
       const cam = st.cam, pf = window.__m3prof ? performance.now() : 0;
       parallax(cam);
@@ -680,6 +693,7 @@
       drawTrail();
       const p4 = pf ? performance.now() : 0;
       placePin();
+      placeFog(cam);
       if (pf) { const p5 = performance.now(); (window.__m3p = window.__m3p || []).push([p1 - pf, p2 - p1, p3 - p2, p4 - p3, p5 - p4]); }
       backBtn.classList.toggle('on', !st.seq && Math.abs(cam - camFor(curIdx)) > stepY * 4);
       st.drawnCam = cam; st.dirty = false;

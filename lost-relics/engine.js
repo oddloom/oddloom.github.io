@@ -29,6 +29,7 @@
   //  r/R/T rocha 1/2/3            v  joia presa no cipó (w/W = cipó sobre areia 1/2)
   //  a  baú (artefato)
   //  m  Musgo Vivo (bloco que se espalha)   b  Ídolo Amaldiçoado (joia com contagem; zerou = derrota)
+  //  o  pedrinhas (só com level.pebbles = { stock, min, max, hold }: escorrem pelas casas abertas e saem pela fileira de baixo)
   function createState(level, seed) {
     const rows = level.layout;
     const H = rows.length, W = rows[0].length;
@@ -56,6 +57,7 @@
         if (ch === 'r' || ch === 'R' || ch === 'T') p = { id: s.nextId++, kind: 'rock', hp: ch === 'r' ? 1 : ch === 'R' ? 2 : 3 };
         if (ch === 'a') { p = { id: s.nextId++, kind: 'artifact' }; s.artifactsLeft--; }
         if (ch === 'm') p = { id: s.nextId++, kind: 'moss', hp: 1 };
+        if (ch === 'o') p = { id: s.nextId++, kind: 'pebble' };
         if (ch === 'g' || ch === 'G') p = { id: s.nextId++, kind: 'gate' }; // portão: nada passa nem quebra até pisar em todas as placas
         if (ch === 'k') p = { id: s.nextId++, kind: 'keg' }; // barril no chão: combinação encostada explode 3x3
         if (ch === 'p') s.plates.push({ x, y, on: false });
@@ -87,6 +89,11 @@
     }
     for (const g of s.goals) if (g.type === 'moss') g.target = countKind(s, 'moss');
     for (const g of s.goals) if (g.type === 'sand') g.target = s.sandTotal;
+    if (level.pebbles) {
+      s.pebbleStock = level.pebbles.stock || 0; s.pebbleDrained = 0; // no poço (ainda fora do tabuleiro) e já saídas
+      s.well = 0; s.dry = 0; s.drowned = false; // água (pebbles.water): estágio atual, jogadas secas e derrota
+      for (const g of s.goals) if (g.type === 'pebble') g.target = countKind(s, 'pebble') + s.pebbleStock;
+    }
     s.bosses = [];
     const B = bossConfig(level);
     // Ídolo de Pedra: bloco 2x2 fixo (4 peças 'statue' que não caem nem trocam), entra antes de conferir jogada
@@ -473,6 +480,7 @@
           continue;
         }
         if (p && p.kind === 'artifact') continue;
+        if (p && p.kind === 'pebble') { s.grid[y][x] = null; drainOne(s); res.removed.push({ piece: p, x, y, wave, src: h.src }); res.score += SCORE.gem; continue; }
         if (p && p.kind === 'gate') continue;
         if (p && p.kind === 'keg') {
           s.grid[y][x] = null; res.score += SCORE.barrel;
@@ -501,7 +509,7 @@
         if (h.src === 'match') {
           for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const q = inside(s, x + dx, y + dy) && s.grid[y + dy][x + dx];
-            if (q && (q.kind === 'rock' || q.kind === 'moss' || q.kind === 'keg')) next.push({ x: x + dx, y: y + dy, src: 'adj' });
+            if (q && (q.kind === 'rock' || q.kind === 'moss' || q.kind === 'keg' || q.kind === 'pebble')) next.push({ x: x + dx, y: y + dy, src: 'adj' });
           }
         }
         s.grid[y][x] = null;
@@ -591,7 +599,8 @@
   }
 
   // ---------- gravidade (passo a passo, pra animar) ----------
-  function spawnPiece(s) {
+  function spawnPiece(s, x) {
+    if (x === 0 && s.pebbleStock > 0) { s.pebbleStock--; return { id: s.nextId++, kind: 'pebble' }; }
     const onBoard = s.artifactsLeft > 0 ? countKind(s, 'artifact') : 0;
     if (s.artifactsLeft > 0 && onBoard < s.artifactMax && rand(s) < (onBoard ? 0.12 : 0.35)) {
       s.artifactsLeft--;
@@ -627,6 +636,14 @@
             continue;
           }
         }
+        if (s.level.pebbles && y > 0 && !(s.grid[y - 1][x] && s.grid[y - 1][x].kind === 'pebble')) {
+          const dx = [-1, 1].find((d) => { const q = inside(s, x + d, y - 1) && s.grid[y - 1][x + d]; return q && q.kind === 'pebble' && !moved.has(q.id) && s.grid[y][x + d]; });
+          if (dx) {
+            const q = s.grid[y - 1][x + dx]; s.grid[y][x] = q; s.grid[y - 1][x + dx] = null; moved.add(q.id);
+            moves.push({ p: q, fx: x + dx, fy: y - 1, tx: x, ty: y });
+            continue;
+          }
+        }
         if (y > 0 && s.mask[y - 1][x]) {
           const p = s.grid[y - 1][x];
           if (!p) continue; // a de cima ainda vai encher
@@ -637,7 +654,7 @@
             continue;
           }
         } else if (isSpawn(s, x, y)) {
-          const p = spawnPiece(s);
+          const p = spawnPiece(s, x);
           s.grid[y][x] = p; moved.add(p.id);
           moves.push({ p, fx: x, fy: y - 1, tx: x, ty: y, spawn: true });
           continue;
@@ -676,6 +693,69 @@
       }
     }
     return out;
+  }
+
+  // ---------- pedrinhas (fase 1) ----------
+  function drainOne(s) { s.pebbleDrained++; bump(s, 'pebble'); }
+  // chegou na fileira de baixo: escoa para fora do tabuleiro
+  function collectPebbles(s) {
+    const out = [];
+    if (!s.level.pebbles) return out;
+    const max = s.level.pebbles.max || 1e9; // vazão por jogada: sem isso um canal aberto esvazia o poço de uma vez
+    for (let x = 0; x < s.W; x++) { const p = s.grid[s.H - 1][x]; if (p && p.kind === 'pebble' && s.pebbleDrained - (s.pebbleStart || 0) < max) { s.grid[s.H - 1][x] = null; drainOne(s); out.push({ x, y: s.H - 1, piece: p }); } }
+    return out;
+  }
+  function pebbleCells(s) {
+    const out = [];
+    for (let y = s.H - 1; y >= 0; y--) for (let x = 0; x < s.W; x++) if (s.grid[y][x] && s.grid[y][x].kind === 'pebble') out.push([x, y]);
+    return out;
+  }
+  // fim da jogada: toda jogada solta pelo menos `min` pedrinhas (a fase nunca empaca) e o poço repõe o tabuleiro até `hold`
+  function* pebbleTurn(s, before) {
+    const P = s.level.pebbles;
+    const need = (P.min || 0) - (s.pebbleDrained - before);
+    if (need > 0 && !isWon(s)) {
+      const items = pebbleCells(s).slice(0, need).map(([x, y]) => { const p = s.grid[y][x]; s.grid[y][x] = null; drainOne(s); return { x, y, piece: p }; });
+      while (items.length < need && s.pebbleStock > 0) { s.pebbleStock--; drainOne(s); items.push({ x: 0, y: 0, piece: { id: s.nextId++, kind: 'pebble' }, pit: true }); }
+      if (items.length) {
+        yield { type: 'drain', items, forced: true };
+        yield* settle(s);
+        yield* cascades(s, null, null);
+      }
+    }
+    const poured = [];
+    let n = pebbleCells(s).length;
+    const spots = [[0, 0], [0, 1], [1, 0], [0, 2], [0, 3], [1, 1], [2, 0], [0, 4]];
+    for (const [x, y] of spots) {
+      if (s.pebbleStock <= 0 || n >= (P.hold || 0)) break;
+      const p = s.grid[y][x];
+      if (!p || p.kind !== 'gem' || p.special) continue;
+      const q = { id: s.nextId++, kind: 'pebble' }; s.grid[y][x] = q; s.pebbleStock--; n++; poured.push({ x, y, piece: q, old: p });
+    }
+    if (poured.length) {
+      yield { type: 'pour', items: poured };
+      yield* settle(s);
+      yield* cascades(s, null, null);
+    }
+    // jogada que não desceu pedra nenhuma enche a água; passou do último estágio, acabou
+    if (P.water && !isWon(s) && s.pebbleDrained === before && ++s.dry >= P.water.every) {
+      s.dry = 0; s.well++;
+      s.drowned = s.well > P.water.max;
+      yield { type: 'water', well: s.well, drowned: s.drowned };
+    }
+    if (!isWon(s) && !s.drowned && !findMove(s) && shuffle(s)) yield { type: 'shuffle' };
+  }
+  // gravidade + saídas (baús e pedrinhas) até parar
+  function* settle(s) {
+    for (let g = 0; g < 20; g++) {
+      const steps = gravity(s);
+      if (steps.length) yield { type: 'fall', steps };
+      const col = collectArtifacts(s);
+      if (col.length) yield { type: 'collect', items: col };
+      const peb = collectPebbles(s);
+      if (peb.length) yield { type: 'drain', items: peb };
+      if (!col.length && !peb.length) break;
+    }
   }
 
   // ---------- troca ----------
@@ -769,6 +849,7 @@
   // ---------- resolução completa (gerador: o jogo anima cada passo) ----------
   function* resolve(s, start) {
     s.cascade = 0; s.mossHit = false;
+    const drainedBefore = s.pebbleDrained; s.pebbleStart = drainedBefore;
     if (start && start.mirror) {
       const [ma, mb] = start.mirror;
       if (inside(s, ma[0], ma[1]) && inside(s, mb[0], mb[1])) {
@@ -798,6 +879,7 @@
         if (moved.length) { yield { type: 'spin' }; yield { type: 'fall', steps: [moved], spin: true }; yield* cascades(s, null, null); }
       }
     }
+    if (s.level.pebbles && !s.rush) yield* pebbleTurn(s, drainedBefore);
     yield* endOfMove(s);
   }
   function* cascades(s, first, prefer) {
@@ -838,13 +920,7 @@
       if (res.phase2) yield { type: 'phase2' };
       if (res.revived) yield { type: 'revived' };
       if (res.drained) yield { type: 'flood', drained: true };
-      for (let g2 = 0; g2 < 20; g2++) {
-        const steps = gravity(s);
-        if (steps.length) yield { type: 'fall', steps };
-        const col = collectArtifacts(s);
-        if (!col.length) break;
-        yield { type: 'collect', items: col };
-      }
+      yield* settle(s);
       // segurança: se um chefe ficou sem joia (ex.: a dele foi levada sem ser golpe), pousa em outra
       for (const b of aliveBosses(s)) {
         if (b.kind === 'statue') continue;
@@ -1420,6 +1496,8 @@
     if (older.prizeSeen && (!newer.prizeSeen || String(older.prizeSeen) > String(newer.prizeSeen))) out.prizeSeen = older.prizeSeen;
     if (older.daily && newer.daily) out.daily = (+older.daily.date || 0) > (+newer.daily.date || 0) ? older.daily : newer.daily;
     if (older.dailyReward && newer.dailyReward) out.dailyReward = (+older.dailyReward.last || 0) > (+newer.dailyReward.last || 0) ? older.dailyReward : newer.dailyReward;
+    if (older.ticket || newer.ticket) out.ticket = mergeTicket(older.ticket, newer.ticket);
+    if (older.oncaPrize || newer.oncaPrize) out.oncaPrize = 1;
     if (older.colheita || newer.colheita) {
       const ca = older.colheita, cb = newer.colheita;
       if (ca && cb) out.colheita = ((+ca.rev || 0) > (+cb.rev || 0) || ((+ca.rev || 0) === (+cb.rev || 0) && (+ca.updatedAt || 0) > (+cb.updatedAt || 0))) ? ca : cb;
@@ -1473,6 +1551,8 @@
       // o que foi resgatado no aparelho foi descartado junto com as moedas: vale o estado da conta (nada é pago duas vezes)
       out.dailyReward = Object.assign({}, account.dailyReward || { day: 0, last: 0, streak: 0 });
       out.missions = account.missions || null;
+      if (account.ticket) out.ticket = Object.assign({}, account.ticket); else delete out.ticket;
+      if (account.oncaPrize) out.oncaPrize = 1; else delete out.oncaPrize;
     } else {
       if (account.coins != null || device.coins != null) out.coins = Math.max(whole(out.coins), whole(device.coins));
       const items = Object.assign({}, out.items);
@@ -1492,9 +1572,56 @@
     return out;
   }
 
+  // ---------- Ticket Aventura: cartão de 7 carimbos; 1 por dia em que a pessoa entra. Perder dia só pausa ----------
+  // Dois cartões se revezam. Dia 7: conjunto de joias exclusivo (quem já tem leva diamantes). Mesma tabela no app e no servidor.
+  const TICKET_DAYS = 7;
+  const TICKET_CARDS = [
+    [{ coins: 60 }, { water: 5 }, { items: { dyn: 1, seal: 1, hammer: 1 }, mark: 1 }, { food: { abobora: 5 } },
+      { diamonds: 5, food: { banana: 4, melancia: 4 }, mark: 1 }, { energy: 5, energyCoins: 100 }, { jewelSet: 'ticket1', diamonds: 25, dupeDiamonds: 60, mark: 1 }],
+    [{ coins: 100 }, { food: { cenoura: 5, milho: 5 } }, { items: { orb: 1, moves: 1 }, mark: 1 }, { water: 8 },
+      { egg: 'felinos', eggDiamonds: 30, mark: 1 }, { coins: 150 }, { jewelSet: 'ticket2', diamonds: 25, dupeDiamonds: 60, mark: 1 }],
+  ];
+  const ticketPrizes = (card) => TICKET_CARDS[Math.max(0, Math.floor(+card || 0)) % TICKET_CARDS.length];
+  const ticketKey = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  const ticketTotal = (t) => (t ? Math.max(0, Math.floor(+t.card || 0)) * TICKET_DAYS + Math.max(0, Math.min(TICKET_DAYS, Math.floor(+t.n || 0))) : 0);
+  // o máximo de diamantes que aquele carimbo pode dar (é o que o servidor aceita)
+  const ticketDiamonds = (day, card) => { const p = ticketPrizes(card)[day - 1] || {}; return Math.max(p.diamonds || 0, p.dupeDiamonds || 0) + (p.eggDiamonds || 0); };
+  function ticketState(save, now) {
+    const d = new Date(now), today = ticketKey(d);
+    d.setDate(d.getDate() - 1);
+    const yest = ticketKey(d), t = save.ticket || { card: 0, n: 0, last: 0 };
+    // quem já pegou a recompensa diária antiga hoje começa o ticket amanhã
+    const old = !save.ticket && save.dailyReward && save.dailyReward.last === today;
+    const due = !old && today > (+t.last || 0); // relógio voltado não dá carimbo de novo
+    const full = t.n >= TICKET_DAYS;
+    const card = (+t.card || 0) + (due && full ? 1 : 0), n = due && full ? 0 : +t.n || 0;
+    return { due, card, day: due ? n + 1 : n || 1, stamps: n, paused: due && n > 0 && t.last < yest, today };
+  }
+  function ticketStamp(save, now) {
+    const st = ticketState(save, now);
+    if (!st.due) return null;
+    const prize = Object.assign({}, ticketPrizes(st.card)[st.day - 1]), coinsBefore = +save.coins || 0, diamondsBefore = +save.diamonds || 0;
+    save.ticket = { card: st.card, n: st.day, last: st.today };
+    if (prize.jewelSet) {
+      const id = 'gem.' + prize.jewelSet, owned = save.owned || [];
+      if (owned.includes(id)) { prize.dupe = 1; prize.diamonds = prize.dupeDiamonds; } else save.owned = owned.concat(id);
+    }
+    if (prize.coins) save.coins = coinsBefore + prize.coins;
+    if (prize.diamonds) save.diamonds = diamondsBefore + prize.diamonds;
+    if (prize.items) { save.items = Object.assign({}, save.items); for (const k in prize.items) save.items[k] = (+save.items[k] || 0) + prize.items[k]; }
+    return { day: st.day, card: st.card, prize, coinsBefore, diamondsBefore };
+  }
+  // dois aparelhos: vale o cartão mais adiantado, com a data mais nova (nunca dois carimbos no mesmo dia)
+  function mergeTicket(a, b) {
+    if (!a || !b) return a || b;
+    const hi = ticketTotal(a) >= ticketTotal(b) ? a : b;
+    return { card: hi.card, n: hi.n, last: Math.max(+a.last || 0, +b.last || 0) };
+  }
+
   const api = {
+    TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
     mergeSaves, loginMerge, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
-    collectArtifacts, doSwap, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
+    collectArtifacts, collectPebbles, doSwap, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isExit, bossPos, bossCells, countKind, countCocoons,
   };
   root.LR = api;
