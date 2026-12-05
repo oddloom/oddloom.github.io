@@ -1128,7 +1128,7 @@
   let rgEl = null, rgSeen = { open: 0 }, rgOver = '', rgAskIntro = false, rgNoteT = 0; // Resgate da Oncinha (tela)
   async function startLevel(id, boosts, hard, charged) {
     loadWords(); // sem esperar: não atrasa a fase
-    if (ART.whenReady) await withSpin(ART.whenReady()); // a animação só aparece se a espera passar de 300 ms
+    if (ART.whenReady) await withSpin(ART.whenReady(), ART.playProgress); // a animação só aparece se a espera passar de 300 ms
     if (FILE_GEM_SKINS.includes(save.skins.gem) || save.skins.board === 'forest') await withSpin(skinsReady());
     runCharged = !!charged;
     const hardAllowed = Number.isInteger(id) && !!hard && !!save.stars[id];
@@ -1136,7 +1136,7 @@
     if (id === 1 && !hardAllowed && f1HookOn()) Ld = f1Level(Ld); // 04/12: fase 1 "o filhote e a água"
     if (id === ONCA_FASE && !hardAllowed && f1UmaOn()) Ld = oncaLevel(Ld);
     if (id === 'oncinha') Ld = Object.assign(oncaLevel(levelMode(ONCA_FASE, false)), { id: 'oncinha', oncinha: true, boss: false, tut: null });
-    if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river) && !EXTRA.done) await withSpin(extraReady());
+    if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river) && !EXTRA.done) await withSpin(extraReady(), extraProgress);
     level = Ld;
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
     weeklyReplay = level.weekly || level.hard ? [] : weeklyReplay;
@@ -5198,7 +5198,7 @@
     return { relics, altars, coins: relics.length * RELIC_COINS + altars * ALTAR_COINS };
   }
   async function openRelics() {
-    if (!EXTRA.done) await withSpin(extraReady());
+    if (!EXTRA.done) await withSpin(extraReady(), extraProgress);
     const all = relicLevels(), got = all.filter((L) => save.stars[L.id]).length;
     // só as conquistadas + a próxima (sem números de fase nem o total)
     const next = all.find((L) => !save.stars[L.id]), list = all.filter((L) => save.stars[L.id] || L === next);
@@ -5715,17 +5715,13 @@
   // A abertura só baixa e monta o essencial (joias, tabuleiro, interface). Chefes, bichos, barra de vida e o mapa 3D
   // vêm no art-extra.js, baixado depois que o menu aparece; o mapa entra assim que o arquivo chega e os bichos são
   // montados um por vez. Fase com chefe/bicho aberta antes disso espera o pacote terminar.
-  const EXTRA = { done: false, wait: [] };
+  const EXTRA = { done: false, wait: [], p: 0 };
+  const extraProgress = () => EXTRA.p;
   const extraReady = () => (EXTRA.done ? Promise.resolve() : new Promise((r) => EXTRA.wait.push(r)));
-  // animação branca de espera (28/11): some da vista se a espera for curta (o CSS só mostra depois de 300 ms) e não atrasa nada
-  const SPIN = '<span class="lr-spin sm wait" aria-hidden="true"><b><svg viewBox="0 0 40 36"><path d="M11 3h18l8 10-17 20L3 13z M3 13h34 M11 3l4 10 5-10 5 10 4-10 M15 13l5 20 5-20"/></svg></b><i></i><i></i><i></i><i></i></span>';
-  function withSpin(p) {
-    const el = document.createElement('div');
-    el.className = 'lr-wait'; el.setAttribute('role', 'status'); el.setAttribute('aria-label', '…');
-    el.innerHTML = SPIN.replace(' sm wait', '');
-    document.body.appendChild(el);
-    return p.finally(() => el.remove());
-  }
+  // espera (05/12): a logo do jogo. Nas listas ela só acende (um pedido ao servidor não tem progresso para medir);
+  // na tela cheia (withSpin) enche pelo progresso real e só aparece se passar de 300 ms
+  const SPIN = '<span class="lr-spin sm wait" aria-hidden="true"><svg viewBox="0 0 886 269"><use href="#lrcS" fill="#1a1711"/><use href="#lrcR" fill="#443b2b"/></svg><svg viewBox="0 0 886 269"><use href="#lrcS" fill="url(#lrcPedra)"/><use href="#lrcR" fill="url(#lrcOuro)"/></svg></span>';
+  const withSpin = (p, frac) => LRCarga.espera(p, frac);
   function loadExtra() {
     const finish = () => { EXTRA.done = true; EXTRA.wait.splice(0).forEach((r) => r()); };
     const cacheExtra = (url) => {
@@ -5744,11 +5740,15 @@
       if (!E || !D) return finish();
       D.map3 = E.map3; D.mapDepth = E.mapDepth; D.map3b = E.map3b; D.mapDepthB = E.mapDepthB; D.map3c = E.map3c; D.mapDepthC = E.mapDepthC; D.map3a = E.map3a; D.mapDepthA = E.mapDepthA;
       if (scene === 'map' && !MAP3.gl) buildMap();
-      ART.loadExtra(E, finish);
+      EXTRA.p = Math.max(EXTRA.p, 0.7);
+      ART.loadExtra(E, finish, (f) => { EXTRA.p = Math.max(EXTRA.p, 0.7 + 0.3 * f); });
     };
     if (window.ART_EXTRA) return go();
-    const sc = document.createElement('script'); sc.src = 'art-extra.js' + (window.LR_VER && LR_VER['art-extra.js'] ? '?v=' + LR_VER['art-extra.js'] : ''); sc.onload = () => { go(); cacheExtra(sc.src); }; sc.onerror = finish;
-    document.head.appendChild(sc);
+    const url = 'art-extra.js' + (window.LR_VER && LR_VER['art-extra.js'] ? '?v=' + LR_VER['art-extra.js'] : '');
+    LRCarga.baixar(url, LR_BYTES.extra, (f) => { EXTRA.p = Math.max(EXTRA.p, 0.7 * f); }).then((ok) => {
+      if (!ok) return finish();
+      go(); cacheExtra(new URL(url, location.href).href);
+    });
   }
 
   // ---------- mapa 3D falso (15/10) ----------
@@ -6642,7 +6642,7 @@
     } else $('hammerIc').src = ART.icon('hammer', 80);
     if (!window.ART_DATA) GEM3D.init();
     ART.clearCache();
-    const ld = $('loading'); ld.classList.add('done'); setTimeout(() => ld.remove(), 700);
+    LRCarga.fim(); // 100% só com o jogo montado
     Ads.loading(false);
     setTimeout(loadExtra, 900);
     setTimeout(loadWords, 1200);
@@ -6731,5 +6731,6 @@
   $('loadingTxt').textContent = T('loading');
   const fontsReady = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 600))]) : Promise.resolve();
   const aiReady = new Promise((r) => ART.loadAI(r));
+  fontsReady.then(() => LRCarga.fontes());
   Promise.all([fontsReady, aiReady]).then(boot);
 })();

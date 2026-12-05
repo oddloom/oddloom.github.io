@@ -227,7 +227,7 @@
       for (const k in D.pieces || {}) playItems.push(['p', D.pieces[k], (im) => { AI.pieces[k] = im; cache = new Map(); cacheSize = 0; }]);
       for (const k in D.fx || {}) playItems.push(['f', D.fx[k], (im) => { AI.fx[k] = im; cache = new Map(); cacheSize = 0; }]);
       let pLeft = playItems.length;
-      const pDone = () => { if (--pLeft <= 0) markPlayReady(); };
+      const pDone = () => { --pLeft; AI.playFrac = 1 - Math.max(0, pLeft) / playItems.length; if (pLeft <= 0) markPlayReady(); };
       if (!pLeft) markPlayReady();
       const bootSet = new Set(BOOT_NODES);
       const nodeEntries = Object.entries(D.nodes || {}).filter(([k]) => !bootSet.has(k));
@@ -248,8 +248,11 @@
       };
       setTimeout(stepBg, 0);
     };
+    let total = 0;
     const done = () => {
-      if (--left === 0) {
+      --left;
+      if (root.LRCarga && total) root.LRCarga.arte(1 - left / total);
+      if (left === 0) {
         AI.ready = true;
         if (onReady) onReady();
         startBg();
@@ -273,15 +276,17 @@
         canvasToUrl(im, (u) => { if (u) { AI.nodes[k] = u; delete AI.nodeCanvas[k]; } done(); });
       }, () => {});
     }
+    total = left;
     if (!left) { AI.ready = true; if (onReady) onReady(); startBg(); }
   }
   // pacote extra (art-extra.js, 15/10): chefes, bichos e barra de vida montados depois da abertura,
   // um por vez nos intervalos do navegador, sem converter para PNG dataURL sincrono na main thread
-  function loadExtra(E, onReady) {
+  function loadExtra(E, onReady, onStep) {
     const keys = [];
     for (const set of ['gems', 'fx', 'nodes']) for (const k in (E && E[set]) || {}) keys.push([set, k]);
     let i = 0;
     const next = () => {
+      if (onStep && keys.length) onStep(i / keys.length);
       if (i >= keys.length) { if (onReady) onReady(); return; }
       const [set, k] = keys[i++];
       loadSrc(E[set][k], (im) => {
@@ -844,5 +849,5 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     return c;
   }
-  root.ART = { loadAI, loadExtra, setSkins, fx: (k) => (SKIN.fx && AI.fx[k + '@' + SKIN.fx]) || AI.fx[k] || null, uiImages: () => AI.ui, uiUrls: () => AI.uiUrls, nodeImg, skinGem, loadSkinGems, whenReady, pieceImage: (k) => AI.pieces[k] || null, get board() { return AI.board; }, get hasAI() { for (const k in AI.gems) return true; return false; }, clearCache() { cache = new Map(); cacheSize = 0; for (const k in iconCache) delete iconCache[k]; }, GEMS, pieceSprite, gemSprite, vineSprite, sandSprite, icon, drawBackdrop, fusePoint, hsl, roundRect, sparkle };
+  root.ART = { playProgress: () => (AI.playReady ? 1 : AI.playFrac || 0), loadAI, loadExtra, setSkins, fx: (k) => (SKIN.fx && AI.fx[k + '@' + SKIN.fx]) || AI.fx[k] || null, uiImages: () => AI.ui, uiUrls: () => AI.uiUrls, nodeImg, skinGem, loadSkinGems, whenReady, pieceImage: (k) => AI.pieces[k] || null, get board() { return AI.board; }, get hasAI() { for (const k in AI.gems) return true; return false; }, clearCache() { cache = new Map(); cacheSize = 0; for (const k in iconCache) delete iconCache[k]; }, GEMS, pieceSprite, gemSprite, vineSprite, sandSprite, icon, drawBackdrop, fusePoint, hsl, roundRect, sparkle };
 })(window);

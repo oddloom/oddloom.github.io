@@ -530,27 +530,19 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 4px; }
 html.ev-anton { --f-event: 'Anton', 'Switzer', sans-serif; }
 html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; text-transform: uppercase; }
 
-/* 29/11: tela de carregamento: diamante com halo, brilho só na pedra, pulso e faíscas (só transform/opacity, sem tempo mínimo).
-   A imagem vai em base64 no index.html para aparecer junto com a página. */
-.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 20px; background: #0a0907; }
+/* 05/12: carregamento = logo do jogo em vetor, enchendo de baixo para cima pelo progresso real (só transform/opacity) */
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 20px; background: #0a0907; }
 .loading.done { opacity: 0; pointer-events: none; transition: none; }
-.ld-cena { position: relative; width: min(220px, 56vw, 42vh); aspect-ratio: 1; display: grid; place-items: center; }
-.ld-halo { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(70,180,255,.34) 0%, rgba(40,130,230,.16) 36%, rgba(20,80,180,0) 70%); opacity: .8; animation: ldHalo 2.4s ease-in-out infinite; }
-.ld-pedra { position: relative; width: 60%; animation: ldPulso 2.4s ease-in-out infinite; }
-.ld-joia { display: block; width: 100%; height: auto; aspect-ratio: 256 / 233; }
-/* recorte por dentro da borda dourada: o brilho passa só na pedra */
-.ld-brilho { position: absolute; inset: 0; overflow: hidden; clip-path: polygon(23.5% 6%, 76.5% 6%, 94.5% 31.5%, 50% 93%, 5.5% 31.5%); }
-.ld-brilho::before { content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 38%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75) 50%, transparent); transform: translateX(-180%) skewX(-18deg); animation: ldBrilho 2.4s ease-in-out infinite; }
-.ld-faisca { position: absolute; width: 16px; height: 16px; background: #fff; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); opacity: 0; animation: ldFaisca 2.4s ease-in-out infinite; }
-.ld-faisca.f1 { left: 20%; top: 24%; }
-.ld-faisca.f2 { right: 17%; top: 36%; width: 12px; height: 12px; animation-delay: .8s; }
-.ld-faisca.f3 { left: 56%; bottom: 20%; width: 10px; height: 10px; animation-delay: 1.5s; }
+.lrc-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.lrc { position: relative; flex: none; width: min(360px, 90vw, 110vh); aspect-ratio: 886 / 269; margin-bottom: 44px; }
+.lrc::before { content: ""; position: absolute; left: 10%; right: 10%; top: -45%; bottom: -45%; border-radius: 50%; background: radial-gradient(closest-side, rgba(240,190,90,.2), rgba(240,190,90,0)); animation: lrcHalo 2.4s ease-in-out infinite; }
+.lrc > svg, .lrc-corte, .lrc-corte > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: hidden; }
+.lrc-corte { transform: translateY(100%); transition: transform .26s linear; will-change: transform; }
+.lrc-corte > svg { transform: translateY(-100%); transition: transform .26s linear; will-change: transform; }
+.lrc-pct { position: absolute; left: 0; right: 0; top: calc(100% + 14px); text-align: center; font: 900 18px/22px var(--f-display); letter-spacing: .06em; font-variant-numeric: tabular-nums; color: var(--gold-hi); text-shadow: 0 2px 0 #000, 0 0 12px rgba(240,190,90,.35); }
 .ld-txt { min-height: 2.8em; max-width: 320px; text-align: center; font-family: var(--f-display); font-size: 16px; line-height: 1.4; letter-spacing: .08em; color: var(--gold-hi); text-shadow: 0 2px 0 #000, 0 0 12px rgba(240,190,90,.35); }
-@keyframes ldHalo { 0%, 100% { opacity: .65; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.05); } }
-@keyframes ldPulso { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
-@keyframes ldBrilho { 0%, 15% { transform: translateX(-180%) skewX(-18deg); } 65%, 100% { transform: translateX(380%) skewX(-18deg); } }
-@keyframes ldFaisca { 0%, 55%, 100% { opacity: 0; transform: scale(.2); } 75% { opacity: .95; transform: scale(1) rotate(25deg); } }
-@media (prefers-reduced-motion: reduce) { .ld-halo, .ld-pedra, .ld-brilho::before, .ld-faisca { animation: none; } .ld-brilho, .ld-faisca { display: none; } }
+@keyframes lrcHalo { 0%, 100% { opacity: .6; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .lrc::before { animation: none; } .lrc-corte, .lrc-corte > svg { transition: none; } }
 
 /* mapa em tela larga: laterais com a pintura desfocada e escurecida */
 #screen-map { background: #0a0907 center / cover no-repeat; }
@@ -1391,25 +1383,19 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 @media (max-width: 359px) { .sp-tabs button { font-size: 9.5px; } .sp-tabs img { width: 28px; height: 28px; } }
 @media (max-width: 359px) { .sp-head { grid-template-columns: 74px minmax(0, 1fr) 74px; } .ui-kit .card.shop-page .sp-head h2, .sp-head h2 { max-width: 124px; } .sp-head h2 span { font-size: 15px; } }
 
-/* ===== 28/11 animação de espera: templo em degraus + joia, toda branca =====
-   Uso: <span class="lr-spin"><b><svg/></b><i></i><i></i><i></i><i></i></span> (.sm = pequena; .wait = só aparece após 300 ms).
-   Só anima transform/opacity em elementos HTML, para seguir rodando com a thread principal ocupada. */
-.lr-spin { position: relative; display: block; width: 76px; height: 78px; margin: 0 auto; flex: none; }
-.lr-spin i { position: absolute; left: 50%; height: 9px; border: 1.5px solid #fff; border-radius: 1px; transform: translateX(-50%); animation: lrStep 1.6s ease-in-out infinite both; }
-.lr-spin i:nth-of-type(1) { bottom: 0; width: 76px; animation-delay: 0s; }
-.lr-spin i:nth-of-type(2) { bottom: 11px; width: 58px; animation-delay: .14s; }
-.lr-spin i:nth-of-type(3) { bottom: 22px; width: 40px; animation-delay: .28s; }
-.lr-spin i:nth-of-type(4) { bottom: 33px; width: 22px; animation-delay: .42s; }
-.lr-spin b { position: absolute; left: calc(50% - 16px); top: 0; width: 32px; height: 29px; animation: lrGem 1.6s ease-in-out infinite both; }
-.lr-spin svg { width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-@keyframes lrStep { 0%, 100% { opacity: .25; transform: translateX(-50%) scaleX(.9); } 40% { opacity: 1; transform: translateX(-50%) scaleX(1); } }
-@keyframes lrGem { 0%, 100% { opacity: .45; transform: translateY(2px) scale(.9); } 55% { opacity: 1; transform: translateY(-3px) scale(1.06); } }
-.lr-spin.sm { zoom: .5; margin-bottom: 8px; }
+/* ===== 05/12 esperas dentro do jogo: a mesma logo. Tela cheia (.lr-wait) enche pelo progresso; na linha das listas
+   (.lr-spin, pedido único ao servidor, sem progresso para medir) a logo só acende e apaga, sem porcentagem ===== */
+.lr-spin { position: relative; display: block; width: 150px; aspect-ratio: 886 / 269; margin: 0 auto; flex: none; }
+.lr-spin svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lr-spin svg + svg { animation: lrcAcende 1.5s ease-in-out infinite both; }
+.lr-spin.sm { width: 128px; margin-bottom: 8px; }
 .lr-spin.wait { animation: lrShow .2s .3s both; }
+@keyframes lrcAcende { 0%, 100% { opacity: .1; } 50% { opacity: 1; } }
 @keyframes lrShow { from { opacity: 0; } to { opacity: 1; } }
 .weekly-status .lr-spin { margin-inline: auto; }
-.lr-wait { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(5,7,6,.55); animation: lrShow .2s .3s both; }
-@media (prefers-reduced-motion: reduce) { .lr-spin i, .lr-spin b { animation: none !important; opacity: 1; } }
+.lr-wait { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(5,7,6,.86); animation: lrShow .15s both; }
+.lr-wait .lrc { width: min(300px, 78vw, 100vh); }
+@media (prefers-reduced-motion: reduce) { .lr-spin svg + svg { animation: none !important; opacity: .75; } }
 
 /* 28/11: títulos do tutorial legíveis (a Uncial confundia letras); serifa de pedra, mesmo dourado */
 #screen-tutorial #tutScreenTitle, #screen-tutorial #tutPageTitle { font-family: Georgia, 'Noto Serif', 'Times New Roman', serif; font-weight: 700; letter-spacing: .02em; }
