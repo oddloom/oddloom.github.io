@@ -986,3 +986,28 @@ html.reduce-motion .fz-crop, html.reduce-motion .fz-rdy img, html.reduce-motion 
 @media (max-height: 640px) {
   .fz-res { top: calc(var(--fz-top) + 70px); }
 }
+
+/* Plant choices sit alongside one another; the other sheets keep their list layout. */
+.tp-list.tp-plant-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.tp-plant-grid .tp-opt {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  justify-items: center;
+  text-align: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 4px;
+  overflow-wrap: anywhere;
+}
+.tp-plant-grid .tp-opt b { font-size: 13px; line-height: 1.2; margin-bottom: 2px; }
+.tp-plant-grid .tp-opt small { line-height: 1.2; }
+.tp-plant-grid .tp-opt-ic { width: 38px; height: 38px; }
+.tp-plant-grid .tp-price { white-space: normal; line-height: 1.15; }
+.tp-plant-grid .tp-lock-tag { font-size: 10px; }
+.tp-plant-grid .tp-opt:disabled { opacity: .76; }
+.tp-plant-grid .tp-opt:focus-visible { outline: 2px solid #fff3c4; outline-offset: -3px; }

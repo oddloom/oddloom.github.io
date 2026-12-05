@@ -1242,12 +1242,12 @@
   function openPlantSheet(o, el) {
     const T = g.T, coins = g.coins(), kStage = g.view().kingdom.stage;
     openSheet(
-      '<h3>' + esc(T('plant')) + '</h3><div class="tp-list">' +
+      '<h3>' + esc(T('plant')) + '</h3><div class="tp-list tp-plant-grid">' +
       D.plants.map((p) => {
         const f = foodsBy[p.food], locked = !!(p.reqKingdom && kStage < p.reqKingdom);
         return '<button type="button" class="tp-opt" data-p="' + p.id + '"' + (locked || coins < p.cost ? ' disabled' : '') + '>' +
           artTag(p.art, p.icon, 'tp-opt-ic') +
-          '<span><b>' + esc(g.nm(p)) + '</b><small>' + p.growMin + ' ' + esc(T('min')) + ' · ×' + p.yield + ' ' + esc(g.nm(f)) + '</small></span>' +
+          '<span class="tp-plant-info"><b>' + esc(g.nm(p)) + '</b><small>' + p.growMin + ' ' + esc(T('min')) + ' · ×' + p.yield + ' ' + esc(g.nm(f)) + '</small></span>' +
           (locked ? '<span class="tp-price tp-lock-tag">🔒 ' + esc(T('needKingdom', { n: p.reqKingdom })) + '</span>' : '<span class="tp-price">' + p.cost + ' ' + coinTag() + '</span>') + '</button>';
       }).join('') +
       '</div><div class="tp-sheet-act"><button type="button" class="tp-btn" id="tpShClose">' + esc(T('close')) + '</button></div>',

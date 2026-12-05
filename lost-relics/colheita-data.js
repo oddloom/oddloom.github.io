@@ -64,7 +64,7 @@
       // 03/12 redesign (docs/design-system-colheita.md): mundo em tela cheia, blocos 2:1 PLANOS (rente ao chão), luz de cima-esquerda. Nenhuma arte tem texto.
       farm: {
         bg: 'assets/templo/fazenda/fazenda-fundo.jpg', bgLite: 'assets/templo/fazenda/fazenda-fundo-leve.jpg',
-        soil: 'assets/templo/fazenda/bloco-terra.webp', wet: 'assets/templo/fazenda/bloco-terra-molhada.webp',
+        soil: 'assets/templo/fazenda/bloco-terra-fofa.webp', wet: 'assets/templo/fazenda/bloco-terra-fofa-molhada.webp',
         grass: 'assets/templo/fazenda/bloco-grama.webp',
         stake: 'assets/templo/fazenda/obj-estaca.webp', totem: 'assets/templo/fazenda/obj-toten.webp', pillar: 'assets/templo/fazenda/obj-pilar.webp',
       },
