@@ -1,0 +1,32 @@
+.f1u{position:relative;overflow:hidden;background:#070a08;touch-action:none;-webkit-user-select:none;user-select:none;font-family:'Switzer',system-ui,sans-serif}
+.f1u-palco{position:absolute;left:50%;top:50%;width:390px;height:844px;overflow:hidden;transform-origin:50% 50%;background:#0d100c}
+.f1u-cena{position:absolute;overflow:hidden;z-index:0}
+.f1u-cena video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
+.f1u-palco canvas{position:absolute;inset:0;width:390px;height:844px;touch-action:none}
+.f1u-fundo{pointer-events:none}
+.f1u-topo{position:absolute;left:8px;right:8px;top:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.f1u-chip{display:flex;align-items:center;gap:7px;height:44px;box-sizing:border-box;padding:0 14px;border-radius:24px;border:2px solid #b08a3e;background:linear-gradient(#24352a,#0d1410);box-shadow:0 4px 10px rgba(0,0,0,.55);color:#f6e7bd;font-size:13px;font-weight:700}
+.f1u-chip b{font-size:21px;color:#fff;min-width:24px;text-align:right;font-variant-numeric:tabular-nums}
+.f1u-ico.pedra{width:22px;height:18px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#b9c4ac,#6d7a63 55%,#3c4536);box-shadow:0 1px 2px #000}
+.f1u-nivel{display:flex;gap:3px}
+.f1u-nivel i{width:11px;height:20px;border-radius:5px;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 3px rgba(0,0,0,.7);transition:background .35s,transform .35s}
+.f1u-nivel i.on{background:linear-gradient(#8ff4ee,#17a9b4);transform:scaleY(1.14)}
+.f1u-palco.alerta .f1u-chip.agua{border-color:#ff7a5c;animation:f1u-alerta .8s ease-in-out infinite}
+@keyframes f1u-alerta{50%{transform:scale(1.045)}}
+.f1u-dica{position:absolute;left:20px;right:20px;top:762px;margin:0;text-align:center;color:#ffe9ad;font:400 17px/1.35 'Uncial Antiqua',serif;text-shadow:0 2px 3px #000;pointer-events:none}
+.f1u-fim{position:absolute;inset:318px 0 0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,6,.72);animation:f1u-entra .4s ease-out}
+.f1u-fim[hidden]{display:none}
+.f1u-fim>div{width:300px;padding:22px 20px 24px;text-align:center;border-radius:20px;border:3px solid #e9ae2e;background:linear-gradient(#24503d,#0d2219);box-shadow:0 12px 30px rgba(0,0,0,.6);animation:f1u-sobe .45s cubic-bezier(.3,1.4,.5,1)}
+.f1u-fim.perdeu>div{border-color:#6fb7d8;background:linear-gradient(#1c3c4d,#0a1820)}
+.f1u-fim h2{margin:0 0 16px;color:#ffe9ad;font:400 25px/1.25 'Uncial Antiqua',serif}
+.f1u-fim button{min-width:190px;min-height:48px;border-radius:26px;border:2px solid #ffe19a;background:linear-gradient(#35c08f,#14795a 60%,#0d5a43);box-shadow:0 5px 0 #073528;color:#fff;font:400 19px 'Uncial Antiqua',serif;cursor:pointer}
+@keyframes f1u-entra{from{opacity:0}}
+@keyframes f1u-sobe{from{transform:translateY(40px) scale(.9);opacity:0}}
+.f1u-guia{position:absolute;inset:0;pointer-events:none}
+.f1u-guia[hidden]{display:none}
+.f1u-guia i{position:absolute;box-sizing:border-box;border:2px solid #ffeda7;border-radius:13px}
+.f1u-guia img{position:absolute;width:64px;height:76px;animation:f1u-gesto 1.35s ease-in-out infinite}
+.f1u-flash{position:absolute;inset:0;z-index:3;background:#fff3ca;opacity:0;pointer-events:none}
+.f1u-flash.vai{animation:f1u-luz .65s ease-out}
+@keyframes f1u-gesto{0%,15%{opacity:0}25%,45%{opacity:1}80%,100%{transform:translate(var(--dx),var(--dy));opacity:0}}
+@keyframes f1u-luz{30%{opacity:1}}

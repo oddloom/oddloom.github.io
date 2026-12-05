@@ -118,3 +118,11 @@ html.f1-ativa #btnHammer { display: none !important; }
 .onca-pre .onca-spr { width: 52px; flex: none; }
 .onca-spr { display: block; aspect-ratio: 1; background: url('assets/santuario/onca-filhote.webp') 0 0 / 300% 100% no-repeat; }
 .onca-art { width: min(46vw, 180px); margin: 0 auto 8px; }
+
+/* Marcos: perto, sombra de contato; ao fundo, cor e contraste entram na bruma. */
+.m3-stage .cc-at.deco[data-ar="0"] .m3-mark { filter: drop-shadow(0 2px 1px #17271a99); }
+.m3-stage .cc-at.deco[data-ar="1"] .m3-mark { filter: saturate(.84) contrast(.94); }
+.m3-stage .cc-at.deco[data-ar="2"] .m3-mark { filter: blur(.55px) saturate(.68) contrast(.86); }
+.m3-stage .cc-at.deco[data-ar="3"] .m3-mark { filter: blur(1px) saturate(.54) contrast(.80); }
+.m3-stage .cc-at.deco:is([data-ar="2"],[data-ar="3"]) .m3-glint { display: none; }
+#screen-map.m3-lite .m3-stage .cc-at.deco .m3-mark { filter: none; }

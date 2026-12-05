@@ -1507,6 +1507,11 @@
       const sa = older.santuario, sb = newer.santuario;
       if (sa && sb) out.santuario = ((+sa.rev || 0) > (+sb.rev || 0) || ((+sa.rev || 0) === (+sb.rev || 0) && (+sa.updatedAt || 0) > (+sb.updatedAt || 0))) ? sa : sb;
       else out.santuario = sb || sa;
+      // Um aparelho pode resgatar a Onça enquanto o outro faz mais ações no Santuário.
+      const rescuePet = (newer.oncaPrize && sb?.pets?.onca) || (older.oncaPrize && sa?.pets?.onca);
+      if (rescuePet && !out.santuario.pets?.onca) {
+        out.santuario = { ...out.santuario, pets: { ...out.santuario.pets, onca: rescuePet } };
+      }
     }
     if (newer.avatar == null && older.avatar != null) out.avatar = older.avatar;
     if (out.avatar != null && out.avatar !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(String(out.avatar))) out.avatar = '';

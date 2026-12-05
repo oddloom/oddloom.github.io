@@ -77,7 +77,7 @@
   ];
   const itemImg = (it, size) => ART.nodeImg(it.art) || ART.icon(it.icon, size);
   // aplica as skins em uso (joia e rastro trocam a arte no art.js; palavra troca as imagens do anúncio e dos elogios)
-  const FILE_GEM_SKINS = ['solar', 'ticket1', 'ticket2']; // ticket1/2: só saem no Ticket Aventura
+  const FILE_GEM_SKINS = ['solar', 'ticket1', 'ticket2', 'resgate']; // ticket1/2: só saem no Ticket Aventura
   // tabuleiro de floresta: moldura em 9 fatias + uma pedra por casa. 'in' = borda interna da moldura na imagem
   const FOREST = { in: [177,182,540,540], frame: null, tile: null, wait: null };
   function loadForest() {
@@ -2451,7 +2451,7 @@
   // O filhote está preso numa câmara que vai enchendo de água. Um poço de pedrinhas desce pela coluna da esquerda e escorre
   // entre as joias: cada combinação encostada solta pedrinhas, o poço baixa e a porta abre. Tutorial passo a passo, sem derrota.
   // Só liga para todos depois do OK do Moa (F1_HOOK_LIVE); até lá, prévia com ?fase1=agua.
-  const F1_HOOK_LIVE = false;
+  const F1_HOOK_LIVE = true;
   const f1HookOn = () => !!(window.F1Uma || window.F1Agua) && (F1_HOOK_LIVE || /[?&]fase1=(uma|engine|agua|fuga|onca)\b/.test(location.search));
   const F1_BASE = 'assets/fase1/agua/', F1_AGUA = [0, 3, 5, 7]; // altura da água na cena em cada estágio (3 = afogou)
   // semente fixa: as duas jogadas guiadas saem sempre iguais. 3 jogadas sem descer pedra = a água sobe um estágio; no 3º, perdeu
@@ -2627,7 +2627,7 @@
   // O módulo cobre a tela por cima da fase; vitória, derrota, recompensas e medições continuam sendo as do jogo.
   // ?fase1=engine mostra a versão anterior (tabuleiro do engine com a cena em sprites).
   const f1UmaOn = () => !!window.F1Uma && f1HookOn() && !/[?&]fase1=engine\b/.test(location.search);
-  const F1U_BASE = 'assets/fase1/uma/', F1U_TEXTOS = ['dica', 'dicaAgua', 'pedras', 'agua', 'venceu', 'continuar', 'perdeu', 'denovo'];
+  const F1U_BASE = 'assets/fase1/uma/', F1U_TEXTOS = ['dica', 'dicaPedras', 'dicaAgua', 'pedras', 'agua', 'venceu', 'continuar', 'perdeu', 'denovo'];
   function f1UmaSetup() {
     const host = document.createElement('div'); host.id = 'f1Uma';
     const area = document.createElement('div'); area.className = 'f1u-area'; host.appendChild(area);
@@ -2635,7 +2635,7 @@
     const cur = f1 = { uma: true, L: level, el: host, host, c: null, m: null, moves: 0, combo: 0, over: false, hand: null, snd: {}, tipT: 0, volta: null };
     const textos = {}; for (const k of F1U_TEXTOS) textos[k] = T('f1u.' + k);
     let p = null;
-    cur.m = F1Uma.montar(area, { base: F1U_BASE, textos, modo: level.dificil ? 'dificil' : 'tutorial',
+    cur.m = F1Uma.montar(area, { base: F1U_BASE, textos, joiasEmPedra: save.skins.gem === 'resgate', cartao: false, modo: level.dificil ? 'dificil' : 'tutorial',
       aoSom: (n) => f1UmaSound(cur, n),
       aoDrenar: (n) => { if (f1 === cur && state) state.score += n * 30; },
       aoJogada: () => f1UmaMove(cur),
@@ -4275,9 +4275,10 @@
   // 6 cartas por página; tocar numa carta mostra o detalhe e o botão de comprar embaixo do livro.
   // Skins: a de fábrica (value null) vem de graça; as outras se compram uma vez e depois é só tocar em USAR.
   const CODEX_TABS = [
-    { id: 'items', icon: 'ixmoves' },
-    { id: 'gems', icon: 'skgold', slot: 'gem', skins: [
+    { id: 'items', icon: 'assets/loja-reliquias/itens.webp' },
+    { id: 'gems', icon: 'assets/loja-reliquias/joias.webp', slot: 'gem', skins: [
       { id: 'gem.classic', art: 'skclassic', value: null },
+      { id: 'gem.resgate', art: 'assets/skins-lr/resgate/emerald.webp', value: 'resgate', free: true },
       { id: 'gem.obsidian', art: 'skobsidian', value: 'obsidian', price: 800 },
       { id: 'gem.gold', art: 'skgold', value: 'gold', gems: 100 },
       // gems = preço em diamantes. Quem já é dono (moedas ou compra antiga na Play) continua dono
@@ -4286,15 +4287,15 @@
       // conjuntos do Ticket Aventura: sem preço; aparecem na lista só para quem ganhou
       { id: 'gem.ticket1', art: 'assets/skins-lr/ticket1/topaz.webp', value: 'ticket1', ticket: true },
       { id: 'gem.ticket2', art: 'assets/skins-lr/ticket2/topaz.webp', value: 'ticket2', ticket: true }] },
-    { id: 'words', icon: 'ixorb', slot: 'word', skins: [
+    { id: 'words', icon: 'assets/loja-reliquias/palavras.webp', slot: 'word', skins: [
       { id: 'word.solar', art: 'p3', value: null },
       { id: 'word.rare', art: 'wr_p3', value: 'rare', gems: 100 },
       { id: 'word.goldgem', soon: true }] },
-    { id: 'trail', icon: 'ixarrow', slot: 'trail', skins: [
+    { id: 'trail', icon: 'assets/loja-reliquias/rastros.webp', slot: 'trail', skins: [
       { id: 'trail.gold', art: 'ixarrow', value: null },
       { id: 'trail.jade', art: 'skjade', value: 'jade', price: 400 },
       { id: 'trail.fire', art: 'skfire', value: 'fire', price: 400 }] },
-    { id: 'board', icon: 'assets/skins-lr/mini-floresta.webp', slot: 'board', skins: [
+    { id: 'board', icon: 'assets/loja-reliquias/tabuleiro.webp', slot: 'board', skins: [
       { id: 'board.classic', art: 'assets/skins-lr/mini-padrao.webp', value: null },
       { id: 'board.forest', art: 'assets/skins-lr/mini-floresta.webp', value: 'forest', gems: 120 }] },
   ];
@@ -4315,13 +4316,15 @@
       const keep = old && old.dataset.tab === tab ? old.scrollTop : 0;
       const T0 = CODEX_TABS.find((t) => t.id === tab);
       const diamonds = save.diamonds || 0;
-      const owns = (s) => s.value == null || save.owned.includes(s.id);
+      const owns = (s) => s.free || s.value == null || save.owned.includes(s.id);
       const inUse = (s) => (save.skins[T0.slot] || null) === s.value;
       // arte de skin vem no pacote extra: enquanto não chega, usa a do item (nunca imagem quebrada)
       const art = (k) => (k && (k.startsWith('assets/') ? k : ART.nodeImg(k))) || ART.nodeImg('ixseal') || ART.icon('chest', 128);
-      const offers = tab === 'coins'
-        ? COIN_PACKS.map((k) => ({ key: 'coins' + k.coins, img: COIN_IMG, name: k.coins.toLocaleString(), desc: T('shop.coins'), note: '', btn: 'buy', price: k.gems, gems: true, pack: k, sec: '' }))
-        : tab === 'diamonds'
+      const coinOffers = (tab === 'items' || tab === 'coins') ? COIN_PACKS.map((pack) => ({
+        key: 'coins' + pack.coins, img: COIN_IMG, name: pack.coins.toLocaleString(I18N.lang),
+        desc: T('shop.coins'), btn: 'buy', price: pack.gems, gems: true, pack,
+      })) : [];
+      const offers = tab === 'coins' ? [] : tab === 'diamonds'
         // venda desligada: nenhum pacote aparece, para a loja não prometer uma compra que não existe
         ? (IAP_DIAMONDS_ENABLED ? GEM_PACKS : []).map((n) => ({ key: 'pack' + n, sku: 'diamonds_' + n, img: DIAMOND_IMG, name: n.toLocaleString(), desc: T('shop.gems.unit'), note: '', btn: 'pack', sec: '' }))
         : tab === 'items'
@@ -4338,7 +4341,7 @@
         // só o ícone da moeda ou do diamante + o valor (28/11, pedido do Moa)
         if (o.btn === 'buy') {
           const miss = o.price - (o.gems ? diamonds : save.coins), ic = o.gems ? gemIc(48) : coin(48);
-          return '<button type="button" class="sp-buy' + (o.gems ? ' gems' : '') + '" data-k="' + o.key + '" aria-label="' + T('shop.buy') + ' ' + o.name + ' ' + o.price + ' ' + T(o.gems ? 'shop.tab.diamonds' : 'shop.coins') + '"' + (miss > 0 ? ' data-short="1"' : '') + '>' +
+          return '<button type="button" class="sp-buy' + (o.gems ? ' gems' : '') + '" data-k="' + o.key + '" aria-label="' + T('shop.buy') + ' ' + o.name + (o.pack ? ' ' + o.desc : '') + ' ' + o.price + ' ' + T(o.gems ? 'shop.tab.diamonds' : 'shop.coins') + '"' + (miss > 0 ? ' data-short="1"' : '') + '>' +
             '<b>' + ic + o.price + '</b></button>';
         }
         if (o.btn === 'pack') {
@@ -4351,14 +4354,27 @@
       };
       // joias padrão: qualquer uma vira o ícone de perfil, de graça (linha própria, com área de toque de dedo)
       const avatarRow = () => '<div class="sp-avrow"><small>' + T('shop.avatar') + '</small><div class="sp-avs">' + [0, 1, 2, 3, 4, 5].map((n) => { const src = ART.skinGem(n, 'classic'), id = 'classic:' + n; return src ? '<button type="button" class="sp-av' + (save.avatar === id ? ' on' : '') + '" data-av="' + id + '" aria-pressed="' + (save.avatar === id) + '" aria-label="' + T('shop.avatar') + ' ' + (n + 1) + '"><img alt="" src="' + src + '"></button>' : ''; }).join('') + '</div></div>';
-      const row = (o) => '<li class="sp-item' + (o.btn === 'soon' ? ' soon' : '') + (o.btn === 'inuse' ? ' on' : '') + '">' +
+      const row = (o) => '<li class="sp-item' + (o.key === 'gem.resgate' ? ' sp-featured' : '') + (o.key === 'gem.classic' ? ' sp-classic' : '') + (o.btn === 'soon' ? ' soon' : '') + (o.btn === 'inuse' ? ' on' : '') + '">' +
         '<div class="sp-art"><img alt="" src="' + o.img + '"></div>' +
         '<div class="sp-text"><b>' + o.name + '</b>' + (o.desc ? '<span>' + o.desc + '</span>' : '') +
         (o.strip ? '<span class="sp-strip">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" src="assets/skins-lr/' + o.strip + '/' + k + '.webp">').join('') + '</span>' : '') + (o.note ? '<small>' + o.note + '</small>' : '') +'</div>' +
         '<div class="sp-act">' + action(o) + '</div>' + (o.key === 'gem.classic' ? avatarRow() : '') + '</li>';
+      const packSection = () => {
+        if (!coinOffers.length) return '';
+        const ordered = coinOffers.slice().sort((a, b) => b.pack.coins - a.pack.coins);
+        return '<section class="sp-packs" aria-labelledby="spPacksTitle">' +
+          '<h3 id="spPacksTitle" class="sp-sec">' + T('shop.packs.coins') + '</h3><ul class="sp-pack-grid">' +
+          ordered.map((o, i) => {
+            const feature = i === 0;
+            return '<li class="sp-item sp-pack' + (feature ? ' sp-pack-hero' : '') + '">' +
+              '<div class="sp-pack-art" aria-hidden="true"><img alt="" src="assets/loja-reliquias/moedas-' + o.pack.coins + '.webp"></div>' +
+              '<div class="sp-pack-value"><strong>' + o.name + '</strong><span>' + o.desc + '</span></div>' +
+              '<div class="sp-act">' + action(o) + '</div></li>';
+          }).join('') + '</ul></section>';
+      };
       const list = order.map((sec) => {
         const group = offers.filter((o) => o.sec === sec);
-        return group.length ? (sec ? '<h3 class="sp-sec">' + T(sec) + '</h3>' : '') + '<ul>' + group.map(row).join('') + '</ul>' : '';
+        return group.length ? (sec ? '<h3 class="sp-sec">' + T(sec) + '</h3>' : '') + '<ul class="sp-catalog">' + group.map(row).join('') + '</ul>' : '';
       }).join('');
       const webSale = tab === 'diamonds' && IAP_DIAMONDS_ENABLED && !APP;
       const webPay = () => !!(window.LRPay && LRPay.enabled()); // compra pela web: arquivo que só existe no site
@@ -4372,9 +4388,9 @@
           '<div class="sp-wallet"><button type="button" class="sp-coins" aria-label="' + T('shop.tab.coins') + ': ' + save.coins + '">' + coin(64) + '<b>' + save.coins.toLocaleString() + '</b></button>' +
             '<button type="button" class="sp-gems" aria-label="' + T('shop.tab.diamonds') + ': ' + diamonds + '">' + gemIc(64) + '<b>' + diamonds.toLocaleString() + '</b></button></div></header>' +
         // a página de diamantes não tem aba: abre pelo saldo no topo (aqui e em Desafios) ou quando falta saldo
-        (tab === 'diamonds' ? '' : '<nav class="sp-tabs">' + CODEX_TABS.map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + art(t.icon) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>') +
+        (tab === 'diamonds' ? '' : '<nav class="sp-tabs" aria-label="' + T('shop.title') + '">' + CODEX_TABS.map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + art(t.icon) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>') +
         (!short && tab === 'items' && !mcOff().shop ? '' : '<p class="sp-help' + (short ? ' short' : '') + '">' + (short ? T('shop.short.' + (tab === 'coins' ? 'coins' : 'gems'), { n: short }) : T('shop.help.' + tab)) + '</p>') +
-        '<div class="sp-list" data-tab="' + tab + '">' + (!short && tab === 'items' ? mcHero('shop', 'bau', T('shop.help.items')) : '') + ((tab === 'items' || tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
+        '<div class="sp-list" data-tab="' + tab + '">' + packSection() + (!short && tab === 'items' ? mcHero('shop', 'bau', T('shop.help.items')) : '') + ((tab === 'items' || tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
         (tab === 'diamonds' ? '<p class="sp-earn sp-free">' + gemIc() + '<span>' + T('shop.gems.free') + '</span></p>' + noAdsHTML()
           : tab === 'coins' ? '' : '<p class="sp-earn">' + coin(48) + T('shop.earn') + '</p>') + '</div>');
       const openBank = (to, missing) => { if (tab === to) return; if (!ret) ret = tab; tab = to; short = missing || null; render(); };
@@ -4382,11 +4398,11 @@
       mcBind(card, 'shop', (hero) => { card.querySelector('.sp-list').insertAdjacentHTML('beforebegin', '<p class="sp-help">' + T('shop.help.items') + '</p>'); hero.remove(); });
       card.querySelector('.sp-gems').onclick = () => { Sound.play('click'); openBank('diamonds'); };
       card.querySelector('.sp-coins').onclick = () => { Sound.play('click'); openBank('coins'); };
-      card.classList.add('shop-page');
+      card.classList.add('shop-page', 'shop-vault');
       if (webSale && webPay()) LRPay.bind(card);
       card.querySelector('.sp-list').scrollTop = keep;
       card.querySelectorAll('.sp-tabs button').forEach((b) => { b.onclick = () => { if (tab === b.dataset.tab) return; Sound.play('click'); tab = b.dataset.tab; ret = short = null; render(); }; });
-      const find = (k) => offers.find((o) => o.key === k);
+      const find = (k) => offers.find((o) => o.key === k) || coinOffers.find((o) => o.key === k);
       card.querySelectorAll('.sp-buy[data-k]').forEach((b) => { b.onclick = () => {
         const o = find(b.dataset.k); if (!o) return;
         const missing = o.price - (o.gems ? save.diamonds || 0 : save.coins);

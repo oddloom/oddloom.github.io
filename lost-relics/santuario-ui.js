@@ -37,10 +37,13 @@
   const timer = (ms, key) => '<span data-end="' + (E.now() + ms) + '"' + (key ? ' data-fmt="' + key + '"' : '') + '>' + esc(key ? T(key, { t: dur(ms) }) : dur(ms)) + '</span>';
 
   // quadro 0 = parado; 1 e 2 = andando
-  function sprite(id, stage, cls) {
-    const sp = spec(id), one = !!sp.adultOnlyArt;
+  function arteBicho(id, stage) {
     const artId = id === 'arara' ? 'revisao2-arara' : ['onca', 'macaco', 'pantera', 'beijaflor', 'tucano', 'jaguatirica', 'espirito', 'quetzal'].includes(id) ? 'revisao-' + id : id;
-    return '<span class="st-spr ' + (cls || '') + (one ? ' one' : '') + ' ' + (one ? 'adulto' : stage) + '" style="background-image:url(\'' + A(artId + '-' + (one ? 'adulto' : stage)) + '\')"></span>';
+    return A(artId + '-' + (spec(id).adultOnlyArt ? 'adulto' : stage));
+  }
+  function sprite(id, stage, cls) {
+    const one = !!spec(id).adultOnlyArt;
+    return '<span class="st-spr ' + (cls || '') + (one ? ' one' : '') + ' ' + (one ? 'adulto' : stage) + '" style="background-image:url(\'' + arteBicho(id, stage) + '\')"></span>';
   }
 
   function init(hooks, colheita, nav) {
@@ -172,7 +175,7 @@
     teardown(); NAV.back();
     return true;
   }
-  function closeSheet() { ui.sheet = null; ui.pet = null; if (sheetBack) { sheetBack.hidden = true; sheetEl.innerHTML = ''; } }
+  function closeSheet() { ui.sheet = null; ui.pet = null; if (el) el.classList.remove('st-has-care'); if (sheetBack) { sheetBack.hidden = true; sheetEl.innerHTML = ''; } }
 
   function sigOf(v) {
     return JSON.stringify([ui.screen, ui.sheet, v.ftue, v.eggs.length, v.nest && [v.nest.uid, v.nest.msLeft <= 0], v.kingdom,
@@ -201,6 +204,8 @@
     const nextScene = [ui.screen, ui.screen === 'sector' ? ui.sector : '', ui.screen === 'sector' && ui.sector === 'aves' ? canopyView : ''].join(':');
     if (sceneKey && sceneKey !== nextScene && !reduce() && !lite()) body.animate([{ opacity: .45, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 260, easing: 'ease-out' });
     sceneKey = nextScene;
+    el.classList.toggle('st-has-care', ui.sheet === 'pet');
+    sheetEl.classList.toggle('st-care-page', ui.sheet === 'pet');
     if (ui.sheet === 'pet') renderPetSheet(); else if (ui.sheet === 'shop') renderShop(v);
     renderCoach(v);
     ui.sig = sigOf(E.view());
@@ -221,6 +226,17 @@
         (gifts ? img(A('presente'), 'st-badge') : '') +
       '</button>';
     }).join('');
+    // The map shows only companions the player owns; the tutorial keeps its guided route.
+    const parkPets = D.species.map((sp) => v.sectors.flatMap((sector) => sector.pets).find((pet) => pet.id === sp.id)).filter(Boolean);
+    const park = parkPets.map((p) => {
+      const scenery = p.id === 'macaco' ? D.art + 'revisao-macacos' : p.sector === 'aves' ? D.art + 'revisao-aves' : D.art + 'revisao-felinos';
+      return '<article class="st-park-plot ' + (p.sector === 'aves' && p.id !== 'macaco' ? 'canopy' : p.id === 'macaco' ? 'grove' : 'cats') + '">' +
+        '<button type="button" class="st-park-entry" data-open="' + p.id + '" aria-label="' + esc(nm(spec(p.id))) + '">' +
+        '<span class="st-park-island" style="--scenery:url(&quot;' + esc(bgUrl(scenery)) + '&quot;)">' +
+        '<i class="st-park-stone"></i><i class="st-park-land"></i><i class="st-park-posts"></i>' +
+        '<span class="st-enclosure-pet">' + sprite(p.id,p.stage) + '</span></span><span class="st-park-name">' + esc(nm(spec(p.id))) + '</span></button>' +
+        (p.gift > 0 ? '<button type="button" class="st-park-gift" data-gift="' + p.id + '" aria-label="' + esc(T('gifts')) + '">' + img(A('presente')) + '</button>' : '') + '</article>';
+    }).join('');
     const n = v.nest;
     const nest = '<div class="st-nest' + (n ? ' full' : '') + (n && n.msLeft <= 0 ? ' ready' : '') + '" id="stNest" data-drop="nest">' +
       img(A('revisao-ninho'), 'st-nest-img') +
@@ -232,8 +248,7 @@
       '</div></div>';
     const eggs = v.eggs.map((e) => '<button type="button" class="st-egg' + (e.ftue ? ' shine' : '') + (E.sectorOpen(e.sector) ? '' : ' locked') + '" data-drag="egg" data-egg="' + e.uid + '" aria-label="' + esc(T(e.rarity === 'r' ? 'rare' : 'common') + ' · ' + nm(sect(e.sector))) + '">' + img(eggArt(e)) + '</button>').join('');
     body.innerHTML =
-      '<div class="st-world"><div class="st-sectors">' + sectors + '</div>' +
-      '<div class="st-center">' + nest + '</div></div>' +
+      (v.ftue < 8 ? '<div class="st-world"><div class="st-sectors">' + sectors + '</div><div class="st-center">' + nest + '</div></div>' : '<div class="st-park">' + (park || '<p class="st-empty">' + esc(T('empty')) + '</p>') + '</div><div class="st-park-nest">' + nest + '</div>') +
       '<div class="st-basket"><span class="st-lbl">' + esc(T('eggs')) + '</span><div class="st-egg-list">' + eggs +
         '<button type="button" class="st-egg add" id="stShop" aria-label="' + esc(T('shop')) + '">+</button></div></div>' +
       '<nav class="st-dock">' +
@@ -248,6 +263,9 @@
         ui.screen = 'sector'; ui.sector = s.id; render();
       };
     });
+    body.querySelectorAll('.st-park [data-open]').forEach((b) => { b.onclick = () => { const p = spec(b.dataset.open); ui.sector = p.sector; if (p.sector === 'aves') canopyView = p.id === 'macaco' ? 'monkeys' : 'birds'; ui.pet = p.id; ui.sheet = 'pet'; sfx('click'); render(); }; });
+    body.querySelectorAll('.st-park [data-gift]').forEach((b) => { b.onclick = () => { run(() => E.collectGift(b.dataset.gift), b); render(); }; });
+    if (v.ftue >= 8 && parkPets.length) startEnclosureMotion(parkPets);
     const hb = body.querySelector('#stHatch'); if (hb) hb.onclick = doHatch;
     body.querySelectorAll('[data-egg]').forEach((b) => draggable(b, '#stNest', () => { sfx('click'); run(() => E.toNest(b.dataset.egg)); render(); }));
     body.querySelector('#stShop').onclick = () => { sfx('click'); ui.sheet = 'shop'; ui.sector = ui.sector || 'felinos'; render(); };
@@ -299,51 +317,92 @@
 
   // ---------- setor ----------
   function renderSector(v) {
-    const s = v.sectors.find((x) => x.id === ui.sector);
-    const canopy = s.id === 'aves';
-    if (canopy && !canopyView) canopyView = s.pets.some((p) => p.id !== 'macaco') ? 'birds' : 'monkeys';
-    if (canopy && canopyView === 'monkeys') el.querySelector('#stTitle').textContent = T('monkeyHabitat');
-    if (canopy && canopyView === 'monkeys') el.querySelector('#stBg').style.backgroundImage = "url('" + bgUrl(D.art + 'cena-macacos') + "')";
-    const visiblePets = canopy ? s.pets.filter((p) => (p.id === 'macaco') === (canopyView === 'monkeys')) : s.pets;
-    body.innerHTML =
-      (canopy ? '<div class="st-habitats" role="group" aria-label="' + esc(nm(sect('aves'))) + '">' +
-        '<button type="button" data-habitat="birds" aria-pressed="' + (canopyView === 'birds') + '">' + esc(T('birdsHabitat')) + '</button>' +
-        '<button type="button" data-habitat="monkeys" aria-pressed="' + (canopyView === 'monkeys') + '">' + esc(T('monkeyHabitat')) + '</button></div>' : '') +
-      '<div class="st-field ' + s.id + (canopy && canopyView === 'monkeys' ? ' monkeys' : '') + '" id="stField">' +
-        (visiblePets.length ? visiblePets.map((p) => '<div class="st-pet ' + p.stage + '" data-pet="' + p.id + '">' +
-          '<button type="button" class="st-pet-hit" data-open="' + p.id + '" aria-label="' + esc(nm(spec(p.id))) + '">' + sprite(p.id, p.stage) + '</button>' +
-          '<span class="st-tag">' + esc(nm(spec(p.id))) + '</span>' +
-          (p.gift > 0 || (v.ftue === 5 && p.id === E.ftuePet()) ? '<button type="button" class="st-gift" data-gift="' + p.id + '" aria-label="' + esc(T('gifts')) + '">' + img(A('presente')) + '</button>' : '') +
-        '</div>').join('') : '<p class="st-empty">' + esc(T('empty')) + '</p>') +
-      (visiblePets.length && v.ftue >= 8 ? '<span class="st-explore-hint">' + esc(T('exploreHint')) + '</span>' : '') + '</div>' +
-      '<nav class="st-dock"><button type="button" class="st-tool" id="stShop">' + img(sect(s.id).eggs.c) + '<span>' + esc(T('shop')) + '</span></button></nav>';
+    const sector = v.sectors.find((x) => x.id === ui.sector);
+    const canopy = sector.id === 'aves';
+    if (canopy && !canopyView) canopyView = sector.pets.some((p) => p.id !== 'macaco') ? 'birds' : 'monkeys';
+    if (canopy && canopyView === 'monkeys') {
+      el.querySelector('#stTitle').textContent = T('monkeyHabitat');
+      el.querySelector('#stBg').style.backgroundImage = "url('" + bgUrl(D.art + 'cena-macacos') + "')";
+    }
+    const pets = canopy ? sector.pets.filter((p) => (p.id === 'macaco') === (canopyView === 'monkeys')) : sector.pets;
+    body.innerHTML = (canopy ? '<div class="st-habitats" role="group" aria-label="' + esc(nm(sect('aves'))) + '">' +
+      '<button type="button" data-habitat="birds" aria-pressed="' + (canopyView === 'birds') + '">' + esc(T('birdsHabitat')) + '</button>' +
+      '<button type="button" data-habitat="monkeys" aria-pressed="' + (canopyView === 'monkeys') + '">' + esc(T('monkeyHabitat')) + '</button></div>' : '') +
+      '<div class="st-enclosures" id="stEnclosures">' + (pets.length ? pets.map((p) => {
+        const sp = spec(p.id), landscape = p.id === 'macaco' ? D.art + 'cena-macacos' : sect(p.sector).bg;
+        return '<article class="st-enclosure ' + esc(p.rarity) + '">' +
+          '<button type="button" class="st-enclosure-enter" data-open="' + p.id + '" aria-label="' + esc(nm(sp)) + '">' +
+          '<span class="st-enclosure-land" style="background-image:url(&quot;' + esc(bgUrl(landscape)) + '&quot;)"></span>' +
+          '<span class="st-enclosure-pet">' + sprite(p.id, p.stage) + '</span>' +
+          '<span class="st-enclosure-name">' + esc(nm(sp)) + '</span></button>' +
+          (p.gift > 0 || (v.ftue === 5 && p.id === E.ftuePet()) ? '<button type="button" class="st-enclosure-gift" data-gift="' + p.id + '" aria-label="' + esc(T('gifts')) + '">' + img(A('presente')) + '</button>' : '') + '</article>';
+      }).join('') : '<p class="st-empty">' + esc(T('empty')) + '</p>') + '</div>' +
+      '<nav class="st-dock"><button type="button" class="st-tool" id="stShop">' + img(sect(sector.id).eggs.c) + '<span>' + esc(T('shop')) + '</span></button></nav>';
     body.querySelector('#stShop').onclick = () => { sfx('click'); ui.sheet = 'shop'; render(); };
     body.querySelectorAll('[data-habitat]').forEach((b) => { b.onclick = () => { canopyView = b.dataset.habitat; sfx('click'); render(); }; });
     body.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => { sfx('click'); ui.sheet = 'pet'; ui.pet = b.dataset.open; render(); }; });
     body.querySelectorAll('[data-gift]').forEach((b) => { b.onclick = () => { run(() => E.collectGift(b.dataset.gift), b); render(); }; });
-    startWalk(visiblePets);
-    const field = body.querySelector('#stField');
-    field.addEventListener('click', (ev) => {
-      if (ev.target.closest('button') || !visiblePets.length || ui.sheet || E.state().ftue < 8) return;
-      const r = field.getBoundingClientRect(), x = Math.max(.15, Math.min(.85, (ev.clientX-r.left)/r.width)), y = Math.max(.15, Math.min(.87, (ev.clientY-r.top)/r.height));
-      let best = null, dist = Infinity;
-      visiblePets.forEach((p) => { const w = walkers[p.id]; if (!w) return; const d = Math.hypot(w.x-x, w.y-y); if (d < dist) { dist=d; best=w; } });
-      if (!best) return; best.tx=x; best.ty=y; best.wait=0; if (reduce()) { best.x=x; best.y=y; }
-      const ring=document.createElement('i'); ring.className='st-call-ring'; ring.style.left=(x*100)+'%'; ring.style.top=(y*100)+'%'; field.appendChild(ring); setTimeout(() => ring.remove(), 700); sfx('click');
-    });
+    startEnclosureMotion(pets);
   }
 
+  function startEnclosureMotion(pets) {
+    const items = pets.map((p, i) => {
+      const sprite = body.querySelector('[data-open="' + p.id + '"] .st-spr');
+      const draw = pets.length <= 4 && root.SantuarioPassada && sprite ? root.SantuarioPassada.montar(sprite, arteBicho(p.id, p.stage), p.stage, p.id) : null;
+      return {p, sprite, draw, phase:i*1.2, x:0};
+    });
+    limparPassadas = () => items.forEach(({draw}) => draw?.dispose?.());
+    let last=performance.now();
+    const step = () => {
+      const now=performance.now(), dt=Math.min(.05,(now-last)/1000); last=now;
+      items.forEach((it) => {
+        if (!it.sprite) return;
+        const moving = !ui.sheet && !reduce();
+        if (moving) it.phase += dt*.8;
+        const x = Math.sin(it.phase)*11, dir=Math.cos(it.phase)>=0 ? 1 : -1;
+        const d = moving ? Math.abs(x-it.x) : 0; it.x=x;
+        const side = root.SantuarioPassada?.sentido?.(it.p.id,dir) ?? dir;
+        it.sprite.style.transform = 'translateX(' + x.toFixed(2) + 'px) scaleX(' + side + ')';
+        if (it.draw) it.draw(d,dt,moving);
+        else if (!it.sprite.classList.contains('one')) it.sprite.style.backgroundPosition = (moving ? [0,50,0,100][Math.floor(it.phase*4)%4] : 0) + '% 0';
+      });
+      walkIv=requestAnimationFrame(step);
+    };
+    walkIv=requestAnimationFrame(step);
+  }
+
+  function walkZone(field) {
+    const b = el.querySelector('#stBg').getBoundingClientRect(), f = field.getBoundingClientRect();
+    const imageRatio = 768 / 1376, scaleH = Math.max(b.height, b.width / imageRatio), imageW = scaleH * imageRatio;
+    const imageLeft = b.left + (b.width - imageW) / 2, imageTop = b.bottom - scaleH;
+    const bounds = ui.sector === 'felinos' ? [.23, .77, .735, .805] : canopyView === 'monkeys' ? [.24, .76, .775, .845] : [.24, .76, .69, .795];
+    const limit = (n) => Math.max(.02, Math.min(.98, n));
+    return { left: limit((imageLeft + bounds[0]*imageW - f.left)/f.width), right: limit((imageLeft + bounds[1]*imageW - f.left)/f.width), top: limit((imageTop + bounds[2]*scaleH - f.top)/f.height), bottom: limit((imageTop + bounds[3]*scaleH - f.top)/f.height) };
+  }
+  let limparPassadas = () => {};
   function startWalk(pets) {
     const field = body.querySelector('#stField');
     const bird = ui.sector === 'aves' && canopyView !== 'monkeys';
-    const spot = (i) => ({ x: 0.2 + Math.random() * 0.6, y: (i % 3) * 0.28 + 0.2 + Math.random() * 0.2 });
-    pets.forEach((p, i) => { if (!walkers[p.id]) { const a = { x: pets.length === 1 ? 0.5 : [0.28, 0.72, 0.5, 0.3, 0.7][i % 5], y: pets.length === 1 ? 0.55 : [0.35, 0.55, 0.85, 0.8, 0.15][i % 5] }; walkers[p.id] = { x: a.x, y: a.y, tx: a.x, ty: a.y, wait: 0.6 + Math.random() * 2, dir: 1, t: 0 }; } });
+    const spot = () => { const z = walkZone(field); return { x: z.left + Math.random()*(z.right-z.left), y: z.top + Math.random()*(z.bottom-z.top) }; };
+    pets.forEach((p, i) => { const z = walkZone(field), a = { x: z.left + (z.right-z.left)*(pets.length === 1 ? .5 : (i+1)/(pets.length+1)), y: z.top + (z.bottom-z.top)*(.35 + (i%2)*.3) }; walkers[p.id] = { x: a.x, y: a.y, tx: a.x, ty: a.y, wait: 0.6 + Math.random() * 2, dir: 1, t: 0 }; });
+    const sprites = Array.from(field.querySelectorAll('[data-pet]'), (n) => {
+      const sprite = n.querySelector('.st-spr');
+      const p = pets.find((pet) => pet.id === n.dataset.pet);
+      const passada = root.SantuarioPassada && p && sprite
+        ? root.SantuarioPassada.montar(sprite, arteBicho(p.id, p.stage), p.stage, p.id) : null;
+      return { n, sprite, passada };
+    });
+    limparPassadas = () => sprites.forEach(({ passada }) => passada?.dispose?.());
     let last = performance.now();
     const step = () => {
       const now = performance.now(), dt = Math.min(0.2, (now - last) / 1000); last = now;
       const still = reduce() || ui.sheet || E.state().ftue < 8;
-      field.querySelectorAll('[data-pet]').forEach((n, i) => {
+      const zone = walkZone(field), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      sprites.forEach(({ n, sprite, passada }, i) => {
         const w = walkers[n.dataset.pet]; let moving = false;
+        const x0 = w.x, y0 = w.y;
+        w.x = clamp(w.x, zone.left, zone.right); w.tx = clamp(w.tx, zone.left, zone.right);
+        w.y = clamp(w.y, zone.top, zone.bottom); w.ty = clamp(w.ty, zone.top, zone.bottom);
         if (!still) {
           if (w.wait > 0) { w.wait -= dt; w.t = 0; } else {
             const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy), sp = 0.11 * dt;
@@ -352,16 +411,17 @@
         }
         n.style.left = (w.x * 100).toFixed(2) + '%'; n.style.top = (w.y * 100).toFixed(2) + '%';
         n.style.zIndex = String(10 + Math.round(w.y * 50));
-        n.style.setProperty('--fx', w.dir);
+        n.style.setProperty('--fx', root.SantuarioPassada?.sentido?.(n.dataset.pet, w.dir) ?? w.dir);
         n.classList.toggle('fly', bird && moving);
-        const s = n.querySelector('.st-spr:not(.one)');
-        if (s) s.style.backgroundPosition = (moving ? (bird ? [0, 50, 100, 50] : [0, 50, 0, 100])[Math.floor(w.t / (bird ? 0.14 : 0.18)) % 4] : 0) + '% 0';
+        n.classList.toggle('walking', !bird && moving);
+        const ativo = passada?.(Math.hypot((w.x-x0)*field.clientWidth, (w.y-y0)*field.clientHeight), dt, moving);
+        if (sprite && !sprite.classList.contains('one') && !ativo) sprite.style.backgroundPosition = (moving ? (bird ? [0, 50, 100, 50] : [0, 50, 0, 100])[Math.floor(w.t / (bird ? 0.14 : 0.18)) % 4] : 0) + '% 0';
       });
     };
     const frame = () => { step(); walkIv = requestAnimationFrame(frame); };
     frame();
   }
-  function stopWalk() { cancelAnimationFrame(walkIv); walkIv = 0; }
+  function stopWalk() { cancelAnimationFrame(walkIv); walkIv = 0; limparPassadas(); limparPassadas = () => {}; }
 
   // ---------- ficha do bicho ----------
   function renderPetSheet() {
@@ -369,10 +429,11 @@
     const sp = spec(p.id), v = E.view(), can = E.canPlay(p.id);
     const foods = G.data.foods.slice().sort((a, b) => (v.food[b.id] > 0) - (v.food[a.id] > 0) || E.foodXp(sp, b.id) - E.foodXp(sp, a.id));
     const none = !foods.some((f) => v.food[f.id] > 0);
+    const focus = ({onca:39,jaguatirica:68,pantera:24,espirito:76,macaco:51,arara:25,tucano:73,beijaflor:11,quetzal:89})[p.id] || 50;
     sheetBack.hidden = false;
     sheetEl.innerHTML =
       '<button type="button" class="st-x" id="stClose" aria-label="' + esc(T('close')) + '">×</button>' +
-      '<div class="st-card-art" id="stPetDrop" style="background-image:url(\'' + bgUrl(p.id === 'macaco' ? D.art + 'cena-macacos' : sect(p.sector).bg) + '\')">' + sprite(p.id, p.stage, 'big') + '</div>' +
+      '<div class="st-card-art" id="stPetDrop" style="background-image:url(\'' + bgUrl(p.id === 'macaco' ? D.art + 'cena-macacos' : sect(p.sector).bg) + '\');background-position:' + focus + '% 68%">' + sprite(p.id, p.stage, 'big') + '</div>' +
       '<h3>' + esc(nm(sp)) + ' <i class="st-chip ' + p.rarity + '">' + esc(T(p.stage === 'adulto' ? 'adult' : 'baby')) + '</i></h3>' +
       '<div class="st-xp"><i style="width:' + p.pct + '%"></i><span>' + esc(p.nextXp == null ? T('maxLevel') : T('level', { n: p.level }) + ' · ' + p.xp + ' / ' + p.nextXp + ' XP') + '</span></div>' +
       '<p class="st-hint">' + (p.feedLeft ? esc(none ? T('noFood') : T('feedHint')) : timer(p.feedWaitMs, 'full')) + '</p>' +
@@ -442,7 +503,7 @@
     el.querySelector('#stBg').style.backgroundImage = "url('" + bgUrl(petId === 'macaco' ? D.art + 'cena-macacos' : sect(sp.sector).bg) + "')";
     body.innerHTML = '<div class="st-game ' + kind + '"><div class="st-hud"><div class="st-timebar"><i></i></div><span class="st-score">' + img(kind === 'novelo' ? A('novelo') : kind === 'fruta' ? food('banana').art : A('flor-1')) + '<b>0</b></span></div><div class="st-arena"></div></div>';
     const arena = body.querySelector('.st-arena'), bar = body.querySelector('.st-timebar i'), num = body.querySelector('.st-score b');
-    const g = game = { pet: petId, practice: !E.canPlay(petId), raf: 0, timers: [], t0: performance.now(), over: false, score: 0 };
+    const g = game = { pet: petId, fromHub: ui.screen === 'hub', practice: !E.canPlay(petId), raf: 0, timers: [], t0: performance.now(), over: false, score: 0 };
     const setScore = (n) => { g.score = n; num.textContent = n; };
     const later = (fn, ms) => g.timers.push(setTimeout(() => { if (game === g && !g.over) fn(); }, ms));
     const target = kind !== 'canto' ? Math.round(secs * 0.7) : secs > 12 ? 3 : 2;
@@ -536,7 +597,7 @@
     if (g.practice) box.querySelector('#stGain').textContent = T('noPrize');
     else { const r = run(() => E.finishPlay(g.pet, score), box.querySelector('.st-spr')); if (r && r.ok) box.querySelector('#stGain').innerHTML = '<span>+' + r.coins + ' ' + img(COIN()) + '</span><span>+' + r.xp + ' XP</span>'; }
     box.querySelector('#stReplay').onclick = () => { const id = g.pet; sfx('click'); stopGame(); startGame(id); };
-    box.querySelector('#stDone').onclick = () => { sfx('click'); stopGame(); ui.screen = 'sector'; ui.sector = spec(g.pet).sector; render(); };
+    box.querySelector('#stDone').onclick = () => { sfx('click'); stopGame(); ui.screen = g.fromHub ? 'hub' : 'sector'; ui.sector = spec(g.pet).sector; render(); };
   }
   function stopGame() { if (!game) return; cancelAnimationFrame(game.raf); game.timers.forEach(clearTimeout); game = null; }
 
@@ -582,7 +643,7 @@
     coachEl.hidden = false;
     // o balão nunca cobre o que ele manda tocar
     const high = ui.sheet || ui.screen === 'sector' || (ui.screen === 'hub' && (glow === '.st-egg.shine' || glow === '#stHatch'));
-    coachEl.className = 'st-coach' + (high ? ' top' : ui.screen === 'hub' ? ' low' : ' mid');
+    coachEl.className = 'st-coach' + (ui.screen === 'sector' && !ui.sheet ? '' : high ? ' top' : ui.screen === 'hub' ? ' low' : ' mid');
     coachEl.innerHTML = img('assets/templo/mascote-onca.webp', 'st-guide') + '<p>' + esc(T(key)) + '</p>' + '<button type="button" class="st-link" id="stSkip">' + esc(T(next ? 'again' : 'skip')) + '</button>';
     coachEl.querySelector('#stSkip').onclick = () => { sfx('click'); E.setFtue(8); render(); };
     const target = glow && el.querySelector(glow);

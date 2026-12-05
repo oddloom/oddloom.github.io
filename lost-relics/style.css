@@ -3586,3 +3586,165 @@ html #screen-map.cc .node.simple.art-v2.arrive { animation: ccArrive .9s ease-ou
 :is(.cc-map, .cc-board) .cc-prop.mark { filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); }
 /* 03/12: Configurações no lugar do Seguir (mesmo formato de Missões) */
 html #screen-map.cc #mapDock .map-settings .map-missions-ic { width: 48px; height: 48px; }
+
+/* Loja do templo: o catálogo ocupa a folha de pedra dentro da moldura de jade. */
+html .card.shop-vault {
+  --vault-ground: #102621;
+  --vault-frame: #213a2e;
+  --vault-sheet: #132a24;
+  --vault-paper: #f0e1bb;
+  --vault-ink: #342818;
+  --vault-gold: #b78e49;
+  --vault-jade: #17513c;
+  --vault-mint: #b7ebcc;
+  background: var(--tex-dark) 0 0 / 240px, var(--vault-ground);
+  background-blend-mode: soft-light, normal;
+  padding-inline: max(10px, var(--safe-left)) max(10px, var(--safe-right));
+  padding-top: calc(var(--safe-top) + 9px);
+}
+.shop-vault > * { max-width: 560px; }
+.shop-vault .sp-head { min-height: 70px; grid-template-columns: 46px minmax(0, 1fr) 91px; gap: 5px; }
+html .card.shop-vault .sp-head h2 { margin: 0; max-width: 185px; }
+html .card.shop-vault .sp-head h2 span { text-shadow: none; }
+.shop-vault .sp-back { width: 44px; height: 44px; background: var(--vault-sheet); }
+html .card.shop-vault .sp-wallet { align-items: stretch; gap: 4px; width: 100%; }
+html .card.shop-vault .sp-wallet > button { min-height: 30px; padding-inline: 8px 5px; justify-content: flex-start; background: #0d211b; }
+html .card.shop-vault .sp-wallet > button b { margin-inline-start: auto; font: 800 14px/1 var(--f-body); font-variant-numeric: tabular-nums; }
+html .card.shop-vault .sp-tabs {
+  grid-template-columns: repeat(5,minmax(0,1fr)); gap: 3px; margin-top: 8px; padding: 5px;
+  background: #142c23; border: 1px solid #395044; border-radius: 9px 9px 2px 2px;
+}
+html .card.shop-page.shop-vault .sp-tabs button {
+  min-height: 68px; justify-content: start; gap: 2px; padding: 3px 1px 5px;
+  border: 1px solid transparent; border-radius: 5px 5px 2px 2px;
+  font: 700 11px/1.1 var(--f-body); color: #ede0bd; overflow-wrap: anywhere;
+}
+html .card.shop-page.shop-vault .sp-tabs button.on {
+  background: #254637; border-color: #736139; border-bottom-color: #e2b95e; color: #ffecb0;
+}
+html .card.shop-page.shop-vault .sp-tabs button img,
+html.ui-kit .card.shop-page.shop-vault .sp-tabs button img {
+  width: min(100%,48px); height: 43px; margin: 0; padding: 0; background: none;
+  filter: drop-shadow(0 2px 2px #081611cc);
+}
+html .card.shop-page.shop-vault .sp-tabs button span { min-width: 0; max-width: 100%; white-space: normal; }
+html .card.shop-vault .sp-help { margin-block: 7px 6px; color: #e7ddbd; font-size: 13px; }
+html .card.shop-vault > .sp-list {
+  padding: 0 10px 18px; background: var(--vault-sheet); border: 1px solid #44604a;
+  border-radius: 12px 12px 0 0; scrollbar-width: thin; scrollbar-color: #876a3e transparent;
+}
+.shop-vault .sp-list > .mc-shop {
+  max-width: none; min-height: 123px; margin: 10px 0 13px; padding: 7px 12px 0 2px;
+  border: 1px solid #a88851; border-radius: 13px; background: var(--vault-frame) url('assets/ui/shop-merchant-v1.webp') 55% 45% / cover;
+  background-blend-mode: soft-light;
+}
+.shop-vault .mc-shop > img { width: 116px; height: 112px; filter: drop-shadow(0 3px 5px #07130d); }
+.shop-vault .mc-shop .mc-say { border: 0; border-radius: 3px; box-shadow: none; background: #142e26; padding: 10px 23px 10px 10px; }
+.shop-vault .mc-shop .mc-say::before, .shop-vault .mc-shop .mc-say::after { display: none; }
+html .card.shop-vault .mc-shop .mc-say > p { font-size: 14px; line-height: 1.28; text-shadow: none; text-wrap: pretty; }
+.shop-vault .mc-shop .mc-x { top: -11px; right: -12px; }
+html .card.shop-vault .sp-sec {
+  margin-block: 13px 8px; justify-content: flex-start; font-size: 16px; letter-spacing: 0; color: #f8e6ad;
+}
+.shop-vault .sp-sec::before { display: none; }
+.shop-vault .sp-sec::after { background: #8d764a; opacity: .6; }
+.shop-vault .sp-catalog { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; padding: 0; margin: 8px 0 0; }
+.shop-vault .sp-list:is([data-tab="coins"],[data-tab="diamonds"]) .sp-catalog { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.shop-vault .sp-item, .shop-vault .sp-item.on {
+  display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr auto;
+  gap: 7px; padding: 8px; min-width: 0; border: 1px solid var(--vault-gold); border-radius: 10px;
+  background: var(--vault-paper); color: var(--vault-ink); border-image: none;
+}
+.shop-vault .sp-item.on { background: #dce9c7; border-color: #8caf7e; }
+.shop-vault .sp-item .sp-art { width: 100%; height: 62px; }
+.shop-vault .sp-item .sp-art img { width: 76px; max-width: 100%; height: 62px; }
+.shop-vault .sp-item .sp-text { text-align: center; justify-content: start; }
+.shop-vault .sp-item .sp-text > b { color: #302618; font-size: 16px; letter-spacing: -.018em; }
+.shop-vault .sp-item .sp-text > span { color: #493b27; font: 600 12px/1.25 var(--f-body); }
+.shop-vault .sp-item .sp-text > small { color: #365643; font-size: 11px; }
+.shop-vault .sp-item .sp-strip { display: flex; justify-content: center; flex-wrap: wrap; }
+.shop-vault .sp-item .sp-strip img { width: clamp(15px,4.7vw,24px); height: clamp(15px,4.7vw,24px); }
+html.ui-kit .card.shop-vault .sp-item button.sp-buy, html.ui-kit .card.shop-vault .sp-item button.sp-use {
+  min-height: 44px; min-width: 0; padding: 3px 5px; border-image: none; filter: none; border: 1px solid #427255; border-radius: 7px;
+  color: #fff4d2; background: var(--vault-jade); box-shadow: none; text-shadow: none;
+}
+html.ui-kit .card.shop-vault .sp-item button.sp-buy:is(:hover,:focus-visible), html.ui-kit .card.shop-vault .sp-item button.sp-use:is(:hover,:focus-visible) { background: #22654b; }
+html.ui-kit .card.shop-vault .sp-item button.sp-buy[data-short] { background: #334e48; color: #fff4d2; }
+html.ui-kit .card.shop-vault .sp-item button.sp-buy b { font: 800 17px/1 var(--f-body); font-variant-numeric: tabular-nums; }
+.shop-vault .sp-item .sp-state { display: grid; place-items: center; min-height: 44px; color: #183f2c; }
+.shop-vault .sp-item.sp-featured {
+  grid-column: 1 / -1; grid-template-columns: 62px minmax(0,1fr) minmax(70px,92px);
+  grid-template-rows: auto; align-items: center; padding: 10px;
+  background: #244837; border-color: #c6a56a; color: #fff3cf;
+}
+.shop-vault .sp-featured .sp-text { text-align: left; }
+.shop-vault .sp-featured .sp-text > b, .shop-vault .sp-featured .sp-text > small { color: #fff0bc; }
+.shop-vault .sp-featured .sp-text > .sp-strip { justify-content: flex-start; }
+html.ui-kit .card.shop-vault .sp-item.sp-featured button.sp-use { color: #212c17; background: #d5b766; border-color: #e9c979; }
+html.ui-kit .card.shop-vault .sp-item.sp-featured button.sp-use:is(:focus-visible,:hover) { background: #e6c97a; }
+.shop-vault .sp-item.sp-featured .sp-state { color: #d3f5ce; }
+.shop-vault .sp-item.sp-classic {
+  grid-column: 1 / -1; grid-template-columns: 62px minmax(0,1fr) minmax(70px,92px); grid-template-rows: auto auto;
+  align-items: center; padding: 8px 10px;
+}
+.shop-vault .sp-classic .sp-text { text-align: left; }
+.shop-vault .sp-classic .sp-avrow { grid-column: 1 / -1; margin: 0; padding: 4px 0 0; }
+.shop-vault .sp-classic .sp-avrow > small { color: #3d4c36; }
+.shop-vault button:focus-visible, .shop-vault a:focus-visible { outline: 2px solid #edc66b; outline-offset: 2px; }
+.shop-vault .sp-item:not(.sp-featured) button:focus-visible { outline-color: #214a38; }
+@media(max-width: 359px) {
+  html .card.shop-vault { padding-inline: 7px; }
+  html .card.shop-vault > .sp-list { padding-inline: 7px; }
+  .shop-vault .sp-item { padding: 6px; }
+  .shop-vault .sp-list:is([data-tab="coins"],[data-tab="diamonds"]) .sp-catalog { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .shop-vault .sp-item:is(.sp-featured,.sp-classic) { grid-template-columns: 48px minmax(0,1fr) 68px; padding-inline: 7px; }
+}
+@media(max-width: 359px) {
+  .shop-vault .sp-classic .sp-avs { grid-template-columns: repeat(3, minmax(44px, 1fr)); width: min(100%, 176px); }
+  .shop-vault .sp-classic .sp-av { max-width: 48px; justify-self: center; }
+}
+@media(max-width: 359px) {
+  .shop-vault .sp-item.sp-featured { grid-template-columns: 48px minmax(0,1fr); }
+  .shop-vault .sp-featured .sp-act { grid-column: 2; justify-self: start; min-width: 100px; }
+}
+
+/* Pacotes em destaque, usando apenas as trocas já disponíveis na loja. */
+html .card.shop-vault .sp-packs .sp-sec { margin: 12px 0 9px; }
+.shop-vault .sp-pack-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+html .card.shop-vault .sp-pack {
+  position:relative; isolation:isolate; grid-template-rows:61px auto auto; align-items:center;
+  padding:8px; border:1px solid #ba9556; border-radius:7px; gap:5px; background:#e8d7af;
+}
+html .card.shop-vault .sp-pack-hero {
+  grid-column:1 / -1; grid-template-columns:minmax(0,1.15fr) minmax(112px,1fr); grid-template-rows:1fr auto;
+  column-gap:12px; min-height:157px; padding:11px; background:#173c31;
+  border:2px solid #b98b46; box-shadow:inset 0 0 0 1px #e5c57644;
+}
+.shop-vault .sp-pack-art { position:relative; grid-column:1; align-self:stretch; min-width:0; }
+.shop-vault .sp-pack-hero .sp-pack-art { grid-row:1 / span 2; }
+.shop-vault .sp-pack-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 3px #16150866); }
+.shop-vault .sp-pack-hero .sp-pack-art img { padding: 3px 0; }
+.shop-vault .sp-pack-value { display:grid; justify-items:center; align-content:center; gap:1px; min-width:0; color:#35271a; }
+.shop-vault .sp-pack-value strong { font:900 clamp(24px,7vw,32px)/1 var(--f-body); letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
+.shop-vault .sp-pack-value span { font:700 13px/1.2 var(--f-body); }
+.shop-vault .sp-pack-hero .sp-pack-value, .shop-vault .sp-pack-hero .sp-act { grid-column:2; }
+.shop-vault .sp-pack-hero .sp-pack-value { color:#ffedb1; align-self:center; }
+.shop-vault .sp-pack-hero .sp-pack-value strong { font-size:clamp(32px,9vw,45px); }
+html.ui-kit .card.shop-vault .sp-pack .sp-act button.sp-buy {
+  min-width:0; min-height:44px; padding-inline:6px; position:relative; opacity:1; filter:none;
+  background:#176347; color:#fff3cf; border:1px solid #307456; border-radius:8px;
+}
+html.ui-kit .card.shop-vault .sp-pack .sp-act button.sp-buy[data-k][data-short] { background:#254c3e; color:#fff3cf; opacity:1; filter:none; }
+html.ui-kit .card.shop-vault .sp-pack .sp-act button.sp-buy:is(:hover,:focus-visible) { background:#237d59; }
+html.ui-kit .card.shop-vault .sp-pack-hero .sp-act button.sp-buy {
+  background:#dfb65b; color:#2d2519; border:1px solid #f5cf76;
+}
+html.ui-kit .card.shop-vault .sp-pack-hero .sp-act button.sp-buy:is(:hover,:focus-visible) { background:#efc66b; }
+html.ui-kit .card.shop-vault .sp-pack-hero .sp-act button.sp-buy:focus-visible { outline-color:#fff1c3; }
+html.ui-kit .card.shop-vault .sp-pack .sp-act button.sp-buy[data-k] b { color:inherit; }
+html.ui-kit .card.shop-vault .sp-pack .sp-act .sp-buy img.coin { filter:none; }
+.shop-vault .sp-packs + .mc-shop { margin-top:15px; }
+@media(max-width:359px) {
+  html .card.shop-vault .sp-pack-hero { min-height:142px; grid-template-columns:minmax(0,1fr) minmax(96px,.95fr); gap:7px;}
+  html .card.shop-vault .sp-pack { gap:4px; padding:7px; }
+}

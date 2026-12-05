@@ -18,7 +18,7 @@
     R(3, ['#3f9fa6', '#bfeee6'], ['236,250,246', '20,92,100']),    // lagoa de lótus
     R(4, ['#b48a52', '#e2c486'], ['252,236,196', '96,64,24']),     // areias douradas
     R(5, ['#3f8f7a', '#9fd8c4'], ['246,246,252', '52,66,108']),    // ilhas nas nuvens
-    R(6, ['#12343f', '#2f6d7a'], ['170,196,255', '10,20,56']),     // noite de lua e vagalumes
+    { ...R(6, ['#12343f', '#2f6d7a'], ['170,196,255', '10,20,56']), bridge: 'ponte-luar.webp' },     // noite de lua e vagalumes
     R(7, ['#c4d6e8', '#eef6ff'], ['244,250,255', '70,100,140']),   // gelo e neve
     R(8, ['#6b4a22', '#c98a3a'], ['255,226,180', '92,40,20']),     // floresta de outono
     R(9, ['#7d9a58', '#cfe3a8'], ['232,250,222', '30,92,60']),     // bambuzal
@@ -69,7 +69,7 @@
     'r10-m03.webp': [420 / 305],
     'r10-m04.webp': [334 / 290, 0.5, 0.3],
   };
-  const DRUM = { crest: 0.25, base: 0.86, k: 3.2, sq: 1.15, shrink: 1.9, arch: 0.034, seam: 46, skyAt: 0.33, skyRatio: 1520 / 780 };
+  const DRUM = { crest: 0.25, base: 0.86, k: 3.2, sq: 1.15, shrink: 1.9, arch: 0.034, seam: 11, skyAt: 0.33, skyRatio: 1520 / 780 };
   const CHUNK = 512;                 // altura (mundo) de cada pedaço do chão pré-pintado
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -280,13 +280,14 @@
     const warmed = new Set();
     const groundOf = (z) => (REGIONS[E(z)].ground ? art(E(z), 'ground') : paintedGround(E(z)));
     const riverOf = (z) => art(E(z), 'river');
+    const riverHeight = (im) => tw * im.naturalHeight / im.naturalWidth * 0.83;
     const bridgeOf = (z) => (REGIONS[E(z)].bridge ? image(DIR + REGIONS[E(z)].bridge, invalidate) : null);
     // rio da travessia já curvado, pintado uma vez por ambiente (os pedaços do chão só copiam)
     const strips = new Map();
     function riverStrip(z) {
       const e = E(z); if (strips.has(e)) return strips.get(e);
       const rv = riverOf(z); if (!rv) return null;
-      const rh = tw * rv.naturalHeight / rv.naturalWidth, H = rh + DRUM.seam * 2 + 4;
+      const rh = riverHeight(rv), H = rh + DRUM.seam * 2 + 4;
       const c = document.createElement('canvas'); c.width = Math.round(PW * rs); c.height = Math.round(H * rs);
       const x = c.getContext('2d'); x.scale(rs, rs);
       const Y = (rel) => DRUM.seam + rh / 2 + 2 - rel;   // rel = altura em relação ao meio da travessia
@@ -389,9 +390,13 @@
       const z1 = zoneOf(idxAt(hi + 300)) + 1;
       for (let z = Math.max(1, zoneOf(idxAt(lo - 300))); z <= z1; z++) {
         const p = crossing(z);
-        if (p.mid + 200 < lo || p.mid - 200 > hi) continue;
+        if (p.mid + 320 < lo || p.mid - 320 > hi) continue;
         const br = bridgeOf(z); if (!br) continue;
-        const bw = Math.min(160, w * 0.4), bh = bw * br.naturalHeight / br.naturalWidth, g0 = p.mid - bh / 2;
+        const lua = REGIONS[E(z)].bridge === 'ponte-luar.webp';
+        const bw = Math.min(lua ? 130 : 160, w * (lua ? 0.33 : 0.4));
+        const rv = riverOf(z);
+        const bh = rv ? riverHeight(rv) + (lua ? 54 : 44) : bw * br.naturalHeight / br.naturalWidth;
+        const g0 = p.mid - bh / 2;
         const l = Math.max(lo, g0), t = Math.min(hi, g0 + bh); if (t <= l) continue;
         const sy0 = yLo + (yHi - yLo) * (l - lo) / (hi - lo), sy1 = yLo + (yHi - yLo) * (t - lo) / (hi - lo);
         dc.drawImage(br, 0, (g0 + bh - t) / bh * br.naturalHeight, br.naturalWidth, (t - l) / bh * br.naturalHeight, cx + (p.wx - bw / 2) * s, sy1, bw * s, sy0 - sy1 + 0.7);
@@ -482,7 +487,7 @@
     pin.innerHTML = '<div class="cc-pin-body m3-pin"><i class="m3-aura"></i><img class="cc-pin-frame" alt="" src="' + DIR + 'marcador.webp' + '"><i class="m3-spark"></i>' + badge + '</div>';
     things.appendChild(pin);
 
-    function place(it, X, foot, s, anchor, tall, rank, sq = 1, op = 1) {
+    function place(it, X, foot, s, anchor, tall, rank, sq = 1, op = 1, roll = 0) {
       // foot = linha da superfície onde o objeto apoia. Acima da crista ele está atrás do tambor: o canvas do chão o cobre.
       const sink = yH - foot;
       if (sink >= tall) { hide(it); return null; }
@@ -491,6 +496,7 @@
       const y = fy - anchor;
       let tf = 'translate3d(' + X.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) scale(' + s.toFixed(3) + ')';
       if (sq < 0.995) tf += ' perspective(' + Math.round(ns * 4) + 'px) rotateX(' + (Math.acos(sq) * 180 / Math.PI).toFixed(1) + 'deg)';
+      if (roll) tf += ' rotate(' + roll.toFixed(1) + 'deg)';
       const o = Math.round(op * 25) / 25;
       if (o !== (it.op === undefined ? 1 : it.op)) { it.op = o; it.el.style.opacity = o >= 1 ? '' : o; }
       if (tf !== it.tf) { it.tf = tf; it.el.style.transform = tf; }
@@ -558,11 +564,18 @@
       for (let zm = zoneOf(idxAt(cam - h * 0.5)); zm <= zm1; zm++) for (const m of zoneMarks(zm)) {
         const d = m.wy - cam;
         if (d < -h * 0.45 || d > edge + 700 || m.wy >= ptY(lim)) continue;
-        const c = sAt(d), s = d <= 0 ? 1 : Math.pow(c, DRUM.shrink);
-        const flat = d <= edge ? (d <= 0 ? A - F * d / R : A - F * rise(d / R)) : yH - (d - edge) * 0.35;
-        const it = markItem(m);
+        const c = sAt(d), distante = 1 - clamp(fore(d) / .68, 0, 1);
+        const nevoa = distante * distante;
+        const s = d <= 0 ? 1 : Math.pow(c, DRUM.shrink) * (1 - .12 * nevoa);
+        const flat = d <= edge ? (d <= 0 ? A - F * d / R : A - F * rise(d / R)) : yH - (d - edge) * .42;
+        const atras = Math.max(0, d - edge);
+        const op = (1 - nevoa * .55) * (1 - clamp(atras / (m.h * s * 1.4), 0, 1));
+        if (op < .045) continue;
+        const X = cx + m.wx * c, it = markItem(m);
+        const ar = Math.min(3, Math.round(nevoa * 3));
+        if (it.ar !== ar) { it.ar = ar; it.el.dataset.ar = String(ar); }
         want.add(m.key);
-        place(it, cx + m.wx * c, flat, s, 0, m.h * s, rankAt(m.wy, 2000));
+        place(it, X, flat + 2 - nevoa * 3, s, 0, m.h * s, rankAt(m.wy, 2000), 1, op, (X - cx) / cx * nevoa * 5);
       }
       { const d = soon.wy - cam;
         if (lim >= total - 1 && d > -h * 0.3 && d < edge + 500) {
@@ -702,11 +715,12 @@
 
     // ---------- câmera: arrasto, inércia, elástico, deslize automático ----------
     const rubber = (over) => (over * h * 0.55) / (h + 0.55 * Math.abs(over));
-    const bounded = (raw) => (raw < camMin ? camMin + (calm ? 0 : rubber(raw - camMin)) : raw > camMax ? camMax + (calm ? 0 : rubber(raw - camMax)) : raw);
+    const bounded = (raw) => (raw < camMin ? camMin + (calm ? 0 : rubber(raw - camMin)) : Math.min(raw, camMax));
     function step(dt, now) {
       if (st.mode === 'glide') {
         st.cam += st.v * dt; st.v *= Math.exp(-dt * (calm ? 7 : 2.15));
-        if (st.cam < camMin || st.cam > camMax) { if (calm) { st.cam = clamp(st.cam, camMin, camMax); st.mode = 'idle'; st.v = 0; } else st.mode = 'spring'; }
+        if (st.cam > camMax) { st.cam = camMax; st.mode = 'idle'; st.v = 0; }
+        else if (st.cam < camMin) { if (calm) { st.cam = clamp(st.cam, camMin, camMax); st.mode = 'idle'; st.v = 0; } else st.mode = 'spring'; }
         else if (Math.abs(st.v) < 12) { st.mode = 'idle'; st.v = 0; }
       } else if (st.mode === 'spring') {
         const to = clamp(st.cam, camMin, camMax) !== st.cam ? clamp(st.cam, camMin, camMax) : st.to;
@@ -859,7 +873,7 @@
 
     // para testes e medição
     st.api = {
-      get cam() { return st.cam; }, set cam(v) { st.mode = 'idle'; st.cam = v; invalidate(); },
+      get cam() { return st.cam; }, set cam(v) { st.mode = 'idle'; st.cam = clamp(v, camMin, camMax); invalidate(); },
       get mode() { return st.mode; }, get seq() { return st.seq && { from: st.seq.from, to: st.seq.to, unlocked: st.seq.unlocked }; },
       camFor, camMin, camMax, frames: st.frames, live: () => live.size, bands: bands.length, cols: cols.length,
     };

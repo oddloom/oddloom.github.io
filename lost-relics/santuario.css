@@ -272,3 +272,68 @@ html .modal .card.shop-page.sant-page, html.ui-kit .modal .card.shop-page.sant-p
 }
 .gfx-lite .st-rays, .gfx-lite .st-badge, .gfx-lite .st-gift, .gfx-lite .st-nest.full .st-nest-egg { animation: none; }
 @media (prefers-reduced-motion: reduce) { .st-wrap *, .st-wrap *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
+
+/* Feet stay on the habitat floor; the art remains readable on small screens. */
+.st-field .st-pet { width: 29%; max-width: 130px; transform: translate(-50%, -82%); }
+.st-field .st-pet.filhote { width: 24%; max-width: 108px; }
+.st-field .st-pet.walking .st-spr { animation: stStep .52s ease-in-out infinite; }
+@keyframes stStep { 0%, 100% { transform: scaleX(var(--fx, 1)) translateY(0) rotate(-1deg); } 50% { transform: scaleX(var(--fx, 1)) translateY(-2px) rotate(1deg); } }
+@media (prefers-reduced-motion: reduce) { .st-field .st-pet.walking .st-spr { animation: none; } }
+
+
+.st-pet .st-spr.st-passada-ativa { background: none; animation: none; position: relative; }
+.st-passada { display: block; width: 100%; height: 100%; position: absolute; inset: 0; }
+.st-passada[hidden] { display: none; }
+
+.st-field .st-pet.walking .st-spr.st-passada-ativa { animation: none; }
+/* Individual habitats and a full-height care page. */
+.st-enclosures { position:relative; flex:1; min-height:0; overflow-y:auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:12px 8px; padding:clamp(20px,8vh,70px) 2px 16px; scrollbar-color:#b99556 #17392c; }
+.st-enclosure { position:relative; min-width:0; }
+.st-enclosure-enter { position:relative; display:block; width:100%; height:clamp(132px,23vh,192px); overflow:hidden; border:2px solid #b99556; border-radius:46% 46% 15px 15px; background:#163e30; box-shadow:0 5px 12px #05160eb0, inset 0 0 0 2px #63805c; color:#fff3d1; cursor:pointer; }
+.st-enclosure-land { position:absolute; inset:0; background-position:center 75%; background-size:cover; opacity:.78; }
+.st-enclosure-enter:after { content:""; position:absolute; inset:35% 0 0; background:linear-gradient(transparent,#09261cdd); pointer-events:none; }
+.st-enclosure-pet { position:absolute; inset:9% 8% 19%; z-index:1; display:flex; justify-content:center; align-items:flex-end; }
+.st-enclosure-pet .st-spr { height:100%; width:auto; filter:drop-shadow(0 5px 3px #081b12bb); transform-origin:50% 90%; animation:stEnclosureBreathe 3.4s ease-in-out infinite; }
+.st-enclosure-name { position:absolute; z-index:2; bottom:5px; left:3px; right:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:900 clamp(11px,3.2vw,15px) var(--f-body); text-shadow:0 2px 3px #071b12; }
+.st-enclosure-gift { position:absolute; z-index:3; top:0; right:0; width:42px; height:42px; border:0; padding:0; background:none; cursor:pointer; animation:stFloat 1.5s ease-in-out infinite; }
+.st-enclosure-gift img { width:100%; height:100%; }
+@keyframes stEnclosureBreathe { 50% { transform:translateY(-2px) scaleY(1.025); } }
+.st-sheet.st-care-page { height:100%; max-height:100%; padding: max(8px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom)); border:0; border-radius:0; background:linear-gradient(180deg,#183e30,#0b241a); }
+.st-care-page .st-card-art { height:clamp(168px,37vh,320px); margin-top:35px; background-position:center 69%; }
+.st-care-page .st-card-art .st-spr { height:90%; animation:stCareBreathe 3.2s ease-in-out infinite; transform-origin:50% 90%; }
+.st-care-page .st-card-art.chew .st-spr { animation:stChew .35s ease-in-out 3; }
+.st-care-page .st-x { top:max(8px,env(safe-area-inset-top)); left:12px; right:auto; }
+.st-care-page h3 { margin:8px 0; }
+.st-care-page .st-foods { margin:6px 0; }
+@keyframes stCareBreathe { 50% { transform:scaleY(1.025) translateY(-2px); } }
+@media (max-height:600px) { .st-enclosures { padding-top:10px; gap:7px; } .st-enclosure-enter { height:128px; } .st-care-page .st-card-art { height:168px; margin-top:32px; } .st-care-page h3 { margin:3px 0; } }
+@media (prefers-reduced-motion:reduce) { .st-enclosure-pet .st-spr, .st-care-page .st-card-art .st-spr { animation:none; } }
+.st-enclosure-pet .st-spr { position:relative; animation:none; }
+.st-enclosure-pet .st-spr.st-passada-ativa { background:none; animation:none; }
+.st-care-page .st-card-art { height:clamp(210px,45vh,360px); }
+@media (max-height:600px) { .st-care-page .st-card-art { height:220px; } }
+.st-has-care .st-top { z-index:6; pointer-events:none; }
+.st-has-care .st-top .st-plate, .st-has-care .st-top #stBack { visibility:hidden; }
+/* Overview: independent isometric enclosures, preserving the real nest and inventory. */
+.st-park { flex:1; min-height:0; overflow-y:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:minmax(104px,1fr); gap:2px 3px; align-content:start; padding:4px 1px 10px; scrollbar-color:#b99556 #17392c; }
+.st-park-plot { position:relative; min-width:0; }
+.st-park-plot:nth-child(3n+2) { transform:translateY(9px); }
+.st-park-entry { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; height:100%; min-height:104px; padding:0 1px 3px; background:none; color:#fff2cd; border:0; cursor:pointer; }
+.st-park-island { position:relative; display:block; width:100%; max-width:150px; aspect-ratio:1.03; isolation:isolate; filter:drop-shadow(0 5px 3px #08140db0); }
+.st-park-island i { position:absolute; display:block; inset:auto 0 0; pointer-events:none; }
+.st-park-stone { height:77%; background:linear-gradient(112deg,#958559,#66583b 48%,#35584b 51%,#193127); clip-path:polygon(0 43%,50% 4%,100% 43%,100% 59%,50% 99%,0 59%); }
+.st-park-land { height:73%; background:linear-gradient(145deg,#cbb476,#8c774b 37%,#545c38); clip-path:polygon(1% 43%,50% 0,99% 43%,50% 85%); }
+.st-park-land:after { content:""; position:absolute; inset:0 6% 9%; background:linear-gradient(130deg,#9a9d272d,#30463388),var(--scenery) center 82% / 175%; clip-path:polygon(0 47%,50% 7%,100% 47%,50% 87%); }
+.st-park-posts { z-index:3; height:43%; bottom:14%!important; background:linear-gradient(90deg,#2c5037,#dbbf76 65%,#69583b) 3px 5px / 6px 15px no-repeat,linear-gradient(90deg,#2c5037,#cbb06c 65%,#69583b) center bottom / 7px 16px no-repeat,linear-gradient(90deg,#2c5037,#dbbf76 65%,#69583b) calc(100% - 3px) 5px / 6px 15px no-repeat; }
+.st-park-island .st-enclosure-pet { inset:auto; position:absolute; z-index:2; left:18%; width:64%; bottom:21%; aspect-ratio:1; display:block; }
+.st-park-island .st-enclosure-pet .st-spr { width:100%; height:100%; }
+.st-park-name { z-index:3; max-width:100%; padding:3px 5px; margin-top:-5px; font:800 clamp(9px,2.5vw,12px)/1.1 var(--f-body); background:#163022; border:1px solid #a0844e; border-radius:6px; overflow-wrap:anywhere; box-shadow:0 2px 6px #0a1910b0; }
+.st-park-gift { position:absolute; z-index:4; right:0; top:0; width:36px; height:36px; border:0; padding:0; background:none; cursor:pointer; animation:stFloat 1.5s ease-in-out infinite; }
+.st-park-gift img { width:100%; height:100%; }
+.st-park-nest { flex:none; display:flex; align-items:center; justify-content:center; min-height:62px; }
+.st-park-nest .st-nest { width:68px; margin:0; }
+.st-park-nest .st-nest-info { bottom:-12px; left:-65%; right:-65%; }
+.st-park-nest .st-nest-info small { font-size:10px; }
+.st-park-nest .st-nest-info .st-btn { min-height:32px; padding:4px 10px; font-size:11px; }
+@media (max-height:600px) { .st-park { grid-auto-rows:96px; } .st-park-entry { min-height:96px; } .st-park-nest { min-height:54px; } .st-park-nest .st-nest { width:56px; } }
+@media (max-height:600px) { .st-park { grid-auto-rows:82px; } .st-park-entry { min-height:82px; } .st-park-island { max-width:76px; } .st-park-gift { width:30px; height:30px; } .st-park-name { font-size:9px; } }
