@@ -75,6 +75,8 @@
     { id: 'hammer', price: 250, icon: 'hammer', art: 'hham' },
     { id: 'orb', price: 400, icon: 'idol', art: 'ixorb' },
   ];
+  // 05/12 (Moa): combos pagos só com moedas do jogo; 'was' = soma dos itens avulsos
+  const SHOP_KITS = [{ id: 'trilha', price: 300, items: ['moves', 'dyn'] }, { id: 'templo', price: 750, items: ['seal', 'hammer', 'orb'] }];
   const itemImg = (it, size) => ART.nodeImg(it.art) || ART.icon(it.icon, size);
   // aplica as skins em uso (joia e rastro trocam a arte no art.js; palavra troca as imagens do anúncio e dos elogios)
   const FILE_GEM_SKINS = ['solar', 'ticket1', 'ticket2', 'resgate']; // ticket1/2: só saem no Ticket Aventura
@@ -4408,6 +4410,11 @@
               '<div class="sp-act">' + action(o) + '</div></li>';
           }).join('') + '</ul></section>';
       };
+      const kitSection = () => (tab !== 'items' ? '' : '<section class="sp-kits" aria-labelledby="spKitsTitle"><h3 id="spKitsTitle" class="sp-sec">' + T('shop.kits') + '</h3><ul>' + SHOP_KITS.map((k) => {
+        const its = k.items.map(drShopItem), was = its.reduce((n, it) => n + it.price, 0), miss = k.price - save.coins, name = T('shop.kit.' + k.id);
+        return '<li class="sp-item sp-kit" data-kit="' + k.id + '"><b class="sp-kit-name">' + name + '</b><div class="sp-kit-row">' + its.map((it) => '<figure data-it="' + it.id + '"><span><img alt="" src="' + itemImg(it, 128) + '"><i>1×</i></span><figcaption>' + T('item.' + it.id) + '</figcaption><small>' + T('shop.have', { n: save.items[it.id] || 0 }) + '</small></figure>').join('<em aria-hidden="true">+</em>') + '</div>' +
+          '<div class="sp-kit-foot"><span class="sp-kit-was">' + T('shop.kit.was') + ' ' + coin(32) + '<s>' + was + '</s></span><div class="sp-act"><button type="button" class="sp-buy" data-buykit="' + k.id + '" aria-label="' + T('shop.buy') + ' ' + name + ' ' + k.price + ' ' + T('shop.coins') + '"' + (miss > 0 ? ' data-short="1"' : '') + '><b>' + coin(48) + k.price + '</b></button></div></div></li>';
+      }).join('') + '</ul></section>');
       const list = order.map((sec) => {
         const group = offers.filter((o) => o.sec === sec);
         return group.length ? (sec ? '<h3 class="sp-sec">' + T(sec) + '</h3>' : '') + '<ul class="sp-catalog">' + group.map(row).join('') + '</ul>' : '';
@@ -4426,7 +4433,7 @@
         // a página de diamantes não tem aba: abre pelo saldo no topo (aqui e em Desafios) ou quando falta saldo
         (tab === 'diamonds' ? '' : '<nav class="sp-tabs" aria-label="' + T('shop.title') + '">' + CODEX_TABS.map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + art(t.icon) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>') +
         (!short && tab === 'items' && !mcOff().shop ? '' : '<p class="sp-help' + (short ? ' short' : '') + '">' + (short ? T('shop.short.' + (tab === 'coins' ? 'coins' : 'gems'), { n: short }) : T('shop.help.' + tab)) + '</p>') +
-        '<div class="sp-list" data-tab="' + tab + '">' + packSection() + (!short && tab === 'items' ? mcHero('shop', 'bau', T('shop.help.items')) : '') + ((tab === 'items' || tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
+        '<div class="sp-list" data-tab="' + tab + '">' + packSection() + kitSection() + (!short && tab === 'items' ? mcHero('shop', 'bau', T('shop.help.items')) : '') + ((tab === 'items' || tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
         (tab === 'diamonds' ? '<p class="sp-earn sp-free">' + gemIc() + '<span>' + T('shop.gems.free') + '</span></p>' + noAdsHTML()
           : tab === 'coins' ? '' : '<p class="sp-earn">' + coin(48) + T('shop.earn') + '</p>') + '</div>');
       const openBank = (to, missing) => { if (tab === to) return; if (!ret) ret = tab; tab = to; short = missing || null; render(); };
@@ -4451,6 +4458,14 @@
         persist(); Sound.play('chest'); render(); paintWallet();
         if (o.pack) gainFx('coins', o.pack.coins, from, 80);
       }; });
+      card.querySelectorAll('[data-buykit]').forEach((b) => { b.onclick = () => {
+        const k = SHOP_KITS.find((x) => x.id === b.dataset.buykit); if (!k) return;
+        const missing = k.price - save.coins;
+        if (missing > 0) { Sound.play('click'); openBank('coins', missing); return; }
+        const before = save.coins, from = rectOf(b);
+        save.coins -= k.price; for (const id of k.items) save.items[id] = (save.items[id] || 0) + 1;
+        persist(); Sound.play('chest'); render(); paintWallet(); kitFx(k.id, before, from);
+      }; });
       card.querySelectorAll('.sp-buy[data-pack]').forEach((b) => { b.onclick = async () => {
         if (!IAP_DIAMONDS_ENABLED) return;
         const sku = b.dataset.pack; if (!IAP_DIAMONDS[sku]) return;
@@ -4474,6 +4489,28 @@
     render();
     // prévias das skins vêm no pacote extra: se a loja abriu antes dele chegar, redesenha quando chegar
     if (!EXTRA.done) extraReady().then(() => { if (shopOpen()) render(); });
+  }
+  // compra de combo: o saldo desce, as moedas vão do saldo ao botão e cada item salta para o contador dele
+  function kitFx(id, before, from) {
+    const card = $('modalCard'), li = card.querySelector('[data-kit="' + id + '"]');
+    if (!li || calm()) return;
+    const bal = card.querySelector('.sp-coins b'), src = rectOf(card.querySelector('.sp-coins img')), dst = rectOf(li.querySelector('[data-buykit]')) || from;
+    if (bal) { const t0 = performance.now(), end = save.coins; const step = (t) => { if (!bal.isConnected) return; const p = Math.min(1, (t - t0) / 700); bal.textContent = Math.round(before + (end - before) * p).toLocaleString(); if (p < 1) requestAnimationFrame(step); }; bal.textContent = before.toLocaleString(); requestAnimationFrame(step); }
+    const mid = (r) => [r.left + r.width / 2 - 16, r.top + r.height / 2 - 16];
+    if (src && dst) for (let i = 0; i < 6; i++) {
+      const f = document.createElement('img'); f.className = 'gain-fly coins'; f.alt = ''; f.src = COIN_IMG; gainLayer().appendChild(f);
+      if (!f.animate) { f.remove(); continue; }
+      const [ax, ay] = mid(src), [bx, by] = mid(dst);
+      f.animate([{ transform: 'translate(' + ax + 'px,' + ay + 'px) scale(.8)', opacity: 1 }, { transform: 'translate(' + bx + 'px,' + by + 'px) scale(.45)', opacity: .2 }], { duration: 560, delay: i * 60, easing: 'cubic-bezier(.5,.05,.35,1)', fill: 'both' });
+      setTimeout(() => f.remove(), 600 + i * 60);
+    }
+    li.querySelectorAll('figure').forEach((fig, i) => {
+      const img = fig.querySelector('img'), n = fig.querySelector('small');
+      if (img.animate) img.animate([{ transform: 'scale(1)' }, { transform: 'translateY(-14px) scale(1.28)', offset: .4 }, { transform: 'scale(1)' }], { duration: 620, delay: 380 + i * 140, easing: 'cubic-bezier(.34,1.35,.64,1)' });
+      const plus = document.createElement('b'); plus.className = 'sp-kit-plus'; plus.textContent = '+1'; fig.appendChild(plus);
+      plus.style.animationDelay = (380 + i * 140) + 'ms'; setTimeout(() => plus.remove(), 1900 + i * 140);
+      if (n.animate) n.animate([{ scale: '1' }, { scale: '1.25' }, { scale: '1' }], { duration: 300, delay: 620 + i * 140 });
+    });
   }
   function noAdsHTML() {
     if (!APP) return '';
