@@ -3787,3 +3787,8 @@ html .card.shop-page.exp-page.exp-chal, html.ui-kit .card.shop-page.exp-page.exp
 .fz-dock button:active { transform: scale(.92); }
 .fz-dock button.on img { filter: drop-shadow(0 0 6px rgba(240,189,74,.75)); }
 @media (prefers-reduced-motion: reduce) { .shop-page .sp-buy, .shop-page .sp-use, .shop-page .sp-tabs button, .fz-dock button { transition: none; } }
+
+/* 06/12: pacote de moedas por dinheiro real (preço da Play) */
+.sp-buy.money { border-color: #ffe08a; background: linear-gradient(180deg, #e0a93a, #a4701b); box-shadow: 0 3px 0 #4c3009; color: #2a1608; }
+.sp-buy.money:disabled { background: #2b3032; border-color: #656a66; box-shadow: none; color: #c9c5b8; }
+.sp-money-off { display: block; text-align: center; padding: 6px 4px; color: #e9d3a6; }

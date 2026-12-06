@@ -16,6 +16,8 @@
     feed: { fav: 3, like: 2, other: 1, max: 5, windowH: 4 },
     play: { xp: 5, coinsMin: 10, coinsMax: 25, cooldownH: 4, seconds: 20, ftueSeconds: 10 },
     gift: { perHour: { c: 6, r: 10, l: 16 }, capH: 8 },
+    // necessidades estilo bichinho virtual (0-100): caem com o tempo e voltam com cuidado
+    needs: { perHour: { h: 7, c: 5, f: 6 }, feedGain: { fav: 45, like: 35, other: 25 }, playGain: 45, bathXp: 3, bathBelow: 70, low: 35 },
     ftueCorn: 3,
     // 1ª vitória contra o chefe: ovo guardado do setor ligado (os setores abrem numa próxima etapa)
     bossEgg: { spider: 'toca', serpent: 'ruinas', frog: 'cenote' },
@@ -113,6 +115,17 @@
     err_diamonds: L('Diamantes insuficientes', 'Not enough diamonds', 'Diamantes insuficientes', 'Pas assez de diamants', 'Nicht genug Diamanten', 'Diamanti insufficienti', 'Berlian tidak cukup', 'ダイヤが足りません'),
     err_busy: L('O ninho está ocupado', 'The nest is busy', 'El nido está ocupado', 'Le nid est occupé', 'Das Nest ist belegt', 'Il nido è occupato', 'Sarang sedang terisi', '巣は使用中です'),
     err_food: L('Sem essa comida', 'None of that food', 'No tienes esa comida', 'Plus de cette nourriture', 'Kein solches Futter', 'Cibo esaurito', 'Makanan itu habis', 'そのごはんがありません'),
+    needHunger: L('Fome', 'Hunger', 'Hambre', 'Faim', 'Hunger', 'Fame', 'Lapar', 'おなか'),
+    needClean: L('Limpeza', 'Clean', 'Limpieza', 'Propreté', 'Sauber', 'Pulizia', 'Bersih', 'きれい'),
+    needFun: L('Diversão', 'Fun', 'Diversión', 'Amusement', 'Spaß', 'Gioco', 'Seru', 'たのしさ'),
+    actFeed: L('Alimentar', 'Feed', 'Alimentar', 'Nourrir', 'Füttern', 'Dai da mangiare', 'Beri makan', 'ごはん'),
+    actBath: L('Dar banho', 'Bathe', 'Bañar', 'Baigner', 'Baden', 'Fai il bagno', 'Mandikan', 'おふろ'),
+    bathHint: L('Esfregue o bichinho com o dedo!', 'Rub your pet with your finger!', '¡Frota a tu mascota con el dedo!', 'Frotte ton animal avec le doigt !', 'Reibe dein Tier mit dem Finger!', 'Strofina il tuo cucciolo con il dito!', 'Gosok hewanmu dengan jari!', 'ゆびでこすってあげよう！'),
+    bathDone: L('Banho completo!', 'Squeaky clean!', '¡Bien limpio!', 'Tout propre !', 'Blitzblank!', 'Pulitissimo!', 'Bersih kinclong!', 'ぴかぴか！'),
+    careNeeded: L('Precisa de cuidado', 'Needs care', 'Necesita cuidados', 'A besoin de soins', 'Braucht Pflege', 'Ha bisogno di cure', 'Butuh perawatan', 'おせわが必要'),
+    emptyHabitat: L('Ainda não há bichos aqui. Crie um filhote!', 'No animals here yet. Raise a baby!', 'Aún no hay animales aquí. ¡Cría uno!', 'Pas encore d’animal ici. Élève un bébé !', 'Noch keine Tiere hier. Zieh ein Baby auf!', 'Ancora nessun animale qui. Alleva un cucciolo!', 'Belum ada hewan di sini. Rawat satu bayi!', 'まだ動物がいません。こどもを育てよう！'),
+    emptyNursery: L('Nenhum filhote crescendo agora.', 'No babies growing right now.', 'Ninguna cría creciendo ahora.', 'Aucun bébé en croissance.', 'Gerade wächst kein Baby.', 'Nessun cucciolo in crescita.', 'Belum ada bayi yang tumbuh.', '育てているこどもはいません。'),
+    ft3b: L('Toque em Alimentar.', 'Tap Feed.', 'Toca Alimentar.', 'Touche Nourrir.', 'Tippe auf Füttern.', 'Tocca Dai da mangiare.', 'Ketuk Beri makan.', '「ごはん」をタップ。'),
     err_other: L('Agora não dá', 'Not right now', 'Ahora no se puede', 'Pas maintenant', 'Gerade nicht möglich', 'Ora non si può', 'Belum bisa sekarang', '今はできません'),
   };
   LANGS.forEach((l) => { DATA.texts[l] = {}; Object.keys(TX).forEach((k) => { DATA.texts[l][k] = TX[k][l]; }); });

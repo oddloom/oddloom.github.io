@@ -255,7 +255,7 @@
   // O preço vem sempre da loja. Sem produto criado no Console ou fora do app, nenhum botão aparece.
   // Ordem segura: entrega, grava e só então consome. Se o app fechar no meio, iapRecover entrega ao abrir de novo.
   const IAP_DIAMONDS_ENABLED = true; // ligada em 29/11 a pedido do Moa. Sem PLAY_SERVICE_ACCOUNT no Worker a compra é entregue sem conferência no servidor
-  const IAP_ENERGY = { energy_5: 5, energy_15: 15 }, IAP_DIAMONDS = { diamonds_50: 50, diamonds_120: 120, diamonds_300: 300 }, IAP_SKINS = {
+  const IAP_ENERGY = { energy_5: 5, energy_15: 15 }, IAP_DIAMONDS = { diamonds_50: 50, diamonds_120: 120, diamonds_300: 300 }, IAP_COINS = { coins_4000: 4000 }, IAP_SKINS = {
     skin_temple: { id: 'gem.temple', slot: 'gem', value: 'temple' },
     skin_gold: { id: 'gem.gold', slot: 'gem', value: 'gold' },
     skin_word_rare: { id: 'word.rare', slot: 'word', value: 'rare' },
@@ -309,18 +309,20 @@
     save.iapDone[iapKey(token)] = IAP_DIAMONDS[sku] ? { d: IAP_DIAMONDS[sku] } : 1;
     if (IAP_ENERGY[sku]) { energyNow(); save.energy.n += IAP_ENERGY[sku]; }
     if (IAP_DIAMONDS[sku]) { save.diamonds = (save.diamonds || 0) + IAP_DIAMONDS[sku]; }
+    if (IAP_COINS[sku]) { save.coins = (save.coins || 0) + IAP_COINS[sku]; }
     const sk = IAP_SKINS[sku];
     if (sk && !save.owned.includes(sk.id)) { save.owned.push(sk.id); save.skins[sk.slot] = sk.value; applySkins(); }
     persist(); paintWallet(); paintEnergy(); scheduleNotes();
     if (IAP_DIAMONDS[sku]) { cloudPush(true); if (typeof gainFx === 'function') setTimeout(() => gainFx('diamonds', IAP_DIAMONDS[sku], null, 0), 60); }
-    track(IAP_DIAMONDS[sku] ? 'diamonds_buy' : 'energy_buy', { via: 'iap', result: sku });
+    if (IAP_COINS[sku]) { cloudPush(true); if (typeof gainFx === 'function') setTimeout(() => gainFx('coins', IAP_COINS[sku], null, 0), 60); }
+    track(IAP_DIAMONDS[sku] ? 'diamonds_buy' : IAP_COINS[sku] ? 'coins_buy' : 'energy_buy', { via: 'iap', result: sku });
     return true;
   }
-  async function iapFinish(pl, sku, token) { if ((IAP_ENERGY[sku] || IAP_DIAMONDS[sku]) && token) await pl.consumePurchase({ purchaseToken: token }); else if (token) await pl.acknowledgePurchase({ purchaseToken: token }); }
+  async function iapFinish(pl, sku, token) { if ((IAP_ENERGY[sku] || IAP_DIAMONDS[sku] || IAP_COINS[sku]) && token) await pl.consumePurchase({ purchaseToken: token }); else if (token) await pl.acknowledgePurchase({ purchaseToken: token }); }
   // Diamantes: o servidor confere o comprovante com o Google antes da entrega (barra compra falsa, cancelada ou já usada).
   // Sem resposta, não entrega nem consome: a compra volta na próxima abertura. Compra nunca confirmada é estornada pela Play.
   async function iapVerify(sku, token) {
-    if ((!IAP_DIAMONDS[sku] && sku !== IAP_NO_ADS) || !window.LR_RECORDS_API) return 'ok';
+    if ((!IAP_DIAMONDS[sku] && !IAP_COINS[sku] && sku !== IAP_NO_ADS) || !window.LR_RECORDS_API) return 'ok';
     try {
       const r = await fetch(window.LR_RECORDS_API + '/iap/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sku, token, session: (typeof cloud !== 'undefined' && cloud && cloud.session) || undefined }) });
       if (r.status === 404) return 'ok'; // servidor sem essa conferência ainda
@@ -356,7 +358,7 @@
     const { purchases } = await pl.getPurchases({ productType: 'inapp' });
     for (const p of purchases || []) {
       const sku = p.productIdentifier, token = p.purchaseToken;
-      if (String(p.purchaseState) !== '1' || (!IAP_ENERGY[sku] && !IAP_SKINS[sku] && !IAP_DIAMONDS[sku] && sku !== IAP_NO_ADS)) continue;
+      if (String(p.purchaseState) !== '1' || (!IAP_ENERGY[sku] && !IAP_SKINS[sku] && !IAP_DIAMONDS[sku] && !IAP_COINS[sku] && sku !== IAP_NO_ADS)) continue;
       if (!token) continue;
       if (sku === IAP_NO_ADS) {
         if (!(save.noAds && save.noAds[iapKey(token)] != null)) {
@@ -370,7 +372,7 @@
         if ((await iapVerify(sku, token)) !== 'ok') continue; // fica na Play e é conferida de novo depois
         if (iapGrant(sku, token) && modalOpen()) showPraise(T('iap.recovered'), 'info');
       }
-      if (IAP_ENERGY[sku] || IAP_DIAMONDS[sku] || p.isAcknowledged === false) await iapFinish(pl, sku, token).catch(() => {});
+      if (IAP_ENERGY[sku] || IAP_DIAMONDS[sku] || IAP_COINS[sku] || p.isAcknowledged === false) await iapFinish(pl, sku, token).catch(() => {});
     }
   }
   async function iapInit() {
@@ -379,7 +381,7 @@
     try {
       const { isBillingSupported } = await pl.isBillingSupported();
       if (!isBillingSupported) return;
-      const skus = [...Object.keys(IAP_ENERGY), ...Object.keys(IAP_SKINS), ...(IAP_DIAMONDS_ENABLED ? Object.keys(IAP_DIAMONDS) : []), IAP_NO_ADS];
+      const skus = [...Object.keys(IAP_ENERGY), ...Object.keys(IAP_SKINS), ...(IAP_DIAMONDS_ENABLED ? Object.keys(IAP_DIAMONDS) : []), ...Object.keys(IAP_COINS), IAP_NO_ADS];
       const { products } = await pl.getProducts({ productIdentifiers: skus, productType: 'inapp' });
       for (const p of products || []) iapProducts[p.identifier] = p;
       await iapRecover(pl);
@@ -4346,7 +4348,7 @@
   // numa lista com a descrição sempre visível, separados por faixa de preço (itens) ou forma de compra (skins).
   const SHOP_CHEAP_MAX = 200;
   // moedas compradas com diamantes. O menor custa 20: é a sobra de quem compra um item de 100 no pacote de 120
-  const COIN_PACKS = [{ coins: 400, gems: 20 }, { coins: 1500, gems: 60 }, { coins: 4000, gems: 140 }];
+  const COIN_PACKS = [{ coins: 400, gems: 20 }, { coins: 1500, gems: 60 }, { coins: 4000, sku: 'coins_4000' }]; // 06/12 (Moa): o de 4.000 é por dinheiro real (Play Billing)
   const GEM_PACKS = [50, 120, 300]; // quantidades provisórias; a venda só liga quando os produtos existirem na Play
   function openShop(back, startTab) {
     if (!ART.nodeImg('cxcard')) return openShopList(back);
@@ -4365,7 +4367,7 @@
       const art = (k) => (k && (k.startsWith('assets/') ? k : ART.nodeImg(k))) || ART.nodeImg('ixseal') || ART.icon('chest', 128);
       const coinOffers = (tab === 'items' || tab === 'coins') ? COIN_PACKS.map((pack) => ({
         key: 'coins' + pack.coins, img: COIN_IMG, name: pack.coins.toLocaleString(I18N.lang),
-        desc: T('shop.coins'), btn: 'buy', price: pack.gems, gems: true, pack,
+        desc: T('shop.coins'), btn: pack.sku ? 'money' : 'buy', sku: pack.sku, price: pack.gems, gems: true, pack,
       })) : [];
       const offers = tab === 'coins' ? [] : tab === 'diamonds'
         // venda desligada: nenhum pacote aparece, para a loja não prometer uma compra que não existe
@@ -4386,6 +4388,12 @@
           const miss = o.price - (o.gems ? diamonds : save.coins), ic = o.gems ? gemIc(48) : coin(48);
           return '<button type="button" class="sp-buy' + (o.gems ? ' gems' : '') + '" data-k="' + o.key + '" aria-label="' + T('shop.buy') + ' ' + o.name + (o.pack ? ' ' + o.desc : '') + ' ' + o.price + ' ' + T(o.gems ? 'shop.tab.diamonds' : 'shop.coins') + '"' + (miss > 0 ? ' data-short="1"' : '') + '>' +
             '<b>' + ic + o.price + '</b></button>';
+        }
+        if (o.btn === 'money') {
+          // sem Play Billing (site, iPhone) não há pagamento: fica travado, sem inventar outro jeito
+          const pr = APP ? iapPrice(o.sku) : '';
+          return pr ? '<button type="button" class="sp-buy money" data-pack="' + o.sku + '" aria-label="' + T('shop.buy') + ' ' + o.name + ' ' + o.desc + ' ' + pr + '"><b>' + pr + '</b></button>'
+            : '<small class="sp-miss sp-money-off">' + T(APP ? 'codex.paid.soon' : 'shop.coins.web') + '</small>';
         }
         if (o.btn === 'pack') {
           const pr = IAP_DIAMONDS_ENABLED && o.sku ? iapPrice(o.sku) : '';
@@ -4473,7 +4481,7 @@
       }; });
       card.querySelectorAll('.sp-buy[data-pack]').forEach((b) => { b.onclick = async () => {
         if (!IAP_DIAMONDS_ENABLED) return;
-        const sku = b.dataset.pack; if (!IAP_DIAMONDS[sku]) return;
+        const sku = b.dataset.pack; if (!IAP_DIAMONDS[sku] && !IAP_COINS[sku]) return;
         b.disabled = true; Sound.play('click');
         const ok = await iapBuy(sku);
         if (shopOpen()) render();

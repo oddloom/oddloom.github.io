@@ -41,11 +41,13 @@
         // quem já tinha o bicho não precisa do ovo de onça do começo
         changed = true;
       });
+      // quem já tinha bicho antes das necessidades começa com tudo cheio (nunca perde nada)
+      Object.keys(s.pets).forEach((id) => { const p = s.pets[id]; if (p && !p.nd) { p.nd = { h: 100, c: 100, f: 100, at: now() }; changed = true; } });
       if (changed) touch(s);
     }
     function newPet(xp, legacy) {
       const t = now();
-      return { xp, born: t, fedAt: 0, fedN: 0, playedAt: 0, giftAt: t, legacy: legacy ? 1 : 0 };
+      return { xp, born: t, fedAt: 0, fedN: 0, playedAt: 0, giftAt: t, legacy: legacy ? 1 : 0, nd: { h: 100, c: 100, f: 100, at: t } };
     }
     // geração: 1 para o primeiro bicho da espécie; sobe a cada despedida (identifica qual bicho saiu ao juntar aparelhos)
     function born(s, id, xp, legacy) { return Object.assign(newPet(xp, legacy), { gen: whole(s.gone && s.gone[id]) + 1 }); }
@@ -75,6 +77,18 @@
       return Math.floor(h * D.gift.perHour[sp.rarity] + 1e-9);
     }
 
+    // necessidades: valor guardado + queda por hora desde `at`
+    function needsOf(p) {
+      const N = D.needs, nd = p.nd || { h: 100, c: 100, f: 100, at: now() };
+      const hours = nd.at > now() ? 0 : (now() - nd.at) / HOUR, out = {};
+      ['h', 'c', 'f'].forEach((k) => { out[k] = Math.max(0, Math.min(100, (+nd[k] >= 0 ? +nd[k] : 100) - N.perHour[k] * hours)); });
+      return out;
+    }
+    function raise(p, patch) {
+      const cur = needsOf(p); p.nd = { h: cur.h, c: cur.c, f: cur.f, at: now() };
+      Object.keys(patch).forEach((k) => { p.nd[k] = Math.max(0, Math.min(100, p.nd[k] + patch[k])); });
+    }
+    const lowest = (n) => Math.min(n.h, n.c, n.f);
     function petView(id) {
       const s = state(), sp = SPEC[id], p = s && s.pets[id]; if (!sp || !p) return null;
       const t = D.xp[sp.rarity], level = levelOf(sp, p.xp), next = t[level] != null ? t[level] : null, prev = t[level - 1];
@@ -84,6 +98,8 @@
         pct: next == null ? 100 : Math.round((p.xp - prev) / (next - prev) * 100),
         stage: level >= D.adultLevel ? 'adulto' : 'filhote',
         feedLeft: f.left, feedWaitMs: f.waitMs, playWaitMs: playWait(p), gift: giftAmount(sp, p),
+        needs: { h: Math.round(needsOf(p).h), c: Math.round(needsOf(p).c), f: Math.round(needsOf(p).f) },
+        mood: lowest(needsOf(p)) >= 60 ? 'happy' : lowest(needsOf(p)) >= D.needs.low ? 'ok' : 'sad', care: lowest(needsOf(p)) < D.needs.low,
       };
     }
 
@@ -180,6 +196,7 @@
       if (f.left === D.feed.max) { p.fedAt = now(); p.fedN = 0; }
       p.fedN++;
       const gain = foodXp(sp, food), before = levelOf(sp, p.xp);
+      raise(p, { h: D.needs.feedGain[gain === D.feed.fav ? 'fav' : gain === D.feed.like ? 'like' : 'other'] });
       // presente acumulado de adulto não se perde ao comer
       p.xp += gain;
       const r = afterXp(sp, p, before);
@@ -197,12 +214,28 @@
       const k = Math.max(0, Math.min(1, +score || 0));
       const won = Math.round(D.play.coinsMin + (D.play.coinsMax - D.play.coinsMin) * k);
       const before = levelOf(sp, p.xp);
-      p.playedAt = now(); p.xp += D.play.xp;
+      p.playedAt = now(); p.xp += D.play.xp; raise(p, { f: D.needs.playGain });
       const r = afterXp(sp, p, before);
       if (s.ftue === 4) s.ftue = 5;
       addCoins(won, 'play');
       touch(s); emit(Object.assign({ type: 'play', pet: petId, coins: won, xp: D.play.xp }, r));
       return Object.assign({ ok: true, coins: won, xp: D.play.xp }, r);
+    }
+    // brincadeira livre (sem prêmio): só devolve a diversão
+    function playFun(petId) {
+      const s = state(), p = s.pets[petId]; if (!p) return fail('other');
+      raise(p, { f: D.needs.playGain }); touch(s); emit({ type: 'fun', pet: petId });
+      return { ok: true };
+    }
+    // banho: sempre limpa; só rende XP quando o bicho estava sujo (limite natural pelo tempo)
+    function bath(petId) {
+      const s = state(), sp = SPEC[petId], p = s.pets[petId]; if (!sp || !p) return fail('other');
+      const dirty = needsOf(p).c <= D.needs.bathBelow, before = levelOf(sp, p.xp);
+      raise(p, { c: 100 });
+      let r = { level: before, levelUp: false, grew: false }, xp = 0;
+      if (dirty) { xp = D.needs.bathXp; p.xp += xp; r = afterXp(sp, p, before); }
+      touch(s); emit(Object.assign({ type: 'bath', pet: petId, xp }, r));
+      return Object.assign({ ok: true, xp, dirty }, r);
     }
     // presente do tutorial: filhote ainda não deixa presentes, então vale 1 hora de um adulto comum
     const ftueGift = () => D.gift.perHour.c;
@@ -308,12 +341,12 @@
       const sv = getSave(); if (!sv || !sv.santuario) return false;
       const s = state();
       if (s.nest && now() >= s.nest.readyAt) return true;
-      return Object.keys(s.pets).some((id) => SPEC[id] && levelOf(SPEC[id], s.pets[id].xp) >= D.adultLevel && now() - s.pets[id].giftAt >= D.gift.capH * HOUR);
+      return Object.keys(s.pets).some((id) => SPEC[id] && ((levelOf(SPEC[id], s.pets[id].xp) >= D.adultLevel && now() - s.pets[id].giftAt >= D.gift.capH * HOUR) || lowest(needsOf(s.pets[id])) < D.needs.low));
     }
 
     return {
       data: D, now, state, view, petView, levelOf, foodXp, on: (f) => { listeners.push(f); },
-      coins, diamonds, sectorOpen, eggPrice, canGetEgg, buyEgg, grantEgg, grantPet, toNest, hatch, feed, canPlay, finishPlay,
+      coins, diamonds, sectorOpen, eggPrice, canGetEgg, playFun, bath, buyEgg, grantEgg, grantPet, toNest, hatch, feed, canPlay, finishPlay,
       collectGift, giftTotal, releasePreview, releasePet, albumView, claimAlbum, bossWin, startFtue, setFtue, ftuePet, hasAttention,
     };
   }
