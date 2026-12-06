@@ -5720,7 +5720,7 @@
   const extraReady = () => (EXTRA.done ? Promise.resolve() : new Promise((r) => EXTRA.wait.push(r)));
   // espera (05/12): a logo do jogo. Nas listas ela só acende (um pedido ao servidor não tem progresso para medir);
   // na tela cheia (withSpin) enche pelo progresso real e só aparece se passar de 300 ms
-  const SPIN = '<span class="lr-spin sm wait" aria-hidden="true"><svg viewBox="0 0 886 269"><use href="#lrcS" fill="#1a1711"/><use href="#lrcR" fill="#443b2b"/></svg><svg viewBox="0 0 886 269"><use href="#lrcS" fill="url(#lrcPedra)"/><use href="#lrcR" fill="url(#lrcOuro)"/></svg></span>';
+  const SPIN = '<span class="lr-spin sm wait" aria-hidden="true"><svg viewBox="-2 -2 324 232"><use href="#lrcM"/><use href="#lrcF"/></svg><svg viewBox="-2 -2 324 232"><use href="#lrcM"/><use href="#lrcF"/></svg></span>';
   const withSpin = (p, frac) => LRCarga.espera(p, frac);
   function loadExtra() {
     const finish = () => { EXTRA.done = true; EXTRA.wait.splice(0).forEach((r) => r()); };
