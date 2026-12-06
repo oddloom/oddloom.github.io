@@ -3792,3 +3792,8 @@ html .card.shop-page.exp-page.exp-chal, html.ui-kit .card.shop-page.exp-page.exp
 .sp-buy.money { border-color: #ffe08a; background: linear-gradient(180deg, #e0a93a, #a4701b); box-shadow: 0 3px 0 #4c3009; color: #2a1608; }
 .sp-buy.money:disabled { background: #2b3032; border-color: #656a66; box-shadow: none; color: #c9c5b8; }
 .sp-money-off { display: block; text-align: center; padding: 6px 4px; color: #e9d3a6; }
+
+/* 06/12: linha do jogador no ranking — pontos centralizados na vertical, nome e VOCÊ empilhados à esquerda */
+html .rk-board .rk-row.me .rk-name { grid-column: 2; grid-row: 1 / 3; }
+html .rk-board .rk-row.me .rk-val { grid-column: 3; grid-row: 1 / 3; align-self: center; justify-self: end; }
+html .rk-board .rk-row.me.has-sub .rk-val { grid-row: 1 / 3; }
