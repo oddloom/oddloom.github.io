@@ -1031,3 +1031,8 @@ html .modal .card.shop-page.shop-page.kingdom-full, html.ui-kit .modal .card.sho
 .tp-kfull .tp-klist::-webkit-scrollbar { display: none; }
 .tp-kfull .tp-kstep { flex: none; background: rgba(10, 32, 26, .88); }
 @media (max-height: 640px) { .tp-kfull .tp-kpanel { max-height: 58%; } .tp-kfull .tp-kstage { top: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 84px); } }
+
+/* 06/12: Reino em tela cheia — o painel termina acima do banner de anúncio (--ad-space), o último item rola até aparecer inteiro */
+.tp-kfull .tp-kpanel { bottom: max(var(--safe-bottom, env(safe-area-inset-bottom, 0px)), var(--ad-space, 0px)); padding-bottom: 12px; max-height: calc(52% - var(--ad-space, 0px)); }
+.tp-kfull .tp-klist { padding-bottom: 4px; }
+@media (max-height: 640px) { .tp-kfull .tp-kpanel { max-height: calc(58% - var(--ad-space, 0px)); } }
