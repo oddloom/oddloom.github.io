@@ -386,6 +386,10 @@
     // Colheita 2.5D: a fazenda vira o fundo da tela inteira e todo o HUD flutua por cima (design system: docs/design-system-colheita.md)
     const farm = ui.tab === 'harvest' && !!v.iso;
     rootEl.classList.toggle('tp-farm', farm);
+    // Reino: a cena ocupa a tela inteira, cabeçalho e lista de peças flutuam por cima (a lista rola sozinha)
+    const kfull = ui.tab === 'kingdom';
+    rootEl.classList.toggle('tp-kfull', kfull);
+    if (cardEl) cardEl.classList.toggle('kingdom-full', kfull);
     if (cardEl) cardEl.classList.toggle('farm-full', farm);
     if (!ui.tab) renderHub(body, harvestBadge, petReady, kingdomReady);
     else if (ui.tab === 'kingdom') renderKingdomTab(body, v);
@@ -427,6 +431,7 @@
           '<div class="tp-kprov" aria-hidden="true">' + prov + '</div>' +
           '<span class="tp-kstage">' + esc(T('kingdomStage', { n: k.stage, m: k.total })) + '</span>' +
         '</div>' +
+        '<div class="tp-kpanel">' +
         '<p class="tp-khint">' + esc(k.complete ? T('kingdomAll') : T('kingdomHint')) + '</p>' +
         '<div class="tp-klist">' +
           k.parts.map((p, i) =>
@@ -440,6 +445,7 @@
                 : '<button type="button" class="tp-kbuy" data-buy="' + p.id + '"' + (p.state === 'next' ? '' : ' disabled') + '>' +
                     esc(T('kingdomBuy')) + ' · ' + coinTag() + ' ' + fmtNum(p.cost) + '</button>') +
             '</div>').join('') +
+        '</div>' +
         '</div>' +
       '</div>';
     const btn = body.querySelector('[data-buy]:not([disabled])');

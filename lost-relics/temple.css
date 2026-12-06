@@ -1011,3 +1011,23 @@ html.reduce-motion .fz-crop, html.reduce-motion .fz-rdy img, html.reduce-motion 
 .tp-plant-grid .tp-lock-tag { font-size: 10px; }
 .tp-plant-grid .tp-opt:disabled { opacity: .76; }
 .tp-plant-grid .tp-opt:focus-visible { outline: 2px solid #fff3c4; outline-offset: -3px; }
+
+/* ---------- Reino em tela cheia (06/12) ---------- */
+html .modal .card.shop-page.shop-page.kingdom-full, html.ui-kit .modal .card.shop-page.shop-page.kingdom-full { padding-bottom: 0; background: #0b1a16; }
+.tp-wrap.tp-kfull { max-width: none; padding: 0; height: 100%; overflow: hidden; }
+.tp-kfull .tp-body { position: absolute; inset: 0; padding: 0; margin: 0; overflow: hidden; display: block; max-width: none; }
+.tp-kfull .tp-card.tp-kingdom { position: absolute; inset: 0; display: block; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.tp-kfull .tp-kscene { position: absolute; inset: 0; width: 100%; aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.tp-kfull .tp-klayer { object-position: 50% 30%; }
+.tp-kfull .tp-kscene::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(4, 14, 11, .55) 0, transparent 22%, transparent 42%, rgba(4, 14, 11, .88) 100%); }
+.tp-kfull .tp-top { position: absolute; z-index: 5; top: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 6px); left: 8px; right: 8px; padding: 0; pointer-events: none; }
+.tp-kfull .tp-top > * { pointer-events: auto; }
+.tp-kfull .tp-top .tp-plate { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .55)); }
+.tp-kfull .tp-kstage { z-index: 3; left: 50%; top: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 92px); transform: translateX(-50%); white-space: nowrap; }
+.tp-kfull .tp-kpanel { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; box-sizing: border-box; max-width: 520px; margin: 0 auto; max-height: 52%; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 12px calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px); }
+.tp-kfull .tp-khint { flex: none; font-size: 12.5px; color: #e6f3ec; text-shadow: 0 1px 3px #000; }
+.tp-kfull .tp-klist { min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.tp-kfull .tp-klist::-webkit-scrollbar { display: none; }
+.tp-kfull .tp-kstep { flex: none; background: rgba(10, 32, 26, .88); }
+@media (max-height: 640px) { .tp-kfull .tp-kpanel { max-height: 58%; } .tp-kfull .tp-kstage { top: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 84px); } }
