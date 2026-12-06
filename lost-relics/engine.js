@@ -1492,6 +1492,38 @@
   }
 
   // Junta dois saves da mesma conta (celular + site): progresso nunca volta; o resto (moedas, itens, skins em uso) fica do mais recente
+  // Colheita: vale o lado mais mexido, mas terreno comprado no outro aparelho não se perde (nem o plantio que estiver nele).
+  function keepLand(win, lose) {
+    const wa = win.area, la = lose.area;
+    if (!wa || !la) return win;
+    const ids = (a) => { const s = new Set(Array.isArray(a.extra) ? a.extra : []); for (let i = 1; i <= (a.done || 0); i++) s.add(i); return s; };
+    const pend = (a) => (a.pending ? { zone: (a.done || 0) + 1, readyAt: a.pending.readyAt } : a.xpending || null);
+    const have = ids(wa), other = ids(la), wp = pend(wa), lp = pend(la);
+    const add = [...other].filter((i) => !have.has(i) && !(wp && wp.zone === i));
+    let start = lp && !have.has(lp.zone) && !other.has(lp.zone) && !(wp && wp.zone === lp.zone) ? lp : null;
+    if (start && wp) { add.push(start.zone); start = null; } // já há obra deste lado: a outra, paga, entra pronta
+    if (!add.length && !start) return win;
+    const out = JSON.parse(JSON.stringify(win)), a = out.area;
+    if (add.length) {
+      a.extra = [...new Set([...(a.extra || []), ...add])].filter((i) => i > (a.done || 0)).sort((x, y) => x - y);
+      const mine = (out.placed || []).concat(a.xplaced || []), used = new Set(mine.map((p) => p.x + ',' + p.y)), uids = new Set(mine.map((p) => p.uid));
+      const crops = Object.assign({}, lose.crops, la.xcrops);
+      (lose.placed || []).concat(la.xplaced || []).forEach((p) => {
+        if (used.has(p.x + ',' + p.y)) return;
+        const copy = Object.assign({}, p);
+        while (uids.has(copy.uid)) copy.uid = 'm' + copy.uid;
+        used.add(p.x + ',' + p.y); uids.add(copy.uid);
+        (a.xplaced = a.xplaced || []).push(copy);
+        if (crops[p.uid]) (a.xcrops = a.xcrops || {})[copy.uid] = crops[p.uid];
+      });
+    }
+    if (start) a.xpending = { zone: start.zone, readyAt: start.readyAt };
+    out.seq = Math.max(+win.seq || 0, +lose.seq || 0);
+    out.rev = (+win.rev || 0) + 1;
+    out.updatedAt = Math.max(+win.updatedAt || 0, +lose.updatedAt || 0);
+    return out;
+  }
+
   function mergeSaves(a, b) {
     if (!a) return b; if (!b) return a;
     const newer = (b.savedAt || 0) >= (a.savedAt || 0) ? b : a, older = newer === b ? a : b;
@@ -1531,6 +1563,7 @@
       const ca = older.colheita, cb = newer.colheita;
       if (ca && cb) out.colheita = ((+ca.rev || 0) > (+cb.rev || 0) || ((+ca.rev || 0) === (+cb.rev || 0) && (+ca.updatedAt || 0) > (+cb.updatedAt || 0))) ? ca : cb;
       else out.colheita = cb || ca;
+      if (ca && cb) out.colheita = keepLand(out.colheita, out.colheita === ca ? cb : ca);
     }
     if (older.santuario || newer.santuario) { // Santuário (bichos e ovos): vale a versão mais mexida; ovos de chefe já ganhos nunca se perdem
       const sa = older.santuario, sb = newer.santuario;

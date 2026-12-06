@@ -188,6 +188,7 @@
         S.area.done += 1; S.area.pending = null;
         emit({ type: 'area', cols: S.area.cols, rows: S.area.rows, zone: S.area.done });
       }
+      if (FIELD) settleExtra();
       if (FIELD) {
         S.area.cols = FIELD.cols; S.area.rows = FIELD.rows;
         const top = FIELD.zones.length - 1;
@@ -219,17 +220,73 @@
     }
     // ---------- Campo grande: células liberadas = zonas já abertas (D.field.zones[0..done]) ----------
     const FIELD = D.field && D.field.zones && D.field.zones.length ? D.field : null;
-    let openKey = -1, openSet = null;
+    let openKey = null, openSet = null;
     function openCells() {
       if (!FIELD) return null;
-      if (openKey === S.area.done && openSet) return openSet;
+      const key = S.area.done + ':' + extraZones().join(',');
+      if (openKey === key && openSet) return openSet;
       const set = new Set();
-      FIELD.zones.forEach((z, i) => {
-        if (i > S.area.done) return;
-        z.rects.forEach((r) => { for (let x = r[0]; x < r[0] + r[2]; x++) for (let y = r[1]; y < r[1] + r[3]; y++) set.add(x + ',' + y); });
-      });
-      openKey = S.area.done; openSet = set;
+      FIELD.zones.forEach((z, i) => { if (isOpenZone(i)) zoneCellKeys(z).forEach((k) => set.add(k)); });
+      openKey = key; openSet = set;
       return set;
+    }
+    // ---------- terreno sem ordem (05/12): qualquer zona fechada pode ser comprada ----------
+    // area.done continua sendo o trecho em ordem (é o que as versões antigas entendem); o que foi comprado fora de ordem
+    // fica em area.extra e a obra dele em area.xpending.
+    function zoneCellKeys(z) {
+      const out = [];
+      z.rects.forEach((r) => { for (let x = r[0]; x < r[0] + r[2]; x++) for (let y = r[1]; y < r[1] + r[3]; y++) out.push(x + ',' + y); });
+      return out;
+    }
+    function extraZones() { return Array.isArray(S.area.extra) ? S.area.extra : []; }
+    const isOpenZone = (i) => i <= S.area.done || extraZones().includes(i);
+    function pendingZone() {
+      if (S.area.pending) return { id: S.area.done + 1, readyAt: S.area.pending.readyAt };
+      const x = S.area.xpending;
+      return x ? { id: x.zone, readyAt: x.readyAt } : null;
+    }
+    function settleExtra() {
+      const top = FIELD.zones.length - 1;
+      if (!(S.area.done >= 0)) S.area.done = 0;
+      let extra = [...new Set(extraZones().filter((i) => Number.isInteger(i) && i > 0 && i <= top))];
+      const x = S.area.xpending;
+      if (x && !(Number.isInteger(x.zone) && x.zone > 0 && x.zone <= top)) delete S.area.xpending;
+      else if (x && now() >= x.readyAt) {
+        if (!extra.includes(x.zone)) extra.push(x.zone);
+        delete S.area.xpending;
+        S.area.extra = extra;
+        emit({ type: 'area', cols: FIELD.cols, rows: FIELD.rows, zone: x.zone });
+      }
+      // uma versão antiga do jogo comprou de novo (em ordem) uma zona que já era do jogador: devolve o que ela cobrou
+      const twice = extra.filter((i) => i <= S.area.done);
+      extra = extra.filter((i) => i > S.area.done);
+      while (!S.area.pending && extra.includes(S.area.done + 1)) { S.area.done += 1; extra = extra.filter((i) => i !== S.area.done); }
+      extra.sort((a, b) => a - b);
+      if (extra.length) S.area.extra = extra; else delete S.area.extra;
+      twice.forEach((i) => addCoins(FIELD.zones[i].cost || 0, 'refund', 'area'));
+      if (twice.length) { S.rev += 1; S.updatedAt = now(); save(); } // gravado na hora: o estorno não se repete
+    }
+    // preço, tempo e nível pedidos dependem de QUANTOS canteiros já foram comprados, nunca de qual quadrado é.
+    // A fila abaixo é a tabela antiga canteiro a canteiro: comprando em ordem, os valores são exatamente os de antes.
+    const SCHEDULE = [];
+    if (D.field && D.field.zones) D.field.zones.forEach((z, i) => {
+      if (!i) return;
+      const n = z.rects.reduce((a, r) => a + r[2] * r[3], 0), base = Math.floor((z.cost || 0) / n);
+      for (let k = 0; k < n; k++) SCHEDULE.push({ cost: base + (k < (z.cost || 0) - base * n ? 1 : 0), buildMin: z.buildMin || 0, reqKingdom: z.reqKingdom || 0 });
+    });
+    function quote(id) {
+      const pend = pendingZone();
+      let bought = 0;
+      FIELD.zones.forEach((z, i) => { if (i && (isOpenZone(i) || (pend && pend.id === i))) bought += zoneCellKeys(z).length; });
+      const n = zoneCellKeys(FIELD.zones[id]).length;
+      const from = Math.max(0, Math.min(bought, SCHEDULE.length - n));
+      const units = SCHEDULE.slice(from, from + n), last = units[units.length - 1];
+      return { id, rects: FIELD.zones[id].rects, cost: units.reduce((a, u) => a + u.cost, 0), buildMin: last.buildMin, reqKingdom: last.reqKingdom };
+    }
+    function firstClosed() {
+      const pend = pendingZone();
+      for (let i = 1; i < FIELD.zones.length; i++) if (!isOpenZone(i) && !(pend && pend.id === i)) return i;
+      return null;
     }
     function fitsAt(itemId, x, y, ignoreUid) {
       const it = ITEMS[itemId]; if (!it) return false;
@@ -342,15 +399,26 @@
       touch(); emit({ type: 'remove', uid, refund: back });
       return { ok: true, refund: back };
     }
-    const nextExpansion = () => (FIELD ? FIELD.zones[S.area.done + 1] : (D.area.expansions || [])[S.area.done]) || null;
-    function expandArea() {
+    const nextExpansion = () => {
+      if (!FIELD) return (D.area.expansions || [])[S.area.done] || null;
+      const id = firstClosed();
+      return id == null ? null : quote(id);
+    };
+    // zone: qual área comprar (sem argumento, a primeira fechada)
+    function expandArea(zone) {
       normalize();
-      if (S.area.pending) return fail('expand');
-      const ex = nextExpansion(); if (!ex) return fail('expand');
+      if (S.area.pending || S.area.xpending) return fail('expand');
+      let ex = null, id = null;
+      if (FIELD) {
+        id = zone == null ? firstClosed() : zone;
+        if (Number.isInteger(id) && id > 0 && id < FIELD.zones.length && !isOpenZone(id)) ex = quote(id);
+      } else ex = nextExpansion();
+      if (!ex) return fail('expand');
       if (ex.reqKingdom && S.kingdom.built < ex.reqKingdom) return fail('kingdom', { need: ex.reqKingdom });
       if (!spend(ex.cost, 'expand', 'area')) return fail('coins');
       const readyAt = now() + (ex.buildMin || 0) * MIN;
-      S.area.pending = { add: ex.add || null, readyAt };
+      if (FIELD && id !== S.area.done + 1) S.area.xpending = { zone: id, readyAt };
+      else S.area.pending = { add: ex.add || null, readyAt };
       S.templeXp += 10;
       // (03/12) guarda readyAt antes do emit: um ouvinte da tela chama view() e, com buildMin 0, a obra já fecha e pending vira null
       touch(); emit({ type: 'expandStart', cost: ex.cost, readyAt });
@@ -520,6 +588,21 @@
     }
 
     // ---------- leitura para a tela ----------
+    // state: open (aberta), pending (em obra), next (primeira fechada, só como sugestão) ou locked; fechadas também são compráveis
+    function zonesView() {
+      const pend = pendingZone(), first = firstClosed();
+      return FIELD.zones.map((z, i) => {
+        const state = isOpenZone(i) ? 'open' : pend && pend.id === i ? 'pending' : i === first ? 'next' : 'locked';
+        const q = i && (state === 'next' || state === 'locked') ? quote(i) : z;
+        return {
+          id: i, rects: z.rects, cost: q.cost || 0, buildMin: q.buildMin || 0,
+          reqKingdom: q.reqKingdom || 0,
+          needKingdom: state !== 'open' && !!(q.reqKingdom && S.kingdom.built < q.reqKingdom),
+          state,
+          msLeft: state === 'pending' ? Math.max(0, pend.readyAt - now()) : 0,
+        };
+      });
+    }
     function view() {
       normalize();
       const placed = S.placed.map((o) => ({
@@ -530,15 +613,10 @@
       return {
         coins: coins(),
         area: {
-          cols: S.area.cols, rows: S.area.rows, pending: S.area.pending ? { msLeft: Math.max(0, S.area.pending.readyAt - now()) } : null, next: nextExpansion(),
+          cols: S.area.cols, rows: S.area.rows, next: nextExpansion(),
+          pending: S.area.pending || S.area.xpending ? { msLeft: Math.max(0, (S.area.pending || S.area.xpending).readyAt - now()) } : null,
           field: FIELD ? {
-            art: FIELD.art, modules: FIELD.modules || [], baseRows: FIELD.baseRows || FIELD.rows, moduleHeight: FIELD.moduleHeight || 1376, zones: FIELD.zones.map((z, i) => ({
-              id: i, rects: z.rects, cost: z.cost || 0,
-              reqKingdom: z.reqKingdom || 0,
-              needKingdom: !!(z.reqKingdom && S.kingdom.built < z.reqKingdom),
-              state: i <= S.area.done ? 'open' : i === S.area.done + 1 ? (S.area.pending ? 'pending' : 'next') : 'locked',
-              msLeft: i === S.area.done + 1 && S.area.pending ? Math.max(0, S.area.pending.readyAt - now()) : 0,
-            })),
+            art: FIELD.art, modules: FIELD.modules || [], baseRows: FIELD.baseRows || FIELD.rows, moduleHeight: FIELD.moduleHeight || 1376, zones: zonesView(),
           } : null,
         },
         placed, readyCount,
@@ -558,20 +636,62 @@
     }
 
     // ---------- salvar / carregar / sincronizar ----------
-    function save() { if (storage) storage.set(KEY, JSON.stringify(S)); }
+    function save() { if (storage) storage.set(KEY, JSON.stringify(pack())); }
+    // No arquivo salvo, o que está em terreno fora de ordem vai separado (area.xplaced/xcrops): uma versão antiga do jogo
+    // não conhece esse terreno e apagaria o plantio se o encontrasse na lista comum.
+    function pack() {
+      const o = JSON.parse(JSON.stringify(S));
+      delete o.area.xplaced; delete o.area.xcrops;
+      if (!FIELD || !extraZones().length) return o;
+      const cells = new Set();
+      extraZones().forEach((i) => zoneCellKeys(FIELD.zones[i]).forEach((k) => cells.add(k)));
+      const outside = (p) => itemCells(p).some((k) => cells.has(k));
+      const moved = o.placed.filter(outside);
+      if (!moved.length) return o;
+      o.area.xplaced = moved; o.area.xcrops = {};
+      o.placed = o.placed.filter((p) => !outside(p));
+      moved.forEach((p) => { if (o.crops[p.uid]) { o.area.xcrops[p.uid] = o.crops[p.uid]; delete o.crops[p.uid]; } });
+      return o;
+    }
+    function itemCells(p) {
+      const size = (ITEMS[p.id] && ITEMS[p.id].size) || [1, 1], out = [];
+      for (let dx = 0; dx < size[0]; dx++) for (let dy = 0; dy < size[1]; dy++) out.push((p.x + dx) + ',' + (p.y + dy));
+      return out;
+    }
+    function unpack(saved) {
+      const o = Object.assign(fresh(), JSON.parse(JSON.stringify(saved)));
+      const list = o.area.xplaced, crops = o.area.xcrops || {};
+      delete o.area.xplaced; delete o.area.xcrops;
+      (list || []).forEach((p) => {
+        if (o.placed.some((q) => q.uid === p.uid)) return;
+        const mine = itemCells(p), under = o.placed.filter((q) => itemCells(q).some((k) => mine.includes(k)));
+        const crop = crops[p.uid];
+        const empty = under.every((q) => q.id === 'canteiro' && !o.crops[q.uid]);
+        if (under.length && !empty && p.id === 'canteiro') {
+          // dois canteiros no mesmo quadrado, os dois com plantio: o de fora vira colheita no celeiro
+          const plant = crop && PLANTS[crop.plant];
+          if (plant) o.food[plant.food] = (o.food[plant.food] || 0) + Math.ceil(plant.yield * (crop.yieldMult || 1));
+          return;
+        }
+        if (under.length && empty) o.placed = o.placed.filter((q) => !under.includes(q));
+        o.placed.push(p);
+        if (crop) o.crops[p.uid] = crop;
+      });
+      return o;
+    }
     function load() {
       if (!storage) return false;
       const raw = storage.get(KEY); if (!raw) return false;
       try {
         const o = typeof raw === 'string' ? JSON.parse(raw) : raw;
-        if (o && o.v === 1) { S = Object.assign(fresh(), o); normalize(); return true; }
+        if (o && o.v === 1) { S = unpack(o); normalize(); return true; }
       } catch (e) {}
       return false;
     }
     function hydrate(remote) {
       if (!remote || remote.v !== 1) return false;
       if (remote.rev > S.rev || (remote.rev === S.rev && remote.updatedAt > S.updatedAt)) {
-        S = Object.assign(fresh(), remote); normalize(); save(); emit({ type: 'hydrate' }); return true;
+        S = unpack(remote); normalize(); save(); emit({ type: 'hydrate' }); return true;
       }
       return false;
     }
@@ -583,7 +703,7 @@
       place, move, remove, expandArea, buildKingdom, plant, water, fertilize, harvest, feed, unlockPet, claimDaily,
       bonuses, winCoins, grantWin, save, load, hydrate, reset, useFood, giveFood, giveWater, legacyPet, syncPetXp,
       foodStock: () => { normalize(); return Object.assign({}, S.food); }, kingdomBuilt: () => { normalize(); return S.kingdom.built; },
-      serialize: () => JSON.parse(JSON.stringify(S)), _state: () => S,
+      serialize: () => pack(), _state: () => S,
       grantCoins: (n) => { addCoins(n, 'gift', 'gift'); touch(); },
     };
   }

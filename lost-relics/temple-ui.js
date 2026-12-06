@@ -491,23 +491,31 @@
     const oldWrap = body.querySelector('#tpBoard.tp-iso-wrap');
     if (oldWrap) ui.is = { x: oldWrap.scrollLeft, y: oldWrap.scrollTop };
 
-    // estado de cada célula (c,r); a tela mostra só o quadrado que cobre as zonas abertas/próxima (mínimo 5x5, máximo I.cols)
+    // estado de cada célula (c,r). A grade inteira aparece (qualquer quadrado pode ser comprado); o enquadramento
+    // inicial (fit) cobre só o quadrado das zonas abertas/em obra (mínimo 5x5)
     const cellZone = {};
-    let openCount = 0, totalCount = 0, nextCell = null, vis = 5;
+    const buy = []; // quadrados à venda, na ordem da tabela
+    let openCount = 0, totalCount = 0, pendCell = null, fit = 5;
+    const vis = Math.min(I.cols, I.rows);
     (F.zones || []).forEach((z) => {
       z.rects.forEach((rc) => {
-        if (z.state !== 'locked') vis = Math.max(vis, rc[0] + rc[2], rc[1] + rc[3]);
+        if (z.state === 'open' || z.state === 'pending') fit = Math.max(fit, rc[0] + rc[2], rc[1] + rc[3]);
         for (let x = rc[0]; x < rc[0] + rc[2]; x++) {
           for (let y = rc[1]; y < rc[1] + rc[3]; y++) {
             cellZone[x + ',' + y] = z;
             totalCount++;
             if (z.state === 'open') openCount++;
-            if ((z.state === 'next' || z.state === 'pending') && !nextCell) nextCell = { x, y, z };
+            if (z.state === 'pending' && !pendCell) pendCell = { x, y, z };
+            if (z.state === 'next' || z.state === 'locked') buy.push({ x, y, z });
           }
         }
       });
     });
-    vis = Math.min(vis, I.cols, I.rows);
+    fit = Math.min(fit, vis);
+    buy.sort((a, b) => a.z.id - b.z.id);
+    // o botão "Expandir terreno" aponta: a obra em andamento; senão um quadrado que dá para pagar; senão o primeiro fechado
+    const affordCell = buy.find((b) => !b.z.needKingdom && v.coins >= b.z.cost) || null;
+    const nextCell = pendCell || affordCell || buy[0] || null;
     const S = farmStage(vis);
     const gy0 = S.cy - (vis - 1) * FZ.dy - FZ.face / 2; // topo da caixa do bloco (0,0)
     const zoom = isoZoomGet();
@@ -523,8 +531,7 @@
         const left = Math.round(S.cx + (c - r) * FZ.dx - FZ.tw / 2);
         const top = Math.round(gy0 + (c + r) * FZ.dy);
         const isOpen = z && z.state === 'open';
-        const isNext = z && (z.state === 'next' || z.state === 'pending');
-        let tileImg = A.grass, extra = '', cls = 'fz-tile ' + (isOpen ? 'open' : isNext ? z.state : 'locked');
+        let tileImg = A.grass, extra = '', cls = 'fz-tile ' + (isOpen ? 'open' : z && z.state === 'pending' ? 'pending' : 'locked');
         if (isOpen) {
           const wet = o && o.crop && o.crop.water > 0;
           tileImg = wet ? A.wet : A.soil;
@@ -571,7 +578,7 @@
       { id: 'water', img: I.tools.water, lbl: T('water'), badge: String(w.n) },
       { id: 'fert', img: I.tools.fert, lbl: T('fertilize'), badge: '' },
       { id: 'harvest', img: I.tools.harvest, lbl: T('harvest'), badge: v.readyCount ? String(v.readyCount) : '' },
-      { id: 'expand', img: I.tools.expand, lbl: T('expand'), badge: nextCell && nextCell.z.state === 'next' && !nextCell.z.needKingdom && v.coins >= nextCell.z.cost ? '+' : '' },
+      { id: 'expand', img: I.tools.expand, lbl: T('expand'), badge: !pendCell && affordCell ? '+' : '' },
       { id: 'daily', img: I.tools.shop, lbl: T('foodTitle'), badge: readyDaily ? '!' : '' },
     ];
 
@@ -608,7 +615,7 @@
       '</nav>';
 
     const wrap = body.querySelector('#tpBoard');
-    const view = { wrap, zoomer: body.querySelector('#tpZoomer'), stage: body.querySelector('#tpStage'), pct: null, W: S.W, H: S.H, span: vis * FZ.tw + 48, cx: S.cx, cy: S.cy };
+    const view = { wrap, zoomer: body.querySelector('#tpZoomer'), stage: body.querySelector('#tpStage'), pct: null, W: S.W, H: S.H, span: fit * FZ.tw + 48, cx: S.cx, cy: S.cy - (vis - fit) * FZ.dy };
     if (ui.zoom < isoZMin(view)) isoApply(view, isoZMin(view)); // tela/grade mudou: nunca mostrar borda vazia
     if (ui.is) {
       // a grade cresceu desde a última vez: o palco mudou de tamanho; mantém o mesmo ponto do mundo no centro
@@ -653,15 +660,16 @@
       // opção flutuante, sempre do tamanho legível (escala inversa ao zoom)
       const afford = g.coins() >= z.cost;
       let inner, act2 = false;
-      if (z.state === 'next' && !z.needKingdom) {
+      const closed = z.state === 'next' || z.state === 'locked';
+      if (closed && !pendCell && !z.needKingdom) {
         act2 = true;
         inner = '<img class="fz-pop-ic" src="' + esc(I.tools.expand) + '" alt=""><span class="fz-pop-t"><b>' + esc(T('expandShort')) + '</b><small class="' + (afford ? '' : 'short') + '">' + fmtNum(z.cost) + ' ' + coinTag() + '</small></span>';
       } else if (z.state === 'pending') {
         inner = '<span class="fz-pop-t"><b>🚧 ' + esc(T('expanding')) + '</b><small>' + tm(z.msLeft) + '</small></span>';
-      } else if (z.state === 'next') {
-        inner = '<span class="fz-pop-t"><b>🔒 ' + esc(T('needKingdom', { n: z.reqKingdom })) + '</b></span>';
+      } else if (pendCell) { // uma obra por vez
+        inner = '<span class="fz-pop-t"><b>🚧 ' + esc(T('expanding')) + '</b><small>' + tm(pendCell.z.msLeft) + '</small></span>';
       } else {
-        inner = '<span class="fz-pop-t"><b>🔒 ' + esc(T('expandPrev')) + '</b></span>';
+        inner = '<span class="fz-pop-t"><b>🔒 ' + esc(T('needKingdom', { n: z.reqKingdom })) + '</b></span>';
       }
       stage.insertAdjacentHTML('beforeend', '<div class="fz-pop" style="left:' + tp[0] + 'px;top:' + (tp[1] - hh - 4) + 'px">' +
         (act2 ? '<button type="button" class="fz-pop-btn gold" id="tpPopExpand">' + inner + '</button>' : '<div class="fz-pop-btn stone">' + inner + '</div>') + '</div>');
@@ -733,7 +741,7 @@
   function openExpandSheet(z, srcEl) {
     const T = g.T;
     if (z.needKingdom) { toast(T('needKingdom', { n: z.reqKingdom })); return; }
-    const ex = (D.field.zones || [])[z.id] || {};
+    const ex = z;
     const n = z.rects.reduce((a, r) => a + r[2] * r[3], 0);
     const info = ex.buildMin ? T('expandInfo', { n, t: fmt(ex.buildMin * 60000) }) : T('expandInstant', { n });
     const afford = g.coins() >= z.cost;
@@ -750,7 +758,7 @@
       '</div>',
       (s) => {
         s.querySelector('#tpShClose').onclick = closeSheet;
-        s.querySelector('#tpExpOk').onclick = () => { closeSheet(); playSfx('click'); act(() => g.expandArea(), srcEl); };
+        s.querySelector('#tpExpOk').onclick = () => { closeSheet(); playSfx('click'); act(() => g.expandArea(z.id), srcEl); };
       }
     );
   }
