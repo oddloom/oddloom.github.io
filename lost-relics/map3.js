@@ -187,15 +187,21 @@
     const sAt = (d) => conv(clamp(d / R, 0, ac));
     // quanto o chão aparece achatado na distância d: 1 = de frente, 0 = na crista
     const fore = (d) => { if (d <= 0) return 1; const a = d / R; return a >= ac ? 0 : ((1 + k) * Math.cos(a) - k) / (1 + k * (1 - Math.cos(a))); };
-    const tiltAt = (d) => Math.max(0.38, Math.pow(clamp(fore(d) / 0.9, 0, 1), 0.75)); // botão deitando com a curva (nunca vira disco fantasma)
+    const tiltAt = (d) => Math.min(1, Math.pow(Math.pow(clamp(fore(d) / 0.9, 0, 1), 3) + 0.054872, 1 / 3)); // piso 0,38 sem quina // botão deitando com a curva (nunca vira disco fantasma)
     // 05/12: o que está em pé NÃO fica translúcido nem parado na borda: segue o chão até a crista e desce por trás do planeta
     // (o chão pintado cobre a base). footAt = linha do apoio na tela; abaixo de yH = já está do outro lado.
     const surf = (d) => (d <= 0 ? A - F * d / R : A - F * rise(d / R));
+    // 05/12 (salto no horizonte): tudo aqui é contínuo em posição E velocidade. Depois de dA o apoio segue na mesma velocidade
+    // do chão e vai amaciando; quem faz a volta na crista é o turn(), aplicado na base final de cada objeto (com todos os ajustes).
     const dA = edge * 0.5, dB = edge * 0.77, yA = surf(dA);
-    const bend = Math.max(1, (surf(dA - 1) - yA) * (dB - dA) / (yA - yH));   // mesma velocidade do chão no ponto de emenda
-    const SINK = 0.62;                                                       // px de tela que desce por px de mapa
-    const footAt = (d) => (d <= dA ? surf(d) : d < dB ? yH + (yA - yH) * Math.pow((dB - d) / (dB - dA), bend) : yH - (d - dB) * SINK);
-    const farAt = (d) => clamp((d - edge * 0.36) / (dB - edge * 0.36), 0, 1); // 0 = perto, 1 = na curva
+    const V0 = surf(dA - 0.5) - surf(dA + 0.5), V1 = V0 * 0.78, VL = edge * 0.27;   // px de tela por px de mapa
+    const footAt = (d) => { if (d <= dA) return surf(d); const t = d - dA; return t < VL ? yA - V0 * t - (V1 - V0) * t * t / (2 * VL) : yA - (V0 + V1) * VL / 2 - V1 * (t - VL); };
+    const ease = (u) => u * u * (3 - 2 * u);
+    const farAt = (d) => ease(clamp((d - edge * 0.36) / (dB - edge * 0.36), 0, 1)); // 0 = perto, 1 = na curva
+    // volta na crista: perto da linha a velocidade vai a zero e volta (o objeto sobe, desacelera, e desce por trás), sem quique
+    const TURN = 34;
+    const turn = (foot) => { const g = foot - yH, u = Math.abs(g) / TURN; return u >= 1 ? foot : yH + (g < 0 ? -TURN : TURN) * u * u * (2 - u); };
+    const softMin = (a, b, k) => { const t = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return b + (a - b) * t - k * t * (1 - t); };
     const bulge = h * DRUM.arch;
     const arc = (X) => { const u = (X - cx) / cx; return bulge * Math.min(1.5, u * u); };
     const lift = (X, Y) => arc(X) * clamp((A - Y) / (A - yH), 0, 1);
@@ -542,13 +548,14 @@
         const d = ptY(i) - cam, c = sAt(d), s = Math.pow(c, DRUM.shrink), sq = tiltAt(d), r = ns * 0.5 * s * sq;
         const it = nodeItem(i);
         want.add(it.key);
-        let foot = footAt(d) + (d < dA ? r : r * (1 - farAt(d)));   // perto da curva o botão assenta no apoio
-        if (prev) { // sem sobrepor: quem não cabe vai pra trás da crista
+        let foot = footAt(d) + r * (1 - farAt(d));                  // perto da curva o botão assenta no apoio (sem degrau)
+        if (prev) { // sem sobrepor: quem não cabe vai pra trás da crista (entrada suave no limite)
           const gap = ns * (prev.s * prev.sq + s * sq) / 2 + ((it.starred ? 22 : 0) + 16) * s * sq;
-          if (foot - r > prev.foot - prev.r - gap) foot = prev.foot - prev.r - gap + r;
+          foot = softMin(foot, prev.foot - prev.r - gap + r, 14);
         }
         const n = list[cnt] || (list[cnt] = {}); cnt++;   // objetos reaproveitados: nada novo por quadro (menos coleta de lixo)
         n.i = i; n.it = it; n.s = s; n.sq = sq; n.op = 1; n.r = r; n.foot = foot; n.X = cx + ptX(i) * c;
+        n.st2 = it.starred ? 20 * s * sq : 0; n.shownFoot = turn(foot + n.st2) - n.st2;
         prev = n;
       }
       list.length = cnt;
@@ -556,13 +563,10 @@
       for (let q = 0; q < cnt; q++) {
         const n = list[q]; let hidden = false;
         if (n.foot - n.r > h + 90) hide(n.it); // saiu por baixo (continua valendo pra trilha)
-        else { // as estrelas ficam abaixo do disco: entram na conta para descerem junto, sem saltar na crista
-          const st2 = n.it.starred ? 20 * n.s * n.sq : 0;
-          if (!place(n.it, n.X, n.foot + st2, n.s, n.r + st2, 2 * n.r + st2 + 4, rankAt(ptY(n.i), 0), n.sq)) hidden = true;
-        }
+        else if (!place(n.it, n.X, n.shownFoot + n.st2, n.s, n.r + n.st2, 2 * n.r + n.st2 + 12, rankAt(ptY(n.i), 0), n.sq)) hidden = true; // as estrelas descem junto
         // posição "virtual" (sem arco) usada pela trilha e pelo marcador
         const o = shownPool[q] || (shownPool[q] = {});
-        o.i = n.i; o.x = n.X; o.y = n.foot - n.r; o.s = n.s; o.sy = n.s * Math.max(0.8, Math.min(1, 0.6 + 0.4 * n.s)) * n.sq; o.sq = n.sq; o.op = n.op;
+        o.i = n.i; o.x = n.X; o.y = n.shownFoot - n.r; o.raw = n.foot - n.r; o.s = n.s; o.sy = n.s * Math.max(0.8, Math.min(1, 0.6 + 0.4 * n.s)) * n.sq; o.sq = n.sq; o.op = n.op;
         o.stars = n.it.starred && !(st.seq && st.seq.hideStars.has(n.i)); o.hidden = hidden;
         shownNodes[q] = o;
       }
@@ -572,7 +576,7 @@
         if (d < -h * 0.45 || d > edge + 700 || m.wy >= ptY(lim)) continue;
         const c = sAt(d), far = farAt(d), curva = far * far;
         const s = d <= 0 ? 1 : Math.pow(c, DRUM.shrink) * (1 - .1 * curva);
-        const lean = 1 - .2 * curva, foot = footAt(d) + 3 * s + m.h * s * .19 * far;   // na curva a base entra no chão (abaixo da borda): nunca pousada no ar
+        const lean = 1 - .2 * curva, foot = turn(footAt(d) + 3 * s + m.h * s * .19 * far);   // na curva a base entra no chão (abaixo da borda): nunca pousada no ar
         if (yH - foot >= m.h * s * lean * 1.08) continue;                      // já passou inteiro para o outro lado
         const X = cx + m.wx * c, it = markItem(m), u = (X - cx) / cx;
         const ar = Math.min(3, Math.round(far * 3));
@@ -586,7 +590,7 @@
           const c = sAt(d), s = d <= 0 ? 1 : Math.pow(c, DRUM.shrink * 0.8);
           const it = make('soon', 'soon', ''); if (!it.html) { it.html = true; it.el.innerHTML = '<div class="cc-soon"><strong>' + T('map.cc.soon') + '</strong><small>' + T('map.soon.sub') + '</small></div>'; }
           want.add('soon');
-          place(it, cx, footAt(d), s, 0, 80 * s, 1);
+          place(it, cx, turn(footAt(d)), s, 0, 80 * s, 1);
         } }
       for (const [key, it] of live) {
         if (want.has(key)) continue;
@@ -652,13 +656,13 @@
       let j = -1; for (let q = 0; q < list.length; q++) if (list[q].i === i) { j = q; break; }
       if (j < 0 || (t > 0.001 && !list[j + 1])) { hide(pinItem); return; }
       const a = list[j], b = list[j + 1] || a;
-      if (a.hidden && (t <= 0.001 || b.hidden)) { hide(pinItem); return; } // a fase dele está atrás da crista
       const s = a.s + (b.s - a.s) * t;
       let x, y;
       if (t > 0.001) { curve(list, j)(t); x = OUT[0]; y = OUT[1]; } else { x = a.x; y = a.y; }
+      y += (a.raw - a.y) * (1 - t) + (b.raw - b.y) * t;   // o marcador faz a própria volta na crista
       const hop = st.seq && st.seq.walking ? Math.abs(Math.sin(f * Math.PI * 4)) * 12 * s : 0;
       const r = ns * 0.42 * s * (a.sq + (b.sq - a.sq) * t), foot = y - r - hop;
-      place(pinItem, x, foot, Math.max(s, 0.55), 0, 90 * Math.max(s, 0.55), -9000);
+      place(pinItem, x, turn(foot), Math.max(s, 0.55), 0, 124 * Math.max(s, 0.55), -9000);
     }
 
     // ---------- céu, copa e folhas (paralaxe) ----------

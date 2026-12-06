@@ -124,7 +124,7 @@ html.f1-ativa #btnHammer { display: none !important; }
 .m3-stage .cc-at.deco[data-ar="0"] .m3-mark { filter: drop-shadow(0 2px 1px #17271a99); }
 .m3-stage .cc-at.deco[data-ar="1"] .m3-mark { filter: saturate(.9) contrast(.96); }
 .m3-stage .cc-at.deco[data-ar="2"] .m3-mark { filter: saturate(.8) contrast(.92); }
-.m3-stage .cc-at.deco[data-ar="3"] .m3-mark { filter: blur(.6px) saturate(.72) contrast(.88); }
+.m3-stage .cc-at.deco[data-ar="3"] .m3-mark { filter: saturate(.74) contrast(.9); }
 .m3-stage .cc-at.deco:is([data-ar="2"],[data-ar="3"]) .m3-glint { display: none; }
 #screen-map.m3-lite .m3-stage .cc-at.deco .m3-mark { filter: none; }
 /* a névoa fica ATRÁS de quem está descendo a curva: por cima ela virava fantasma */
