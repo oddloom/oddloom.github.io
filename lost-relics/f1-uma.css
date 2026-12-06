@@ -17,10 +17,14 @@
 .f1u-dica:empty{visibility:hidden}
 .f1u-fim{position:absolute;inset:318px 0 0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,6,.72);animation:f1u-entra .4s ease-out}
 .f1u-fim[hidden]{display:none}
-.f1u-fim>div{width:300px;padding:22px 20px 24px;text-align:center;border-radius:20px;border:3px solid #e9ae2e;background:linear-gradient(#24503d,#0d2219);box-shadow:0 12px 30px rgba(0,0,0,.6);animation:f1u-sobe .45s cubic-bezier(.3,1.4,.5,1)}
-.f1u-fim.perdeu>div{border-color:#6fb7d8;background:linear-gradient(#1c3c4d,#0a1820)}
-.f1u-fim h2{margin:0 0 16px;color:#ffe9ad;font:400 25px/1.25 'Uncial Antiqua',serif}
-.f1u-fim button{min-width:190px;min-height:48px;border-radius:26px;border:2px solid #ffe19a;background:linear-gradient(#35c08f,#14795a 60%,#0d5a43);box-shadow:0 5px 0 #073528;color:#fff;font:400 19px 'Uncial Antiqua',serif;cursor:pointer}
+.f1u-fim>div{position:relative;box-sizing:border-box;width:320px;margin-top:64px;padding:72px 0 4px;text-align:center;border:solid transparent;border-width:30px 48px;border-image:url(assets/ui-lr/placa-ouro.webp) 60 120 fill/30px 48px stretch;filter:drop-shadow(0 10px 18px rgba(0,0,0,.65));animation:f1u-sobe .45s cubic-bezier(.3,1.4,.5,1)}
+.f1u-fim>div::before{content:"";position:absolute;left:50%;top:-146px;width:132px;height:132px;margin-left:-66px;background:url(assets/ui-lr/onca-comemorando.webp) center bottom/contain no-repeat;filter:drop-shadow(0 4px 6px rgba(0,0,0,.6))}
+.f1u-fim.perdeu>div{border-image-source:url(assets/ui-lr/placa-pedra.webp)}
+.f1u-fim.perdeu>div::before{background-image:url(assets/ui-lr/rg2-onca-triste.webp)}
+.f1u-fim h2{margin:0 0 16px;color:#ffe9ad;font:400 24px/1.25 'Uncial Antiqua',serif;text-shadow:0 2px 3px #000}
+.f1u-fim button{min-width:176px;min-height:50px;padding:4px 14px;white-space:nowrap;border-radius:12px;border:1.5px solid #f0d37e;background:linear-gradient(180deg,#e7c366,#a9792a);box-shadow:0 4px 0 #4d350f,inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(0,0,0,.18);color:#2b1d0a;font:400 17px 'Uncial Antiqua',serif;cursor:pointer;transition:transform .12s ease-out}
+.f1u-fim button:active{transform:translateY(2px);box-shadow:0 2px 0 #4d350f,inset 0 1px 0 rgba(255,255,255,.4)}
+.f1u-fim button:focus-visible{outline:2px solid #f7e2a1;outline-offset:3px}
 @keyframes f1u-entra{from{opacity:0}}
 @keyframes f1u-sobe{from{transform:translateY(40px) scale(.9);opacity:0}}
 .f1u-guia{position:absolute;inset:0;pointer-events:none}

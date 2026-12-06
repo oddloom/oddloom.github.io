@@ -32,7 +32,7 @@
     const cada = (f) => { for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) f(S.g[r][c], r, c); };
     const noTabuleiro = () => { let n = 0; cada((o) => { if (o && o.t === 'p') n++; }); return n; };
     const total = () => S.reserva + noTabuleiro();
-    function grupos() {
+    function grupos(corridas) {
       const g = S.g, encontrados = [];
       let vistos;
       function linha(y, x, dy, dx, tamanho) {
@@ -42,6 +42,7 @@
           const proxima = o && o.t === 'j' ? o.v : -1;
           if (proxima === cor) continue;
           if (cor !== -1 && i - inicio >= 3) {
+            if (corridas) { const cs = []; for (let j = inicio; j < i; j++) cs.push([y + j * dy, x + j * dx]); corridas.push({ dir: dy ? 'v' : 'h', v: cor, cells: cs }); }
             vistos ??= new Uint8Array(ROWS * COLS);
             for (let j = inicio; j < i; j++) {
               const r = y + j * dy, c = x + j * dx, k = r * COLS + c;
@@ -104,13 +105,61 @@
       return assentar(g, abreDuto ? Math.min(M.porJogada, S.reserva) : 0, () => pedraDeTeste);
     }
     const abreColunaDoDuto = (m) => m.some(([, coluna]) => coluna === 0);
+    // ---------- joias especiais (06/12, Moa): mesmas regras do jogo principal, agindo também sobre as pedras ----------
+    // 4 em linha -> Flecha (4 lado a lado: limpa a coluna; 4 empilhadas: limpa a linha) · L/T (cruzamento) -> Selo (limpa em volta, 3x3)
+    // 5 ou mais em linha -> Orbe Solar (limpa todas as joias da cor da troca e quebra as pedras coladas nelas).
+    // Joia especial dispara dentro de um trio/cadeia ou trocada com a vizinha. Pedra atingida é quebrada (some do tabuleiro).
+    function ativadasDaTroca(a, b) { // posições (depois da troca) das especiais e a cor-alvo do Orbe
+      const g = S.g, l = [], A = g[a[0]][a[1]], B = g[b[0]][b[1]]; // antes da troca: A em a, B em b
+      if (A && A.sp) l.push({ r: b[0], c: b[1], o: A, cor: B ? B.v : A.v });
+      if (B && B.sp) l.push({ r: a[0], c: a[1], o: B, cor: A ? A.v : B.v });
+      return l;
+    }
+    function disparar(inicio, simular) {
+      const g = S.g, rem = new Map(), fila = inicio.map((q) => (Array.isArray(q) ? { r: q[0], c: q[1] } : q)), fx = [];
+      const marca = (r, c) => { if (r >= 0 && r < ROWS && c >= 0 && c < COLS && g[r][c] && !rem.has(r * COLS + c)) fila.push({ r, c }); };
+      while (fila.length) {
+        const q = fila.pop(), k = q.r * COLS + q.c; if (rem.has(k)) continue;
+        const o = q.o || g[q.r][q.c]; if (!o) continue;
+        rem.set(k, [q.r, q.c]);
+        if (!o.sp) continue;
+        fx.push({ tipo: o.sp, r: q.r, c: q.c });
+        if (o.sp === 'h') for (let c = 0; c < COLS; c++) marca(q.r, c);
+        else if (o.sp === 'v') for (let r = 0; r < ROWS; r++) marca(r, q.c);
+        else if (o.sp === 'b') { for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) marca(q.r + dr, q.c + dc); }
+        else if (o.sp === 'o') {
+          const cor = q.cor != null ? q.cor : o.v, alvo = [];
+          cada((x, r, c) => { if (x && x.t === 'j' && x.v === cor) alvo.push([r, c]); });
+          for (const [r, c] of alvo) { marca(r, c); marca(r - 1, c); marca(r + 1, c); marca(r, c - 1); marca(r, c + 1); }
+        }
+      }
+      if (simular) return [...rem.values()];
+      return { cells: [...rem.values()], fx };
+    }
+    function criacoes(corridas) {
+      const out = new Map(), chave = (r, c) => r * COLS + c;
+      for (const k of corridas) if (k.cells.length >= 5) { const c = k.cells[Math.floor(k.cells.length / 2)]; out.set(chave(c[0], c[1]), { r: c[0], c: c[1], sp: 'o' }); }
+      for (const h of corridas) if (h.dir === 'h') for (const v of corridas) if (v.dir === 'v' && v.v === h.v) { // L/T: sequência horizontal cruzando a vertical
+        const x = h.cells.find((p) => v.cells.some((q) => q[0] === p[0] && q[1] === p[1]));
+        if (x && !out.has(chave(x[0], x[1]))) out.set(chave(x[0], x[1]), { r: x[0], c: x[1], sp: 'b' });
+      }
+      for (const k of corridas) if (k.cells.length === 4) { const c = k.cells[1]; if (!out.has(chave(c[0], c[1]))) out.set(chave(c[0], c[1]), { r: c[0], c: c[1], sp: k.dir === 'h' ? 'v' : 'h' }); }
+      return [...out.values()];
+    }
     const troca = (a, b) => { const g = S.g, x = g[a[0]][a[1]]; g[a[0]][a[1]] = g[b[0]][b[1]]; g[b[0]][b[1]] = x; };
     function opcoes() {
       if (opcoesAtuais) return opcoesAtuais;
       const l = [], g = S.g;
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) for (let d = 0; d < 2; d++) {
         const y = r + d, x = c + 1 - d, a = g[r][c], b = g[y] && g[y][x];
-        if (!a || !b || a.t !== 'j' || b.t !== 'j' || a.v === b.v) continue;
+        if (!a || !b || a.t !== 'j' || b.t !== 'j') continue;
+        if ((a.sp || b.sp) && S.jogadas > 0) { // joia especial trocada com vizinha: dispara sozinha
+          const area = disparar(ativadasDaTroca([r, c], [y, x]), true);
+          let pedras = 0; area.forEach(([rr, cc]) => { if (g[rr][cc] && g[rr][cc].t === 'p') pedras++; });
+          l.push({ a: [r, c], b: [y, x], nota: 260 + pedras * 90 + area.length * 3, tira: pedras, abreDuto: false, lateral: 0, especial: true });
+          continue;
+        }
+        if (a.v === b.v) continue;
         troca([r, c], [y, x]);
         const m = grupos();
         if (m.length) {
@@ -186,22 +235,30 @@
       if (S.fim) return null;
       const A = S.g[a[0]] && S.g[a[0]][a[1]], B = S.g[b[0]] && S.g[b[0]][b[1]];
       if (!A || !B || A.t !== 'j' || B.t !== 'j' || Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return null;
+      const ativadas = (S.jogadas > 0 && (A.sp || B.sp)) ? ativadasDaTroca(a, b) : [];
       troca(a, b);
-      let m = grupos();
-      if (!m.length || (S.jogadas === 0 && !abreColunaDoDuto(m))) { troca(a, b); return null; }
+      let corridas = [], m = grupos(corridas);
+      if ((!m.length && !ativadas.length) || (S.jogadas === 0 && !abreColunaDoDuto(m))) { troca(a, b); return null; }
       opcoesAtuais = null;
       S.jogadas++;
       const passos = [];
       let tirou = 0, progresso = false, cabe = Math.min(M.porJogada, S.reserva);
-      while (m.length && passos.length < 40) {
-        const some = m.map(([r, c]) => ({ r, c, o: S.g[r][c] }));
+      let extra = ativadas;
+      while ((m.length || extra.length) && passos.length < 40) {
+        const criar = extra.length ? [] : criacoes(corridas), guardadas = new Set(criar.map((q) => q.r * COLS + q.c));
+        const base = m.filter(([r, c]) => !guardadas.has(r * COLS + c)).map(([r, c]) => ({ r, c })).concat(extra.map((q) => ({ r: q.r, c: q.c, o: q.o, cor: q.cor })));
+        extra = [];
+        const { cells, fx } = disparar(base);
+        const some = cells.map(([r, c]) => ({ r, c, o: S.g[r][c] })).filter((u) => u.o);
         some.forEach((u) => { S.g[u.r][u.c] = null; });
+        const criadas = criar.map((q) => { const o = S.g[q.r][q.c]; if (o) o.sp = q.sp; return { r: q.r, c: q.c, o, sp: q.sp }; }).filter((q) => q.o);
+        const quebradas = some.filter((u) => u.o.t === 'p').length;
         const { quedas, saem, entrou } = gravidade(cabe);
         tirou += saem.length;
-        progresso ||= saem.length > 0 || quedas.some((q) => q.o.t === 'p');
+        progresso ||= saem.length > 0 || quebradas > 0 || quedas.some((q) => q.o.t === 'p');
         cabe -= entrou;
-        passos.push({ some, saem, entrou, quedas, restam: total(), reserva: S.reserva });
-        m = grupos();
+        passos.push({ some, saem, entrou, quedas, criadas, fx, quebradas, restam: total(), reserva: S.reserva });
+        corridas = []; m = grupos(corridas);
       }
       let subiu = 0;
       if (S.reserva === 0) S.fim = 'venceu'; // 06/12 (Moa): vence quando a passagem (o poço escuro) fica livre; pedras que sobraram no tabuleiro não contam
@@ -289,14 +346,29 @@
         }
       }
     }
+    // 06/12 pedras QUADRADAS do tamanho da célula, quatro tons (pedra, musgo, jade, ocre); cobrem a célula inteira, sem vãos
+    const TONS = [['#a39d8e', '#6e6a5e', '#3d3a32'], ['#8fa66a', '#58733f', '#2f4128'], ['#63b3a3', '#34766d', '#1b423e'], ['#c9a468', '#8c6b3b', '#4f3a1d']];
+    function pintarBloco(z, x, y, s, tom, semente) {
+      let e = semente;
+      const sorte = () => (e = (e * 48271) % 2147483647) / 2147483647;
+      const [claro, medio, escuro] = TONS[tom];
+      z.save();
+      caixa(z, x + 1, y + 1, s - 2, s - 2, 6); z.clip();
+      const gr = z.createLinearGradient(x, y, x + s, y + s); gr.addColorStop(0, claro); gr.addColorStop(.55, medio); gr.addColorStop(1, escuro);
+      z.fillStyle = gr; z.fillRect(x, y, s, s);
+      for (let i = 0; i < 26; i++) { z.fillStyle = sorte() < .5 ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.16)'; const r = .8 + sorte() * 2.2; z.beginPath(); z.arc(x + 4 + sorte() * (s - 8), y + 4 + sorte() * (s - 8), r, 0, 7); z.fill(); }
+      z.strokeStyle = 'rgba(0,0,0,.34)'; z.lineWidth = 1.2; z.beginPath();
+      const rx = x + 8 + sorte() * (s - 16), ry = y + 6 + sorte() * (s - 12);
+      z.moveTo(rx, ry); z.lineTo(rx + 6 - sorte() * 12, ry + 7 + sorte() * 5); z.lineTo(rx + 9 - sorte() * 14, ry + 16 + sorte() * 6); z.stroke();
+      z.restore();
+      caixa(z, x + 1.5, y + 1.5, s - 3, s - 3, 6); z.lineWidth = 1.6; z.strokeStyle = 'rgba(255,248,220,.38)'; z.stroke();
+      z.beginPath(); z.moveTo(x + 4, y + s - 1.5); z.lineTo(x + s - 4, y + s - 1.5); z.lineWidth = 2; z.strokeStyle = 'rgba(0,0,0,.45)'; z.stroke();
+    }
+    const tomPedra = (r, c) => (r * 3 + c * 5 + (r >> 1) + (c >> 2)) % 4;
     function montarCaches() {
       caches = { pedras: [], fluxo: [], joias: [] };
-      for (let mask = 0; mask < 16; mask++) {
-        caches.pedras.push(tela(TAM_PEDRAS, TAM_PEDRAS, (z) => pintarPedrinhas(z, TAM_PEDRAS, TAM_PEDRAS, 971, mask)));
-      }
-      for (let camada = 0; camada < 3; camada++) {
-        caches.fluxo.push(tela(TAM_PEDRAS, TAM_PEDRAS, (z) => pintarPedrinhas(z, TAM_PEDRAS, TAM_PEDRAS, 971, 0, camada)));
-      }
+      for (let tom = 0; tom < 4; tom++) caches.pedras.push(tela(TAM_PEDRAS, TAM_PEDRAS, (z) => pintarBloco(z, (TAM_PEDRAS - C) / 2, (TAM_PEDRAS - C) / 2, C, tom, 971 + tom * 17)));
+      for (let camada = 0; camada < 3; camada++) caches.fluxo.push(caches.pedras[camada]);
       for (let v = 0; v < 6; v++) {
         caches.joias.push(tela(48, 48, (z) => {
           if (op.joiasEmPedra) {
@@ -313,6 +385,20 @@
           z.drawImage(arte.joias, v * 128, 0, 128, 128, 8, 7, 32, 32);
         }));
       }
+      // joias especiais (06/12): selo em cima da joia, mesmas ideias do jogo principal (Flecha, Selo, Orbe Solar)
+      caches.esp = {};
+      const ouro = (z) => { const gr = z.createLinearGradient(0, 8, 0, 40); gr.addColorStop(0, '#fff3c4'); gr.addColorStop(.55, '#f0b93e'); gr.addColorStop(1, '#a8701a'); return gr; };
+      const seta = (z, ang) => { z.save(); z.translate(24, 24); z.rotate(ang); z.beginPath(); z.moveTo(-17, 0); z.lineTo(-8, -8); z.lineTo(-8, -3.2); z.lineTo(8, -3.2); z.lineTo(8, -8); z.lineTo(17, 0); z.lineTo(8, 8); z.lineTo(8, 3.2); z.lineTo(-8, 3.2); z.lineTo(-8, 8); z.closePath();
+        z.lineWidth = 3; z.strokeStyle = '#2a1a06'; z.stroke(); z.fillStyle = ouro(z); z.fill(); z.restore(); };
+      const halo = (z, cor) => { const r = z.createRadialGradient(24, 24, 6, 24, 24, 23); r.addColorStop(0, cor); r.addColorStop(1, 'rgba(255,214,110,0)'); z.fillStyle = r; z.fillRect(0, 0, 48, 48); };
+      caches.esp.v = tela(48, 48, (z) => { halo(z, 'rgba(255,214,110,.55)'); seta(z, Math.PI / 2); });
+      caches.esp.h = tela(48, 48, (z) => { halo(z, 'rgba(255,214,110,.55)'); seta(z, 0); });
+      caches.esp.b = tela(48, 48, (z) => { halo(z, 'rgba(255,170,70,.5)'); z.translate(24, 24);
+        for (let i = 0; i < 8; i++) { z.save(); z.rotate(i * Math.PI / 4); z.beginPath(); z.moveTo(10, -3); z.lineTo(20, 0); z.lineTo(10, 3); z.closePath(); z.fillStyle = ouro(z); z.strokeStyle = '#2a1a06'; z.lineWidth = 2; z.stroke(); z.fill(); z.restore(); }
+        z.beginPath(); z.arc(0, 0, 9, 0, 7); z.fillStyle = '#3a1a06'; z.fill(); z.lineWidth = 3; z.strokeStyle = ouro(z); z.stroke(); z.beginPath(); z.arc(0, 0, 3.4, 0, 7); z.fillStyle = '#ffe6a0'; z.fill(); });
+      caches.esp.o = tela(48, 48, (z) => { halo(z, 'rgba(255,255,255,.6)'); const r = z.createRadialGradient(20, 19, 2, 24, 24, 16); r.addColorStop(0, '#ffffff'); r.addColorStop(.5, '#cfe9ff'); r.addColorStop(1, '#5a7fb8');
+        z.beginPath(); z.arc(24, 24, 15, 0, 7); z.fillStyle = r; z.fill(); z.lineWidth = 3; z.strokeStyle = ouro(z); z.stroke();
+        z.fillStyle = 'rgba(255,255,255,.9)'; z.beginPath(); z.ellipse(19, 18, 4.5, 3, -.6, 0, 7); z.fill(); });
       // fundo parado do tabuleiro
       const x = cvF.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
       x.fillStyle = '#0d100c'; x.fillRect(0, 318, W, H - 318);
@@ -340,15 +426,15 @@
         const s = z.createLinearGradient(0, 0, POCO.w, 0); s.addColorStop(0, 'rgba(0,0,0,.65)'); s.addColorStop(.3, 'rgba(0,0,0,.1)'); s.addColorStop(.75, 'rgba(0,0,0,.05)'); s.addColorStop(1, 'rgba(0,0,0,.55)');
         z.fillStyle = s; z.fillRect(0, 0, POCO.w, alt);
       });
-      caches.coluna = tela(POCO.w, alt, (z) => {
-        pintarPedrinhas(z, POCO.w, alt, 933, null);
+      caches.coluna = tela(POCO.w, alt + C, (z) => { z.translate(0, C);
+        for (let k = 0, y = alt; y > -C; k++, y -= C) pintarBloco(z, 0, y - C, C, (k * 3 + 1) % 4, 933 + k);
         const sombra = z.createLinearGradient(0, 0, POCO.w, 0);
         sombra.addColorStop(0, 'rgba(5,10,12,.68)');
         sombra.addColorStop(.22, 'rgba(5,10,12,0)');
         sombra.addColorStop(.76, 'rgba(5,10,12,0)');
         sombra.addColorStop(1, 'rgba(5,10,12,.58)');
         z.fillStyle = sombra;
-        z.fillRect(0, 0, POCO.w, alt);
+        z.fillRect(0, -C, POCO.w, alt + C);
       });
       caches.mao = tela(64, 76, (z) => desenhaMao(z, 26, 12));
       guiaMao.src = caches.mao.toDataURL();
@@ -405,15 +491,25 @@
     const anda = (o, a) => anims.set(o.id, Object.assign({ ini: relogio }, a));
     const queda = (dist) => 105 * Math.sqrt(Math.max(.3, dist / C)) + 70;
 
-    function estouro(r, c, v) { for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + Math.random(), s = 40 + Math.random() * 70; faiscas.push({ ini: relogio, x: cx(c), y: cy(r), vx: Math.cos(a) * s, vy: Math.sin(a) * s, cor: COR_JOIA[v], d: 330 + Math.random() * 160, t: 2 + Math.random() * 3 }); } }
+    function estouro(r, c, v) { for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + Math.random(), s = 40 + Math.random() * 70; faiscas.push({ ini: relogio, x: cx(c), y: cy(r), vx: Math.cos(a) * s, vy: Math.sin(a) * s, cor: v < 0 ? '#b7c2b4' : COR_JOIA[v], d: 330 + Math.random() * 160, t: 2 + Math.random() * 3 }); } }
 
+    // raios das especiais: faíscas douradas correndo pela linha, coluna ou em volta
+    function feixe(f) {
+      const ouro = '#ffd86b', grao = (r, c, atraso, vx, vy) => faiscas.push({ ini: relogio + atraso, x: cx(c), y: cy(r), vx, vy, cor: ouro, d: 380, t: 4 });
+      if (f.tipo === 'h') for (let c = 0; c < COLS; c++) { const at = Math.abs(c - f.c) * 22; grao(f.r, c, at, 0, -16); grao(f.r, c, at, 0, 16); }
+      else if (f.tipo === 'v') for (let r = 0; r < ROWS; r++) { const at = Math.abs(r - f.r) * 22; grao(r, f.c, at, -16, 0); grao(r, f.c, at, 16, 0); }
+      else if (f.tipo === 'b') for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; faiscas.push({ ini: relogio, x: cx(f.c), y: cy(f.r), vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, cor: ouro, d: 420, t: 4 }); }
+      else if (f.tipo === 'o') for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; faiscas.push({ ini: relogio, x: cx(f.c), y: cy(f.r), vx: Math.cos(a) * 130, vy: Math.sin(a) * 130, cor: '#e8f4ff', d: 500, t: 4 }); }
+    }
     async function animar(res, minha) {
       let combo = 0;
       for (const p of res.passos) {
         combo++;
         p.some.forEach((u) => anda(u.o, { tipo: 'some', at: 0, d: 190 }));
-        som(combo > 1 ? 'combo' : 'joia'); await espera(150); if (minha !== rodada) return;
-        p.some.forEach((u) => { estouro(u.r, u.c, u.o.v); vista[u.r][u.c] = null; anims.delete(u.o.id); });
+        (p.fx || []).forEach(feixe);
+        som(combo > 1 || (p.fx && p.fx.length) ? 'combo' : 'joia'); await espera(150); if (minha !== rodada) return;
+        p.some.forEach((u) => { estouro(u.r, u.c, u.o.t === 'p' ? -1 : u.o.v); vista[u.r][u.c] = null; anims.delete(u.o.id); });
+        (p.criadas || []).forEach((q) => { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; faiscas.push({ ini: relogio, x: cx(q.c), y: cy(q.r), vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, cor: '#ffe08a', d: 420, t: 3 }); } });
         if (p.entrou) {
           if (!jaCaiu) { jaCaiu = true; elDica.textContent = T.dicaPedras; }
           som('pedras');
@@ -573,8 +669,13 @@
         const d = 48 * esc;
         if (alfa < 1) g.globalAlpha = alfa;
         g.drawImage(caches.joias[o.v], x - d / 2, y - d / 2 + 24 * (1 - sy), d, d * sy);
+        if (o.sp) g.drawImage(caches.esp[o.sp], x - d / 2, y - d / 2 + 24 * (1 - sy), d, d * sy);
         if (alfa < 1) g.globalAlpha = 1;
-      } else g.drawImage(caches.pedras[mascaraPedras(r, c)], x - TAM_PEDRAS / 2, y - TAM_PEDRAS / 2, TAM_PEDRAS, TAM_PEDRAS);
+      } else {
+        if (alfa < 1) g.globalAlpha = alfa;
+        g.drawImage(caches.pedras[tomPedra(r, c)], x - TAM_PEDRAS / 2, y - TAM_PEDRAS / 2, TAM_PEDRAS, TAM_PEDRAS);
+        if (alfa < 1) g.globalAlpha = 1;
+      }
     }
     function desenhaPoco(dt) {
       const alvo = altPoco(), alt = Y0 - POCO.topo; pocoY += (alvo - pocoY) * Math.min(1, dt / 150); if (Math.abs(alvo - pocoY) < .4) pocoY = alvo;
@@ -587,17 +688,10 @@
       const topo = Y0 - pocoY;
       g.save();
       g.beginPath();
-      g.moveTo(POCO.x, Y0);
-      g.lineTo(POCO.x, topo + 4);
-      g.lineTo(POCO.x + 10, topo + 1);
-      g.lineTo(POCO.x + 23, topo + 3);
-      g.lineTo(POCO.x + 35, topo);
-      g.lineTo(POCO.x + POCO.w, topo + 5);
-      g.lineTo(POCO.x + POCO.w, Y0);
-      g.closePath();
+      g.rect(POCO.x, topo, POCO.w, Y0 - topo);
       g.clip();
-      const deslize = pocoY === alvo ? 0 : (relogio / 18) % 8;
-      g.drawImage(caches.coluna, POCO.x, POCO.topo + deslize, POCO.w, alt);
+      const deslize = pocoY === alvo ? 0 : (relogio / 18) % C;
+      g.drawImage(caches.coluna, POCO.x, POCO.topo + deslize - C, POCO.w, alt + C);
       g.restore();
     }
     let antes = 0;
