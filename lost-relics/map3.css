@@ -108,9 +108,10 @@ html.f1-ativa #btnHammer { display: none !important; }
 #f1Uma .f1u-area { width: 100%; height: 100%; }
 #f1Uma .f1u-fim.venceu { display: none; } /* a vitória é a janela do jogo, com as recompensas */
 #f1Uma .f1u-dica { left: 56px; right: 56px; }
-#f1Uma .f1u-pausa { position: absolute; z-index: 3; left: 8px; top: 758px; width: 44px; height: 44px; padding: 11px; box-sizing: border-box; border-radius: 50%; border: 2px solid #b08a3e; background: linear-gradient(#24352a, #0d1410); box-shadow: 0 4px 10px rgba(0,0,0,.55); cursor: pointer; }
+#f1Uma .f1u-pausa { position: absolute; z-index: 3; left: 4px; top: 755px; width: 54px; height: 54px; padding: 16px; box-sizing: border-box; border: 0; border-radius: 50%; background: url(assets/ui-lr/aro.webp) center / 100% 100% no-repeat, radial-gradient(circle, #1b2e2a 0 56%, transparent 58%); filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); cursor: pointer; transition: transform .12s ease-out; }
+#f1Uma .f1u-pausa:active { transform: scale(.92); }
 #f1Uma .f1u-pausa[hidden] { display: none; }
-#f1Uma .f1u-pausa svg { display: block; width: 100%; height: 100%; fill: #f6e7bd; }
+#f1Uma .f1u-pausa svg { display: block; width: 100%; height: 100%; fill: #7cf0e6; filter: drop-shadow(0 0 4px rgba(63,216,204,.9)); }
 .f1uma-ativa #hud, .f1uma-ativa body > canvas { visibility: hidden; }
 .tk-set { display: flex; justify-content: center; gap: 2px; margin: 4px 0 8px; }
 .tk-set img { width: min(9.6vw, 40px); height: auto; }

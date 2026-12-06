@@ -4,16 +4,17 @@
 .f1u-cena video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
 .f1u-palco canvas{position:absolute;inset:0;width:390px;height:844px;touch-action:none}
 .f1u-fundo{pointer-events:none}
-.f1u-topo{position:absolute;left:8px;right:8px;top:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-.f1u-chip{display:flex;align-items:center;gap:7px;height:44px;box-sizing:border-box;padding:0 14px;border-radius:24px;border:2px solid #b08a3e;background:linear-gradient(#24352a,#0d1410);box-shadow:0 4px 10px rgba(0,0,0,.55);color:#f6e7bd;font-size:13px;font-weight:700}
-.f1u-chip b{font-size:21px;color:#fff;min-width:24px;text-align:right;font-variant-numeric:tabular-nums}
-.f1u-ico.pedra{width:22px;height:18px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#b9c4ac,#6d7a63 55%,#3c4536);box-shadow:0 1px 2px #000}
-.f1u-nivel{display:flex;gap:3px}
-.f1u-nivel i{width:11px;height:20px;border-radius:5px;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 3px rgba(0,0,0,.7);transition:background .35s,transform .35s}
-.f1u-nivel i.on{background:linear-gradient(#8ff4ee,#17a9b4);transform:scaleY(1.14)}
-.f1u-palco.alerta .f1u-chip.agua{border-color:#ff7a5c;animation:f1u-alerta .8s ease-in-out infinite}
+.f1u-topo{position:absolute;left:2px;right:2px;top:8px;display:flex;justify-content:space-between;gap:4px;pointer-events:none}
+.f1u-chip{display:flex;align-items:center;gap:6px;height:48px;box-sizing:border-box;padding:0 4px 0 2px;border:solid transparent;border-width:15px 22px;border-image:url(assets/ui-lr/placa-pedra.webp) 60 100 fill/15px 22px stretch;color:#f6e7bd;font:400 14px/1 'Uncial Antiqua',serif;text-shadow:0 1px 2px #000;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
+.f1u-chip b{font:400 21px 'Uncial Antiqua',serif;color:#fff3c9;min-width:22px;text-align:right;font-variant-numeric:tabular-nums}
+.f1u-ico.pedra{width:30px;height:23px;margin:-4px 0 -4px -10px;background:url(assets/ui-lr/dr-pedra.webp) center/contain no-repeat;filter:drop-shadow(0 1px 2px #000)}
+.f1u-nivel{display:flex;gap:2px;padding:3px 4px;border-radius:12px;background:linear-gradient(#050a09,#10201d);box-shadow:inset 0 2px 4px #000,0 0 0 1px rgba(225,185,90,.55),0 1px 0 rgba(255,236,170,.25)}
+.f1u-nivel i{width:11px;height:19px;background:rgba(255,255,255,.14);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M6 1C6 1 1 8 1 13a5 5 0 0 0 10 0C11 8 6 1 6 1z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M6 1C6 1 1 8 1 13a5 5 0 0 0 10 0C11 8 6 1 6 1z'/%3E%3C/svg%3E") center/contain no-repeat;transition:background .35s,transform .35s}
+.f1u-nivel i.on{background:linear-gradient(155deg,#e4fffb 0,#7cf0e6 28%,#1fb7c2 62%,#0e7f93);transform:scaleY(1.1)}
+.f1u-palco.alerta .f1u-chip.agua{filter:drop-shadow(0 0 7px #ff7a5c) drop-shadow(0 3px 4px rgba(0,0,0,.55));animation:f1u-alerta .8s ease-in-out infinite}
 @keyframes f1u-alerta{50%{transform:scale(1.045)}}
-.f1u-dica{position:absolute;left:20px;right:20px;top:762px;margin:0;text-align:center;color:#ffe9ad;font:400 17px/1.35 'Uncial Antiqua',serif;text-shadow:0 2px 3px #000;pointer-events:none}
+.f1u-dica{position:absolute;left:60px;right:8px;top:752px;min-height:56px;box-sizing:border-box;margin:0;padding:0 8px;display:flex;align-items:center;justify-content:center;text-align:center;border:solid transparent;border-width:14px 28px;border-image:url(assets/ui-lr/placa-ouro.webp) 56 112 fill/14px 28px stretch;color:#ffe9ad;font:400 14px/1.3 'Uncial Antiqua',serif;text-shadow:0 2px 3px #000;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
+.f1u-dica:empty{visibility:hidden}
 .f1u-fim{position:absolute;inset:318px 0 0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,6,.72);animation:f1u-entra .4s ease-out}
 .f1u-fim[hidden]{display:none}
 .f1u-fim>div{width:300px;padding:22px 20px 24px;text-align:center;border-radius:20px;border:3px solid #e9ae2e;background:linear-gradient(#24503d,#0d2219);box-shadow:0 12px 30px rgba(0,0,0,.6);animation:f1u-sobe .45s cubic-bezier(.3,1.4,.5,1)}
