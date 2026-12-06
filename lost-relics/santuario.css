@@ -492,3 +492,30 @@ div.st-pick.locked b { color: #b9cfc4; }
   .st-wrap[data-screen="hub"] .st-basket .st-lbl { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .st-pet-wrap.hop, .st-pet-wrap.shake, .st-fx, .st-stage.rinse::before, .st-need.low .st-nb i { animation: none !important; } }
+
+/* tema de cada criadouro: fundo da tela, cor de destaque e peças na moldura do espaço */
+.st-wrap { --hab: #ad9454; }
+.st-wrap[data-hab="cats"] { --hab: #e2a24a; }
+.st-wrap[data-hab="monkeys"] { --hab: #9fd160; }
+.st-wrap[data-hab="birds"] { --hab: #62cbd8; }
+.st-wrap[data-hab="nursery"] { --hab: #f2cf6e; }
+.st-wrap[data-screen="habitat"] .st-bg { background-position: center; filter: saturate(1.05) brightness(.7); }
+.st-wrap[data-hab] .st-stage { box-shadow: inset 0 0 0 2.5px var(--hab), 0 6px 14px #0009; }
+.st-wrap[data-hab] .st-pick.on { border-color: var(--hab); box-shadow: 0 0 0 2px color-mix(in srgb, var(--hab) 45%, transparent), 0 4px 10px #0007; }
+.st-wrap[data-hab] .st-pet-head { box-shadow: inset 0 0 0 1px var(--hab); }
+.st-wrap[data-hab] .st-nestcard { box-shadow: inset 0 0 0 2.5px var(--hab), 0 0 22px color-mix(in srgb, var(--hab) 30%, transparent); background: linear-gradient(#0a1f1680, transparent 30%, transparent 70%, #0a1f16b0), url('assets/santuario/revisao-altar.jpg') 50% 41% / cover; min-height: 214px; align-content: end; overflow: hidden; }
+.st-wrap[data-hab] .st-nestcard .st-nest-box { margin-top: -6px; }
+.st-wrap[data-hab] .st-nestcard .st-tip { background: #07271dd9; position: relative; z-index: 2; }
+.st-wrap[data-hab="nursery"] .st-bg { background-position: 50% 85%; filter: saturate(.9) brightness(.48) blur(3px); }
+.st-fg { position: absolute; z-index: 3; bottom: -2%; pointer-events: none; filter: drop-shadow(0 3px 3px #0008); }
+.st-fg.l { left: -1%; } .st-fg.r { right: -1%; }
+.st-fg.cats { width: 17%; } .st-fg.monkeys { width: 15%; } .st-fg.birds { width: 18%; } .st-fg.nursery { width: 18%; }
+.st-fg.monkeys.l { transform: rotate(-12deg); } .st-fg.monkeys.r { transform: rotate(10deg); }
+.st-fg.cats.r { transform: scaleX(-1); }
+/* Aves: lago na frente do espaço do bicho */
+.st-pond { position: absolute; z-index: 1; left: 4%; right: 4%; bottom: 1%; height: 30%; border-radius: 50%; overflow: hidden; background: radial-gradient(ellipse at 50% 28%, #b4f3ef 0%, #55c4d2 36%, #228399 70%, #165a6e 100%); box-shadow: 0 0 0 4px #cfc3a0, 0 0 0 6px #6b6246, 0 8px 12px #0008; pointer-events: none; }
+.st-pond::before { content: ""; position: absolute; inset: -20%; background: repeating-radial-gradient(ellipse at 38% 46%, transparent 0 11px, rgba(255,255,255,.3) 12px 13px); animation: stRipple 7s linear infinite; }
+.st-pond b { position: absolute; width: 15%; height: 24%; border-radius: 50%; background: radial-gradient(ellipse at 40% 35%, #7fc65a, #3a8a42 70%); box-shadow: inset 0 0 0 1.5px #1f5a2b; }
+.st-pond b:nth-child(1) { left: 10%; top: 44%; } .st-pond b:nth-child(2) { right: 14%; top: 28%; width: 12%; height: 20%; }
+@keyframes stRipple { to { transform: scale(1.35); opacity: .3; } }
+.gfx-lite .st-pond::before { animation: none; }
