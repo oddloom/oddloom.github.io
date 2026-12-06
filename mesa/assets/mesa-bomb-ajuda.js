@@ -26,6 +26,7 @@ function olha(){
  const t=lingua();
  const resumo=tela.querySelector('.bomb-regras summary');if(resumo&&resumo.dataset.rotulo!==t.como)resumo.dataset.rotulo=t.como;
  const regras=tela.querySelector('.bomb-regras');if(resumo&&regras&&!regras.querySelector('.bomb-passos-curtos'))resumo.after(el('ul',{className:'bomb-passos-curtos'},...[t.titulo,...t.p].map(s=>el('li',{textContent:s}))));
+ const barra=document.querySelector('.topo-espera');const b=barra?Math.round(barra.getBoundingClientRect().bottom):0;if(b>0&&b<200)tela.style.setProperty('--bm-topo',(b+6)+'px');else tela.style.removeProperty('--bm-topo');
  const eu=tela.querySelector('.bomb-jogador.eu');const n=eu&&/\bbomb-cor-(\d)\b/.exec(eu.className)?.[1];
  for(const p of tela.querySelectorAll('.bomb-pecas>.bomb-peao,.bomb-pecas>.bomb-fantasma')){
   const meu=n!=null&&p.classList.contains('bomb-cor-'+n);let m=p.querySelector(':scope>.bomb-voce');
