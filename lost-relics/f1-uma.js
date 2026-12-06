@@ -204,7 +204,7 @@
         m = grupos();
       }
       let subiu = 0;
-      if (!total()) S.fim = 'venceu';
+      if (S.reserva === 0) S.fim = 'venceu'; // 06/12 (Moa): vence quando a passagem (o poço escuro) fica livre; pedras que sobraram no tabuleiro não contam
       else {
         if (!progresso && S.jogadas > 1) S.seco++;
         if (S.jogadas >= BEAT && S.seco < M.beat) S.seco = M.beat;
@@ -452,7 +452,8 @@
     }
 
     function pintarHud() {
-      elPedras.textContent = pedrasNaTela + reservaNaTela;
+      elPedras.textContent = reservaNaTela; // só as pedras que ainda bloqueiam a passagem (as do poço)
+      if (!reservaNaTela) sujo = true; // a coluna acende ao liberar
       segs.forEach((s, i) => s.classList.toggle('on', i < J.seco));
       palco.classList.toggle('alerta', modo === 'dificil' && J.seco >= J.M.queixo);
     }
@@ -578,6 +579,10 @@
     function desenhaPoco(dt) {
       const alvo = altPoco(), alt = Y0 - POCO.topo; pocoY += (alvo - pocoY) * Math.min(1, dt / 150); if (Math.abs(alvo - pocoY) < .4) pocoY = alvo;
       g.drawImage(caches.poco, POCO.x, POCO.topo, POCO.w, alt);
+      if (jaCaiu && !reservaNaTela && pocoY <= 1) { // passagem livre: a coluna e a porta acendem
+        const l = g.createLinearGradient(POCO.x, 0, POCO.x + POCO.w, 0); l.addColorStop(0, 'rgba(255,214,110,.05)'); l.addColorStop(.5, 'rgba(255,226,140,.5)'); l.addColorStop(1, 'rgba(255,214,110,.12)');
+        g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = l; g.fillRect(POCO.x, POCO.topo, POCO.w, alt); g.restore();
+      }
       if (pocoY <= 1) return;
       const topo = Y0 - pocoY;
       g.save();
