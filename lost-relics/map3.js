@@ -500,7 +500,11 @@
     pin.innerHTML = '<div class="cc-pin-body m3-pin"><i class="m3-aura"></i><img class="cc-pin-frame" alt="" src="' + DIR + 'marcador.webp' + '"><i class="m3-spark"></i>' + badge + '</div>';
     things.appendChild(pin);
 
-    function place(it, X, foot, s, anchor, tall, rank, sq = 1, roll = 0, lean = 1) {
+    // 06/12 (Moa): o que sobe até a curva some aos poucos (opacidade contínua, amarrada à distância até o horizonte) e reaparece do mesmo jeito
+    // ao voltar da curva: nada troca de posição, escala nem visibilidade de uma vez (a troca de camada na crista acontece com o objeto invisível).
+    const FADE = Math.max(80, h * 0.14);
+    const fadeOp = (foot) => { const u = clamp((foot - yH) / FADE, 0, 1); return u * u * (3 - 2 * u); };
+    function place(it, X, foot, s, anchor, tall, rank, sq = 1, roll = 0, lean = 1, fade = true) {
       // foot = linha da superfície onde o objeto apoia. Acima da crista ele está atrás do tambor: o canvas do chão o cobre.
       const sink = yH - foot;
       if (sink >= tall) { hide(it); return null; }
@@ -513,6 +517,7 @@
       if (tf !== it.tf) { it.tf = tf; it.el.style.transform = tf; }
       const z = (behind ? 10000 : 20000) - rank;
       if (z !== it.z) { it.z = z; it.el.style.zIndex = z; }
+      if (fade) { const op = Math.round(fadeOp(foot) * 100) / 100; if (op !== it.op) { it.op = op; it.el.style.opacity = op >= 1 ? '' : op; } }
       if (!it.shown) { it.shown = true; SHOW(it.el); }
       return true;
     }
@@ -555,7 +560,7 @@
         }
         const n = list[cnt] || (list[cnt] = {}); cnt++;   // objetos reaproveitados: nada novo por quadro (menos coleta de lixo)
         n.i = i; n.it = it; n.s = s; n.sq = sq; n.op = 1; n.r = r; n.foot = foot; n.X = cx + ptX(i) * c;
-        n.st2 = it.starred ? 20 * s * sq : 0; n.shownFoot = turn(foot + n.st2) - n.st2;
+        n.st2 = it.starred ? 20 * s * sq : 0; n.shownFoot = turn(foot + n.st2) - n.st2; n.op = fadeOp(n.shownFoot + n.st2);
         prev = n;
       }
       list.length = cnt;
@@ -662,7 +667,7 @@
       y += (a.raw - a.y) * (1 - t) + (b.raw - b.y) * t;   // o marcador faz a própria volta na crista
       const hop = st.seq && st.seq.walking ? Math.abs(Math.sin(f * Math.PI * 4)) * 12 * s : 0;
       const r = ns * 0.42 * s * (a.sq + (b.sq - a.sq) * t), foot = y - r - hop;
-      place(pinItem, x, turn(foot), Math.max(s, 0.55), 0, 124 * Math.max(s, 0.55), -9000);
+      place(pinItem, x, turn(foot), Math.max(s, 0.55), 0, 124 * Math.max(s, 0.55), -9000, 1, 0, 1, false);
     }
 
     // ---------- céu, copa e folhas (paralaxe) ----------
