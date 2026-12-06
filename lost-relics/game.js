@@ -2822,7 +2822,7 @@
   let firstHand = null, firstHandKey = '';
   function firstHandTick() {
     const want = scene === 'play' && state && level && level.id === 1 && !level.hook && !level.hard && !level.weekly && !level.rescue && !level.puzzle &&
-      !busy && !drag && hint && idle > 3.5 && state.moves === level.moves && !modalOpen() && isNewPlayer();
+      !busy && !drag && hint && !modalOpen() && ((idle > 3.5 && state.moves === level.moves && isNewPlayer()) || idle > 8); // 06/12: parado por 8 s na fase 1, a mão mostra a jogada de novo
     const key = want ? [cs, ox, oy, hint].join() : '';
     if (key === firstHandKey) return;
     if (firstHand) { firstHand.remove(); firstHand = null; }
@@ -4852,7 +4852,7 @@
     };
     card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); next('close'); };
     const jogar = () => { leave('play'); welcomeHold = false; $('btnPlay').click(); };
-    const guia = () => { leave('tutorial'); welcomeHold = false; openTutorial(); };
+    const guia = () => { leave('tutorial'); welcomeHold = false; openTutorial(0, false, true); };
     card.querySelector('#mWelcomeTut').onclick = () => {
       Sound.init(); Sound.play('click');
       if (!novo) return next('next');
@@ -5476,7 +5476,11 @@
     card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); run = null; Ads.interstitial(() => wipe(() => { openMenu(); chalTab = 'chal'; openChallenges(); }), { level: 0, placement: 'run_back' }); };
   }
   let menuReadySent = false;
-  const TUT_TOTAL = 16, TUT_OPTIONAL = 14, TUT_SKIP = 7; // TUT_SKIP: fim do essencial // da página 14 em diante é opcional (modos, ranking e conta)
+  // 06/12 (Analista Oddloom, aprovado pelo Moa): quem vem do "Fazer o tutorial" da boas-vindas vê só as 3 páginas essenciais (3 joias, topo da tela, joia seta) e vai jogar;
+  // o guia completo (16 páginas) continua no botão TUTORIAL do menu.
+  const TUT_FULL = 16, TUT_SHORT = 3, TUT_OPTIONAL = 14, TUT_SKIP = 7;
+  let tutShort = false;
+  const tutN = () => (tutShort ? TUT_SHORT : TUT_FULL); // TUT_SKIP: fim do essencial // da página 14 em diante é opcional (modos, ranking e conta)
   // rótulos por cima das figuras: [x%, y%, chave, largura%]. As imagens não têm texto, servem pros 8 idiomas
   const TUT_LABELS = [
     [[28.5,3,'tgl.before',24],[27.1,38.8,'tgl.match',24],[27.1,77.9,'tgl.gone',24]],
@@ -5506,12 +5510,12 @@
     tutState.uiBound = true;
     const dotsEl = $('tutDots');
     if (dotsEl && !dotsEl.children.length) {
-      for (let i = 0; i < TUT_TOTAL; i++) {
+      for (let i = 0; i < TUT_FULL; i++) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'tut-dot';
         b.setAttribute('role', 'tab');
-        b.setAttribute('aria-label', (i + 1) + '/' + TUT_TOTAL);
+        b.setAttribute('aria-label', (i + 1) + '/' + TUT_FULL);
         b.onclick = () => {
           const dir = i === tutState.page ? 0 : (i > tutState.page ? 1 : -1);
           Sound.play('click');
@@ -5551,12 +5555,12 @@
   function tutStep(delta) {
     if (!tutState.open) return;
     const next = tutState.page + delta;
-    if (next < 0 || next >= TUT_TOTAL) return;
+    if (next < 0 || next >= tutN()) return;
     Sound.play('swap');
     renderTutPage(next, delta > 0 ? 1 : -1);
   }
   function renderTutPage(idx, dir) {
-    const p = Math.max(0, Math.min(TUT_TOTAL - 1, idx | 0));
+    const p = Math.max(0, Math.min(tutN() - 1, idx | 0));
     tutState.page = p;
     const n = p + 1;
     $('tutScreenTitle').textContent = T('guide.title');
@@ -5564,32 +5568,33 @@
     $('btnTutPrev').textContent = T('guide.back');
     $('btnTutNext').textContent = T('guide.fwd');
     $('btnTutDone').textContent = T('guide.play');
-    $('tutCounter').textContent = n + '/' + TUT_TOTAL;
-    $('tutScreenTitle').textContent = T(n === TUT_TOTAL ? 'guide.save' : n >= TUT_OPTIONAL ? 'guide.optional' : 'guide.title');
-    $('tutScreenTitle').classList.toggle('mc-save', n === TUT_TOTAL);
+    $('tutCounter').textContent = n + '/' + tutN();
+    $('tutScreenTitle').textContent = T(tutShort ? 'guide.title' : n === TUT_FULL ? 'guide.save' : n >= TUT_OPTIONAL ? 'guide.optional' : 'guide.title');
+    $('tutScreenTitle').classList.toggle('mc-save', !tutShort && n === TUT_FULL);
     $('tutLabels').innerHTML = TUT_LABELS[p].map(([x, y, k, w]) => '<span style="left:' + x + '%;top:' + y + '%;width:' + (w || 20) + '%">' + T(k) + '</span>').join('');
     $('tutPageTitle').textContent = T('tg.' + n + '.t');
     $('tutPageBody').textContent = T('tg.' + n + '.d');
-    mcTutorial(p, TUT_TOTAL);
+    mcTutorial(p, tutN());
     const imgEl = $('tutImg');
     imgEl.alt = T('tg.' + n + '.t');
     imgEl.src = tutImgSrc(p);
     $('btnTutPrev').disabled = p === 0;
-    const last = p === TUT_TOTAL - 1;
+    const last = p === tutN() - 1;
     $('btnTutNext').hidden = last;
     $('btnTutDone').hidden = !last;
     $('btnTutSkip').textContent = T('guide.play');
-    $('btnTutSkip').hidden = last || n < TUT_SKIP;
+    $('btnTutSkip').hidden = tutShort || last || n < TUT_SKIP;
     if (last) markTutDone();
     const tip = $('tutFbTip');
-    if (tip) { tip.hidden = !last; tip.textContent = T('guide.feedback'); }
-    if (last && !save.fbTip) { save.fbTip = 1; keepSave(); } // já viu onde deixar recado: sem lembrete depois
+    if (tip) { tip.hidden = !last || tutShort; tip.textContent = T('guide.feedback'); }
+    if (last && !tutShort && !save.fbTip) { save.fbTip = 1; keepSave(); } // já viu onde deixar recado: sem lembrete depois
     const dotsEl = $('tutDots');
     if (dotsEl) {
       Array.from(dotsEl.children).forEach((d, i) => {
         const on = i === p;
         d.classList.toggle('on', on);
         d.setAttribute('aria-selected', on ? 'true' : 'false');
+        d.hidden = i >= tutN();
       });
     }
     const stageEl = $('tutStage');
@@ -5612,14 +5617,15 @@
     const go = toGame ? (firstTime() ? playFirst : openMap) : openMenu;
     if (fromPop || REDUCED) go(); else wipe(go);
   }
-  function openTutorial(startPage = 0, immediate = false) {
+  function openTutorial(startPage = 0, immediate = false, short = false) {
+    tutShort = !!short;
     if (modalOpen()) closeModal();
     track('tutorial_begin', { mode: 'guide' });
     tutState.completed = false;
     bindTutUi();
     if (!tutState.preloaded) {
       tutState.preloaded = true;
-      for (let i = 0; i < TUT_TOTAL; i++) { const im = new Image(); im.src = tutImgSrc(i); }
+      for (let i = 0; i < TUT_FULL; i++) { const im = new Image(); im.src = tutImgSrc(i); }
     }
     const enter = () => {
       tutState.open = true;
@@ -6662,7 +6668,7 @@
     else if (location.hash === '#fxdemo') { startLevel(5); setTimeout(() => { state.grid[3][2].special = 'lineH'; state.grid[5][5].special = 'barrel'; state.grid[6][1] = { id: 9997, kind: 'gem', color: null, special: 'idol', armed: false, vine: false }; setInterval(() => { if (Math.random() < 0.34) blastFx({ special: 'lineH', x: 2, y: 3, area: [] }); else if (Math.random() < 0.5) blastFx({ special: 'barrel', x: 5, y: 5, area: [] }); else blastFx({ special: 'idol', x: 1, y: 6, area: [[0, 0], [3, 1], [6, 2], [4, 7]] }); }, 1400); if (0) setInterval(() => { blastFx({ special: 'lineH', x: 2, y: 3, area: [] }); blastFx({ special: 'barrel', x: 5, y: 5, area: [] }); blastFx({ special: 'idol', x: 1, y: 6, area: [[0, 0], [3, 1], [6, 2], [4, 7]] }); }, 900); }, 1500); }
     else if (/^#evento-/.test(location.hash)) { if (location.hash === '#evento-anton') document.documentElement.classList.add('ev-anton'); startLevel(3); setTimeout(() => { const p3 = I18N.lang === 'pt' && ART.nodeImg('p3'); showPraise(T('praise.3'), p3 ? 'art p3' : '', p3); const b = document.createElement('div'); const ra = I18N.lang === 'pt' && ART.nodeImg('rush'); b.className = 'praise ' + (ra ? 'art rush' : 'banner'); if (ra) b.innerHTML = '<img alt="" src="' + ra + '">'; else b.textContent = T('rush'); b.style.top = '62%'; b.style.animation = 'none'; b.style.transform = 'translate(-50%,-50%)'; document.body.appendChild(b); const a = document.querySelector('.praise:not(.banner)'); if (a) { a.style.animation = 'none'; a.style.transform = 'translate(-50%,-50%)'; a.style.opacity = '1'; a.style.top = '40%'; setTimeout(() => document.body.appendChild(a), 1); } }, 2600); }
     else if (location.hash === '#mapa') openMap();
-    else if (/^#tutorial(\d*)$/.test(location.hash)) { const pm = /^#tutorial(\d+)$/.exec(location.hash); openTutorial(pm ? Math.max(0, Math.min(TUT_TOTAL - 1, +pm[1] - 1)) : 0, true); }
+    else if (/^#tutorial(\d*)$/.test(location.hash)) { const pm = /^#tutorial(\d+)$/.exec(location.hash); openTutorial(pm ? Math.max(0, Math.min(TUT_FULL - 1, +pm[1] - 1)) : 0, true); }
     // #conta / #progresso: janelas de login e do código de progresso (print da moldura, 30/10)
     else if (location.hash === '#conta') openAccount();
     // #maparolaN: mapa com a fase N aberta, rolado meia tela pra baixo (confere a rolagem nativa e o botão de voltar)
