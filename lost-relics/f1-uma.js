@@ -3,6 +3,7 @@
 // F1Uma.montar(el, {base, modo:'tutorial'|'dificil', textos, aoDrenar, aoJogada, aoVitoria, aoDerrota, aoSom, cartao})
 (function (root) {
   'use strict';
+  const tomDaOrdem = (n) => (n * 3 + 1) % 4; // cor da pedra pela ordem de saída do poço
   const W = 390, H = 844, COLS = 7, ROWS = 8, C = 50, X0 = 20, Y0 = 330;
   const CENA = { x: -18, y: 66, w: 448, h: 252 }, POCO = { x: 20, w: 50, topo: 66 };
   // tutorial: sem derrota (a água assusta e para antes do filhote). dificil: mais pedrinhas, 6 joias e água que afoga.
@@ -28,7 +29,7 @@
     let id = 0, opcoesAtuais;
     const S = { M, g: null, reserva: 0, jogadas: 0, seco: 0, nivel: 0, fim: '' };
     const joia = () => ({ id: ++id, t: 'j', v: (rnd() * M.tipos) | 0 });
-    const pedra = () => ({ id: ++id, t: 'p', v: 0 });
+    const pedra = () => ({ id: ++id, t: 'p', v: 0, tom: tomDaOrdem(S.saidas++) });
     const cada = (f) => { for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) f(S.g[r][c], r, c); };
     const noTabuleiro = () => { let n = 0; cada((o) => { if (o && o.t === 'p') n++; }); return n; };
     const total = () => S.reserva + noTabuleiro();
@@ -190,7 +191,7 @@
       return true;
     }
     function novo() {
-      S.reserva = M.pedras; S.jogadas = 0; S.seco = 0; S.nivel = 0; S.fim = '';
+      S.saidas = 0; S.reserva = M.pedras; S.jogadas = 0; S.seco = 0; S.nivel = 0; S.fim = '';
       for (let t = 0; t < 300; t++) {
         opcoesAtuais = null;
         const g = S.g = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -364,11 +365,9 @@
       caixa(z, x + 1.5, y + 1.5, s - 3, s - 3, 6); z.lineWidth = 1.6; z.strokeStyle = 'rgba(255,248,220,.38)'; z.stroke();
       z.beginPath(); z.moveTo(x + 4, y + s - 1.5); z.lineTo(x + s - 4, y + s - 1.5); z.lineWidth = 2; z.strokeStyle = 'rgba(0,0,0,.45)'; z.stroke();
     }
-    const tomPedra = (r, c) => (r * 3 + c * 5 + (r >> 1) + (c >> 2)) % 4;
     function montarCaches() {
-      caches = { pedras: [], fluxo: [], joias: [] };
+      caches = { pedras: [], joias: [] };
       for (let tom = 0; tom < 4; tom++) caches.pedras.push(tela(TAM_PEDRAS, TAM_PEDRAS, (z) => pintarBloco(z, (TAM_PEDRAS - C) / 2, (TAM_PEDRAS - C) / 2, C, tom, 971 + tom * 17)));
-      for (let camada = 0; camada < 3; camada++) caches.fluxo.push(caches.pedras[camada]);
       for (let v = 0; v < 6; v++) {
         caches.joias.push(tela(48, 48, (z) => {
           if (op.joiasEmPedra) {
@@ -426,16 +425,6 @@
         const s = z.createLinearGradient(0, 0, POCO.w, 0); s.addColorStop(0, 'rgba(0,0,0,.65)'); s.addColorStop(.3, 'rgba(0,0,0,.1)'); s.addColorStop(.75, 'rgba(0,0,0,.05)'); s.addColorStop(1, 'rgba(0,0,0,.55)');
         z.fillStyle = s; z.fillRect(0, 0, POCO.w, alt);
       });
-      caches.coluna = tela(POCO.w, alt + C, (z) => { z.translate(0, C);
-        for (let k = 0, y = alt; y > -C; k++, y -= C) pintarBloco(z, 0, y - C, C, (k * 3 + 1) % 4, 933 + k);
-        const sombra = z.createLinearGradient(0, 0, POCO.w, 0);
-        sombra.addColorStop(0, 'rgba(5,10,12,.68)');
-        sombra.addColorStop(.22, 'rgba(5,10,12,0)');
-        sombra.addColorStop(.76, 'rgba(5,10,12,0)');
-        sombra.addColorStop(1, 'rgba(5,10,12,.58)');
-        z.fillStyle = sombra;
-        z.fillRect(0, -C, POCO.w, alt + C);
-      });
       caches.mao = tela(64, 76, (z) => desenhaMao(z, 26, 12));
       guiaMao.src = caches.mao.toDataURL();
     }
@@ -482,9 +471,14 @@
 
     // ---------- estado da tela ----------
     // "vista" é o que está desenhado agora; o motor já sabe o resultado, a vista anda passo a passo
-    let vista, anims, drenando, faiscas, sel, ocupado = true, fim = '', ocioso = 0, pocoY = 0, pedrasNaTela = 0, reservaNaTela = 0, rodada = 0, jaCaiu = false;
+    let efeitos = [];
+    let vista, anims, drenando, faiscas, sel, ocupado = true, fim = '', ocioso = 0, pedrasNaTela = 0, reservaNaTela = 0, rodada = 0, jaCaiu = false;
     const cx = (c) => X0 + c * C + C / 2, cy = (r) => Y0 + r * C + C / 2;
-    const altPoco = () => (Y0 - POCO.topo - 10) * reservaNaTela / J.M.pedras;
+    const CABEM = Math.floor((Y0 - POCO.topo) / C); // só pedras inteiras no poço
+    let fila = null; // pedras desta jogada que ainda estão no poço, esperando a vez de entrar
+    const pedraEm = (o, x, y) => g.drawImage(caches.pedras[o.tom], x - TAM_PEDRAS / 2, y - TAM_PEDRAS / 2, TAM_PEDRAS, TAM_PEDRAS);
+    const naFila = (trilha, t, batida) => trilha.de.r < 0 && t <= trilha.etapas[0].tempo * batida;
+    let entrandoAgora = []; // pedra atravessando a boca do poço: desenhada fora do recorte do tabuleiro
     let relogio = 0;
     const timers = [];
     const espera = (ms) => new Promise((ok) => timers.push({ t: relogio + ms, ok }));
@@ -506,7 +500,12 @@
       for (const p of res.passos) {
         combo++;
         p.some.forEach((u) => anda(u.o, { tipo: 'some', at: 0, d: 190 }));
-        (p.fx || []).forEach(feixe);
+        (p.fx || []).forEach((f) => {
+          feixe(f);
+          if (f.tipo === 'o') p.some.forEach((u, k) => efeitos.push({ tipo: 'o', r: u.r, c: u.c, ini: relogio + k * 20, d: 600 }));
+          else efeitos.push({ tipo: f.tipo, r: f.r, c: f.c, ini: relogio, d: f.tipo === 'b' ? 550 : 420 });
+          som(f.tipo === 'b' ? 'selo' : f.tipo === 'o' ? 'orbe' : 'flecha');
+        });
         som(combo > 1 || (p.fx && p.fx.length) ? 'combo' : 'joia'); await espera(150); if (minha !== rodada) return;
         p.some.forEach((u) => { estouro(u.r, u.c, u.o.t === 'p' ? -1 : u.o.v); vista[u.r][u.c] = null; anims.delete(u.o.id); });
         (p.criadas || []).forEach((q) => { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; faiscas.push({ ini: relogio, x: cx(q.c), y: cy(q.r), vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, cor: '#ffe08a', d: 420, t: 3 }); } });
@@ -520,6 +519,8 @@
         }
         let maior = 0;
         const batida = 62;
+        const entram = [...p.quedas, ...p.saem].filter((q) => q.o.t === 'p' && q.de.r < 0).sort((a, b) => a.etapas[0].tempo - b.etapas[0].tempo);
+        if (entram.length) fila = { ini: relogio, batida, pedras: entram };
         for (const q of p.saem) {
           const d = (q.para.tempo + 1) * batida + 32;
           drenando.push({ o: q.o, ini: relogio, d, batida, trilha: q });
@@ -605,8 +606,8 @@
     function copiarVista() { vista = J.g.map((l) => l.slice()); }
 
     function reiniciar() {
-      rodada++; J.novo(); anims = new Map(); drenando = []; faiscas = []; timers.splice(0).forEach((t) => t.ok()); sel = null; fim = ''; jaCaiu = false;
-      copiarVista(); pedrasNaTela = 0; reservaNaTela = J.reserva; pocoY = altPoco(); sujo = true; elFim.hidden = true; elDica.textContent = T.dica; esconderGuia(); pintarHud();
+      rodada++; J.novo(); anims = new Map(); drenando = []; faiscas = []; efeitos = []; fila = null; timers.splice(0).forEach((t) => t.ok()); sel = null; fim = ''; jaCaiu = false;
+      copiarVista(); pedrasNaTela = 0; reservaNaTela = J.reserva; sujo = true; elFim.hidden = true; elDica.textContent = T.dica; esconderGuia(); pintarHud();
       cenaAtual = ''; mostrar('baixo');
       J.cada((o, r, c) => anda(o, { tipo: 'cai', x0: cx(c), y0: cy(r - ROWS), x1: cx(c), y1: cy(r), at: (ROWS - r) * 38 + c * 12, d: queda(ROWS * C) }));
       const minha = rodada; ocupado = true; espera(1000).then(() => { if (minha !== rodada) return; ocupado = false; ocioso = relogio; });
@@ -637,13 +638,64 @@
         (aoLado(r + 1, c) ? 4 : 0) | (aoLado(r, c - 1) ? 8 : 0);
     }
     function desenhaFluxo(a, t, limite) {
-      for (let i = 0; i < caches.fluxo.length; i++) {
-        const [x, y] = posicaoNaTrilha(a.trilha, t - i * 16, a.batida);
-        const topo = y - TAM_PEDRAS / 2;
-        const altura = Math.min(TAM_PEDRAS, limite - topo);
-        const camada = caches.fluxo[i];
-        if (altura > 0) g.drawImage(camada, 0, 0, camada.width, altura / TAM_PEDRAS * camada.height,
-          x - TAM_PEDRAS / 2, topo, TAM_PEDRAS, altura);
+      if (naFila(a.trilha, t, a.batida)) return; // ainda no poço: quem desenha é o poço
+      const [x, y] = posicaoNaTrilha(a.trilha, t, a.batida);
+      const topo = y - TAM_PEDRAS / 2;
+      const altura = Math.min(TAM_PEDRAS, limite - topo);
+      const camada = caches.pedras[a.trilha.o.tom];
+      if (altura > 0) g.drawImage(camada, 0, 0, camada.width, altura / TAM_PEDRAS * camada.height, x - TAM_PEDRAS / 2, topo, TAM_PEDRAS, altura);
+    }
+    // joias especiais iguais às do jogo principal (07/12, Moa): a joia continua a padrão, só ganha o efeito por cima
+    const artes = (k) => (root.ART && root.ART.fx ? root.ART.fx(k) : null);
+    function desenhaEspecial(tipo, x, y, d) {
+      const agora = relogio / 1000;
+      const m = artes(tipo === 'b' ? 'runering' : tipo === 'o' ? 'sunorb' : 'arrowmark');
+      if (!m) { g.drawImage(caches.esp[tipo], x - d / 2, y - d / 2, d, d); return; }
+      g.save(); g.translate(x, y);
+      if (tipo === 'b') { const s = d * 1.12; g.rotate(agora * .9); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= .8 + .2 * Math.sin(agora * 5); g.drawImage(m, -s / 2, -s / 2, s, s); }
+      else if (tipo === 'o') { const k = d * 1.05 / Math.max(m.width, m.height); g.drawImage(m, -m.width * k / 2, -m.height * k / 2, m.width * k, m.height * k); }
+      else {
+        const k = d * .92 / m.width;
+        g.save(); g.rotate(tipo === 'v' ? Math.PI / 2 : 0); g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = d * .06; g.drawImage(m, -m.width * k / 2, -m.height * k / 2, m.width * k, m.height * k); g.restore();
+        if (root.ART.fusePoint) { // faísca piscando na ponta da Flecha
+          const [fx, fy] = root.ART.fusePoint(d, tipo === 'v'), raio = d * (.05 + Math.random() * .04) * 2.5, gr = g.createRadialGradient(fx, fy, 0, fx, fy, raio);
+          gr.addColorStop(0, 'rgba(255,240,180,1)'); gr.addColorStop(.4, 'rgba(255,150,40,.9)'); gr.addColorStop(1, 'rgba(255,100,20,0)');
+          g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(fx, fy, raio, 0, 6.2832); g.fill();
+        }
+      }
+      g.restore();
+    }
+    // disparo: feixe + dardos (Flecha), onda (Selo) e raios de sol (Orbe), como no jogo principal
+    function desenhaEfeitos() {
+      for (let i = efeitos.length - 1; i >= 0; i--) {
+        const e = efeitos[i], q = (relogio - e.ini) / e.d;
+        if (q < 0) continue;
+        if (q >= 1) { efeitos.splice(i, 1); continue; }
+        g.save();
+        if (e.tipo === 'h' || e.tipo === 'v') {
+          const deitado = e.tipo === 'h', th = C * (.95 - q * .7), meio = deitado ? cy(e.r) : cx(e.c);
+          const gr = deitado ? g.createLinearGradient(0, meio - th / 2, 0, meio + th / 2) : g.createLinearGradient(meio - th / 2, 0, meio + th / 2, 0);
+          gr.addColorStop(0, 'rgba(255,120,40,0)'); gr.addColorStop(.5, 'rgba(255,245,200,1)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+          g.globalAlpha = 1 - q * q; g.fillStyle = gr;
+          if (deitado) g.fillRect(X0 - C * .3, meio - th / 2, C * (COLS + .6), th); else g.fillRect(meio - th / 2, Y0 - C * .3, th, C * (ROWS + .6));
+          const im = artes('dart');
+          if (im) for (const dir of [1, -1]) {
+            const q2 = q < .5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2, longo = im.width / im.height > 4.5, L = C * (longo ? 3 : 1.9), Hh = L * im.height / im.width * (longo ? 1.6 : 1);
+            const vao = (deitado ? COLS : ROWS) * C + C * 2, pos = -C + (dir > 0 ? 0 : vao) + dir * q2 * vao;
+            g.save(); if (longo) g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - Math.max(0, (q - .8) / .2);
+            g.translate(deitado ? X0 + pos : meio, deitado ? meio : Y0 + pos); g.rotate((deitado ? 0 : Math.PI / 2) + (dir < 0 ? Math.PI : 0));
+            g.drawImage(im, -L * .8, -Hh / 2, L, Hh); g.restore();
+          }
+        } else {
+          const im = artes(e.tipo === 'b' ? 'shock' : 'sunbeam');
+          if (im) {
+            const fora = 1 - Math.pow(1 - q, 3), some = (1 - q) * (q < .15 ? q / .15 : 1);
+            const w = e.tipo === 'b' ? C * (.6 + 3 * fora) : C * .75, h = e.tipo === 'b' ? w * im.height / im.width : C * 2.6;
+            g.globalAlpha = (e.tipo === 'b' ? .8 : .42) * some;
+            g.drawImage(im, cx(e.c) - w / 2, cy(e.r) - (e.tipo === 'b' ? 0 : C * 1.4) - h / 2, w, h);
+          }
+        }
+        g.restore();
       }
     }
     function desenhaPeca(o, r, c) {
@@ -655,7 +707,11 @@
         else if (a.tipo === 'troca') { const k = trava(t / a.d), e = k * k * (3 - 2 * k); x = a.x0 + (a.x1 - a.x0) * e; y = a.y0 + (a.y1 - a.y0) * e; esc = 1 + Math.sin(k * Math.PI) * .12; if (k >= 1) anims.delete(o.id); }
         else if (a.tipo === 'trilha') {
           if (t >= a.d) anims.delete(o.id);
-          else if (o.t === 'p') { desenhaFluxo(a, t, Y0 + ROWS * C + 8); return; }
+          else if (o.t === 'p') {
+            if (naFila(a.trilha, t, a.batida)) return;
+            if (a.trilha.de.r < 0 && posicaoNaTrilha(a.trilha, t, a.batida)[1] < cy(0)) entrandoAgora.push({ a, t }); else desenhaFluxo(a, t, Y0 + ROWS * C + 8);
+            return;
+          }
           else [x, y] = posicaoNaTrilha(a.trilha, t, a.batida);
         }
         else {
@@ -669,29 +725,35 @@
         const d = 48 * esc;
         if (alfa < 1) g.globalAlpha = alfa;
         g.drawImage(caches.joias[o.v], x - d / 2, y - d / 2 + 24 * (1 - sy), d, d * sy);
-        if (o.sp) g.drawImage(caches.esp[o.sp], x - d / 2, y - d / 2 + 24 * (1 - sy), d, d * sy);
+        if (o.sp) desenhaEspecial(o.sp, x, y + 24 * (1 - sy), d);
         if (alfa < 1) g.globalAlpha = 1;
       } else {
         if (alfa < 1) g.globalAlpha = alfa;
-        g.drawImage(caches.pedras[tomPedra(r, c)], x - TAM_PEDRAS / 2, y - TAM_PEDRAS / 2, TAM_PEDRAS, TAM_PEDRAS);
+        pedraEm(o, x, y);
         if (alfa < 1) g.globalAlpha = 1;
       }
     }
-    function desenhaPoco(dt) {
-      const alvo = altPoco(), alt = Y0 - POCO.topo; pocoY += (alvo - pocoY) * Math.min(1, dt / 150); if (Math.abs(alvo - pocoY) < .4) pocoY = alvo;
+    function desenhaPoco() {
+      const alt = Y0 - POCO.topo;
       g.drawImage(caches.poco, POCO.x, POCO.topo, POCO.w, alt);
-      if (jaCaiu && !reservaNaTela && pocoY <= 1) { // passagem livre: a coluna e a porta acendem
+      if (jaCaiu && !reservaNaTela && !fila) { // passagem livre: a coluna e a porta acendem
         const l = g.createLinearGradient(POCO.x, 0, POCO.x + POCO.w, 0); l.addColorStop(0, 'rgba(255,214,110,.05)'); l.addColorStop(.5, 'rgba(255,226,140,.5)'); l.addColorStop(1, 'rgba(255,214,110,.12)');
         g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = l; g.fillRect(POCO.x, POCO.topo, POCO.w, alt); g.restore();
       }
-      if (pocoY <= 1) return;
-      const topo = Y0 - pocoY;
-      g.save();
-      g.beginPath();
-      g.rect(POCO.x, topo, POCO.w, Y0 - topo);
-      g.clip();
-      const deslize = pocoY === alvo ? 0 : (relogio / 18) % C;
-      g.drawImage(caches.coluna, POCO.x, POCO.topo + deslize - C, POCO.w, alt + C);
+      g.save(); g.beginPath(); g.rect(X0 - 6, Y0 - CABEM * C, C + 12, CABEM * C); g.clip();
+      const x = cx(0);
+      let frente = 0; // quantas casas ainda estão ocupadas à frente (desce de forma contínua)
+      if (fila) {
+        const batidas = (relogio - fila.ini) / fila.batida;
+        for (const q of fila.pedras) {
+          const inicio = q.etapas[0].tempo;
+          if (batidas <= inicio) pedraEm(q.o, x, cy(-1) - C * frente);
+          frente += trava(1 - (batidas - inicio));
+        }
+        if (batidas > fila.pedras[fila.pedras.length - 1].etapas[0].tempo + 1) fila = null;
+      }
+      const proxima = J.M.pedras - reservaNaTela;
+      for (let k = 0; k < Math.min(reservaNaTela, CABEM + J.M.porJogada); k++) pedraEm({ tom: tomDaOrdem(proxima + k) }, x, cy(-1) - C * (frente + k));
       g.restore();
     }
     let antes = 0;
@@ -705,19 +767,22 @@
       anims.forEach((a, k) => { if (a.tipo !== 'some' && relogio - a.ini - a.at > a.d + 200) { anims.delete(k); sujo = true; } });
       // a mão de ajuda é uma camada em CSS: parado, o canvas não redesenha nada
       if (guia.hidden && !ocupado && !fim && !sel && relogio - ocioso >= (J.jogadas < 3 ? 900 : modo === 'tutorial' ? 2100 : 4500)) mostrarGuia();
-      const vivo = anims.size || drenando.length || faiscas.length || pocoY !== altPoco();
+      const vivo = anims.size || drenando.length || faiscas.length || efeitos.length || fila || vista.some((l) => l.some((o) => o && o.sp)); // especial no tabuleiro pisca/gira
       if (!vivo && !sujo) return;
       sujo = !!vivo;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-      desenhaPoco(dt);
+      desenhaPoco();
+      entrandoAgora = [];
       g.save(); g.beginPath(); g.rect(X0, Y0, COLS * C, ROWS * C); g.clip();
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const o = vista[r][c]; if (o) desenhaPeca(o, r, c); }
       g.restore();
+      for (const e of entrandoAgora) desenhaFluxo(e.a, e.t, Y0 + ROWS * C + 8);
       for (let i = drenando.length - 1; i >= 0; i--) {
         const a = drenando[i], t = relogio - a.ini;
         if (t >= a.d) { drenando.splice(i, 1); continue; }
         desenhaFluxo(a, t, Y0 + ROWS * C + 8);
       }
+      desenhaEfeitos();
       for (let i = faiscas.length - 1; i >= 0; i--) { const f = faiscas[i], k = (relogio - f.ini) / f.d; if (k < 0) continue; if (k >= 1) { faiscas.splice(i, 1); continue; } const s = f.d / 1000 * k, q = f.t * (2 - k * 1.2); g.globalAlpha = 1 - k; g.fillStyle = f.cor; g.fillRect(f.x + f.vx * s - q / 2, f.y + f.vy * s + 130 * s * s - q / 2, q, q); }
       g.globalAlpha = 1;
     }

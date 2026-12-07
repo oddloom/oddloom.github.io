@@ -236,7 +236,8 @@
   function bannerPlace(doc) {
     const el = (id) => doc.getElementById(id);
     const open = (id) => { const e = el(id); return !!e && !e.hidden; };
-    if (doc.hidden || el('loading') || open('screen-tutorial') || doc.querySelector('.mock-ad, .lr-wait')) return '';
+    // .tk-ovl = Ticket Aventura: cobre a tela inteira fora do #modal; sem isto o banner ficava em cima do botão Continuar (07/12)
+    if (doc.hidden || el('loading') || open('screen-tutorial') || doc.querySelector('.mock-ad, .lr-wait, .tk-ovl')) return '';
     const focus = doc.activeElement;
     if (focus && /^(INPUT|TEXTAREA)$/.test(focus.tagName)) return '';
     // janela aberta: só vale se for uma página inteira (loja, campeões, desafios têm a classe shop-page)

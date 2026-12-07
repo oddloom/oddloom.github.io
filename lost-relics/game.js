@@ -2693,6 +2693,9 @@
     if (f1 !== cur) return;
     if (n === 'joia') Sound.play('match', (cur.combo = 1));
     else if (n === 'combo') { Sound.play('match', ++cur.combo); buzz(12); }
+    else if (n === 'flecha') Sound.play('line');
+    else if (n === 'selo') Sound.play('barrel');
+    else if (n === 'orbe') Sound.play('idol');
     else if (n === 'nao') Sound.play('bad');
     else if (n === 'escorre') f1Sound('pedras');
     else if (n === 'pedras') f1Sound('quebra');
