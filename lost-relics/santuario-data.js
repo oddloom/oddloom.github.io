@@ -58,6 +58,12 @@
         closePoster: p + 'close.webp',
         body: p + 'corpo.webp',
         floatingFace: p + 'mini.webp',
+        // Brincar V3: rosto novo só-cabeça (F1 sem colar, F2 com colar) +
+        // vídeo animado com expressões + camada opcional de pupilas.
+        playHead: p + 'play-head.webp',
+        playHeadVideoWebm: p + 'play-head.webm',
+        playHeadVideo: p + 'play-head.mp4',
+        playEyes: p + 'play-eyes.webp',
         fallback: fb,
       };
     },

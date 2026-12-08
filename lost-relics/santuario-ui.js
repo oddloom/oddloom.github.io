@@ -667,10 +667,17 @@
         else tryFallback();
       }
     });
-    rootEl.querySelectorAll('video.st-hero-video').forEach((vid) => {
+    rootEl.querySelectorAll('video.st-hero-video, video.st-play-video').forEach((vid) => {
       const box = vid.parentElement;
-      const onReady = () => { if (box) box.classList.add('has-video'); vid.play().catch(() => {}); };
-      const onErr = () => { if (box) box.classList.remove('has-video'); vid.remove(); };
+      const isPlay = vid.classList.contains('st-play-video');
+      const onReady = () => {
+        if (box) {
+          box.classList.add(isPlay ? 'has-play-video' : 'has-video');
+          if (isPlay && /\.mp4(\?|$)/i.test(vid.currentSrc || '')) box.classList.add('is-mp4');
+        }
+        vid.play().catch(() => {});
+      };
+      const onErr = () => { if (box) box.classList.remove(isPlay ? 'has-play-video' : 'has-video'); vid.remove(); };
       vid.addEventListener('loadeddata', onReady, { once: true });
       vid.addEventListener('playing', onReady, { once: true });
       vid.addEventListener('error', onErr, { once: true });
@@ -690,10 +697,61 @@
     const custom = media && media.floatingFace
       ? '<img class="st-play-face-3d" ' + optImgAttr(media.floatingFace, fb && fb.floatingFace) + ' alt="" draggable="false">'
       : '';
+    // Brincar V3: rosto novo só-cabeça (com vídeo animado e camada de pupilas se existir).
+    const head3d = media && media.playHead
+      ? '<img class="st-play-face-v3" ' + optImgAttr(media.playHead, fb && fb.floatingFace) + ' alt="" draggable="false">' +
+        (media.playEyes ? '<img class="st-play-face-pupils" ' + optImgAttr(media.playEyes, '') + ' alt="" draggable="false">' : '')
+      : '';
+    const playSources = media && !lite() && !reduce()
+      ? (media.playHeadVideoWebm ? '<source src="' + esc(media.playHeadVideoWebm) + '" type="video/webm">' : '') +
+        (media.playHeadVideo ? '<source src="' + esc(media.playHeadVideo) + '" type="video/mp4">' : '')
+      : '';
+    const playVideo = playSources
+      ? '<video class="st-play-video" autoplay loop muted playsinline preload="auto"' + (media.playHead ? ' poster="' + esc(media.playHead) + '"' : '') + '>' + playSources + '</video>'
+      : '';
     return '<div class="st-play-mascot" id="stPlayMascot">' +
       '<span class="st-play-rings" aria-hidden="true"></span>' +
-      '<div class="st-play-face">' + fallback + custom + '</div>' +
+      '<div class="st-play-face" data-gaze="on">' + fallback + custom + head3d + playVideo + '</div>' +
     '</div>';
+  }
+  // Brincar V3: OLHOS primeiro, CABEÇA depois — nunca gira como placa.
+  // 1) pupilas (rápidas) → 2) cabeça vira com atraso → 3) segura o olhar
+  // quando o alvo aquieta → 4) pisca/respira e volta a acompanhar.
+  // Com movimento reduzido, o rosto fica parado.
+  function wireGaze(mascot, getBallPos) {
+    if (!mascot || reduce()) return () => {};
+    const face = mascot.querySelector('.st-play-face');
+    if (!face || face.dataset.gaze !== 'on') return () => {};
+    const pupils = face.querySelector('.st-play-face-pupils');
+    let hx = 0, hy = 0, hr = 0, px = 0, py = 0, hold = 0, t = 0, ldx = 0, ldy = 0,
+      blinkAt = performance.now() + 2500 + Math.random() * 2000;
+    const headAmp = face.querySelector('.st-play-face-v3') ? 1 : 0.4;
+    return (dt) => {
+      const bp = getBallPos();
+      if (!bp || dt <= 0) return; t += dt;
+      const fr = face.getBoundingClientRect();
+      const clamp1 = (v) => Math.max(-1, Math.min(1, v));
+      const dx = clamp1((bp.x - (fr.left + fr.width / 2)) / Math.max(1, fr.width));
+      const dy = clamp1((bp.y - (fr.top + fr.height / 2)) / Math.max(1, fr.height));
+      const kp = Math.min(1, dt * 14); // olhos: rápidos
+      px += (dx * 6 - px) * kp; py += (dy * 5 - py) * kp;
+      if (pupils) pupils.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)';
+      const still = Math.hypot(dx - ldx, dy - ldy) < 0.03; ldx = dx; ldy = dy;
+      hold = still ? hold + dt : 0; // alvo quieto: assenta e SEGURA o olhar
+      const kh = Math.min(1, dt * (hold > 0.35 ? 2.2 : 4.5)); // cabeça: com atraso
+      const hasPlayVid = face.classList.contains('has-play-video');
+      const amp = hasPlayVid ? 0.35 : headAmp;
+      hx += (dx * 9 * amp - hx) * kh;
+      hy += (dy * 7 * amp - hy) * kh;
+      hr += (dx * 5 * amp - hr) * kh;
+      const breathe = hasPlayVid ? 1 : (1 + Math.sin(t * 2.1) * 0.012); // respiro discreto (vídeo já respira)
+      face.style.transform = 'translate(' + hx.toFixed(1) + 'px,' + hy.toFixed(1) + 'px) rotate(' + hr.toFixed(1) + 'deg) scale(' + breathe.toFixed(3) + ')';
+      const now = performance.now();
+      if (!hasPlayVid && now >= blinkAt) {
+        face.classList.add('blink'); blinkAt = now + 2500 + Math.random() * 2000;
+        setTimeout(() => { if (face.isConnected) face.classList.remove('blink'); }, 160);
+      }
+    };
   }
   function setPetExpr(wrap, expr, ms) {
     if (!wrap) return;
@@ -1205,6 +1263,13 @@
     if (kind === 'novelo') frame = novelo(arena, g, petId, p.stage, setScore);
     else if (kind === 'fruta') fruta(arena, g, petId, p.stage, setScore);
     else canto(arena, g, petId, p.stage, setScore, later);
+    // Brincar V3: liga o olhar que acompanha a bola (parado se reduzido).
+    const gaze = wireGaze(mascot, () => {
+      const bl = arena.querySelector('.st-ball, .st-fruit');
+      if (!bl) return null;
+      const r = bl.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
     let last = g.t0;
     const loop = (t) => {
       if (game !== g) return;
@@ -1212,6 +1277,7 @@
       const k = Math.min(1, (t - g.t0) / (secs * 1000)), dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t;
       bar.style.width = (100 - k * 100) + '%';
       if (frame) frame(dt);
+      if (gaze) gaze(dt);
       if (k >= 1) { endGame(g, Math.min(1, g.score / target)); return; }
       g.raf = requestAnimationFrame(loop);
     };

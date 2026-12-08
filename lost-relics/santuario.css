@@ -687,10 +687,11 @@ div.st-pick.locked b { color: #b9cfc4; }
 }
 
 /* ==========================================================================
-   V3 — Mascote 3D Ultra Clean (fiel às referências image.png e image-2.png)
+   V3 — Mascote 3D Limpo com identidade visual oficial do Lost Relics
+   (pedra escura, selva esmeralda, ouro gravado, Uncial Antiqua e placas ui-lr)
    ========================================================================== */
 .st-wrap[data-screen="habitat"]:has(.st-hab.clean3d) {
-  background: #f7f6f4;
+  background: radial-gradient(circle at 50% 18%, #15382b 0%, #0b1e18 58%, #06120d 100%);
   padding: 0;
 }
 .st-wrap[data-screen="habitat"]:has(.st-hab.clean3d) .st-bg,
@@ -726,21 +727,37 @@ div.st-pick.locked b { color: #b9cfc4; }
   display: none;
 }
 .st-wrap[data-screen="habitat"]:has(.st-hab.clean3d) .st-top #stBack {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   flex: none;
-  background: rgba(255, 255, 255, .86);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 14px rgba(18, 28, 24, .12);
+  background: url('assets/ui-lr/btn-voltar.webp') center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .65));
+}
+.st-wrap[data-screen="habitat"]:has(.st-hab.clean3d) .st-top #stBack svg {
+  opacity: 0;
 }
 .st-wrap[data-screen="habitat"]:has(.st-hab.clean3d) .st-top .st-pill {
   width: auto;
   min-width: 0;
   flex: none;
-  padding: 4px 10px 4px 6px;
-  background: rgba(255, 255, 255, .88);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 14px rgba(18, 28, 24, .1);
+  padding: 3px 10px 3px 5px;
+  border: 0;
+  border-image: none;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(28, 60, 48, .94), rgba(10, 29, 22, .96));
+  box-shadow: inset 0 0 0 1.5px #d4a84b, 0 4px 12px rgba(0, 0, 0, .5);
+  filter: none;
+  color: #f7e2a1;
+  text-shadow: 0 1px 2px #000;
+}
+.st-wrap[data-screen="habitat"]:has(.st-hab.clean3d) .st-top .st-pill b {
+  color: #f7e2a1;
+  text-shadow: 0 1px 2px #000;
+  font-size: 13px;
+}
+.st-wrap[data-screen="habitat"]:has(.st-hab.clean3d) .st-top .st-pill.gems b {
+  color: #d8f6ff;
 }
 .st-wrap[data-screen="habitat"]:has(.st-hab.clean3d) .st-body {
   padding: 0;
@@ -749,25 +766,27 @@ div.st-pick.locked b { color: #b9cfc4; }
 .st-hab.clean3d {
   gap: 0;
   height: 100%;
-  background: #f7f6f4;
+  background: transparent;
 }
 .st-hab.clean3d.empty-hab {
   padding: 64px 16px 20px;
 }
 
-/* Hero gigante do close 3D no topo (edge-to-edge) */
+/* Hero gigante do close 3D no topo com moldura dourada do templo */
 .st-hab.clean3d .st-hero-stage {
   position: relative;
   flex: 1 1 42%;
   min-height: 220px;
   max-height: 365px;
-  border-radius: 0 0 30px 30px;
-  box-shadow: none;
-  background: radial-gradient(circle at 50% 42%, #ffdf9e 0%, #f1a43f 56%, #d47924 100%);
+  border-radius: 0 0 28px 28px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .55), inset 0 -2px 0 rgba(212, 168, 75, .75);
+  background: radial-gradient(circle at 50% 42%, #3a5d48 0%, #173529 58%, #0a1c15 100%);
   overflow: hidden;
 }
 .st-hab.clean3d .st-hero-stage::after {
-  background: linear-gradient(180deg, rgba(24, 14, 4, .12) 0%, transparent 26%, transparent 56%, rgba(28, 14, 4, .34) 100%);
+  background:
+    radial-gradient(circle at 50% 42%, transparent 46%, rgba(10, 28, 21, .38) 82%, rgba(6, 18, 13, .82) 100%),
+    linear-gradient(180deg, rgba(6, 20, 15, .5) 0%, transparent 22%, transparent 50%, rgba(6, 20, 15, .96) 94%, #0b1e18 100%);
 }
 .st-hab.clean3d .st-hero-stage .st-pet-wrap {
   inset: 0;
@@ -824,7 +843,7 @@ div.st-pick.locked b { color: #b9cfc4; }
   animation: stCloseBreath 3.4s ease-in-out infinite;
 }
 .st-hero-media .st-viva-img {
-  filter: drop-shadow(0 12px 24px rgba(56, 28, 4, .22));
+  filter: drop-shadow(0 12px 24px rgba(10, 22, 16, .45));
 }
 .st-close-poster,
 .st-hero-video {
@@ -840,9 +859,9 @@ div.st-pick.locked b { color: #b9cfc4; }
 }
 .st-close-poster.ready { opacity: 1; }
 .st-hero-media.has-video .st-hero-video { opacity: 1; }
-/* Foto 640x480 com fundo bege: palco neutro combina com a capa/poster, sem choque com o gradiente laranja */
+/* Palco quente harmonizado com o close sem borda dura contra o tema escuro */
 .st-hab.clean3d .st-hero-stage:has(.st-hero-media.has-video),
-.st-hab.clean3d .st-hero-stage:has(.st-hero-media.has-custom) { background: #ece5d8; }
+.st-hab.clean3d .st-hero-stage:has(.st-hero-media.has-custom) { background: #1e2d24; }
 .st-hero-media.has-video .st-actor-viva,
 .st-hero-media.has-custom .st-actor-viva { opacity: 0; }
 
@@ -851,13 +870,13 @@ div.st-pick.locked b { color: #b9cfc4; }
   50% { transform: scale(1.52) translateY(9.5%); }
 }
 
-/* Modo Dar Banho: troca do close do rosto para o bichinho de corpo inteiro */
+/* Modo Dar Banho: lagoa mística esmeralda/jade do templo com corpo inteiro 3D */
 .st-hab.clean3d .st-hero-stage.mode-bath {
-  background: radial-gradient(circle at 50% 46%, #f0fcff 0%, #c8f0ff 56%, #8fd7f5 100%);
-  box-shadow: inset 0 0 0 3px rgba(102, 208, 246, .75);
+  background: radial-gradient(circle at 50% 45%, #247b72 0%, #10423d 56%, #071e1c 100%);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(127, 199, 154, .45), inset 0 -2px 0 rgba(212, 168, 75, .75);
 }
 .st-hab.clean3d .st-hero-stage.mode-bath::after {
-  background: linear-gradient(180deg, rgba(16, 62, 86, .08) 0%, transparent 28%, transparent 72%, rgba(16, 62, 86, .16) 100%);
+  background: linear-gradient(180deg, rgba(6, 24, 22, .38) 0%, transparent 26%, transparent 64%, rgba(6, 24, 22, .82) 100%);
 }
 .st-actor-body {
   position: relative;
@@ -874,14 +893,14 @@ div.st-pick.locked b { color: #b9cfc4; }
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 12px 18px rgba(18, 66, 92, .22));
+  filter: drop-shadow(0 14px 20px rgba(4, 18, 16, .62));
 }
 .st-body-3d { opacity: 0; transition: opacity .25s ease; }
 .st-body-3d.ready { opacity: 1; }
 .st-actor-body.has-custom .st-body-fallback { opacity: 0; }
 .st-actor-body .st-spr { width: 100%; height: 100%; }
 
-/* Título branco grande sobreposto na base do close (igual "Lesson complete!") */
+/* Título em Uncial Antiqua dourado sobreposto na base do hero */
 .st-hero-caption {
   position: absolute;
   z-index: 3;
@@ -892,22 +911,22 @@ div.st-pick.locked b { color: #b9cfc4; }
 }
 .st-hero-caption h3 {
   margin: 0;
-  font: 900 28px/1.04 var(--f-body);
-  letter-spacing: -.5px;
-  color: #ffffff;
+  font: 700 28px/1.04 var(--f-display);
+  letter-spacing: .02em;
+  color: #f7e2a1;
   text-align: left;
-  text-shadow: 0 4px 16px rgba(42, 18, 4, .34);
+  text-shadow: 0 2px 0 #140d02, 0 4px 14px rgba(0, 0, 0, .75);
 }
 .st-hero-stage.mode-bath .st-hero-caption {
   bottom: 30px;
 }
 .st-hero-stage.mode-bath .st-hero-caption h3 {
   font-size: 22px;
-  color: #134a66;
-  text-shadow: 0 2px 10px rgba(255, 255, 255, .85);
+  color: #d6fff4;
+  text-shadow: 0 2px 0 #07221e, 0 4px 12px rgba(0, 0, 0, .7);
 }
 
-/* Deck inferior ultra clean sobrepondo levemente o hero */
+/* Deck inferior sobrepondo levemente o hero */
 .st-hab.clean3d .st-deck.clean {
   position: relative;
   z-index: 4;
@@ -920,7 +939,7 @@ div.st-pick.locked b { color: #b9cfc4; }
   box-shadow: none;
 }
 
-/* 3 cards brancos ultra clean estilo image.png */
+/* 3 cards escuros de pedra/esmeralda com borda dourada */
 .st-hab.clean3d .st-needs {
   gap: 9px;
 }
@@ -930,9 +949,9 @@ div.st-pick.locked b { color: #b9cfc4; }
   align-items: flex-start;
   gap: 4px;
   padding: 11px 11px 10px;
-  border-radius: 22px;
-  background: #ffffff;
-  box-shadow: 0 8px 22px rgba(20, 32, 26, .065), 0 1px 2px rgba(20, 32, 26, .04);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #173a2f 0%, #0d231c 100%);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .42), inset 0 0 0 1.5px rgba(212, 168, 75, .48), inset 0 1px 0 rgba(247, 226, 161, .14);
 }
 .st-ni-badge {
   width: 32px;
@@ -941,10 +960,17 @@ div.st-pick.locked b { color: #b9cfc4; }
   display: grid;
   place-items: center;
   margin-bottom: 4px;
-  background: #fff3de;
+  background: radial-gradient(circle at 35% 30%, #3a2f16, #1c160b);
+  box-shadow: inset 0 0 0 1px rgba(212, 168, 75, .5);
 }
-.st-hab.clean3d .st-need[data-need="c"] .st-ni-badge { background: #e3f7ff; }
-.st-hab.clean3d .st-need[data-need="f"] .st-ni-badge { background: #e6f8ec; }
+.st-hab.clean3d .st-need[data-need="c"] .st-ni-badge {
+  background: radial-gradient(circle at 35% 30%, #1a4d54, #0d2a2f);
+  box-shadow: inset 0 0 0 1px rgba(92, 214, 242, .45);
+}
+.st-hab.clean3d .st-need[data-need="f"] .st-ni-badge {
+  background: radial-gradient(circle at 35% 30%, #1f533a, #0e2d1f);
+  box-shadow: inset 0 0 0 1px rgba(127, 199, 154, .45);
+}
 .st-hab.clean3d .st-ni {
   width: 20px;
   height: 20px;
@@ -953,31 +979,33 @@ div.st-pick.locked b { color: #b9cfc4; }
 .st-hab.clean3d .st-nv {
   font: 900 20px/1.05 var(--f-body);
   letter-spacing: -.4px;
-  color: #15191c;
+  color: #f7e2a1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
 }
 .st-hab.clean3d .st-nl {
   font: 700 11.5px/1.1 var(--f-body);
-  color: #848e96;
+  color: #b7cbbf;
 }
 .st-hab.clean3d .st-nb {
   height: 5px;
   margin-top: 2px;
-  background: #eef1f3;
+  background: #07140f;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .65);
 }
 .st-hab.clean3d .st-need.low {
-  background: #fff6f4;
-  box-shadow: 0 8px 20px rgba(224, 72, 54, .12), inset 0 0 0 1.5px #ff9b87;
+  background: linear-gradient(180deg, #3c1c17 0%, #220f0c 100%);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .48), inset 0 0 0 1.5px #e0703a;
 }
 
-/* Card branco contextual (nível/presente, bandeja ou banho) */
+/* Card contextual de templo (nível/evolução, bandeja ou banho) */
 .st-info-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 13px 15px;
-  border-radius: 24px;
-  background: #ffffff;
-  box-shadow: 0 8px 22px rgba(20, 32, 26, .055), 0 1px 2px rgba(20, 32, 26, .04);
+  border-radius: 20px;
+  background: linear-gradient(180deg, #173a2f 0%, #0d231c 100%);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .45), inset 0 0 0 1.5px rgba(212, 168, 75, .5), inset 0 1px 0 rgba(247, 226, 161, .14);
 }
 .st-info-row {
   display: flex;
@@ -987,13 +1015,14 @@ div.st-pick.locked b { color: #b9cfc4; }
 }
 .st-info-lbl {
   font: 800 13px/1.2 var(--f-body);
-  color: #20262b;
+  color: #f4ebd6;
 }
 .st-info-card .st-chip {
   padding: 3px 10px;
   border-radius: 999px;
-  background: #f5efe3;
-  color: #9e6514;
+  background: linear-gradient(180deg, #362912, #1e1608);
+  border: 1px solid rgba(212, 168, 75, .55);
+  color: #f7e2a1;
   font: 800 11px/1.3 var(--f-body);
   text-shadow: none;
   box-shadow: none;
@@ -1001,12 +1030,12 @@ div.st-pick.locked b { color: #b9cfc4; }
 .st-xp.clean {
   height: 8px;
   border-radius: 999px;
-  background: #eef1f3;
-  box-shadow: none;
+  background: #07140f;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .7);
 }
 .st-xp.clean i {
   border-radius: 999px;
-  background: linear-gradient(90deg, #f8c64e, #eb8d28);
+  background: linear-gradient(90deg, #d4a84b, #f7e2a1);
 }
 .st-gift-row {
   display: flex;
@@ -1014,7 +1043,7 @@ div.st-pick.locked b { color: #b9cfc4; }
   justify-content: space-between;
   gap: 10px;
   padding-top: 8px;
-  border-top: 1px solid #f0f2f4;
+  border-top: 1px solid rgba(212, 168, 75, .24);
 }
 .st-gift-left {
   display: flex;
@@ -1029,37 +1058,39 @@ div.st-pick.locked b { color: #b9cfc4; }
 .st-gift-left b {
   display: block;
   font: 800 13px/1.15 var(--f-body);
-  color: #181c20;
+  color: #f4ebd6;
   text-shadow: none;
 }
 .st-gift-left small {
   font: 800 12px/1.1 var(--f-body);
-  color: #c97d16;
+  color: #f7e2a1;
 }
 
-/* Card de banho limpo */
+/* Card de banho em turquesa/jade do templo */
 .st-bath-card strong {
-  font: 900 14px/1.1 var(--f-body);
-  color: #144965;
+  font: 700 14px/1.1 var(--f-display);
+  color: #d6fff4;
 }
 .st-pill-soft {
   padding: 2px 9px;
   border-radius: 999px;
-  background: #e3f7ff;
-  color: #1778a8;
+  background: rgba(14, 58, 54, .9);
+  border: 1px solid rgba(127, 199, 154, .55);
+  color: #9ff7e4;
   font: 900 12px/1.4 var(--f-body);
 }
 .st-wrap .st-bath-sub {
   margin: 0;
   font: 700 12.5px/1.25 var(--f-body);
-  color: #5b6d78;
+  color: #b7d6cd;
   text-align: left;
   text-shadow: none;
 }
 .st-bath-bar {
   height: 10px;
   border-radius: 999px;
-  background: #e8f4fa;
+  background: #071917;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .65);
   overflow: hidden;
 }
 .st-bath-bar b {
@@ -1067,94 +1098,106 @@ div.st-pick.locked b { color: #b9cfc4; }
   height: 100%;
   width: 0;
   border-radius: 999px;
-  background: linear-gradient(90deg, #63d8f7, #1f9ed8);
+  background: linear-gradient(90deg, #56e3cf, #23a89a);
   transition: width .12s linear;
 }
 
-/* Bandeja de comida ultra clean */
+/* Bandeja de comida esmeralda com borda dourada */
 .st-hab.clean3d .st-tray {
   padding: 11px 12px;
-  border-radius: 24px;
-  background: #ffffff;
-  box-shadow: 0 8px 22px rgba(20, 32, 26, .06);
+  border-radius: 20px;
+  background: linear-gradient(180deg, #173a2f 0%, #0d231c 100%);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .45), inset 0 0 0 1.5px rgba(212, 168, 75, .48);
 }
 .st-hab.clean3d .st-tray .st-hint {
-  color: #5e6b73;
+  color: #ece3cf;
   margin: 0 0 7px;
 }
 
-/* Botões arredondados suaves na base */
+/* Botões de ação da base no estilo Lost Relics */
 .st-hab.clean3d .st-acts {
   gap: 9px;
 }
 .st-hab.clean3d .st-act {
   min-height: 56px;
-  border-radius: 22px;
-  background: #ffffff;
-  color: #1b2226;
-  box-shadow: 0 6px 18px rgba(20, 32, 26, .065);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #1b4437 0%, #0e2820 100%);
+  color: #ece3cf;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .45), inset 0 0 0 1.5px rgba(212, 168, 75, .46);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
 }
 .st-hab.clean3d .st-act.gold {
-  background: linear-gradient(95deg, #f8be6b 0%, #f07d58 58%, #e35a68 100%);
-  color: #ffffff;
-  box-shadow: 0 8px 20px rgba(232, 102, 92, .34);
+  background: linear-gradient(180deg, #fce297 0%, #dda43c 55%, #a87118 100%);
+  color: #2e1d05;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .5), inset 0 0 0 1.5px #fff2c4;
+  text-shadow: 0 1px 0 rgba(255, 248, 220, .55);
 }
 .st-hab.clean3d .st-act.on {
-  background: #e8f7ff;
-  color: #135f86;
-  box-shadow: 0 6px 18px rgba(34, 151, 207, .18), inset 0 0 0 2px #4bc2ec;
+  background: linear-gradient(180deg, #1e5f58 0%, #0f3a36 100%);
+  color: #d8fff4;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .45), inset 0 0 0 2px #7fc79a;
 }
 .st-hab.clean3d .st-sub small {
-  color: #7e8890;
+  color: #9cb3a6;
 }
 .st-hab.clean3d .st-sub .st-link {
-  color: #8a6b35;
+  color: #f7e2a1;
 }
 
-/* Botão pill gradiente estilo "Continue →" de image.png e image-2.png */
+/* Botão principal do Lost Relics (placa de ouro gravada com raízes e runas) */
 .st-pill-cta {
   border: 0;
   border-radius: 999px;
   padding: 8px 16px;
-  background: linear-gradient(95deg, #f8be6b 0%, #f07d58 58%, #e35a68 100%);
-  color: #ffffff;
-  font: 900 13px/1 var(--f-body);
-  box-shadow: 0 6px 16px rgba(232, 102, 92, .3);
+  background: linear-gradient(180deg, #fce297 0%, #dda43c 55%, #a87118 100%);
+  color: #2e1d05;
+  font: 700 13px/1 var(--f-display);
+  letter-spacing: .04em;
+  text-shadow: 0 1px 0 rgba(255, 245, 215, .55);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, .5), inset 0 0 0 1.5px #fff2c4;
   cursor: pointer;
-  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1);
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), filter .14s ease;
 }
+.st-pill-cta:hover { filter: brightness(1.06); }
 .st-pill-cta:active { transform: scale(.96); }
 .st-pill-cta.big {
-  width: 100%;
-  min-height: 54px;
-  padding: 6px 7px 6px 24px;
+  --be: clamp(38px, 14.5vw, 54px);
+  width: min(100%, 340px);
+  min-height: 56px;
+  margin-inline: auto;
+  padding: 0 calc(var(--be) - 2px);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  border-image: var(--ui-btn) 0 34.1% 0 34.1% fill / 0 var(--be) 0 var(--be) stretch;
+  box-shadow: none;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .65));
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
-  font-size: 16px;
-  letter-spacing: .1px;
+  color: #3b2a12;
+  font: 700 clamp(14px, 4.2vw, 17px)/1.1 var(--f-display);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 245, 220, .55), 0 -1px 0 rgba(0, 0, 0, .25);
+}
+.st-pill-cta.big:hover {
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .65)) brightness(1.08);
+}
+.st-pill-cta.big:active {
+  transform: translateY(2px) scale(.98);
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)) brightness(.95);
 }
 .st-pill-cta.big i {
-  position: absolute;
-  right: 7px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #ffffff;
-  color: #e35a68;
-  font-style: normal;
-  font-size: 18px;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 3px 10px rgba(120, 30, 38, .15);
+  display: none;
 }
 
 /* ==========================================================================
-   Tela de Brincar Ultra Clean (fiel a image-2.png)
+   Tela de Brincar V3 com visual do Lost Relics (templo escuro, ouro e jade)
    ========================================================================== */
 .st-wrap[data-screen="game"] {
-  background: radial-gradient(circle at 50% 18%, #ffe5d2 0%, #fff4eb 42%, #f7f6f4 78%);
+  background: radial-gradient(circle at 50% 18%, #1c4c3a 0%, #0d281e 46%, #06140f 100%);
 }
 .st-wrap[data-screen="game"] .st-bg { display: none; }
 .st-wrap[data-screen="game"] .st-top {
@@ -1178,16 +1221,19 @@ div.st-pick.locked b { color: #b9cfc4; }
   border: 0;
   border-image: none;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .94);
+  background: linear-gradient(180deg, rgba(28, 60, 48, .94), rgba(10, 29, 22, .96));
   padding: 4px 11px 4px 6px;
-  box-shadow: 0 4px 14px rgba(18, 28, 24, .12);
+  box-shadow: inset 0 0 0 1.5px #d4a84b, 0 4px 14px rgba(0, 0, 0, .5);
   filter: none;
-  color: #163a2b;
-  text-shadow: none;
+  color: #f7e2a1;
+  text-shadow: 0 1px 2px #000;
 }
 .st-wrap[data-screen="game"]:has(.st-result) .st-top .st-pill b {
-  color: #163a2b;
-  text-shadow: none;
+  color: #f7e2a1;
+  text-shadow: 0 1px 2px #000;
+}
+.st-wrap[data-screen="game"]:has(.st-result) .st-top .st-pill.gems b {
+  color: #d8f6ff;
 }
 
 .st-game.clean-play {
@@ -1201,36 +1247,42 @@ div.st-pick.locked b { color: #b9cfc4; }
   gap: 10px;
 }
 .st-play-x {
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
+  flex: none;
   border: 0;
   border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 4px 12px rgba(32, 24, 18, .08);
+  background: url('assets/ui-lr/btn-fechar.webp') center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .65));
   display: grid;
   place-items: center;
   cursor: pointer;
 }
-.st-play-x svg { width: 18px; height: 18px; fill: #20262b; }
+.st-play-x svg { opacity: 0; width: 18px; height: 18px; }
 .st-game.clean-play .st-timebar {
-  height: 10px;
-  background: rgba(255, 255, 255, .82);
-  box-shadow: inset 0 1px 2px rgba(24, 20, 18, .06);
+  height: 11px;
+  background: rgba(7, 20, 15, .86);
+  box-shadow: inset 0 0 0 1px rgba(212, 168, 75, .42), inset 0 1px 3px rgba(0, 0, 0, .75);
 }
 .st-game.clean-play .st-timebar i {
   border-radius: 999px;
-  background: linear-gradient(90deg, #f8c477, #ef7169);
+  background: linear-gradient(90deg, #7fc79a 0%, #f7e2a1 60%, #e09c38 100%);
 }
 .st-play-stat {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(28, 60, 48, .92), rgba(10, 29, 22, .95));
+  box-shadow: inset 0 0 0 1.5px rgba(212, 168, 75, .58), 0 3px 8px rgba(0, 0, 0, .45);
   font: 900 15px/1 var(--f-body);
-  color: #d95b68;
+  color: #f7e2a1;
 }
-.st-play-stat svg { width: 18px; height: 18px; fill: #eb6372; }
+.st-play-stat svg { width: 17px; height: 17px; fill: #ff6f7d; filter: drop-shadow(0 0 4px rgba(255, 111, 125, .45)); }
 
-/* Rostinho 3D fofo flutuando com anéis concêntricos suaves */
+/* Rostinho 3D fofo flutuando com anéis de aura dourada e jade */
 .st-play-mascot {
   position: relative;
   flex: none;
@@ -1240,13 +1292,13 @@ div.st-pick.locked b { color: #b9cfc4; }
 }
 .st-play-rings {
   position: absolute;
-  width: 146px;
-  height: 146px;
+  width: 148px;
+  height: 148px;
   border-radius: 50%;
   background:
-    radial-gradient(circle, rgba(255, 198, 152, .22) 0 38%, transparent 39%),
-    radial-gradient(circle, rgba(255, 198, 152, .14) 0 58%, transparent 59%),
-    radial-gradient(circle, rgba(255, 198, 152, .08) 0 72%, transparent 73%);
+    radial-gradient(circle, rgba(247, 226, 161, .20) 0 38%, transparent 39%),
+    radial-gradient(circle, rgba(127, 199, 154, .13) 0 58%, transparent 59%),
+    radial-gradient(circle, rgba(212, 168, 75, .07) 0 72%, transparent 73%);
   pointer-events: none;
 }
 .st-play-face {
@@ -1254,8 +1306,8 @@ div.st-pick.locked b { color: #b9cfc4; }
   width: 82px;
   height: 82px;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 30%, #ffe6ad, #f0a43b);
-  box-shadow: 0 12px 24px rgba(196, 102, 34, .24), inset 0 2px 4px rgba(255, 255, 255, .65);
+  background: radial-gradient(circle at 40% 30%, #ffe6ad, #d49635);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, .48), inset 0 2px 4px rgba(255, 255, 255, .45);
   overflow: hidden;
   animation: stFloat3d 2.8s ease-in-out infinite;
 }
@@ -1275,7 +1327,7 @@ div.st-pick.locked b { color: #b9cfc4; }
   opacity: 0;
   transition: opacity .25s ease;
 }
-.st-play-face-3d.ready { opacity: 1; filter: drop-shadow(0 10px 18px rgba(176, 92, 24, .28)); }
+.st-play-face-3d.ready { opacity: 1; filter: drop-shadow(0 12px 20px rgba(0, 0, 0, .58)); }
 .st-play-face.has-custom { background: none; box-shadow: none; border-radius: 0; overflow: visible; width: 92px; height: 92px; }
 .st-play-face.has-custom .st-play-face-fb { opacity: 0; }
 .st-play-mascot.pop .st-play-face {
@@ -1292,7 +1344,47 @@ div.st-pick.locked b { color: #b9cfc4; }
   100% { transform: scale(1); }
 }
 
-/* Card branco limpo do desafio */
+/* Brincar V3: cabeça flutuante só-cabeça + olhar (olhos primeiro, cabeça depois) */
+.st-play-face[data-gaze="on"] { animation: none; will-change: transform; }
+.st-play-face .st-play-face-v3 {
+  position: absolute; inset: -14%; width: 128%; height: 128%;
+  object-fit: contain; z-index: 2; opacity: 0; transition: opacity .25s ease;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, .6)) drop-shadow(0 0 14px rgba(247, 226, 161, .22));
+}
+.st-play-face .st-play-face-v3.ready { opacity: 1; }
+.st-play-face:has(.st-play-face-v3.ready) { background: none; box-shadow: none; overflow: visible; }
+.st-play-face:has(.st-play-face-v3.ready) .st-play-face-fb,
+.st-play-face:has(.st-play-face-v3.ready) .st-play-face-3d { display: none; }
+.st-play-face .st-play-video {
+  position: absolute; inset: -14%; width: 128%; height: 128%;
+  object-fit: contain; z-index: 4; opacity: 0; transition: opacity .25s ease;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, .6)) drop-shadow(0 0 14px rgba(247, 226, 161, .22));
+}
+.st-play-face.has-play-video { background: none; box-shadow: none; overflow: visible; }
+.st-play-face.has-play-video .st-play-video { opacity: 1; }
+.st-play-face.has-play-video.is-mp4 .st-play-video {
+  -webkit-mask-image: radial-gradient(circle, #000 56%, transparent 74%);
+  mask-image: radial-gradient(circle, #000 56%, transparent 74%);
+}
+.st-play-face.has-play-video .st-play-face-fb,
+.st-play-face.has-play-video .st-play-face-3d,
+.st-play-face.has-play-video .st-play-face-v3,
+.st-play-face.has-play-video .st-play-face-pupils { display: none; }
+/* Camada opcional de pupilas: mesmo canvas 1:1, anda rápido sobre a cabeça */
+.st-play-face .st-play-face-pupils {
+  position: absolute; inset: -14%; width: 128%; height: 128%;
+  object-fit: contain; z-index: 3; pointer-events: none; will-change: transform;
+}
+.st-play-face .st-play-face-pupils[data-missing] { display: none; }
+.st-play-face.blink .st-play-face-v3 { animation: stV3Blink .16s ease-in; }
+@keyframes stV3Blink { 50% { transform: scaleY(.06); } }
+@media (prefers-reduced-motion: reduce) {
+  .st-play-face[data-gaze="on"] { transform: none !important; }
+  .st-play-face.blink .st-play-face-v3 { animation: none; }
+}
+
+/* Card de pedra e esmeralda do desafio */
 .st-play-card {
   flex: 1 1 auto;
   min-height: 0;
@@ -1300,9 +1392,9 @@ div.st-pick.locked b { color: #b9cfc4; }
   flex-direction: column;
   gap: 8px;
   padding: 14px;
-  border-radius: 26px;
-  background: #ffffff;
-  box-shadow: 0 12px 30px rgba(24, 30, 36, .07), 0 1px 2px rgba(24, 30, 36, .04);
+  border-radius: 22px;
+  background: linear-gradient(180deg, #16372c 0%, #0c211a 100%);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .55), inset 0 0 0 1.5px rgba(212, 168, 75, .55), inset 0 1px 0 rgba(247, 226, 161, .16);
 }
 .st-play-head {
   flex: none;
@@ -1312,18 +1404,21 @@ div.st-pick.locked b { color: #b9cfc4; }
   gap: 8px;
 }
 .st-play-tag {
-  padding: 4px 11px;
+  padding: 4px 12px;
   border-radius: 999px;
-  background: #f58a7b;
-  color: #ffffff;
-  font: 900 10.5px/1.2 var(--f-body);
-  letter-spacing: .5px;
+  background: linear-gradient(180deg, #275845, #143328);
+  border: 1px solid rgba(212, 168, 75, .65);
+  color: #f7e2a1;
+  font: 700 10.5px/1.2 var(--f-display);
+  letter-spacing: .07em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
 }
 .st-play-ic {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 10px;
-  background: #fff4df;
+  background: #0a1d16;
+  box-shadow: inset 0 0 0 1px rgba(212, 168, 75, .45);
   display: grid;
   place-items: center;
 }
@@ -1331,17 +1426,17 @@ div.st-pick.locked b { color: #b9cfc4; }
 .st-wrap .st-play-hint {
   flex: none;
   margin: 0;
-  font: 800 15px/1.2 var(--f-body);
-  color: #181c20;
+  font: 700 15px/1.2 var(--f-body);
+  color: #ece3cf;
   text-align: left;
-  text-shadow: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
 }
 .st-game.clean-play .st-arena {
   flex: 1 1 auto;
   min-height: 150px;
-  border-radius: 20px;
-  background: linear-gradient(180deg, #faf8f5 0%, #f3efe9 100%);
-  box-shadow: inset 0 0 0 1px rgba(24, 30, 36, .05);
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 45%, #123125 0%, #091b14 75%, #06130e 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 168, 75, .28), inset 0 8px 24px rgba(0, 0, 0, .48);
 }
 .st-game.clean-play .st-ball {
   width: 74px;
@@ -1358,7 +1453,7 @@ div.st-pick.locked b { color: #b9cfc4; }
 }
 .st-game.clean-play .st-fruit img { width: 100%; height: 100%; object-fit: contain; }
 
-/* Aves: cards brancos numerados estilo image-2.png */
+/* Aves: cards de pedra/esmeralda numerados no padrão do templo */
 .st-pads.clean-pads {
   position: static;
   transform: none;
@@ -1370,10 +1465,10 @@ div.st-pick.locked b { color: #b9cfc4; }
   gap: 8px;
 }
 .st-pads.clean-pads .st-pad {
-  border-radius: 18px;
+  border-radius: 16px;
   aspect-ratio: auto;
-  background: #ffffff;
-  box-shadow: 0 4px 12px rgba(20, 28, 34, .06);
+  background: linear-gradient(180deg, #1b4335 0%, #0f2920 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(212, 168, 75, .42), 0 4px 12px rgba(0, 0, 0, .4);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1384,16 +1479,17 @@ div.st-pick.locked b { color: #b9cfc4; }
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #f1f3f5;
-  color: #6b747d;
-  font: 800 12px/24px var(--f-body);
+  background: #0a1c15;
+  border: 1px solid rgba(212, 168, 75, .45);
+  color: #f7e2a1;
+  font: 800 12px/22px var(--f-body);
   font-style: normal;
   text-align: center;
 }
 .st-pads.clean-pads .st-pad img { width: 44px; height: 44px; }
 .st-pads.clean-pads .st-pad.on {
-  background: #fff7e6;
-  box-shadow: 0 0 0 2.5px #f2a840, 0 8px 18px rgba(242, 168, 64, .28);
+  background: linear-gradient(180deg, #4b3915 0%, #2a1e08 100%);
+  box-shadow: 0 0 0 2.5px #f7e2a1, 0 0 18px rgba(247, 226, 161, .4);
   filter: none;
 }
 
@@ -1408,7 +1504,7 @@ div.st-pick.locked b { color: #b9cfc4; }
   transform: translateY(4px);
   transition: opacity .18s ease, transform .18s ease;
   font: 800 13px/1 var(--f-body);
-  color: #1f8a5b;
+  color: #9ff7c8;
 }
 .st-play-fb.on { opacity: 1; transform: translateY(0); }
 .st-play-fb span {
@@ -1422,39 +1518,41 @@ div.st-pick.locked b { color: #b9cfc4; }
   font-size: 12px;
 }
 
-/* Resultado ultra clean */
+/* Resultado no estilo Lost Relics */
 .st-result.clean-res {
-  background: rgba(247, 246, 244, .92);
+  background: rgba(6, 18, 13, .88);
   backdrop-filter: blur(8px);
 }
 .st-result.clean-res .st-res-card {
   width: 90%;
   max-width: 340px;
   padding: 20px 16px 16px;
-  border-radius: 28px;
-  background: #ffffff;
-  box-shadow: 0 18px 42px rgba(20, 28, 34, .12);
+  border-radius: 24px;
+  background: linear-gradient(180deg, #16372c 0%, #0b1e18 100%);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .65), inset 0 0 0 2px #d4a84b;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
 }
-.st-result.clean-res .st-stars { color: #e5e8ec; font-size: 36px; }
-.st-result.clean-res .st-gain { color: #181c20; font-size: 20px; }
-.st-result.clean-res .st-link { color: #7a848c; text-decoration: none; font-size: 13px; }
+.st-result.clean-res .st-stars { color: rgba(212, 168, 75, .28); font-size: 36px; }
+.st-result.clean-res .st-stars i.on { color: #f7e2a1; text-shadow: 0 0 12px rgba(247, 226, 161, .65); }
+.st-result.clean-res .st-gain { color: #f7e2a1; font-size: 20px; }
+.st-result.clean-res .st-link { color: #b7cbbf; text-decoration: none; font-size: 13px; }
 
 /* ==========================================================================
-   Evolução em 3 fases (V3 ultra clean + animação de transformação)
+   Evolução em 2 fases (visual Lost Relics + animação de transformação)
    ========================================================================== */
 .st-hero-stage-tag {
   display: inline-block;
-  margin-top: 2px;
+  margin-top: 4px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .88);
-  color: #3a2e1f;
+  background: rgba(11, 30, 24, .88);
+  border: 1px solid rgba(212, 168, 75, .6);
+  color: #f7e2a1;
   font: 800 11.5px/1.2 var(--f-body);
-  box-shadow: 0 4px 12px rgba(24, 20, 16, .14);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .45);
   backdrop-filter: blur(6px);
 }
 .st-hero-caption {
@@ -1464,14 +1562,22 @@ div.st-pick.locked b { color: #b9cfc4; }
   gap: 2px;
 }
 .st-evo-card.ready {
-  box-shadow: 0 12px 28px rgba(240, 125, 88, .18), inset 0 0 0 1.5px rgba(240, 148, 86, .45);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .5), inset 0 0 0 1.5px #f7e2a1, 0 0 18px rgba(212, 168, 75, .25);
 }
 .st-evo-card.max {
-  background: linear-gradient(180deg, #ffffff 0%, #fffaf0 100%);
-  box-shadow: 0 10px 24px rgba(196, 142, 42, .14), inset 0 0 0 1.5px rgba(226, 178, 72, .4);
+  background: linear-gradient(180deg, #1d4436 0%, #0e241c 100%);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .48), inset 0 0 0 1.5px rgba(247, 226, 161, .65);
 }
-.st-chip.evo-s1 { background: #fff3df; color: #9c5b14; }
-.st-chip.evo-s2 { background: linear-gradient(90deg, #fde8a6, #f4c861); color: #5c3704; }
+.st-chip.evo-s1 {
+  background: linear-gradient(180deg, #362912, #1e1608);
+  border: 1px solid rgba(212, 168, 75, .55);
+  color: #f7e2a1;
+}
+.st-chip.evo-s2 {
+  background: linear-gradient(180deg, #fce297, #c98f29);
+  border: 1px solid #fff2c4;
+  color: #2e1d05;
+}
 
 .st-evo-reqs {
   display: flex;
@@ -1485,16 +1591,18 @@ div.st-pick.locked b { color: #b9cfc4; }
   gap: 4px;
   padding: 4px 9px;
   border-radius: 999px;
-  background: #f3f5f7;
-  color: #5b646d;
+  background: rgba(7, 20, 15, .82);
+  border: 1px solid rgba(168, 156, 132, .28);
+  color: #a8bcae;
   font: 700 11px/1.2 var(--f-body);
 }
-.st-evo-req b { font-weight: 800; color: #2b3238; }
+.st-evo-req b { font-weight: 800; color: #ece3cf; }
 .st-evo-req.met {
-  background: #e7f8ef;
-  color: #16794b;
+  background: rgba(22, 76, 54, .88);
+  border-color: #7fc79a;
+  color: #bdf5d1;
 }
-.st-evo-req.met b { color: #0f5f3a; }
+.st-evo-req.met b { color: #e2ffed; }
 .st-evo-req i {
   font-style: normal;
   font-weight: 900;
@@ -1521,15 +1629,16 @@ div.st-pick.locked b { color: #b9cfc4; }
   font-size: 12px;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .24);
+  background: rgba(46, 29, 5, .18);
+  color: #2e1d05;
 }
 .st-evo-rew img { width: 15px; height: 15px; object-fit: contain; }
 @keyframes stEvoPulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 6px 16px rgba(232, 102, 92, .3); }
-  50% { transform: scale(1.018); box-shadow: 0 10px 24px rgba(232, 102, 92, .45); }
+  0%, 100% { transform: scale(1); box-shadow: 0 6px 16px rgba(0, 0, 0, .48), inset 0 0 0 1.5px #fff2c4; }
+  50% { transform: scale(1.018); box-shadow: 0 10px 24px rgba(212, 168, 75, .36), inset 0 0 0 1.5px #fff2c4; }
 }
 
-/* Overlay de transformação */
+/* Overlay de transformação no padrão Lost Relics */
 .st-evo-fx {
   position: absolute;
   inset: 0;
@@ -1537,7 +1646,7 @@ div.st-pick.locked b { color: #b9cfc4; }
   display: grid;
   place-items: center;
   padding: 18px;
-  background: radial-gradient(circle at 50% 40%, rgba(255, 240, 200, .94) 0%, rgba(247, 246, 244, .96) 72%);
+  background: radial-gradient(circle at 50% 40%, rgba(28, 70, 52, .92) 0%, rgba(6, 18, 13, .95) 72%);
   backdrop-filter: blur(10px);
   animation: stEvoIn .32s ease-out;
 }
@@ -1546,9 +1655,9 @@ div.st-pick.locked b { color: #b9cfc4; }
   width: 100%;
   max-width: 330px;
   padding: 24px 18px 18px;
-  border-radius: 30px;
-  background: #ffffff;
-  box-shadow: 0 22px 54px rgba(176, 104, 24, .22), 0 2px 6px rgba(20, 28, 34, .06);
+  border-radius: 26px;
+  background: linear-gradient(180deg, #16372c 0%, #0b1e18 100%);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, .72), inset 0 0 0 2px #d4a84b;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1563,7 +1672,7 @@ div.st-pick.locked b { color: #b9cfc4; }
   width: 240px;
   height: 240px;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, rgba(248, 198, 92, .24) 0 18deg, transparent 18deg 36deg, rgba(64, 196, 146, .18) 36deg 54deg, transparent 54deg 72deg, rgba(248, 198, 92, .24) 72deg 90deg, transparent 90deg 108deg, rgba(64, 196, 146, .18) 108deg 126deg, transparent 126deg 144deg, rgba(248, 198, 92, .24) 144deg 162deg, transparent 162deg 180deg, rgba(64, 196, 146, .18) 180deg 198deg, transparent 198deg 216deg, rgba(248, 198, 92, .24) 216deg 234deg, transparent 234deg 252deg, rgba(64, 196, 146, .18) 252deg 270deg, transparent 270deg 288deg, rgba(248, 198, 92, .24) 288deg 306deg, transparent 306deg 324deg, rgba(64, 196, 146, .18) 324deg 342deg, transparent 342deg 360deg);
+  background: conic-gradient(from 0deg, rgba(247, 226, 161, .2) 0 18deg, transparent 18deg 36deg, rgba(127, 199, 154, .16) 36deg 54deg, transparent 54deg 72deg, rgba(247, 226, 161, .2) 72deg 90deg, transparent 90deg 108deg, rgba(127, 199, 154, .16) 108deg 126deg, transparent 126deg 144deg, rgba(247, 226, 161, .2) 144deg 162deg, transparent 162deg 180deg, rgba(127, 199, 154, .16) 180deg 198deg, transparent 198deg 216deg, rgba(247, 226, 161, .2) 216deg 234deg, transparent 234deg 252deg, rgba(127, 199, 154, .16) 252deg 270deg, transparent 270deg 288deg, rgba(247, 226, 161, .2) 288deg 306deg, transparent 306deg 324deg, rgba(127, 199, 154, .16) 324deg 342deg, transparent 342deg 360deg);
   pointer-events: none;
   animation: stEvoSpin 12s linear infinite;
 }
@@ -1571,24 +1680,25 @@ div.st-pick.locked b { color: #b9cfc4; }
   position: relative;
   padding: 4px 12px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #f8be6b, #ef7d58);
-  color: #ffffff;
-  font: 900 11px/1.2 var(--f-body);
-  letter-spacing: .5px;
+  background: linear-gradient(180deg, #fce297, #c98f29);
+  color: #2e1d05;
+  font: 700 11px/1.2 var(--f-display);
+  letter-spacing: .06em;
   text-transform: uppercase;
 }
 .st-evo-avatar { position: relative; margin: 2px 0; }
 .st-evo-modal h3 {
   position: relative;
   margin: 0;
-  font: 900 22px/1.15 var(--f-body);
-  color: #181c20;
+  font: 700 22px/1.15 var(--f-display);
+  color: #f7e2a1;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, .65);
 }
 .st-evo-modal p {
   position: relative;
   margin: 0;
   font: 700 13.5px/1.35 var(--f-body);
-  color: #5b646d;
+  color: #ece3cf;
 }
 .st-evo-prizes {
   position: relative;
@@ -1602,11 +1712,16 @@ div.st-pick.locked b { color: #b9cfc4; }
   gap: 5px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: #fff6df;
-  color: #8a560b;
+  background: rgba(54, 41, 18, .92);
+  border: 1px solid rgba(212, 168, 75, .6);
+  color: #f7e2a1;
   font: 900 14px/1 var(--f-body);
 }
-.st-evo-prize.gem { background: #e8f7ff; color: #12628b; }
+.st-evo-prize.gem {
+  background: rgba(14, 52, 64, .92);
+  border-color: rgba(92, 214, 242, .55);
+  color: #b9f4ff;
+}
 .st-evo-prize img { width: 18px; height: 18px; object-fit: contain; }
 @keyframes stEvoIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes stEvoPop { from { opacity: 0; transform: scale(.86) translateY(16px); } to { opacity: 1; transform: scale(1) translateY(0); } }
@@ -1619,18 +1734,18 @@ div.st-pick.locked b { color: #b9cfc4; }
   .st-hero-caption h3 { font-size: 23px; }
   .st-hero-stage-tag { font-size: 10.5px; padding: 2px 8px; }
   .st-hab.clean3d .st-deck.clean { margin-top: -18px; padding: 0 10px 8px; gap: 7px; }
-  .st-hab.clean3d .st-need { padding: 8px 8px 7px; border-radius: 18px; gap: 2px; }
+  .st-hab.clean3d .st-need { padding: 8px 8px 7px; border-radius: 16px; gap: 2px; }
   .st-ni-badge { width: 26px; height: 26px; margin-bottom: 2px; }
   .st-hab.clean3d .st-ni { width: 16px; height: 16px; }
   .st-hab.clean3d .st-nv { font-size: 16px; }
   .st-hab.clean3d .st-nl { font-size: 10px; }
-  .st-info-card { padding: 9px 11px; border-radius: 20px; gap: 6px; }
+  .st-info-card { padding: 9px 11px; border-radius: 18px; gap: 6px; }
   .st-evo-req { padding: 3px 7px; font-size: 10px; }
   .st-evo-btn { padding: 8px 11px; font-size: 12px; }
-  .st-hab.clean3d .st-act { min-height: 48px; border-radius: 18px; font-size: 11px; }
-  .st-play-mascot { height: 74px; }
-  .st-play-face { width: 66px; height: 66px; }
-  .st-play-card { padding: 11px; border-radius: 22px; }
-  .st-pill-cta.big { min-height: 46px; font-size: 14px; }
-  .st-pill-cta.big i { width: 34px; height: 34px; }
+  .st-hab.clean3d .st-act { min-height: 48px; border-radius: 14px; font-size: 11px; }
+  .st-play-mascot { height: 82px; }
+  .st-play-face { width: 64px; height: 64px; }
+  .st-play-face.has-custom { width: 70px; height: 70px; }
+  .st-play-card { padding: 11px; border-radius: 18px; }
+  .st-pill-cta.big { min-height: 48px; font-size: 14px; }
 }
