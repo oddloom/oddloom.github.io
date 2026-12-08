@@ -18,6 +18,49 @@
     gift: { perHour: { c: 6, r: 10, l: 16 }, capH: 8 },
     // necessidades estilo bichinho virtual (0-100): caem com o tempo e voltam com cuidado
     needs: { perHour: { h: 7, c: 5, f: 6 }, feedGain: { fav: 45, like: 35, other: 25 }, playGain: 45, bathXp: 3, bathBelow: 70, low: 35 },
+    // Evolução em 2 fases de alta dificuldade (padrão modular; cada criatura pode sobrescrever em DATA.creatures)
+    evolution: {
+      maxStage: 2,
+      stages: [
+        { stage: 1, key: 'f1', nameKey: 'evoStage1', req: null, reward: null },
+        { stage: 2, key: 'f2', nameKey: 'evoStage2', req: { xp: 300, careDays: 10, wins: 25, relics: 1 }, reward: { coins: 400, diamonds: 20 } },
+      ],
+    },
+    // Registro declarativo de criaturas 3D modulares.
+    // Para adicionar uma nova criatura (ex.: passarinho, peixe, macaco):
+    //   1. Adicione uma entrada aqui com id, active: true, basePath e (opcional) evolution/fallbackMedia.
+    //   2. Coloque os arquivos em assets/santuario/criaturas/<id>/f1..f2-{close.mp4,close.webm,close.webp,corpo.webp,mini.webp}.
+    //   Veja também assets/santuario/criaturas/README.md.
+    creatures: {
+      onca: {
+        id: 'onca',
+        active: true,
+        basePath: A + 'criaturas/onca/',
+        fallbackMedia: {
+          closeVideoWebm: A + 'mascote-3d-clean/onca-close-loop.webm',
+          closeVideo: A + 'mascote-3d-clean/onca-close-loop.mp4',
+          closePoster: A + 'mascote-3d-clean/onca-close-fallback.webp',
+          body: A + 'mascote-3d-clean/onca-corpo-inteiro.webp',
+          floatingFace: A + 'mascote-3d-clean/onca-bolinha-rosto.webp',
+        },
+      },
+    },
+    creatureMedia(id, evoStage) {
+      const cfg = DATA.creatures && DATA.creatures[id];
+      if (!cfg || !cfg.active) return null;
+      const st = Math.max(1, Math.min(DATA.evolution.maxStage, Math.floor(+evoStage || 1)));
+      const p = (cfg.basePath || (A + 'criaturas/' + id + '/')) + 'f' + st + '-';
+      const fb = (cfg.fallbackByStage && cfg.fallbackByStage[st]) || cfg.fallbackMedia || null;
+      return {
+        stage: st,
+        closeVideoWebm: p + 'close.webm',
+        closeVideo: p + 'close.mp4',
+        closePoster: p + 'close.webp',
+        body: p + 'corpo.webp',
+        floatingFace: p + 'mini.webp',
+        fallback: fb,
+      };
+    },
     ftueCorn: 3,
     // 1ª vitória contra o chefe: ovo guardado do setor ligado (os setores abrem numa próxima etapa)
     bossEgg: { spider: 'toca', serpent: 'ruinas', frog: 'cenote' },
@@ -127,6 +170,28 @@
     emptyNursery: L('Nenhum filhote crescendo agora.', 'No babies growing right now.', 'Ninguna cría creciendo ahora.', 'Aucun bébé en croissance.', 'Gerade wächst kein Baby.', 'Nessun cucciolo in crescita.', 'Belum ada bayi yang tumbuh.', '育てているこどもはいません。'),
     ft3b: L('Toque em Alimentar.', 'Tap Feed.', 'Toca Alimentar.', 'Touche Nourrir.', 'Tippe auf Füttern.', 'Tocca Dai da mangiare.', 'Ketuk Beri makan.', '「ごはん」をタップ。'),
     err_other: L('Agora não dá', 'Not right now', 'Ahora no se puede', 'Pas maintenant', 'Gerade nicht möglich', 'Ora non si può', 'Belum bisa sekarang', '今はできません'),
+    switchPet: L('Trocar', 'Switch', 'Cambiar', 'Changer', 'Wechseln', 'Cambia', 'Ganti', 'きりかえ'),
+    playTagNovelo: L('NOVELO DE CIPÓ', 'VINE BALL', 'OVILLO DE LIANA', 'PELOTE DE LIANE', 'LIANENBALL', 'GOMITOLO', 'BOLA LIANA', 'つるのまり'),
+    playTagCanto: L('SIGA O CANTO', 'FOLLOW THE SONG', 'SIGUE EL CANTO', 'SUIS LE CHANT', 'FOLGE DEM LIED', 'SEGUI IL CANTO', 'IKUTI LAGU', 'うたをまねよう'),
+    playTagFruta: L('PEGUE A FRUTA', 'CATCH THE FRUIT', 'ATRAPA LA FRUTA', 'ATTRAPE LE FRUIT', 'FANG DIE FRUCHT', 'PRENDI IL FRUTTO', 'TANGKAP BUAH', 'フルーツをとろう'),
+    playHintNovelo: L('Toque no novelo no ar!', 'Tap the ball in the air!', '¡Toca el ovillo en el aire!', 'Touche la pelote en l’air !', 'Tippe den Ball in der Luft!', 'Tocca il gomitolo in aria!', 'Ketuk bola di udara!', 'まりをタップしよう！'),
+    playHintCanto: L('Repita a sequência das flores', 'Repeat the flower sequence', 'Repite la secuencia de flores', 'Répète la séquence des fleurs', 'Wiederhole die Blumenfolge', 'Ripeti la sequenza dei fiori', 'Ulangi urutan bunga', 'はなのじゅんばんをまねよう'),
+    playHintFruta: L('Toque na fruta para marcar!', 'Tap the fruit to score!', '¡Toca la fruta para sumar!', 'Touche le fruit pour marquer !', 'Tippe die Frucht an!', 'Tocca il frutto per fare punti!', 'Ketuk buah untuk skor!', 'フルーツをタップしよう！'),
+    playNice: L('Muito bem!', 'Great!', '¡Muy bien!', 'Super !', 'Super!', 'Ottimo!', 'Hebat!', 'すごい！'),
+    bathTitle: L('Hora do banho', 'Bath time', 'Hora del baño', 'Heure du bain', 'Badezeit', 'Ora del bagnetto', 'Waktunya mandi', 'おふろタイム'),
+    giftReady: L('Presente pronto', 'Gift ready', 'Regalo listo', 'Cadeau prêt', 'Geschenk bereit', 'Regalo pronto', 'Hadiah siap', 'プレゼントあり'),
+    evoStage1: L('Bolinha Fofa', 'Fluffy Puff', 'Bolita Tierna', 'Boule Douce', 'Flauschkugel', 'Pallina Morbida', 'Bola Imut', 'ふわふわ丸'),
+    evoStage2: L('Guardião Jovem', 'Young Guardian', 'Guardián Joven', 'Jeune Gardien', 'Junger Wächter', 'Giovane Guardiano', 'Penjaga Muda', '若き守護者'),
+    evoPhase: L('Fase {n}', 'Stage {n}', 'Fase {n}', 'Stade {n}', 'Stufe {n}', 'Fase {n}', 'Tahap {n}', '形態{n}'),
+    evoNext: L('Evolução: {name}', 'Next: {name}', 'Evolución: {name}', 'Évolution : {name}', 'Entwicklung: {name}', 'Evoluzione: {name}', 'Evolusi: {name}', '次の形態：{name}'),
+    evoMax: L('Evolução máxima alcançada', 'Max evolution reached', 'Evolución máxima alcanzada', 'Évolution max atteinte', 'Max. Entwicklung erreicht', 'Evoluzione massima raggiunta', 'Evolusi maks tercapai', '最大形態に到達'),
+    evoBtn: L('Evoluir para {name}', 'Evolve to {name}', 'Evolucionar a {name}', 'Évoluer en {name}', 'Entwickeln zu {name}', 'Evolvi in {name}', 'Evolusi ke {name}', '{name}へ進化'),
+    evoDone: L('{pet} evoluiu para {name}!', '{pet} evolved into {name}!', '¡{pet} evolucionó a {name}!', '{pet} a évolué en {name} !', '{pet} ist jetzt {name}!', '{pet} è diventato {name}!', '{pet} berevolusi menjadi {name}!', '{pet}が{name}に進化した！'),
+    evoReqXp: L('XP', 'XP', 'XP', 'XP', 'XP', 'XP', 'XP', 'XP'),
+    evoReqDays: L('Dias', 'Days', 'Días', 'Jours', 'Tage', 'Giorni', 'Hari', '日数'),
+    evoReqWins: L('Vitórias', 'Wins', 'Victorias', 'Victoires', 'Siege', 'Vittorie', 'Menang', '勝利'),
+    evoReqRelics: L('Relíquias', 'Relics', 'Reliquias', 'Reliques', 'Relikte', 'Reliquie', 'Relik', '遺物'),
+    evoReadyTag: L('Pronto para evoluir!', 'Ready to evolve!', '¡Listo para evolucionar!', 'Prêt à évoluer !', 'Bereit zur Entwicklung!', 'Pronto a evolversi!', 'Siap berevolusi!', '進化できるよ！'),
   };
   LANGS.forEach((l) => { DATA.texts[l] = {}; Object.keys(TX).forEach((k) => { DATA.texts[l][k] = TX[k][l]; }); });
 

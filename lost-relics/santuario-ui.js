@@ -39,9 +39,9 @@
     const artId = id === 'arara' ? 'revisao2-arara' : ['onca', 'macaco', 'pantera', 'beijaflor', 'tucano', 'jaguatirica', 'espirito', 'quetzal'].includes(id) ? 'revisao-' + id : id;
     return A(artId + '-' + (spec(id).adultOnlyArt ? 'adulto' : stage));
   }
-  function sprite(id, stage, cls) {
+  function sprite(id, stage, cls, extra) {
     const one = !!spec(id).adultOnlyArt;
-    return '<span class="st-spr ' + (cls || '') + (one ? ' one' : '') + ' ' + (one ? 'adulto' : stage) + '" style="background-image:url(\'' + arteBicho(id, stage) + '\')"></span>';
+    return '<span class="st-spr ' + (cls || '') + (one ? ' one' : '') + ' ' + (one ? 'adulto' : stage) + '" style="background-image:url(\'' + arteBicho(id, stage) + '\')">' + (extra || '') + '</span>';
   }
 
   function init(hooks, colheita, nav) {
@@ -101,6 +101,7 @@
     if (e.type === 'feed') track('pet_feed', { result: e.pet, value: e.xp });
     if (e.type === 'play') track('pet_play', { result: e.pet, value: e.coins });
     if (e.type === 'gift') track('pet_gift', { result: e.pet, value: e.coins });
+    if (e.type === 'evolve') track('pet_evolve', { result: e.pet, value: e.to });
     if (!ui.open) return;
     if (e.type === 'coins') { fly('coins', e.delta, src); if (e.delta > 0) sfx('chest'); }
     if (e.type === 'diamonds') fly('gems', e.delta, src);
@@ -177,7 +178,7 @@
 
   function sigOf(v) {
     return JSON.stringify([ui.screen, ui.pen, ui.pet, ui.tray, ui.sheet, v.ftue, v.eggs.length, v.nest && [v.nest.uid, v.nest.msLeft <= 0], v.kingdom,
-      v.sectors.map((s) => s.pets.map((p) => [p.id, p.level, p.feedLeft, !p.playWaitMs, p.gift > 0, p.mood, p.care])), v.food]);
+      v.sectors.map((s) => s.pets.map((p) => [p.id, p.level, p.feedLeft, !p.playWaitMs, p.gift > 0, p.mood, p.care, p.evo && p.evo.stage, p.evo && p.evo.pct, p.evo && p.evo.ready])), v.food]);
   }
   function tick() {
     if (!ui.open || !el) return;
@@ -186,7 +187,7 @@
     const v = E.view();
     if (sigOf(v) !== ui.sig) { render(); return; }
     const pv = ui.screen === 'habitat' && ui.pet ? E.petView(ui.pet) : null; // as barras caem aos poucos, sem refazer a tela
-    if (pv) NEEDS.forEach((n) => { const row = el.querySelector('[data-need="' + n[0] + '"]'); if (row) { row.querySelector('i').style.width = pv.needs[n[0]] + '%'; row.classList.toggle('low', pv.needs[n[0]] < D.needs.low); } });
+    if (pv) NEEDS.forEach((n) => { const row = el.querySelector('[data-need="' + n[0] + '"]'); if (row) { const val = Math.round(pv.needs[n[0]]); row.querySelector('i').style.width = val + '%'; const nv = row.querySelector('.st-nv'); if (nv) nv.textContent = val + '%'; row.classList.toggle('low', val < D.needs.low); } });
     el.querySelectorAll('[data-end]').forEach((n) => { const t = dur(+n.dataset.end - E.now()); n.textContent = n.dataset.fmt ? T(n.dataset.fmt, { t }) : t; });
     const g = el.querySelector('#stGiftN'); if (g) g.textContent = fmtNum(v.gifts);
   }
@@ -585,13 +586,154 @@
   }
 
   // ---------- tela de um criadouro ----------
-  const bubbleIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="6" fill="#bff3ff" stroke="#fff" stroke-width="1.5"/><circle cx="17" cy="8" r="4" fill="#d9fbff" stroke="#fff" stroke-width="1.5"/><circle cx="7" cy="12" r="1.6" fill="#fff"/><circle cx="16" cy="6.6" r="1.1" fill="#fff"/></svg>';
+  const UI_ICONS = {
+    h: '<svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="stIcH" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffd573"/><stop offset="55%" stop-color="#ff8a47"/><stop offset="100%" stop-color="#e85838"/></linearGradient><linearGradient id="stIcLeaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9cf07c"/><stop offset="100%" stop-color="#2ca158"/></linearGradient></defs><circle cx="18" cy="20.5" r="10.8" fill="url(#stIcH)"/><path d="M18.2 10.6c.4-3.6 3-6.2 7.2-6.5-.4 3.9-2.6 6.3-7.2 6.5z" fill="url(#stIcLeaf)"/><path d="M18 10.8c-.6-2.4-2-4-4.1-4.7" fill="none" stroke="#854f22" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="14" cy="16.8" rx="3.2" ry="1.8" transform="rotate(-30 14 16.8)" fill="#fff8e0" opacity=".78"/></svg>',
+    c: '<svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="stIcC" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#d4f9ff"/><stop offset="50%" stop-color="#5cd6f2"/><stop offset="100%" stop-color="#2297cf"/></linearGradient></defs><path d="M15.8 5.8c3.6 5.4 8.4 10.2 8.4 15.8a8.4 8.4 0 1 1-16.8 0c0-5.6 4.8-10.4 8.4-15.8z" fill="url(#stIcC)"/><ellipse cx="12.8" cy="19.6" rx="2.1" ry="3.7" transform="rotate(-14 12.8 19.6)" fill="#ffffff" opacity=".82"/><circle cx="26.4" cy="11.4" r="4.2" fill="url(#stIcC)"/><circle cx="25.2" cy="10.1" r="1.4" fill="#ffffff" opacity=".9"/><circle cx="28.2" cy="20.2" r="2.7" fill="#9deeff"/></svg>',
+    f: '<svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="stIcF" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a8f285"/><stop offset="55%" stop-color="#45c47d"/><stop offset="100%" stop-color="#1c8c64"/></linearGradient></defs><circle cx="18" cy="18.2" r="11.2" fill="url(#stIcF)"/><path d="M9.6 14.8c4.8-2.4 11.8-2 17 1.4M8.8 20.6c5.2-2 12-1.2 17.6 2.2M13.8 8.8c-1.7 5-1.2 12 2.4 19M20.8 8c-2 5.2-1.5 12.6 1.8 19.8" fill="none" stroke="#f5ffe6" stroke-width="1.8" stroke-linecap="round" opacity=".88"/><ellipse cx="13.6" cy="13.2" rx="3" ry="1.7" transform="rotate(-26 13.6 13.2)" fill="#ffffff" opacity=".72"/></svg>'
+  };
   const playIcon = (sp) => sp.id === 'macaco' ? food('banana').art : sp.sector === 'aves' ? A('flor-1') : A('novelo');
   const NEEDS = [['h', 'needHunger'], ['c', 'needClean'], ['f', 'needFun']];
-  const needIcon = (k, sp) => k === 'h' ? img(food(sp.fav[0]).art) : k === 'c' ? bubbleIcon : img(sp.id === 'macaco' ? A('novelo') : playIcon(sp));
+  const needIcon = (k) => UI_ICONS[k] || UI_ICONS.f;
+  // Mídia 3D modular por criatura e fase de evolução (config declarativa em D.creatures -> assets/santuario/criaturas/<id>/f1..f2-*)
+  function clean3dPack(id, evoStage) {
+    const ext = root.SANTUARIO_MASCOTE_3D && root.SANTUARIO_MASCOTE_3D[id];
+    if (ext) return ext;
+    return D.creatureMedia ? D.creatureMedia(id, evoStage || 1) : null;
+  }
+  const optImgAttr = (primary, fallback) => 'src="' + esc(primary) + '"' + (fallback && fallback !== primary ? ' data-fallback-src="' + esc(fallback) + '"' : '') + ' data-optional-img="1"';
+  // Nova arte da Onça Viva (6 expressões alinhadas 512x512 WebP em assets/santuario/onca-viva/)
+  const ONCA_VIVA_DEFAULT = {
+    idle: 'assets/santuario/onca-viva/onca-neutra.webp',
+    blink: 'assets/santuario/onca-viva/onca-piscando.webp',
+    happy: 'assets/santuario/onca-viva/onca-feliz.webp',
+    eat: 'assets/santuario/onca-viva/onca-comendo.webp',
+    bath: 'assets/santuario/onca-viva/onca-brincando.webp',
+    party: 'assets/santuario/onca-viva/onca-festa.webp',
+  };
+  function oncaVivaPack(id, stage) {
+    if (id !== 'onca') return null;
+    const pack = root.SANTUARIO_ONCA_VIVA;
+    const st = pack && (pack[stage] || pack.adulto || pack);
+    return (st && st.idle) ? st : ONCA_VIVA_DEFAULT;
+  }
+  function petActorHtml(pv, mode) {
+    const evoStage = pv.evo ? pv.evo.stage : 1;
+    const viva = oncaVivaPack(pv.id, pv.stage);
+    const media = clean3dPack(pv.id, evoStage);
+    const fb = media && media.fallback ? media.fallback : null;
+    if (mode === 'bath') {
+      const fallback = viva
+        ? '<img class="st-body-fallback" src="' + viva.bath + '" alt="" draggable="false">'
+        : sprite(pv.id, pv.stage, 'big');
+      const custom = media && media.body
+        ? '<img class="st-body-3d" ' + optImgAttr(media.body, fb && fb.body) + ' alt="" draggable="false">'
+        : '';
+      return '<div class="st-actor-body">' + fallback + custom + '</div>';
+    }
+    const baseFallback = viva
+      ? '<div class="st-actor-viva">' + ['idle', 'blink', 'happy', 'eat', 'bath', 'party', 'sad'].filter((k) => viva[k]).map((k) => '<img class="st-viva-img" data-expr-img="' + k + '" src="' + viva[k] + '" alt="" draggable="false">').join('') + '</div>'
+      : sprite(pv.id, pv.stage, 'big', faceFxHtml(pv.id, pv.stage));
+    if (media && !lite()) {
+      const poster = media.closePoster || (fb && fb.closePoster) || (viva ? viva.idle : '');
+      const sources =
+        (media.closeVideoWebm ? '<source src="' + esc(media.closeVideoWebm) + '" type="video/webm">' : '') +
+        (media.closeVideo ? '<source src="' + esc(media.closeVideo) + '" type="video/mp4">' : '') +
+        (fb && fb.closeVideoWebm && fb.closeVideoWebm !== media.closeVideoWebm ? '<source src="' + esc(fb.closeVideoWebm) + '" type="video/webm">' : '') +
+        (fb && fb.closeVideo && fb.closeVideo !== media.closeVideo ? '<source src="' + esc(fb.closeVideo) + '" type="video/mp4">' : '');
+      return '<div class="st-hero-media">' +
+        baseFallback +
+        (media.closePoster ? '<img class="st-close-poster" ' + optImgAttr(media.closePoster, fb && fb.closePoster) + ' alt="" draggable="false">' : '') +
+        (sources && !reduce() ? '<video class="st-hero-video" autoplay loop muted playsinline preload="auto"' + (poster ? ' poster="' + esc(poster) + '"' : '') + '>' + sources + '</video>' : '') +
+      '</div>';
+    }
+    return baseFallback;
+  }
+  function wireOptionalMedia(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('img[data-optional-img]').forEach((im) => {
+      const tryFallback = () => {
+        const next = im.dataset.fallbackSrc;
+        if (next) {
+          delete im.dataset.fallbackSrc;
+          im.src = next;
+          return;
+        }
+        im.remove();
+      };
+      im.addEventListener('load', () => { im.classList.add('ready'); if (im.parentElement) im.parentElement.classList.add('has-custom'); });
+      im.addEventListener('error', tryFallback);
+      if (im.complete) {
+        if (im.naturalWidth > 0) { im.classList.add('ready'); if (im.parentElement) im.parentElement.classList.add('has-custom'); }
+        else tryFallback();
+      }
+    });
+    rootEl.querySelectorAll('video.st-hero-video').forEach((vid) => {
+      const box = vid.parentElement;
+      const onReady = () => { if (box) box.classList.add('has-video'); vid.play().catch(() => {}); };
+      const onErr = () => { if (box) box.classList.remove('has-video'); vid.remove(); };
+      vid.addEventListener('loadeddata', onReady, { once: true });
+      vid.addEventListener('playing', onReady, { once: true });
+      vid.addEventListener('error', onErr, { once: true });
+      const sources = vid.querySelectorAll('source');
+      const last = sources[sources.length - 1];
+      if (last) last.addEventListener('error', onErr, { once: true });
+      if (vid.readyState >= 2) onReady();
+    });
+  }
+  function playFaceHtml(petId, stage, evoStage) {
+    const media = clean3dPack(petId, evoStage || 1);
+    const fb = media && media.fallback ? media.fallback : null;
+    const viva = oncaVivaPack(petId, stage);
+    const fallback = viva
+      ? '<img class="st-play-face-fb" src="' + viva.happy + '" alt="" draggable="false">'
+      : sprite(petId, stage, 'play-mini');
+    const custom = media && media.floatingFace
+      ? '<img class="st-play-face-3d" ' + optImgAttr(media.floatingFace, fb && fb.floatingFace) + ' alt="" draggable="false">'
+      : '';
+    return '<div class="st-play-mascot" id="stPlayMascot">' +
+      '<span class="st-play-rings" aria-hidden="true"></span>' +
+      '<div class="st-play-face">' + fallback + custom + '</div>' +
+    '</div>';
+  }
+  function setPetExpr(wrap, expr, ms) {
+    if (!wrap) return;
+    wrap.dataset.expr = expr;
+    clearTimeout(wrap._exprT);
+    if (ms) wrap._exprT = setTimeout(() => { if (wrap.isConnected) wrap.dataset.expr = wrap.dataset.baseExpr || 'idle'; }, ms);
+  }
+  function faceFxHtml(id, stage) {
+    if (id !== 'onca') return '';
+    // Coordenadas calibradas para o frame idle de revisao-onca-adulto e revisao-onca-filhote (viewBox 0..100)
+    const g = stage === 'filhote'
+      ? { lx: 74.5, ly: 36.8, rx: 90.5, ry: 36.1, rw: 5.9, rh: 5.4, r2w: 4.3, r2h: 5.0 }
+      : { lx: 77.2, ly: 29.2, rx: 90.6, ry: 28.4, rw: 5.2, rh: 4.8, r2w: 3.8, r2h: 4.5 };
+    return '<svg class="st-face-fx" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<defs><radialGradient id="stFurLid" cx="45%" cy="35%" r="65%"><stop offset="0%" stop-color="#e59e40"/><stop offset="75%" stop-color="#cc8128"/><stop offset="100%" stop-color="#b56d1e" stop-opacity=".9"/></radialGradient></defs>' +
+      '<g class="st-lids">' +
+        '<ellipse cx="' + g.lx + '" cy="' + g.ly + '" rx="' + g.rw + '" ry="' + g.rh + '" fill="url(#stFurLid)"/>' +
+        '<path d="M' + (g.lx - g.rw * .82) + ' ' + (g.ly + .6) + ' Q' + g.lx + ' ' + (g.ly + g.rh * .82) + ' ' + (g.lx + g.rw * .82) + ' ' + (g.ly + .4) + '" fill="none" stroke="#472109" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<ellipse cx="' + g.rx + '" cy="' + g.ry + '" rx="' + g.r2w + '" ry="' + g.r2h + '" fill="url(#stFurLid)"/>' +
+        '<path d="M' + (g.rx - g.r2w * .8) + ' ' + (g.ry + .5) + ' Q' + g.rx + ' ' + (g.ry + g.r2h * .8) + ' ' + (g.rx + g.r2w * .8) + ' ' + (g.ry + .3) + '" fill="none" stroke="#472109" stroke-width="1.5" stroke-linecap="round"/>' +
+      '</g>' +
+      '<g class="st-happy-eyes">' +
+        '<ellipse cx="' + g.lx + '" cy="' + g.ly + '" rx="' + (g.rw + .4) + '" ry="' + (g.rh + .3) + '" fill="url(#stFurLid)"/>' +
+        '<path d="M' + (g.lx - g.rw * .8) + ' ' + (g.ly + 1.1) + ' Q' + g.lx + ' ' + (g.ly - g.rh * .85) + ' ' + (g.lx + g.rw * .8) + ' ' + (g.ly + .9) + '" fill="none" stroke="#3f1c07" stroke-width="2.1" stroke-linecap="round"/>' +
+        '<ellipse cx="' + g.rx + '" cy="' + g.ry + '" rx="' + (g.r2w + .3) + '" ry="' + (g.r2h + .3) + '" fill="url(#stFurLid)"/>' +
+        '<path d="M' + (g.rx - g.r2w * .78) + ' ' + (g.ry + 1.0) + ' Q' + g.rx + ' ' + (g.ry - g.r2h * .82) + ' ' + (g.rx + g.r2w * .78) + ' ' + (g.ry + .8) + '" fill="none" stroke="#3f1c07" stroke-width="2.0" stroke-linecap="round"/>' +
+        '<ellipse class="st-blush" cx="' + (g.lx - 1.2) + '" cy="' + (g.ly + g.rh + 2.4) + '" rx="4.2" ry="2.2" fill="#ff7f7f" opacity=".52"/>' +
+        '<ellipse class="st-blush" cx="' + (g.rx + .4) + '" cy="' + (g.ry + g.r2h + 2.2) + '" rx="3.1" ry="1.8" fill="#ff7f7f" opacity=".48"/>' +
+      '</g>' +
+    '</svg>';
+  }
   function needsHtml(pv, sp) {
-    return '<div class="st-needs">' + NEEDS.map((n) => '<div class="st-need' + (pv.needs[n[0]] < D.needs.low ? ' low' : '') + '" data-need="' + n[0] + '"><span class="st-ni">' + needIcon(n[0], sp) + '</span>' +
-      '<span class="st-nl">' + esc(T(n[1])) + '</span><span class="st-nb"><i style="width:' + pv.needs[n[0]] + '%"></i></span></div>').join('') + '</div>';
+    return '<div class="st-needs">' + NEEDS.map((n) => {
+      const val = Math.round(pv.needs[n[0]]);
+      return '<div class="st-need' + (val < D.needs.low ? ' low' : '') + '" data-need="' + n[0] + '">' +
+        '<span class="st-ni-badge"><span class="st-ni">' + needIcon(n[0], sp) + '</span></span>' +
+        '<b class="st-nv">' + val + '%</b>' +
+        '<span class="st-nl">' + esc(T(n[1])) + '</span>' +
+        '<span class="st-nb"><i style="width:' + val + '%"></i></span></div>';
+    }).join('') + '</div>';
   }
   function trayHtml(pv, sp, v) {
     const foods = G.data.foods.slice().sort((a, b) => (v.food[b.id] > 0) - (v.food[a.id] > 0) || E.foodXp(sp, b.id) - E.foodXp(sp, a.id));
@@ -609,44 +751,143 @@
     if (p.id === 'nursery') { renderNursery(v); return; }
     const mine = petsOf(v, p);
     if (!mine.some((x) => x.id === ui.pet)) ui.pet = (mine.find((x) => x.id === E.ftuePet()) || mine[0] || {}).id || null;
-    const pv = mine.find((x) => x.id === ui.pet) || null, seen = v.album.find((a) => a.sector === p.sector).species;
-    const chips = Object.keys(p.homes).map((id) => {
-      const x = mine.find((m) => m.id === id), sp = spec(id);
-      if (x) {
-        const gift = x.gift > 0 || (v.ftue === 5 && id === E.ftuePet());
-        return '<button type="button" class="st-pick' + (id === ui.pet ? ' on' : '') + '" data-pick="' + id + '" aria-pressed="' + (id === ui.pet) + '">' + sprite(id, x.stage) + '<b>' + esc(nm(sp)) + '</b>' +
-          (gift ? img(A('presente'), 'st-pk-badge') : x.care ? '<i class="st-care" aria-hidden="true">!</i>' : '') + '</button>';
-      }
-      const known = seen.find((a) => a.id === id).seen;
-      return sp.rarity === 'l' ? '<div class="st-pick locked">' + sprite(id, 'adulto', 'ghost') + '<b>' + esc(known ? nm(sp) : '???') + '</b></div>'
-        : '<button type="button" class="st-pick locked" data-raise="' + p.sector + '">' + sprite(id, 'adulto', 'ghost') + '<b>' + esc(T('raise')) + '</b></button>';
-    }).join('');
-    let main;
+    const pv = mine.find((x) => x.id === ui.pet) || null;
     if (!pv) {
-      main = '<div class="st-stage empty" style="background-image:url(\'' + bgUrl(p.id === 'monkeys' ? D.art + 'cena-macacos' : sect(p.sector).bg) + '\')"><p class="st-tip">' + esc(T('emptyHabitat')) + '</p>' +
-        '<button type="button" class="st-btn gold" data-raise="' + p.sector + '">' + esc(T('raise')) + '</button></div>';
-    } else {
-      const sp = spec(pv.id), can = E.canPlay(pv.id), gift = pv.gift > 0 || (v.ftue === 5 && pv.id === E.ftuePet());
-      const focus = ({onca:39,jaguatirica:68,pantera:24,espirito:76,macaco:51,arara:25,tucano:73,beijaflor:11,quetzal:89})[pv.id] || 50;
-      const low = NEEDS.map((n) => [n[0], pv.needs[n[0]]]).sort((a, b) => a[1] - b[1])[0];
-      main =
-        '<section class="st-stage ' + pv.mood + (pv.stage === 'adulto' ? ' grown' : '') + '" id="stStage" style="background-image:url(\'' + bgUrl(pv.id === 'macaco' ? D.art + 'cena-macacos' : sect(pv.sector).bg) + '\');background-position:' + focus + '% 68%">' +
-          (p.id === 'birds' ? '<i class="st-pond"><b></b><b></b></i>' : '') + fgHtml(p.id) + '<div class="st-pet-head"><h3>' + esc(nm(sp)) + ' <i class="st-chip ' + pv.rarity + '">' + esc(T(pv.stage === 'adulto' ? 'adult' : 'baby')) + '</i></h3>' +
-            '<div class="st-xp"><i style="width:' + pv.pct + '%"></i><span>' + esc(pv.nextXp == null ? T('maxLevel') : T('level', { n: pv.level }) + ' · ' + pv.xp + ' / ' + pv.nextXp + ' XP') + '</span></div></div>' +
-          '<div class="st-pet-wrap" id="stPetWrap">' + (pv.mood === 'sad' ? '<span class="st-bubble" data-need-icon="' + low[0] + '">' + needIcon(low[0], sp) + '</span>' : '') + sprite(pv.id, pv.stage, 'big') + '</div>' +
-          (gift ? '<button type="button" class="st-stage-gift" data-gift="' + pv.id + '" aria-label="' + esc(T('gifts')) + '">' + img(A('presente')) + '<b>' + fmtNum(Math.max(pv.gift, 0)) + '</b></button>' : '') +
-          '<div class="st-scrub" id="stScrub" hidden><span>' + esc(T('bathHint')) + '</span><i><b></b></i></div>' +
-        '</section>' + needsHtml(pv, sp) + (ui.tray === 'feed' ? trayHtml(pv, sp, v) : '') +
-        '<nav class="st-acts">' +
-          '<button type="button" class="st-act' + (ui.tray === 'feed' ? ' on' : '') + '" id="stFeed" aria-pressed="' + (ui.tray === 'feed') + '">' + img(food(sp.fav[0]).art) + '<span>' + esc(T('actFeed')) + '</span></button>' +
-          '<button type="button" class="st-act gold" id="stPlay">' + img(playIcon(sp)) + '<span>' + esc(T(can ? 'play' : 'freePlay')) + '</span></button>' +
-          '<button type="button" class="st-act' + (ui.bath ? ' on' : '') + '" id="stBath" aria-pressed="' + !!ui.bath + '">' + bubbleIcon + '<span>' + esc(T('actBath')) + '</span></button>' +
-        '</nav>' +
-        '<div class="st-sub">' + (can ? '' : '<small>' + esc(T('noPrize')) + ' · ' + timer(pv.playWaitMs, 'playIn') + '</small>') +
-          (pv.stage === 'adulto' && v.ftue >= 8 ? '<button type="button" class="st-link st-release" id="stRelease">' + esc(T('release')) + '</button>' : '') + '</div>';
+      body.innerHTML = '<div class="st-hab clean3d empty-hab"><div class="st-stage empty" style="background-image:url(\'' + bgUrl(p.id === 'monkeys' ? D.art + 'cena-macacos' : sect(p.sector).bg) + '\')"><p class="st-tip">' + esc(T('emptyHabitat')) + '</p>' +
+        '<button type="button" class="st-btn gold" data-raise="' + p.sector + '">' + esc(T('raise')) + '</button></div></div>';
+      wireHabitat(v, p, null);
+      return;
     }
-    body.innerHTML = '<div class="st-hab"><div class="st-picker" role="group">' + chips + '</div>' + main + '</div>';
-    wireHabitat(v, p, pv);
+    const sp = spec(pv.id), can = E.canPlay(pv.id), gift = pv.gift > 0 || (v.ftue === 5 && pv.id === E.ftuePet());
+    const isBath = !!ui.bath;
+    const low = NEEDS.map((n) => [n[0], pv.needs[n[0]]]).sort((a, b) => a[1] - b[1])[0];
+    const baseExpr = isBath ? 'bath' : pv.mood === 'sad' ? 'sad' : 'idle';
+    const evo = pv.evo;
+    const evoLabel = evo ? T('evoPhase', { n: evo.stage }) + ' · ' + T(evo.nameKey) : T(pv.stage === 'adulto' ? 'adult' : 'baby');
+    const reqLbl = { xp: 'evoReqXp', days: 'evoReqDays', wins: 'evoReqWins', relics: 'evoReqRelics' };
+
+    let midCard = '';
+    if (ui.tray === 'feed') {
+      midCard = trayHtml(pv, sp, v);
+    } else if (isBath) {
+      midCard = '<div class="st-info-card st-bath-card" id="stScrub">' +
+        '<div class="st-info-row"><strong>' + esc(T('bathTitle')) + '</strong><span class="st-pill-soft" id="stScrubPct">0%</span></div>' +
+        '<p class="st-bath-sub">' + esc(T('bathHint')) + '</p>' +
+        '<div class="st-bath-bar"><b></b></div>' +
+      '</div>';
+    } else if (evo) {
+      const nextTitle = evo.nextNameKey ? T('evoNext', { name: T(evo.nextNameKey) }) : T('evoMax');
+      const reqsHtml = evo.reqs.length
+        ? '<div class="st-evo-reqs">' + evo.reqs.map((q) =>
+            '<span class="st-evo-req' + (q.met ? ' met' : '') + '">' +
+              (q.met ? '<i>✓</i>' : '') +
+              '<b>' + esc(T(reqLbl[q.key] || 'evoReqXp')) + '</b> ' + fmtNum(q.cur) + '/' + fmtNum(q.req) +
+            '</span>'
+          ).join('') + '</div>'
+        : '';
+      const evolveCta = evo.ready
+        ? '<button type="button" class="st-pill-cta st-evo-btn" id="stEvolveBtn">' +
+            '<span>' + esc(T('evoBtn', { name: T(evo.nextNameKey) })) + '</span>' +
+            (evo.reward ? '<em class="st-evo-rew">' +
+              (evo.reward.coins ? img(COIN()) + '+' + fmtNum(evo.reward.coins) : '') +
+              (evo.reward.diamonds ? img(GEM) + '+' + fmtNum(evo.reward.diamonds) : '') +
+            '</em>' : '') +
+          '</button>'
+        : '';
+      midCard = '<div class="st-info-card st-evo-card' + (evo.ready ? ' ready' : '') + (evo.stage >= evo.maxStage ? ' max' : '') + '">' +
+        '<div class="st-info-row">' +
+          '<span class="st-info-lbl">' + esc(nextTitle) + '</span>' +
+          '<span class="st-chip evo-s' + evo.stage + '">' + esc(evo.stage + '/' + evo.maxStage) + '</span>' +
+        '</div>' +
+        '<div class="st-xp clean"><i style="width:' + evo.pct + '%"></i></div>' +
+        reqsHtml +
+        evolveCta +
+        (gift ? '<div class="st-gift-row">' +
+          '<div class="st-gift-left">' + img(A('presente')) + '<div><b>' + esc(T('giftReady')) + '</b><small>+' + fmtNum(Math.max(pv.gift, 0)) + '</small></div></div>' +
+          '<button type="button" class="st-pill-cta" data-gift="' + pv.id + '">' + esc(T('claim')) + '</button>' +
+        '</div>' : '') +
+      '</div>';
+    } else {
+      const xpLabel = pv.nextXp == null ? T('maxLevel') : T('level', { n: pv.level }) + ' · ' + pv.xp + ' / ' + pv.nextXp + ' XP';
+      midCard = '<div class="st-info-card">' +
+        '<div class="st-info-row"><span class="st-info-lbl">' + esc(xpLabel) + '</span><span class="st-chip ' + pv.rarity + '">' + esc(T(pv.stage === 'adulto' ? 'adult' : 'baby')) + '</span></div>' +
+        '<div class="st-xp clean"><i style="width:' + pv.pct + '%"></i></div>' +
+        (gift ? '<div class="st-gift-row">' +
+          '<div class="st-gift-left">' + img(A('presente')) + '<div><b>' + esc(T('giftReady')) + '</b><small>+' + fmtNum(Math.max(pv.gift, 0)) + '</small></div></div>' +
+          '<button type="button" class="st-pill-cta" data-gift="' + pv.id + '">' + esc(T('claim')) + '</button>' +
+        '</div>' : '') +
+      '</div>';
+    }
+
+    body.innerHTML =
+      '<div class="st-hab clean3d' + (isBath ? ' is-bath' : '') + '">' +
+        '<section class="st-stage st-hero-stage ' + pv.mood + (pv.stage === 'adulto' ? ' grown' : '') + (isBath ? ' mode-bath bathing' : ' mode-close') + '" id="stStage" data-pet="' + pv.id + '" data-mode="' + (isBath ? 'bath' : 'close') + '" data-evo="' + (evo ? evo.stage : 1) + '">' +
+          '<div class="st-pet-wrap" id="stPetWrap" data-pet-actor="' + pv.id + '" data-base-expr="' + baseExpr + '" data-expr="' + baseExpr + '">' +
+            (pv.mood === 'sad' && !isBath ? '<span class="st-bubble" data-need-icon="' + low[0] + '">' + needIcon(low[0], sp) + '</span>' : '') +
+            petActorHtml(pv, isBath ? 'bath' : 'close') +
+          '</div>' +
+          '<div class="st-hero-caption">' +
+            '<h3>' + esc(isBath ? T('bathTitle') : nm(sp)) + '</h3>' +
+            (!isBath ? '<span class="st-hero-stage-tag">' + esc(evoLabel) + '</span>' : '') +
+          '</div>' +
+        '</section>' +
+        '<div class="st-deck clean">' +
+          needsHtml(pv, sp) +
+          midCard +
+          '<nav class="st-acts">' +
+            '<button type="button" class="st-act' + (ui.tray === 'feed' ? ' on' : '') + '" id="stFeed" aria-pressed="' + (ui.tray === 'feed') + '">' + UI_ICONS.h + '<span>' + esc(T('actFeed')) + '</span></button>' +
+            '<button type="button" class="st-act gold" id="stPlay">' + UI_ICONS.f + '<span>' + esc(T(can ? 'play' : 'freePlay')) + '</span></button>' +
+            '<button type="button" class="st-act' + (isBath ? ' on' : '') + '" id="stBath" aria-pressed="' + isBath + '">' + UI_ICONS.c + '<span>' + esc(T('actBath')) + '</span></button>' +
+          '</nav>' +
+          '<div class="st-sub">' +
+            (can ? '' : '<small>' + esc(T('noPrize')) + ' · ' + timer(pv.playWaitMs, 'playIn') + '</small>') +
+            (mine.length > 1 ? '<button type="button" class="st-link" id="stSwitchPet">' + esc(T('switchPet')) + '</button>' : '') +
+            (pv.stage === 'adulto' && v.ftue >= 8 ? '<button type="button" class="st-link st-release" id="stRelease">' + esc(T('release')) + '</button>' : '') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    wireOptionalMedia(body);
+    wireHabitat(v, p, pv, mine);
+  }
+
+  function showEvoOverlay(sp, r) {
+    if (!el || !r || !r.evo) return;
+    const old = el.querySelector('#stEvoFx'); if (old) old.remove();
+    const stageName = T(r.evo.nameKey);
+    const pv = E.petView(sp.id);
+    const fx = document.createElement('div');
+    fx.className = 'st-evo-fx';
+    fx.id = 'stEvoFx';
+    fx.innerHTML =
+      '<div class="st-evo-modal">' +
+        '<div class="st-evo-burst" aria-hidden="true"></div>' +
+        '<span class="st-evo-badge">' + esc(T('evoPhase', { n: r.to })) + '</span>' +
+        '<div class="st-evo-avatar">' + playFaceHtml(sp.id, pv ? pv.stage : 'adulto', r.to) + '</div>' +
+        '<h3>' + esc(stageName) + '</h3>' +
+        '<p>' + esc(T('evoDone', { pet: nm(sp), name: stageName })) + '</p>' +
+        '<div class="st-evo-prizes">' +
+          (r.coins ? '<span class="st-evo-prize">' + img(COIN()) + '<b>+' + fmtNum(r.coins) + '</b></span>' : '') +
+          (r.diamonds ? '<span class="st-evo-prize gem">' + img(GEM) + '<b>+' + fmtNum(r.diamonds) + '</b></span>' : '') +
+        '</div>' +
+        '<button type="button" class="st-pill-cta big" id="stEvoOk"><span>' + esc(T('again')) + '</span><i>→</i></button>' +
+      '</div>';
+    el.appendChild(fx);
+    wireOptionalMedia(fx);
+    fx.querySelector('#stEvoOk').onclick = () => { sfx('click'); fx.remove(); };
+  }
+
+  function renderPetSwitcher(mine) {
+    sheetBack.hidden = false;
+    sheetEl.innerHTML = '<h3>' + esc(T('switchPet')) + '</h3><div class="st-picker wrap">' +
+      mine.map((x) => {
+        const sp = spec(x.id);
+        return '<button type="button" class="st-pick' + (x.id === ui.pet ? ' on' : '') + '" data-pick="' + x.id + '">' + sprite(x.id, x.stage) + '<b>' + esc(nm(sp)) + '</b></button>';
+      }).join('') +
+      '</div><button type="button" class="st-btn" id="stClose">' + esc(T('close')) + '</button>';
+    sheetEl.querySelector('#stClose').onclick = () => { sfx('click'); closeSheet(); render(); };
+    sheetEl.querySelectorAll('[data-pick]').forEach((b) => {
+      b.onclick = () => { sfx('click'); ui.pet = b.dataset.pick; ui.bath = null; ui.tray = null; closeSheet(); render(); };
+    });
   }
 
   function renderNursery(v) {
@@ -659,15 +900,25 @@
     wireEggs(v);
   }
 
-  function wireHabitat(v, p, pv) {
+  function wireHabitat(v, p, pv, mine) {
     body.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { sfx('click'); ui.pet = b.dataset.pick; ui.bath = null; render(); }; });
     body.querySelectorAll('[data-raise]').forEach((b) => { b.onclick = () => { sfx('click'); ui.sector = b.dataset.raise; ui.sheet = 'shop'; render(); }; });
     if (!pv) return;
     const sp = spec(pv.id), stage = body.querySelector('#stStage');
-    body.querySelectorAll('[data-gift]').forEach((b) => { b.onclick = () => { run(() => E.collectGift(b.dataset.gift), b); render(); }; });
+    const evBtn = body.querySelector('#stEvolveBtn');
+    if (evBtn) evBtn.onclick = () => {
+      const r = run(() => E.evolve(pv.id), evBtn);
+      if (r && r.ok) {
+        sfx('win');
+        render();
+        showEvoOverlay(sp, r);
+      }
+    };
+    body.querySelectorAll('[data-gift]').forEach((b) => { b.onclick = () => { const r = run(() => E.collectGift(b.dataset.gift), b); render(); if (r && r.ok) { const w = body.querySelector('#stPetWrap'); if (w) { w.classList.add('hop'); setPetExpr(w, 'party', 1400); } } }; });
     body.querySelector('#stFeed').onclick = () => { sfx('click'); ui.tray = ui.tray === 'feed' ? null : 'feed'; ui.bath = null; render(); };
     body.querySelector('#stPlay').onclick = () => { sfx('click'); startGame(pv.id); };
     body.querySelector('#stBath').onclick = () => { sfx('click'); ui.tray = null; ui.bath = ui.bath ? null : { p: 0 }; render(); };
+    const sw = body.querySelector('#stSwitchPet'); if (sw && mine && mine.length > 1) sw.onclick = () => { sfx('click'); ui.sheet = 'pets'; renderPetSwitcher(mine); };
     const hv = body.querySelector('#stHarvest'); if (hv) hv.onclick = () => { sfx('click'); teardown(); NAV.harvest(); };
     body.querySelectorAll('[data-food]').forEach((b) => draggable(b, '#stStage', () => {
       const f = b.dataset.food, from = b.getBoundingClientRect(), r = run(() => E.feed(pv.id, f));
@@ -680,12 +931,16 @@
     startStageMotion(pv);
   }
 
-  // carinho: tocar no bicho faz ele saltar e soltar corações (não altera nada do jogo)
+  // carinho: tocar no bicho faz ele saltar com squash-and-stretch, sorrir e soltar corações
   function petPet(stage) {
     const wrap = stage.querySelector('#stPetWrap'); if (!wrap || reduce()) return;
     sfx('click');
-    wrap.classList.remove('hop'); void wrap.offsetWidth; wrap.classList.add('hop');
+    wrap.classList.remove('hop', 'joy'); void wrap.offsetWidth; wrap.classList.add('hop', 'joy');
+    setPetExpr(wrap, 'happy', 950);
+    clearTimeout(wrap._joyT);
+    wrap._joyT = setTimeout(() => wrap.classList.remove('joy'), 950);
     burst(stage, 'heart', 3, wrap);
+    burst(stage, 'spark', 2, wrap);
   }
   // partículas simples dentro do espaço do bicho
   function burst(stage, kind, n, anchor) {
@@ -699,26 +954,33 @@
     }
   }
 
-  // banho: esfregar o bichinho com o dedo enche a barra; ao completar, enxágue e limpeza
+  // banho: esfregar o bichinho de corpo inteiro com o dedo enche a barra; ao completar, enxágue e limpeza
   function startScrub(stage, pv) {
-    const box = stage.querySelector('#stScrub'), bar = box.querySelector('b'); box.hidden = false; stage.classList.add('bathing');
+    const box = body.querySelector('#stScrub'), bar = box && box.querySelector('b'), pctEl = body.querySelector('#stScrubPct');
+    if (box) box.hidden = false;
+    stage.classList.add('bathing');
     let lx = null, ly = null, since = 0, done = false;
+    const paint = () => {
+      const pct = Math.round(ui.bath.p * 100);
+      if (bar) bar.style.width = pct + '%';
+      if (pctEl) pctEl.textContent = pct + '%';
+    };
     const add = (d) => {
       if (done) return;
-      ui.bath.p = Math.min(1, ui.bath.p + d); bar.style.width = (ui.bath.p * 100) + '%';
+      ui.bath.p = Math.min(1, ui.bath.p + d); paint();
       if (ui.bath.p >= 1) { done = true; finishBath(stage, pv); }
     };
-    bar.style.width = (ui.bath.p * 100) + '%';
+    paint();
     const foam = (x, y) => {
       const b = document.createElement('i'); b.className = 'st-fx foam'; const r = stage.getBoundingClientRect();
-      b.style.left = (x - r.left) + 'px'; b.style.top = (y - r.top) + 'px'; b.style.setProperty('--s', (10 + Math.random() * 16).toFixed(0) + 'px');
+      b.style.left = (x - r.left) + 'px'; b.style.top = (y - r.top) + 'px'; b.style.setProperty('--s', (12 + Math.random() * 18).toFixed(0) + 'px');
       stage.appendChild(b); setTimeout(() => b.remove(), 1100);
     };
-    stage.addEventListener('pointerdown', (ev) => { lx = ev.clientX; ly = ev.clientY; add(.05); foam(ev.clientX, ev.clientY); });
+    stage.addEventListener('pointerdown', (ev) => { lx = ev.clientX; ly = ev.clientY; add(.06); foam(ev.clientX, ev.clientY); });
     stage.addEventListener('pointermove', (ev) => {
       if (lx == null || ev.buttons === 0 && ev.pointerType === 'mouse') return;
       const d = Math.hypot(ev.clientX - lx, ev.clientY - ly); lx = ev.clientX; ly = ev.clientY;
-      since += d; add(d / (stage.clientWidth * 5));
+      since += d; add(d / (stage.clientWidth * 4.5));
       if (since > 16) { since = 0; foam(ev.clientX, ev.clientY); const w = stage.querySelector('#stPetWrap'); if (w) w.classList.add('shake'); }
     });
     const end = () => { lx = null; ly = null; const w = stage.querySelector('#stPetWrap'); if (w) w.classList.remove('shake'); };
@@ -730,7 +992,7 @@
     render();
     const st = body.querySelector('#stStage'), wrap = st && st.querySelector('#stPetWrap');
     if (!st || !wrap) return;
-    sfx('win'); st.classList.add('rinse'); setTimeout(() => st.classList.remove('rinse'), 1400);
+    sfx('win'); st.classList.add('rinse'); setPetExpr(wrap, 'party', 1400); setTimeout(() => st.classList.remove('rinse'), 1400);
     burst(st, 'drop', 8, wrap); burst(st, 'spark', 4, wrap);
     toast(T('bathDone'));
     if (r && r.ok && r.xp) xpFx(st, '+' + r.xp + ' XP', null);
@@ -740,7 +1002,27 @@
   // o bicho passeia devagar pelo chão do próprio espaço, só na horizontal
   function startStageMotion(pv) {
     const stage = body.querySelector('#stStage'), wrap = stage && stage.querySelector('#stPetWrap'); if (!wrap) return;
-    const spr = wrap.querySelector('.st-spr'), draw = !lite() && root.SantuarioPassada ? root.SantuarioPassada.montar(spr, arteBicho(pv.id, pv.stage), pv.stage, pv.id) : null;
+    const spr = wrap.querySelector('.st-spr'), viva = wrap.querySelector('.st-actor-viva'), bodyActor = wrap.querySelector('.st-actor-body');
+    if (viva || bodyActor) {
+      wrap.style.left = '50%';
+      if (!viva) { limparPassadas = () => {}; return; }
+      let blinkT = 0, unblinkT = 0;
+      const scheduleBlink = () => {
+        if (reduce() || lite()) return;
+        blinkT = setTimeout(() => {
+          if (!wrap.isConnected) return;
+          if (!ui.bath && !ui.sheet && wrap.dataset.expr === 'idle') {
+            wrap.dataset.expr = 'blink';
+            unblinkT = setTimeout(() => { if (wrap.isConnected && wrap.dataset.expr === 'blink') wrap.dataset.expr = wrap.dataset.baseExpr || 'idle'; }, 130);
+          }
+          scheduleBlink();
+        }, 3000 + Math.random() * 1400);
+      };
+      scheduleBlink();
+      limparPassadas = () => { clearTimeout(blinkT); clearTimeout(unblinkT); };
+      return;
+    }
+    const draw = spr && !lite() && root.SantuarioPassada ? root.SantuarioPassada.montar(spr, arteBicho(pv.id, pv.stage), pv.stage, pv.id) : null;
     limparPassadas = () => { if (draw && draw.dispose) draw.dispose(); };
     const bird = spec(pv.id).sector === 'aves' && pv.id !== 'macaco';
     const w = ui.motion && ui.motion.id === pv.id ? ui.motion : (ui.motion = { id: pv.id, x: .5, tx: .5, wait: .8, dir: 1, t: 0 });
@@ -757,10 +1039,12 @@
       }
       wrap.style.left = (w.x * 100).toFixed(2) + '%';
       const side = root.SantuarioPassada && root.SantuarioPassada.sentido ? root.SantuarioPassada.sentido(pv.id, w.dir) : w.dir;
-      spr.style.transform = 'scaleX(' + side + ')';
+      if (spr) spr.style.transform = 'scaleX(' + side + ')';
+      if (viva) viva.style.transform = 'scaleX(' + side + ')';
+      wrap.classList.toggle('walking', moving);
       wrap.classList.toggle('fly', bird && moving);
       const active = draw ? draw(moving ? .075 * dt * stage.clientWidth : 0, dt, moving) : false;
-      if (!active && !spr.classList.contains('one')) spr.style.backgroundPosition = (moving ? (bird ? [0, 50, 100, 50] : [0, 50, 0, 100])[Math.floor(w.t / .18) % 4] : 0) + '% 0';
+      if (spr && !active && !spr.classList.contains('one')) spr.style.backgroundPosition = (moving ? (bird ? [0, 50, 100, 50] : [0, 50, 0, 100])[Math.floor(w.t / .18) % 4] : 0) + '% 0';
       walkIv = requestAnimationFrame(step);
     };
     step();
@@ -817,7 +1101,7 @@
   // comer: a comida voa até o bicho, ele mastiga e solta corações
   function chew(f, xp, from) {
     const st = body && body.querySelector('#stStage'), wrap = st && st.querySelector('#stPetWrap'); if (!st || !wrap) return;
-    st.classList.add('chew'); setTimeout(() => st.classList.remove('chew'), 1100);
+    st.classList.add('chew'); setPetExpr(wrap, 'eat', 1100); setTimeout(() => st.classList.remove('chew'), 1100);
     xpFx(st, '+' + xp + ' XP', f.art); burst(st, 'heart', 2, wrap);
     if (from && !reduce()) {
       const g = document.createElement('img'); g.src = f.art; g.className = 'st-ghost'; g.alt = ''; document.body.appendChild(g);
@@ -878,20 +1162,45 @@
   function over(t, ev) { const r = t.getBoundingClientRect(), m = 24; return ev.clientX >= r.left - m && ev.clientX <= r.right + m && ev.clientY >= r.top - m && ev.clientY <= r.bottom + m; }
   function endDrag(off) { if (off) off(); if (drag) { drag.g.remove(); drag = null; } }
 
-  // ---------- minijogos (sem texto) ----------
+  // ---------- minijogos (tela ultra clean estilo referência) ----------
   function startGame(petId) {
     const sp = spec(petId), p = E.petView(petId), kind = petId === 'macaco' ? 'fruta' : sect(sp.sector).game;
     const secs = E.state().ftue === 4 ? D.play.ftueSeconds : D.play.seconds;
     closeSheet(); stopWalk(); ui.bath = null; ui.tray = null; coachEl.hidden = true;
     el.dataset.screen = 'game';
     el.querySelector('#stTitle').textContent = T('play');
-    el.querySelector('#stBg').style.backgroundImage = "url('" + bgUrl(petId === 'macaco' ? D.art + 'cena-macacos' : sect(sp.sector).bg) + "')";
-    body.innerHTML = '<div class="st-game ' + kind + '"><div class="st-hud"><div class="st-timebar"><i></i></div><span class="st-score">' + img(kind === 'novelo' ? A('novelo') : kind === 'fruta' ? food('banana').art : A('flor-1')) + '<b>0</b></span></div><div class="st-arena"></div></div>';
-    const arena = body.querySelector('.st-arena'), bar = body.querySelector('.st-timebar i'), num = body.querySelector('.st-score b');
+    el.querySelector('#stBg').style.backgroundImage = 'none';
+    const tagKey = kind === 'novelo' ? 'playTagNovelo' : kind === 'fruta' ? 'playTagFruta' : 'playTagCanto';
+    const hintKey = kind === 'novelo' ? 'playHintNovelo' : kind === 'fruta' ? 'playHintFruta' : 'playHintCanto';
+    body.innerHTML =
+      '<div class="st-game clean-play ' + kind + '">' +
+        '<div class="st-play-top">' +
+          '<button type="button" class="st-play-x" id="stPlayClose" aria-label="' + esc(T('close')) + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.2 4.1 10 8.9l4.8-4.8 1.1 1.1L11.1 10l4.8 4.8-1.1 1.1L10 11.1l-4.8 4.8-1.1-1.1L8.9 10 4.1 5.2z"/></svg></button>' +
+          '<div class="st-timebar"><i></i></div>' +
+          '<span class="st-play-stat" id="stPlayStat"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.2C4.2 13 2 9.9 2 6.6A4.3 4.3 0 0 1 6.3 2.3c1.6 0 3 .9 3.7 2.2.7-1.3 2.1-2.2 3.7-2.2A4.3 4.3 0 0 1 18 6.6c0 3.3-2.2 6.4-8 10.6z"/></svg><b>0</b></span>' +
+        '</div>' +
+        playFaceHtml(petId, p.stage, p.evo ? p.evo.stage : 1) +
+        '<section class="st-play-card">' +
+          '<div class="st-play-head"><span class="st-play-tag">' + esc(T(tagKey)) + '</span><span class="st-play-ic">' + img(kind === 'novelo' ? A('novelo') : kind === 'fruta' ? food('banana').art : A('flor-1')) + '</span></div>' +
+          '<p class="st-play-hint">' + esc(T(hintKey)) + '</p>' +
+          '<div class="st-arena"></div>' +
+        '</section>' +
+        '<div class="st-play-fb" id="stPlayFb" aria-live="polite"><span>✓</span><b>' + esc(T('playNice')) + '</b></div>' +
+        '<button type="button" class="st-pill-cta big" id="stPlayFinish"><span>' + esc(T('again')) + '</span><i>→</i></button>' +
+      '</div>';
+    wireOptionalMedia(body);
+    const arena = body.querySelector('.st-arena'), bar = body.querySelector('.st-timebar i'), num = body.querySelector('#stPlayStat b');
+    const mascot = body.querySelector('#stPlayMascot'), fb = body.querySelector('#stPlayFb'), finishBtn = body.querySelector('#stPlayFinish');
+    body.querySelector('#stPlayClose').onclick = () => { sfx('click'); stopGame(); render(); };
     const g = game = { pet: petId, practice: !E.canPlay(petId), raf: 0, timers: [], t0: performance.now(), over: false, score: 0 };
-    const setScore = (n) => { g.score = n; num.textContent = n; };
-    const later = (fn, ms) => g.timers.push(setTimeout(() => { if (game === g && !g.over) fn(); }, ms));
     const target = kind !== 'canto' ? Math.round(secs * 0.7) : secs > 12 ? 3 : 2;
+    finishBtn.onclick = () => { sfx('click'); if (!g.over) endGame(g, Math.min(1, g.score / target)); };
+    const setScore = (n) => {
+      g.score = n; num.textContent = n;
+      if (mascot && !reduce()) { mascot.classList.remove('pop'); void mascot.offsetWidth; mascot.classList.add('pop'); }
+      if (fb) { fb.classList.add('on'); clearTimeout(fb._t); fb._t = setTimeout(() => fb.classList.remove('on'), 900); }
+    };
+    const later = (fn, ms) => g.timers.push(setTimeout(() => { if (game === g && !g.over) fn(); }, ms));
     let frame = null;
     if (kind === 'novelo') frame = novelo(arena, g, petId, p.stage, setScore);
     else if (kind === 'fruta') fruta(arena, g, petId, p.stage, setScore);
@@ -910,45 +1219,40 @@
   }
   // Macacos: tocar na fruta a faz saltar para outro ponto; não altera a economia.
   function fruta(arena, g, petId, stage, setScore) {
-    arena.innerHTML = '<div class="st-monkey-play">' + sprite(petId, stage) + '</div><button type="button" class="st-fruit" aria-label="' + esc(G.nm(food('banana'))) + '">' + img(food('banana').art) + '</button>';
-    const monkey = arena.querySelector('.st-monkey-play'), fruit = arena.querySelector('.st-fruit');
-    const move = () => { fruit.style.left = (14 + Math.random() * 72) + '%'; fruit.style.top = (10 + Math.random() * 56) + '%'; };
-    fruit.addEventListener('pointerdown', (ev) => { ev.preventDefault(); if (g.over) return; setScore(g.score + 1); sfx('click'); monkey.classList.remove('jump'); void monkey.offsetWidth; monkey.classList.add('jump'); move(); });
+    arena.innerHTML = '<button type="button" class="st-fruit" aria-label="' + esc(G.nm(food('banana'))) + '">' + img(food('banana').art) + '</button>';
+    const fruit = arena.querySelector('.st-fruit');
+    const move = () => { fruit.style.left = (16 + Math.random() * 68) + '%'; fruit.style.top = (14 + Math.random() * 64) + '%'; };
+    fruit.addEventListener('pointerdown', (ev) => { ev.preventDefault(); if (g.over) return; setScore(g.score + 1); sfx('click'); move(); });
     move();
   }
-  // Felinos: "Novelo de cipó". Toque no novelo antes que ele pare; o bicho corre atrás.
+  // Felinos: "Novelo de cipó". Toque no novelo antes que ele caia; o rostinho 3D flutuante comemora.
   function novelo(arena, g, petId, stage, setScore) {
-    arena.innerHTML = '<button type="button" class="st-ball" aria-label="' + esc(T('play')) + '">' + img(A('novelo')) + '</button><div class="st-chaser">' + sprite(petId, stage) + '</div>';
-    const ball = arena.querySelector('.st-ball'), pet = arena.querySelector('.st-chaser'), s = pet.querySelector('.st-spr');
-    const W = arena.clientWidth, H0 = arena.clientHeight, size = ball.offsetWidth, floor = H0 - size - 10;
-    const b = { x: W / 2 - size / 2, y: H0 * 0.2, vx: 90, vy: 0, a: 0 };
-    let px = W / 2 - pet.offsetWidth / 2, t = 0;
+    arena.innerHTML = '<button type="button" class="st-ball" aria-label="' + esc(T('play')) + '">' + img(A('novelo')) + '</button>';
+    const ball = arena.querySelector('.st-ball');
+    const W = Math.max(200, arena.clientWidth), H0 = Math.max(160, arena.clientHeight), size = ball.offsetWidth || 72, floor = Math.max(20, H0 - size - 8);
+    const b = { x: W / 2 - size / 2, y: H0 * 0.16, vx: 85, vy: 0, a: 0 };
     ball.addEventListener('pointerdown', (ev) => {
       ev.preventDefault(); if (g.over) return;
       const r = ball.getBoundingClientRect(), side = (r.left + r.width / 2 - ev.clientX) / r.width;
-      b.vy = -Math.min(620, H0 * 1.25); b.vx = side * 420 + (Math.random() - 0.5) * 120;
+      b.vy = -Math.min(540, H0 * 1.65); b.vx = side * 380 + (Math.random() - 0.5) * 110;
       setScore(g.score + 1); sfx('click');
       const fx = document.createElement('i'); fx.className = 'st-spark'; fx.style.left = (b.x + size / 2) + 'px'; fx.style.top = (b.y + size / 2) + 'px'; arena.appendChild(fx); setTimeout(() => fx.remove(), 500);
     });
     return (dt) => {
-      b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.vx * dt * 1.4;
+      b.vy += 860 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.vx * dt * 1.4;
       if (b.x < 0) { b.x = 0; b.vx = Math.abs(b.vx); } if (b.x > W - size) { b.x = W - size; b.vx = -Math.abs(b.vx); }
       if (b.y < 0) { b.y = 0; b.vy = Math.abs(b.vy) * 0.5; }
-      if (b.y > floor) { b.y = floor; b.vy = Math.abs(b.vy) > 120 ? -Math.abs(b.vy) * 0.55 : 0; b.vx *= 0.985; }
+      if (b.y > floor) { b.y = floor; b.vy = Math.abs(b.vy) > 110 ? -Math.abs(b.vy) * 0.62 : 0; b.vx *= 0.985; }
       ball.style.transform = 'translate(' + b.x + 'px,' + b.y + 'px)'; ball.firstChild.style.transform = 'rotate(' + b.a + 'deg)';
-      const want = Math.max(0, Math.min(W - pet.offsetWidth, b.x + size / 2 - pet.offsetWidth / 2)), d = want - px, moving = Math.abs(d) > 6;
-      px += Math.sign(d) * Math.min(Math.abs(d), 170 * dt); t += dt;
-      pet.style.transform = 'translateX(' + px + 'px) scaleX(' + (d < -6 ? -1 : 1) + ')';
-      if (!s.classList.contains('one')) s.style.backgroundPosition = (moving ? [50, 100][Math.floor(t / 0.18) % 2] : 0) + '% 0';
     };
   }
-  // Aves: "Siga o canto". As flores cantam uma sequência; repita. Errou, ouve de novo.
+  // Aves: "Siga o canto". As flores cantam uma sequência em cards numerados limpos; repita.
   function canto(arena, g, petId, stage, setScore, later) {
-    arena.innerHTML = '<div class="st-singer">' + sprite(petId, stage) + '<span class="st-note">♪</span></div><div class="st-pads wait">' + [1, 2, 3, 4].map((i) => '<button type="button" class="st-pad" data-pad="' + (i - 1) + '" aria-label="' + i + '">' + img(A('flor-' + i)) + '</button>').join('') + '</div>';
-    const pads = arena.querySelector('.st-pads'), list = [...pads.children], singer = arena.querySelector('.st-singer'), s = singer.querySelector('.st-spr');
+    arena.innerHTML = '<div class="st-pads clean-pads wait">' + [1, 2, 3, 4].map((i) => '<button type="button" class="st-pad" data-pad="' + (i - 1) + '" aria-label="' + i + '"><i>' + i + '</i>' + img(A('flor-' + i)) + '</button>').join('') + '</div>';
+    const pads = arena.querySelector('.st-pads'), list = [...pads.children];
     const rnd = () => Math.floor(Math.random() * 4);
     let seq = [rnd(), rnd()], pos = 0, listening = true;
-    const light = (i, ms) => { list[i].classList.add('on'); singer.classList.add('sing'); if (!s.classList.contains('one')) s.style.backgroundPosition = (i % 2 ? 50 : 100) + '% 0'; tone([523, 659, 784, 988][i]); later(() => { list[i].classList.remove('on'); singer.classList.remove('sing'); s.style.backgroundPosition = '0 0'; }, ms); };
+    const light = (i, ms) => { list[i].classList.add('on'); tone([523, 659, 784, 988][i]); later(() => { list[i].classList.remove('on'); }, ms); };
     const sing = (delay) => {
       listening = true; pads.classList.add('wait'); pos = 0;
       seq.forEach((i, n) => later(() => light(i, 300), delay + n * 450));
@@ -974,13 +1278,21 @@
   }
   function endGame(g, score) {
     g.over = true; g.timers.forEach(clearTimeout);
-    const box = document.createElement('div'); box.className = 'st-result';
+    const box = document.createElement('div'); box.className = 'st-result clean-res';
     const stars = 1 + (score >= 0.5) + (score >= 1);
-    box.innerHTML = '<div>' + '<p class="st-stars">' + [1, 2, 3].map((i) => '<i class="' + (i <= stars ? 'on' : '') + '">★</i>').join('') + '</p>' + sprite(g.pet, E.petView(g.pet).stage, 'big') + '<p class="st-gain" id="stGain"></p><button type="button" class="st-btn gold" id="stReplay">' + esc(T('playAgain')) + '</button> <button type="button" class="st-btn" id="stDone">' + esc(T('again')) + '</button></div>';
+    const pv = E.petView(g.pet);
+    box.innerHTML = '<div class="st-res-card">' +
+      '<p class="st-stars">' + [1, 2, 3].map((i) => '<i class="' + (i <= stars ? 'on' : '') + '">★</i>').join('') + '</p>' +
+      playFaceHtml(g.pet, pv.stage, pv.evo ? pv.evo.stage : 1) +
+      '<p class="st-gain" id="stGain"></p>' +
+      '<button type="button" class="st-pill-cta big" id="stDone"><span>' + esc(T('again')) + '</span><i>→</i></button>' +
+      '<button type="button" class="st-link" id="stReplay">' + esc(T('playAgain')) + '</button>' +
+    '</div>';
     body.querySelector('.st-game').appendChild(box);
+    wireOptionalMedia(box);
     sfx('win');
     if (g.practice) { run(() => E.playFun(g.pet)); box.querySelector('#stGain').textContent = T('noPrize'); }
-    else { const r = run(() => E.finishPlay(g.pet, score), box.querySelector('.st-spr')); if (r && r.ok) box.querySelector('#stGain').innerHTML = '<span>+' + r.coins + ' ' + img(COIN()) + '</span><span>+' + r.xp + ' XP</span>'; }
+    else { const r = run(() => E.finishPlay(g.pet, score), box.querySelector('.st-play-face')); if (r && r.ok) box.querySelector('#stGain').innerHTML = '<span>+' + r.coins + ' ' + img(COIN()) + '</span><span>+' + r.xp + ' XP</span>'; }
     box.querySelector('#stReplay').onclick = () => { const id = g.pet; sfx('click'); stopGame(); startGame(id); };
     box.querySelector('#stDone').onclick = () => { sfx('click'); stopGame(); enter(penOf(g.pet).id, g.pet); };
   }

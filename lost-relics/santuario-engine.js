@@ -42,12 +42,20 @@
         changed = true;
       });
       // quem já tinha bicho antes das necessidades começa com tudo cheio (nunca perde nada)
-      Object.keys(s.pets).forEach((id) => { const p = s.pets[id]; if (p && !p.nd) { p.nd = { h: 100, c: 100, f: 100, at: now() }; changed = true; } });
+      Object.keys(s.pets).forEach((id) => {
+        const p = s.pets[id];
+        if (!p) return;
+        if (!p.nd) { p.nd = { h: 100, c: 100, f: 100, at: now() }; changed = true; }
+        const maxEvo = (evoConfig(id) || D.evolution).maxStage;
+        if (!p.evo || p.evo < 1) { p.evo = 1; changed = true; }
+        else if (p.evo > maxEvo) { p.evo = maxEvo; changed = true; }
+        if (!Array.isArray(p.careDays)) { p.careDays = []; changed = true; }
+      });
       if (changed) touch(s);
     }
     function newPet(xp, legacy) {
       const t = now();
-      return { xp, born: t, fedAt: 0, fedN: 0, playedAt: 0, giftAt: t, legacy: legacy ? 1 : 0, nd: { h: 100, c: 100, f: 100, at: t } };
+      return { xp, born: t, fedAt: 0, fedN: 0, playedAt: 0, giftAt: t, legacy: legacy ? 1 : 0, evo: 1, careDays: [], nd: { h: 100, c: 100, f: 100, at: t } };
     }
     // geração: 1 para o primeiro bicho da espécie; sobe a cada despedida (identifica qual bicho saiu ao juntar aparelhos)
     function born(s, id, xp, legacy) { return Object.assign(newPet(xp, legacy), { gen: whole(s.gone && s.gone[id]) + 1 }); }
@@ -89,6 +97,75 @@
       Object.keys(patch).forEach((k) => { p.nd[k] = Math.max(0, Math.min(100, p.nd[k] + patch[k])); });
     }
     const lowest = (n) => Math.min(n.h, n.c, n.f);
+
+    // ---------- evolução em 3 fases de alta dificuldade ----------
+    function dayKey(ts) {
+      const d = new Date(ts);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function recordCareDay(p) {
+      if (!Array.isArray(p.careDays)) p.careDays = [];
+      const k = dayKey(now());
+      if (p.careDays.indexOf(k) < 0) p.careDays.push(k);
+    }
+    function evoConfig(id) {
+      const cr = D.creatures && D.creatures[id];
+      return (cr && cr.evolution) || D.evolution;
+    }
+    function mainWins() {
+      const sv = getSave() || {};
+      const cleared = Object.keys(sv.stars || {}).filter((k) => +sv.stars[k] > 0).length;
+      return Math.max(whole(sv.wins), cleared);
+    }
+    function mainRelics() {
+      const sv = getSave() || {}, s = sv.santuario || {};
+      const countTrue = (m) => Object.keys(m || {}).filter((k) => +m[k] > 0).length;
+      return countTrue(sv.relicsPaid) + countTrue(sv.seals) + countTrue(s.bosses);
+    }
+    function evoViewOf(id, p) {
+      const cfg = evoConfig(id);
+      if (!cfg || !p) return null;
+      const stage = Math.max(1, Math.min(cfg.maxStage, whole(p.evo) || 1));
+      const curDef = cfg.stages.find((x) => x.stage === stage) || cfg.stages[0];
+      const nextDef = cfg.stages.find((x) => x.stage === stage + 1) || null;
+      const careDays = Array.isArray(p.careDays) ? p.careDays.length : 0;
+      const wins = mainWins(), relics = mainRelics();
+      if (!nextDef || !nextDef.req) {
+        return { stage, maxStage: cfg.maxStage, nameKey: curDef.nameKey, nextNameKey: null, reqs: [], pct: 100, ready: false, reward: null, careDays, wins, relics };
+      }
+      const r = nextDef.req, reqs = [];
+      if (r.xp > 0) reqs.push({ key: 'xp', cur: Math.min(p.xp, r.xp), raw: p.xp, req: r.xp, met: p.xp >= r.xp });
+      if (r.careDays > 0) reqs.push({ key: 'days', cur: Math.min(careDays, r.careDays), raw: careDays, req: r.careDays, met: careDays >= r.careDays });
+      if (r.wins > 0) reqs.push({ key: 'wins', cur: Math.min(wins, r.wins), raw: wins, req: r.wins, met: wins >= r.wins });
+      if (r.relics > 0) reqs.push({ key: 'relics', cur: Math.min(relics, r.relics), raw: relics, req: r.relics, met: relics >= r.relics });
+      const pct = reqs.length ? Math.round(reqs.reduce((acc, q) => acc + Math.min(1, q.raw / q.req), 0) / reqs.length * 100) : 100;
+      const ready = reqs.every((q) => q.met);
+      return {
+        stage, maxStage: cfg.maxStage, nameKey: curDef.nameKey, nextStage: nextDef.stage, nextNameKey: nextDef.nameKey,
+        reqs, pct, ready, reward: nextDef.reward || null, careDays, wins, relics,
+      };
+    }
+    function evoView(id) {
+      const s = state(), p = s && s.pets[id];
+      return p ? evoViewOf(id, p) : null;
+    }
+    function evolve(petId) {
+      const s = state(), sp = SPEC[petId], p = s && s.pets[petId];
+      if (!sp || !p) return fail('other');
+      const ev = evoViewOf(petId, p);
+      if (!ev || !ev.nextStage) return fail('max');
+      if (!ev.ready) return fail('notready', { evo: ev });
+      const from = ev.stage, to = ev.nextStage;
+      p.evo = to;
+      p.evolvedAt = now();
+      const rew = ev.reward || {}, c = whole(rew.coins), d = whole(rew.diamonds);
+      if (c) addCoins(c, 'evolve');
+      if (d) addDiamonds(d, 'evolve');
+      touch(s);
+      emit({ type: 'evolve', pet: petId, from, to, coins: c, diamonds: d });
+      return { ok: true, pet: petId, from, to, coins: c, diamonds: d, evo: evoViewOf(petId, p) };
+    }
+
     function petView(id) {
       const s = state(), sp = SPEC[id], p = s && s.pets[id]; if (!sp || !p) return null;
       const t = D.xp[sp.rarity], level = levelOf(sp, p.xp), next = t[level] != null ? t[level] : null, prev = t[level - 1];
@@ -97,6 +174,7 @@
         id, sector: sp.sector, rarity: sp.rarity, xp: p.xp, level, nextXp: next,
         pct: next == null ? 100 : Math.round((p.xp - prev) / (next - prev) * 100),
         stage: level >= D.adultLevel ? 'adulto' : 'filhote',
+        evo: evoViewOf(id, p),
         feedLeft: f.left, feedWaitMs: f.waitMs, playWaitMs: playWait(p), gift: giftAmount(sp, p),
         needs: { h: Math.round(needsOf(p).h), c: Math.round(needsOf(p).c), f: Math.round(needsOf(p).f) },
         mood: lowest(needsOf(p)) >= 60 ? 'happy' : lowest(needsOf(p)) >= D.needs.low ? 'ok' : 'sad', care: lowest(needsOf(p)) < D.needs.low,
@@ -197,6 +275,7 @@
       p.fedN++;
       const gain = foodXp(sp, food), before = levelOf(sp, p.xp);
       raise(p, { h: D.needs.feedGain[gain === D.feed.fav ? 'fav' : gain === D.feed.like ? 'like' : 'other'] });
+      recordCareDay(p);
       // presente acumulado de adulto não se perde ao comer
       p.xp += gain;
       const r = afterXp(sp, p, before);
@@ -214,7 +293,7 @@
       const k = Math.max(0, Math.min(1, +score || 0));
       const won = Math.round(D.play.coinsMin + (D.play.coinsMax - D.play.coinsMin) * k);
       const before = levelOf(sp, p.xp);
-      p.playedAt = now(); p.xp += D.play.xp; raise(p, { f: D.needs.playGain });
+      p.playedAt = now(); p.xp += D.play.xp; raise(p, { f: D.needs.playGain }); recordCareDay(p);
       const r = afterXp(sp, p, before);
       if (s.ftue === 4) s.ftue = 5;
       addCoins(won, 'play');
@@ -224,14 +303,14 @@
     // brincadeira livre (sem prêmio): só devolve a diversão
     function playFun(petId) {
       const s = state(), p = s.pets[petId]; if (!p) return fail('other');
-      raise(p, { f: D.needs.playGain }); touch(s); emit({ type: 'fun', pet: petId });
+      raise(p, { f: D.needs.playGain }); recordCareDay(p); touch(s); emit({ type: 'fun', pet: petId });
       return { ok: true };
     }
     // banho: sempre limpa; só rende XP quando o bicho estava sujo (limite natural pelo tempo)
     function bath(petId) {
       const s = state(), sp = SPEC[petId], p = s.pets[petId]; if (!sp || !p) return fail('other');
       const dirty = needsOf(p).c <= D.needs.bathBelow, before = levelOf(sp, p.xp);
-      raise(p, { c: 100 });
+      raise(p, { c: 100 }); recordCareDay(p);
       let r = { level: before, levelUp: false, grew: false }, xp = 0;
       if (dirty) { xp = D.needs.bathXp; p.xp += xp; r = afterXp(sp, p, before); }
       touch(s); emit(Object.assign({ type: 'bath', pet: petId, xp }, r));
@@ -341,11 +420,11 @@
       const sv = getSave(); if (!sv || !sv.santuario) return false;
       const s = state();
       if (s.nest && now() >= s.nest.readyAt) return true;
-      return Object.keys(s.pets).some((id) => SPEC[id] && ((levelOf(SPEC[id], s.pets[id].xp) >= D.adultLevel && now() - s.pets[id].giftAt >= D.gift.capH * HOUR) || lowest(needsOf(s.pets[id])) < D.needs.low));
+      return Object.keys(s.pets).some((id) => SPEC[id] && ((levelOf(SPEC[id], s.pets[id].xp) >= D.adultLevel && now() - s.pets[id].giftAt >= D.gift.capH * HOUR) || lowest(needsOf(s.pets[id])) < D.needs.low || (evoViewOf(id, s.pets[id]) || {}).ready));
     }
 
     return {
-      data: D, now, state, view, petView, levelOf, foodXp, on: (f) => { listeners.push(f); },
+      data: D, now, state, view, petView, evoView, evolve, levelOf, foodXp, on: (f) => { listeners.push(f); },
       coins, diamonds, sectorOpen, eggPrice, canGetEgg, playFun, bath, buyEgg, grantEgg, grantPet, toNest, hatch, feed, canPlay, finishPlay,
       collectGift, giftTotal, releasePreview, releasePet, albumView, claimAlbum, bossWin, startFtue, setFtue, ftuePet, hasAttention,
     };
