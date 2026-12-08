@@ -1958,6 +1958,8 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
 .sp-noads .na-note { color: #b9d8d0; }
 .sp-noads .sp-buy { min-width: 150px; min-height: 46px; margin-top: 4px; justify-content: center; }
 .sp-noads .na-restore { min-height: 40px; padding: 6px 12px; background: none; border: 0; color: #c9bb98; font-family: var(--f-body); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* símbolo de bloqueio 3D */
+.sp-noads:not(.on)::before { content: ""; flex: none; width: 104px; height: 104px; margin-bottom: 2px; background: url(assets/ui-lr/sem-anuncios.webp) center / contain no-repeat; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
 .sp-noads.on { border-color: rgba(113,234,216,.55); }
 .sp-noads.on > b { color: #71ead8; }
 /* v29: boas-vindas e dica de feedback no tutorial */
@@ -2528,9 +2530,11 @@ html.lr-snug:not(.lr-short) .card.dr-page.mc-on .dr-foot { gap: 4px; }
 .gain-pop.diamonds b { color: #c4f8ff; -webkit-text-stroke-color: #04222c; }
 .gain-pop { margin-top: -22px; animation: gainPop 1.25s cubic-bezier(.22,1,.36,1) both; }
 @keyframes gainPop { 0% { opacity: 0; transform: translateY(10px) scale(.6); } 16% { opacity: 1; transform: translateY(-6px) scale(1.18); } 30% { transform: translateY(-14px) scale(1); } 72% { opacity: 1; } 100% { opacity: 0; transform: translateY(-52px) scale(.96); } }
-.gain-delta { padding: 2px 9px 2px 5px; border: 1px solid #ffe08a; border-radius: 99px; background: linear-gradient(180deg, #23a066, #11693f); box-shadow: 0 3px 10px rgba(0,0,0,.55); animation: gainDelta 1.4s cubic-bezier(.22,1,.36,1) both; }
-.gain-delta img { width: 15px; height: 15px; object-fit: contain; }
-.gain-delta b { font: 900 13px/1.2 var(--f-body); color: #fff; text-shadow: 0 1px 1px #000; }
+/* LR-13 (08/12, pedido do Moa): sem o retângulo verde de fundo; fica só o "+valor", legível por contorno escuro */
+.gain-delta { padding: 0; border: 0; background: none; box-shadow: none; animation: gainDelta 1.4s cubic-bezier(.22,1,.36,1) both; }
+.gain-delta img { display: none; } /* LR-13: sem o ícone da moeda/joia no "+valor" */
+.gain-delta b { font: 900 19px/1.1 var(--f-body); font-variant-numeric: lining-nums; color: #ffe38a; -webkit-text-stroke: 3px #1c1002; paint-order: stroke fill; text-shadow: 0 2px 4px rgba(0,0,0,.75); }
+.gain-delta.diamonds b { color: #c4f8ff; -webkit-text-stroke-color: #04222c; }
 @keyframes gainDelta { 0% { opacity: 0; transform: translateY(-4px) scale(.8); } 18% { opacity: 1; transform: none; } 75% { opacity: 1; transform: translateY(5px); } 100% { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .gain-pill, .gain-delta { animation: none; } }
 

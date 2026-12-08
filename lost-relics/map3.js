@@ -573,6 +573,7 @@
         const o = shownPool[q] || (shownPool[q] = {});
         o.i = n.i; o.x = n.X; o.y = n.shownFoot - n.r; o.raw = n.foot - n.r; o.s = n.s; o.sy = n.s * Math.max(0.8, Math.min(1, 0.6 + 0.4 * n.s)) * n.sq; o.sq = n.sq; o.op = n.op;
         o.stars = n.it.starred && !(st.seq && st.seq.hideStars.has(n.i)); o.hidden = hidden;
+        o.foot = n.shownFoot; o.nr = n.r;   // LR-15: base pós-turn e raio (já achatado) do botão, pro marcador acompanhar na crista
         shownNodes[q] = o;
       }
       const zm1 = zoneOf(idxAt(cam + edge + 700));
@@ -656,18 +657,41 @@
         }
       }
     }
+    const HZ0 = 0.9, HZ1 = 0.58;   // LR-15b: faixa de sq (achatamento do botão) em que o marcador passa de em pé para deitado como o botão
     function placePin() {
       const list = shownNodes, f = st.pinF, i = Math.floor(f + 1e-6), t = Math.max(0, f - i);
       let j = -1; for (let q = 0; q < list.length; q++) if (list[q].i === i) { j = q; break; }
       if (j < 0 || (t > 0.001 && !list[j + 1])) { hide(pinItem); return; }
       const a = list[j], b = list[j + 1] || a;
-      const s = a.s + (b.s - a.s) * t;
+      // LR-15/15b (08/12, portado para o mapa com horizonte/fade): marcador em pé longe da crista; perto da crista deita, encolhe e some em transparência junto com o botão
+      if (a.hidden && (t <= 0.001 || b.hidden)) { hide(pinItem); return; }
+      const s = a.s + (b.s - a.s) * t, sq = a.sq + (b.sq - a.sq) * t;
+      const op = a.op + (b.op - a.op) * t;
+      if (op < 0.04) { hide(pinItem); return; }
       let x, y;
       if (t > 0.001) { curve(list, j)(t); x = OUT[0]; y = OUT[1]; } else { x = a.x; y = a.y; }
-      y += (a.raw - a.y) * (1 - t) + (b.raw - b.y) * t;   // o marcador faz a própria volta na crista
       const hop = st.seq && st.seq.walking ? Math.abs(Math.sin(f * Math.PI * 4)) * 12 * s : 0;
-      const r = ns * 0.42 * s * (a.sq + (b.sq - a.sq) * t), foot = y - r - hop;
-      place(pinItem, x, turn(foot), Math.max(s, 0.55), 0, 124 * Math.max(s, 0.55), -9000, 1, 0, 1, false);
+      let foot = a.foot + (b.foot - a.foot) * t, nr = a.nr + (b.nr - a.nr) * t;
+      if (t > 0.001) foot = y + nr;
+      const sink = yH - foot;
+      if (sink >= 2 * nr + 12) { hide(pinItem); return; }
+      const fy = sink > 0 ? yH + sink + arc(x) : foot + lift(x, foot);
+      const anchorNew = fy - 2 * nr - hop;
+      const uHz = clamp((HZ0 - sq) / (HZ0 - HZ1), 0, 1), hz = uHz * uHz * (3 - 2 * uHz);
+      const yRaw = y + (a.raw - a.y) * (1 - t) + (b.raw - b.y) * t;
+      const rOld = ns * 0.42 * s * sq, footOld = turn(yRaw - rOld - hop), sinkOld = yH - footOld;
+      const anchorOld = sinkOld > 0 ? yH + sinkOld + arc(x) : footOld + lift(x, footOld);
+      const anchor = anchorOld + (anchorNew - anchorOld) * hz;
+      const sOld = Math.max(s, 0.55), pinS = sOld + (s - sOld) * hz;
+      const pinSq = 1 + (sq - 1) * hz;
+      let tf = 'translate3d(' + x.toFixed(1) + 'px,' + anchor.toFixed(1) + 'px,0) scale(' + pinS.toFixed(3) + ')';
+      if (pinSq < 0.995) tf += ' perspective(' + Math.round(ns * 4) + 'px) rotateX(' + (Math.acos(pinSq) * 180 / Math.PI).toFixed(1) + 'deg)';
+      const o = Math.round(op * 100) / 100;
+      if (o !== pinItem.op) { pinItem.op = o; pin.style.opacity = o >= 1 ? '' : o; }
+      if (tf !== pinItem.tf) { pinItem.tf = tf; pin.style.transform = tf; }
+      const z = sink > 0 ? 10000 - 9000 : 20000 + 9000;
+      if (z !== pinItem.z) { pinItem.z = z; pin.style.zIndex = z; }
+      if (!pinItem.shown) { pinItem.shown = true; SHOW(pin); }
     }
 
     // ---------- céu, copa e folhas (paralaxe) ----------
