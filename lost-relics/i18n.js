@@ -608,6 +608,18 @@
 "energy.title":"ऊर्जा","energy.ad":"+1 ऊर्जा","energy.adSub":"विज्ञापन देखें","energy.coins":"+1 ऊर्जा","energy.full":"ऊर्जा भरी हुई है!","energy.next":"अगली ऊर्जा {t} में","note.energy":"ऊर्जा पूरी भरी है! अवशेष आपका इंतज़ार कर रहे हैं।","tk.title":"एडवेंचर टिकट","tk.sub":"रोज़ एक मुहर, हर मुहर पर एक इनाम","tk.go":"जारी रखें","tk.today":"आज का इनाम","tk.day":"दिन {n}",
 "f1.goal":"पत्थर गिराएँ और शावक को बचाएँ","f1.t1":"हाथ जिस तरफ़ दिखाए, रत्न को उसी तरफ़ खिसकाएँ","f1.t2":"बढ़िया! 3 मिलाएँ: उनके पास के पत्थर गिरेंगे","f1.t3":"अब आपकी बारी: दरवाज़ा खोलने के लिए पत्थर गिराएँ!","f1.water":"पानी चढ़ रहा है! पत्थरों के पास मिलान करें","f1.water2":"जल्दी करें! पानी शावक की ठोड़ी तक आ गया!","f1.lose":"पानी बहुत ऊपर चढ़ गया!","f1.lose.say":"शावक को अब भी आपकी ज़रूरत है। पानी रोकने के लिए पत्थर तोड़ें।","f1.retry":"फिर कोशिश करें",
 "f1u.dica":"3 एक जैसे रत्न मिलाएँ!","f1u.dicaPedras":"पत्थरों के पास जगह बनाएँ ताकि वे फैल सकें!","f1u.dicaAgua":"पानी चढ़ रहा है! शावक को बचाने के लिए पत्थर हटाएँ।","f1u.pedras":"पत्थर","f1u.agua":"पानी","f1u.venceu":"शावक बच गया!","f1u.continuar":"जारी रखें","f1u.perdeu":"पानी बहुत ऊपर चढ़ गया","f1u.denovo":"फिर कोशिश करें"};
+  const SHOP_TAGS = {
+    pt: { 'shop.tag.best': 'Melhor valor', 'shop.tag.popular': 'Popular', 'shop.tag.offer': 'Oferta do Templo', 'shop.tag.used': 'Mais usado' },
+    en: { 'shop.tag.best': 'Best value', 'shop.tag.popular': 'Popular', 'shop.tag.offer': 'Temple Offer', 'shop.tag.used': 'Most used' },
+    es: { 'shop.tag.best': 'Mejor valor', 'shop.tag.popular': 'Popular', 'shop.tag.offer': 'Oferta del Templo', 'shop.tag.used': 'Más usado' },
+    fr: { 'shop.tag.best': 'Meilleur prix', 'shop.tag.popular': 'Populaire', 'shop.tag.offer': 'Offre du Temple', 'shop.tag.used': 'Plus utilisé' },
+    de: { 'shop.tag.best': 'Bester Wert', 'shop.tag.popular': 'Beliebt', 'shop.tag.offer': 'Tempel-Angebot', 'shop.tag.used': 'Meistgenutzt' },
+    it: { 'shop.tag.best': 'Miglior valore', 'shop.tag.popular': 'Popolare', 'shop.tag.offer': 'Offerta del Tempio', 'shop.tag.used': 'Più usato' },
+    id: { 'shop.tag.best': 'Nilai terbaik', 'shop.tag.popular': 'Populer', 'shop.tag.offer': 'Promo Kuil', 'shop.tag.used': 'Terpopuler' },
+    ja: { 'shop.tag.best': '一番お得', 'shop.tag.popular': '人気', 'shop.tag.offer': '神殿セール', 'shop.tag.used': '一番人気' },
+    hi: { 'shop.tag.best': 'सबसे बढ़िया', 'shop.tag.popular': 'लोकप्रिय', 'shop.tag.offer': 'मंदिर ऑफ़र', 'shop.tag.used': 'सबसे ज़्यादा' },
+  };
+  for (const l in SHOP_TAGS) if (STRINGS[l]) Object.assign(STRINGS[l], SHOP_TAGS[l]);
   function detectLang(loc) {
     const s = String(loc || '').toLowerCase();
     if (s.startsWith('pt')) return 'pt';

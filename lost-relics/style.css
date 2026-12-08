@@ -3813,3 +3813,264 @@ html .rk-board .rk-row.me.has-sub .rk-val { grid-row: 1 / 3; }
   .ui-kit .chip b { left: 6%; right: 6%; font-size: 12.5px; letter-spacing: -.02em; }
 }
 .tut-dot[hidden] { display: none; }
+
+/* ===== Loja Templo v2 (08/12): cards escuros, grade 2 colunas, botões 3D, selos e aura ===== */
+html.ui-kit .card.shop-vault .sp-list { gap: 10px; }
+html.ui-kit .card.shop-vault .sp-sec {
+  color: #f6df9b;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, .75);
+  letter-spacing: .04em;
+}
+html.ui-kit .card.shop-vault .sp-sec::after {
+  background: linear-gradient(90deg, rgba(212, 166, 74, .55), transparent);
+}
+
+/* Cards escuros de templo com borda dupla dourada */
+html.ui-kit .card.shop-vault .sp-pack,
+html.ui-kit .card.shop-vault .sp-item.sp-kit,
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog > .sp-item {
+  position: relative;
+  overflow: visible;
+  background: radial-gradient(circle at 50% 24%, rgba(36, 102, 82, .52), transparent 62%),
+              linear-gradient(180deg, #112e26 0%, #091814 100%);
+  border: 1.5px solid #a88236;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 163, .22),
+              inset 0 0 0 1px rgba(255, 224, 140, .08),
+              0 8px 18px rgba(0, 0, 0, .45);
+  color: #f4ebd3;
+}
+html.ui-kit .card.shop-vault .sp-pack-hero,
+html.ui-kit .card.shop-vault .sp-item.sp-kit-hero {
+  background: radial-gradient(circle at 30% 42%, rgba(226, 173, 62, .20), transparent 58%),
+              radial-gradient(circle at 50% 20%, rgba(36, 105, 84, .55), transparent 68%),
+              linear-gradient(180deg, #15382e 0%, #0a1b16 100%);
+  border-color: #d8aa4c;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 175, .35),
+              inset 0 0 0 1px rgba(255, 224, 140, .14),
+              0 10px 24px rgba(0, 0, 0, .55);
+}
+
+/* Fitas e selos 3D */
+.sp-ribbon-tag {
+  position: absolute;
+  top: -8px;
+  left: 10px;
+  z-index: 4;
+  padding: 4px 11px 4px 10px;
+  border-radius: 5px 10px 10px 3px;
+  font: 900 10px/1.1 var(--f-body);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #fff8e6;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 6px rgba(0, 0, 0, .5);
+}
+.sp-ribbon-tag.gold {
+  background: linear-gradient(180deg, #f7d574 0%, #c88e24 100%);
+  color: #2b1a03;
+  text-shadow: 0 1px 0 rgba(255, 245, 200, .45);
+  border: 1px solid #ffe9a8;
+}
+.sp-ribbon-tag.jade {
+  background: linear-gradient(180deg, #2fb88e 0%, #15664e 100%);
+  border: 1px solid #72eed0;
+}
+.sp-ribbon-tag.red {
+  background: linear-gradient(180deg, #e5392c 0%, #8e1410 100%);
+  border: 1px solid #ff9d8f;
+}
+.sp-badge-pct {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  z-index: 5;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #ff7660 0%, #dc1e16 58%, #7d0806 100%);
+  border: 1.5px solid #ffd5cc;
+  color: #fff;
+  font: 900 12px/1 var(--f-body);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
+  box-shadow: inset 0 2px 3px rgba(255, 230, 220, .45), 0 4px 10px rgba(0, 0, 0, .55);
+}
+
+/* Combos / Kit do Explorador no novo estilo */
+html.ui-kit .card.shop-vault .sp-item.sp-kit {
+  margin-top: 8px;
+  padding: 16px 12px 12px;
+  gap: 10px;
+}
+html.ui-kit .card.shop-vault .sp-kit-name {
+  color: #ffeaad;
+  font: 700 20px/1.15 var(--f-display);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, .75);
+}
+html.ui-kit .card.shop-vault .sp-kit-row > em {
+  color: #c8a454;
+}
+html.ui-kit .card.shop-vault .sp-kit figure > span {
+  background: radial-gradient(circle, rgba(255, 222, 130, .18), transparent 70%);
+  border-radius: 12px;
+}
+html.ui-kit .card.shop-vault .sp-kit figure i {
+  background: linear-gradient(180deg, #1b6650, #0d3a2c);
+  border: 1px solid #63d8b8;
+  color: #fff8df;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .45);
+}
+html.ui-kit .card.shop-vault .sp-kit figcaption {
+  color: #f4ebd3;
+  font: 800 12.5px/1.2 var(--f-body);
+}
+html.ui-kit .card.shop-vault .sp-kit figure small {
+  color: #71ead8;
+  font: 700 11px/1.2 var(--f-body);
+}
+html.ui-kit .card.shop-vault .sp-kit-was {
+  color: #cbb98f;
+  font: 700 13px/1 var(--f-body);
+}
+
+/* Grade de 2 colunas para Itens */
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog > .sp-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 74px 1fr auto;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 16px 10px 12px;
+  margin: 0;
+}
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog > .sp-item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog .sp-art {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 214, 112, .22) 0%, rgba(47, 184, 142, .10) 48%, transparent 72%);
+}
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog .sp-art img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, .55));
+}
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog .sp-text {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog .sp-text b {
+  color: #ffeaad;
+  font: 700 15px/1.2 var(--f-body);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+}
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog .sp-text span {
+  color: #d9d0b8;
+  font: 500 12px/1.3 var(--f-body);
+}
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog .sp-text small {
+  color: #71ead8;
+  font: 700 11.5px/1.2 var(--f-body);
+  margin-top: 2px;
+}
+html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog .sp-act {
+  width: 100%;
+  display: flex;
+}
+
+/* Pacotes de moedas no novo estilo escuro + aura */
+html.ui-kit .card.shop-vault .sp-pack {
+  padding: 16px 10px 12px;
+  margin-top: 6px;
+}
+html.ui-kit .card.shop-vault .sp-pack-hero {
+  padding: 18px 14px 14px;
+  margin-top: 8px;
+}
+html.ui-kit .card.shop-vault .sp-pack-art {
+  background: radial-gradient(circle, rgba(255, 212, 102, .22) 0%, transparent 72%);
+  border-radius: 14px;
+}
+html.ui-kit .card.shop-vault .sp-pack-value {
+  color: #ffedb1;
+}
+html.ui-kit .card.shop-vault .sp-pack-value span {
+  color: #d3c59e;
+}
+html.ui-kit .card.shop-vault .sp-pack .sp-act {
+  width: 100%;
+  display: flex;
+}
+
+/* Botões 3D com bisel, brilho interno e sombra inferior */
+html.ui-kit .card.shop-vault button.sp-buy[data-k],
+html.ui-kit .card.shop-vault .sp-pack .sp-act button.sp-buy[data-k],
+html.ui-kit .card.shop-vault .sp-item.sp-kit .sp-act button.sp-buy[data-buykit] {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #ffe49c;
+  background: linear-gradient(180deg, #ffe285 0%, #dca02e 55%, #a36d12 100%);
+  color: #2b1a04;
+  box-shadow: inset 0 1.5px 0 rgba(255, 252, 224, .85),
+              0 4px 0 #5b3b07,
+              0 7px 14px rgba(0, 0, 0, .48);
+  text-shadow: 0 1px 0 rgba(255, 245, 200, .45);
+  filter: none;
+  opacity: 1;
+  transition: transform .1s ease, filter .12s ease, box-shadow .1s ease;
+}
+html.ui-kit .card.shop-vault button.sp-buy[data-k] b,
+html.ui-kit .card.shop-vault .sp-pack .sp-act button.sp-buy[data-k] b,
+html.ui-kit .card.shop-vault .sp-item.sp-kit .sp-act button.sp-buy[data-buykit] b {
+  color: inherit;
+  justify-content: center;
+  font: 900 16px/1 var(--f-body);
+}
+html.ui-kit .card.shop-vault button.sp-buy[data-k]:not(.gems)[data-short],
+html.ui-kit .card.shop-vault .sp-item.sp-kit .sp-act button.sp-buy[data-buykit][data-short] {
+  filter: saturate(.88) brightness(.94);
+  opacity: .95;
+}
+html.ui-kit .card.shop-vault button.sp-buy[data-k].gems,
+html.ui-kit .card.shop-vault .sp-pack .sp-act button.sp-buy[data-k].gems,
+html.ui-kit .card.shop-vault .sp-pack .sp-act button.sp-buy[data-k].gems[data-short] {
+  border-color: #9be8ff;
+  background: linear-gradient(180deg, #4db4da 0%, #236e8e 55%, #113e54 100%);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
+  box-shadow: inset 0 1.5px 0 rgba(205, 248, 255, .75),
+              0 4px 0 #092533,
+              0 7px 14px rgba(0, 0, 0, .48);
+  filter: none;
+  opacity: 1;
+}
+html.ui-kit .card.shop-vault button.sp-buy[data-k]:active,
+html.ui-kit .card.shop-vault .sp-pack .sp-act button.sp-buy[data-k]:active,
+html.ui-kit .card.shop-vault .sp-item.sp-kit .sp-act button.sp-buy[data-buykit]:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 1px 0 #3a2604;
+}
+
+@media (max-width: 359px) {
+  html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog { gap: 8px; }
+  html.ui-kit .card.shop-vault .sp-list[data-tab="items"] .sp-catalog > .sp-item { padding: 14px 8px 10px; }
+  .sp-ribbon-tag { font-size: 9px; padding: 3px 8px; }
+  .sp-badge-pct { min-width: 36px; height: 36px; font-size: 11px; }
+}

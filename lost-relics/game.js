@@ -2658,7 +2658,7 @@
     const cur = f1 = { uma: true, L: level, el: host, host, c: null, m: null, moves: 0, combo: 0, over: false, hand: null, snd: {}, tipT: 0, volta: null };
     const textos = {}; for (const k of F1U_TEXTOS) textos[k] = T('f1u.' + k);
     let p = null;
-    cur.m = F1Uma.montar(area, { base: F1U_BASE, textos, joiasEmPedra: save.skins.gem === 'resgate', cartao: false, modo: level.dificil ? 'dificil' : 'tutorial',
+    cur.m = F1Uma.montar(area, { base: F1U_BASE, textos, cartao: false, modo: level.dificil ? 'dificil' : 'tutorial',
       aoSom: (n) => f1UmaSound(cur, n),
       aoDrenar: (n) => { if (f1 === cur && state) state.score += n * 30; },
       aoJogada: () => f1UmaMove(cur),
@@ -4409,6 +4409,7 @@
       // joias padrão: qualquer uma vira o ícone de perfil, de graça (linha própria, com área de toque de dedo)
       const avatarRow = () => '<div class="sp-avrow"><small>' + T('shop.avatar') + '</small><div class="sp-avs">' + [0, 1, 2, 3, 4, 5].map((n) => { const src = ART.skinGem(n, 'classic'), id = 'classic:' + n; return src ? '<button type="button" class="sp-av' + (save.avatar === id ? ' on' : '') + '" data-av="' + id + '" aria-pressed="' + (save.avatar === id) + '" aria-label="' + T('shop.avatar') + ' ' + (n + 1) + '"><img alt="" src="' + src + '"></button>' : ''; }).join('') + '</div></div>';
       const row = (o) => '<li class="sp-item' + (o.key === 'gem.resgate' ? ' sp-featured' : '') + (o.key === 'gem.classic' ? ' sp-classic' : '') + (o.btn === 'soon' ? ' soon' : '') + (o.btn === 'inuse' ? ' on' : '') + '">' +
+        (o.key === 'hammer' ? '<span class="sp-ribbon-tag jade">' + T('shop.tag.used') + '</span>' : '') +
         '<div class="sp-art"><img alt="" src="' + o.img + '"></div>' +
         '<div class="sp-text"><b>' + o.name + '</b>' + (o.desc ? '<span>' + o.desc + '</span>' : '') +
         (o.strip ? '<span class="sp-strip">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" src="assets/skins-lr/' + o.strip + '/' + k + '.webp">').join('') + '</span>' : '') + (o.note ? '<small>' + o.note + '</small>' : '') +'</div>' +
@@ -4416,19 +4417,26 @@
       const packSection = () => {
         if (!coinOffers.length) return '';
         const ordered = coinOffers.slice().sort((a, b) => b.pack.coins - a.pack.coins);
+        const baseRate = 20; // 400 moedas / 20 diamantes
         return '<section class="sp-packs" aria-labelledby="spPacksTitle">' +
           '<h3 id="spPacksTitle" class="sp-sec">' + T('shop.packs.coins') + '</h3><ul class="sp-pack-grid">' +
           ordered.map((o, i) => {
             const feature = i === 0;
-            return '<li class="sp-item sp-pack' + (feature ? ' sp-pack-hero' : '') + '">' +
+            const bonus = !feature && o.price ? Math.round(((o.pack.coins / o.price) / baseRate - 1) * 100) : 0;
+            const badge = feature ? '<span class="sp-ribbon-tag gold">' + T('shop.tag.best') + '</span>' : (bonus > 0 ? '<span class="sp-ribbon-tag jade">' + T('shop.tag.popular') + '</span><span class="sp-badge-pct">+' + bonus + '%</span>' : '');
+            return '<li class="sp-item sp-pack' + (feature ? ' sp-pack-hero' : '') + '">' + badge +
               '<div class="sp-pack-art" aria-hidden="true"><img alt="" src="assets/loja-reliquias/moedas-' + o.pack.coins + '.webp"></div>' +
               '<div class="sp-pack-value"><strong>' + o.name + '</strong><span>' + o.desc + '</span></div>' +
               '<div class="sp-act">' + action(o) + '</div></li>';
           }).join('') + '</ul></section>';
       };
-      const kitSection = () => (tab !== 'items' ? '' : '<section class="sp-kits" aria-labelledby="spKitsTitle"><h3 id="spKitsTitle" class="sp-sec">' + T('shop.kits') + '</h3><ul>' + SHOP_KITS.map((k) => {
+      const kitSection = () => (tab !== 'items' ? '' : '<section class="sp-kits" aria-labelledby="spKitsTitle"><h3 id="spKitsTitle" class="sp-sec">' + T('shop.kits') + '</h3><ul>' + SHOP_KITS.map((k, idx) => {
         const its = k.items.map(drShopItem), was = its.reduce((n, it) => n + it.price, 0), miss = k.price - save.coins, name = T('shop.kit.' + k.id);
-        return '<li class="sp-item sp-kit" data-kit="' + k.id + '"><b class="sp-kit-name">' + name + '</b><div class="sp-kit-row">' + its.map((it) => '<figure data-it="' + it.id + '"><span><img alt="" src="' + itemImg(it, 128) + '"><i>1×</i></span><figcaption>' + T('item.' + it.id) + '</figcaption><small>' + T('shop.have', { n: save.items[it.id] || 0 }) + '</small></figure>').join('<em aria-hidden="true">+</em>') + '</div>' +
+        const pct = was > k.price ? Math.round((1 - k.price / was) * 100) : 0;
+        return '<li class="sp-item sp-kit' + (idx === 0 ? ' sp-kit-hero' : '') + '" data-kit="' + k.id + '">' +
+          (idx === 0 ? '<span class="sp-ribbon-tag red">' + T('shop.tag.offer') + '</span>' : '') +
+          (pct > 0 ? '<span class="sp-badge-pct">-' + pct + '%</span>' : '') +
+          '<b class="sp-kit-name">' + name + '</b><div class="sp-kit-row">' + its.map((it) => '<figure data-it="' + it.id + '"><span><img alt="" src="' + itemImg(it, 128) + '"><i>1×</i></span><figcaption>' + T('item.' + it.id) + '</figcaption><small>' + T('shop.have', { n: save.items[it.id] || 0 }) + '</small></figure>').join('<em aria-hidden="true">+</em>') + '</div>' +
           '<div class="sp-kit-foot"><span class="sp-kit-was">' + T('shop.kit.was') + ' ' + coin(32) + '<s>' + was + '</s></span><div class="sp-act"><button type="button" class="sp-buy" data-buykit="' + k.id + '" aria-label="' + T('shop.buy') + ' ' + name + ' ' + k.price + ' ' + T('shop.coins') + '"' + (miss > 0 ? ' data-short="1"' : '') + '><b>' + coin(48) + k.price + '</b></button></div></div></li>';
       }).join('') + '</ul></section>');
       const list = order.map((sec) => {
@@ -4449,7 +4457,9 @@
         // a página de diamantes não tem aba: abre pelo saldo no topo (aqui e em Desafios) ou quando falta saldo
         (tab === 'diamonds' ? '' : '<nav class="sp-tabs" aria-label="' + T('shop.title') + '">' + CODEX_TABS.map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + art(t.icon) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>') +
         (!short && tab === 'items' && !mcOff().shop ? '' : '<p class="sp-help' + (short ? ' short' : '') + '">' + (short ? T('shop.short.' + (tab === 'coins' ? 'coins' : 'gems'), { n: short }) : T('shop.help.' + tab)) + '</p>') +
-        '<div class="sp-list" data-tab="' + tab + '">' + packSection() + kitSection() + (!short && tab === 'items' ? mcHero('shop', 'bau', T('shop.help.items')) : '') + ((tab === 'items' || tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list) +
+        '<div class="sp-list" data-tab="' + tab + '">' +
+        (tab === 'items' ? (!short ? mcHero('shop', 'bau', T('shop.help.items')) : '') + kitSection() + adCoinsHTML() + list + packSection()
+          : packSection() + ((tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list)) +
         (tab === 'diamonds' ? '<p class="sp-earn sp-free">' + gemIc() + '<span>' + T('shop.gems.free') + '</span></p>' + noAdsHTML()
           : tab === 'coins' ? '' : '<p class="sp-earn">' + coin(48) + T('shop.earn') + '</p>') + '</div>');
       const openBank = (to, missing) => { if (tab === to) return; if (!ret) ret = tab; tab = to; short = missing || null; render(); };

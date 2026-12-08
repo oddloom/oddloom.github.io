@@ -304,8 +304,14 @@
 
     // ---------- arte ----------
     const img = (n) => { const i = new Image(); i.src = base + n + '.webp'; return i; };
-    const arte = { joias: img('joias'), pedrinhas: img('pedrinhas'), poco: img('poco'), parede: img('parede') };
-    const pronta = Promise.all(Object.values(arte).map((i) => new Promise((ok) => { i.onload = i.onerror = ok; setTimeout(ok, 4000); })));
+    const temArt = () => !!(root.ART && root.ART.gemSprite);
+    const arte = { pedrinhas: img('pedrinhas'), poco: img('poco'), parede: img('parede') };
+    if (!temArt()) arte.joias = img('joias');
+    const esperarImg = (i) => new Promise((ok) => { i.onload = i.onerror = ok; setTimeout(ok, 4000); });
+    const pronta = Promise.all([
+      ...Object.values(arte).map(esperarImg),
+      root.ART && root.ART.whenReady ? Promise.race([root.ART.whenReady(), new Promise((ok) => setTimeout(ok, 4000))]) : Promise.resolve(),
+    ]);
     const tela = (w, h, des) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr); const z = c.getContext('2d'); z.scale(dpr, dpr); if (des) des(z, c); return c; };
     function caixa(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
@@ -367,21 +373,60 @@
     }
     function montarCaches() {
       caches = { pedras: [], joias: [] };
-      for (let tom = 0; tom < 4; tom++) caches.pedras.push(tela(TAM_PEDRAS, TAM_PEDRAS, (z) => pintarBloco(z, (TAM_PEDRAS - C) / 2, (TAM_PEDRAS - C) / 2, C, tom, 971 + tom * 17)));
-      for (let v = 0; v < 6; v++) {
-        caches.joias.push(tela(48, 48, (z) => {
-          if (op.joiasEmPedra) {
-            z.drawImage(arte.joias, v * 128, 0, 128, 128, 0, 0, 48, 48);
+      // 08/12: pedras integradas ao tabuleiro principal usando as rochas reais do jogo (rock1..3), mantendo 4 tons fixos do poço ao tabuleiro
+      const rockImgs = root.ART && root.ART.pieceImage
+        ? ['rock3', 'rock2', 'rock1', 'rock3'].map((k) => root.ART.pieceImage(k))
+        : [];
+      const rockPronta = rockImgs.length === 4 && rockImgs.every(Boolean);
+      const VELADURAS = [null, 'rgba(84,126,60,.16)', 'rgba(46,126,114,.16)', 'rgba(192,146,68,.18)'];
+      const ANGULOS = [0, 0, Math.PI, 0];
+      for (let tom = 0; tom < 4; tom++) {
+        caches.pedras.push(tela(TAM_PEDRAS, TAM_PEDRAS, (z) => {
+          if (rockPronta) {
+            const im = rockImgs[tom], s = C * 1.08, meio = TAM_PEDRAS / 2;
+            const buf = document.createElement('canvas');
+            const bs = Math.ceil(TAM_PEDRAS * dpr);
+            buf.width = buf.height = bs;
+            const bz = buf.getContext('2d');
+            bz.scale(dpr, dpr);
+            bz.imageSmoothingQuality = 'high';
+            bz.save();
+            bz.translate(meio, meio);
+            if (tom === 3) bz.scale(-1, 1);
+            if (ANGULOS[tom]) bz.rotate(ANGULOS[tom]);
+            bz.drawImage(im, -s / 2, -s / 2, s, s);
+            bz.restore();
+            if (VELADURAS[tom]) {
+              bz.globalCompositeOperation = 'source-atop';
+              bz.fillStyle = VELADURAS[tom];
+              bz.fillRect(0, 0, TAM_PEDRAS, TAM_PEDRAS);
+            }
+            z.save();
+            z.shadowColor = 'rgba(0,0,0,.5)';
+            z.shadowBlur = 4;
+            z.shadowOffsetY = 2;
+            z.drawImage(buf, 0, 0, TAM_PEDRAS, TAM_PEDRAS);
+            z.restore();
             return;
           }
-          const cor = COR_JOIA[v];
-          caixa(z, 3, 3, 42, 42, 8);
-          z.fillStyle = '#303632'; z.fill();
-          z.strokeStyle = '#18211e'; z.lineWidth = 3; z.stroke();
-          caixa(z, 6, 6, 36, 36, 5);
-          z.fillStyle = cor; z.globalAlpha = .22; z.fill(); z.globalAlpha = 1;
-          z.strokeStyle = cor; z.lineWidth = 1.2; z.stroke();
-          z.drawImage(arte.joias, v * 128, 0, 128, 128, 8, 7, 32, 32);
+          pintarBloco(z, (TAM_PEDRAS - C) / 2, (TAM_PEDRAS - C) / 2, C, tom, 971 + tom * 17);
+        }));
+      }
+      // 08/12: joias base obrigatoriamente iguais às joias padrão do jogo (ART.gemSprite / gems3d.js)
+      const gemPx = Math.max(96, Math.round(C * 2));
+      for (let v = 0; v < 6; v++) {
+        caches.joias.push(tela(C, C, (z) => {
+          z.imageSmoothingQuality = 'high';
+          if (root.ART && root.ART.gemSprite) {
+            const spr = root.ART.gemSprite(v, gemPx, 0);
+            if (spr) { z.drawImage(spr, 0, 0, C, C); return; }
+          }
+          if (arte.joias && arte.joias.naturalWidth) {
+            z.drawImage(arte.joias, v * 128, 0, 128, 128, 2, 2, C - 4, C - 4);
+            return;
+          }
+          z.fillStyle = COR_JOIA[v];
+          z.beginPath(); z.arc(C / 2, C / 2, C * 0.36, 0, Math.PI * 2); z.fill();
         }));
       }
       // joias especiais (06/12): selo em cima da joia, mesmas ideias do jogo principal (Flecha, Selo, Orbe Solar)
@@ -398,27 +443,68 @@
       caches.esp.o = tela(48, 48, (z) => { halo(z, 'rgba(255,255,255,.6)'); const r = z.createRadialGradient(20, 19, 2, 24, 24, 16); r.addColorStop(0, '#ffffff'); r.addColorStop(.5, '#cfe9ff'); r.addColorStop(1, '#5a7fb8');
         z.beginPath(); z.arc(24, 24, 15, 0, 7); z.fillStyle = r; z.fill(); z.lineWidth = 3; z.strokeStyle = ouro(z); z.stroke();
         z.fillStyle = 'rgba(255,255,255,.9)'; z.beginPath(); z.ellipse(19, 18, 4.5, 3, -.6, 0, 7); z.fill(); });
-      // fundo parado do tabuleiro
+      // fundo parado do tabuleiro: integrado à moldura e células reais do tabuleiro principal (ART.board)
       const x = cvF.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
-      x.fillStyle = '#0d100c'; x.fillRect(0, 318, W, H - 318);
-      const grd = x.createLinearGradient(0, Y0, 0, Y0 + ROWS * C); grd.addColorStop(0, '#2a2f24'); grd.addColorStop(1, '#171b14');
-      x.fillStyle = grd; x.fillRect(X0, Y0, COLS * C, ROWS * C);
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-        const px = X0 + c * C, py = Y0 + r * C;
-        x.fillStyle = (r + c) % 2 ? 'rgba(255,238,190,.035)' : 'rgba(0,0,0,.13)'; caixa(x, px + 2, py + 2, C - 4, C - 4, 11); x.fill();
-        x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 1.5; x.stroke();
-      }
-      // moldura com a mesma pedra do poço do vídeo, que continua para dentro do tabuleiro
-      const p = arte.parede, e = 13;
-      if (p.width) {
-        const deitada = (y, x0, larg) => { x.save(); x.translate(x0, y + e); x.rotate(-Math.PI / 2); for (let a = 0; a < larg; a += 252) x.drawImage(p, 0, 0, p.width, Math.min(720, (larg - a) / .35), 0, a, e, Math.min(252, larg - a)); x.restore(); };
-        x.drawImage(p, 0, 0, 36, 720 * (Y0 - 318 + ROWS * C + e) / 252, X0 - e, 318, e, Y0 - 318 + ROWS * C + e);
-        x.save(); x.translate(X0 + COLS * C + e, 318); x.scale(-1, 1); x.drawImage(p, 0, 0, 36, 720 * (Y0 - 318 + ROWS * C + e) / 252, 0, 0, e, Y0 - 318 + ROWS * C + e); x.restore();
-        deitada(318, X0 + C, COLS * C - C + e);
-        deitada(Y0 + ROWS * C, X0 - e, COLS * C + 2 * e);
+      x.imageSmoothingQuality = 'high';
+      const darkTex = root.TEX && root.TEX.get ? root.TEX.get('dark') : null;
+      x.fillStyle = darkTex ? x.createPattern(darkTex, 'repeat') : '#0d100c';
+      x.fillRect(0, 318, W, H - 318);
+      const G = root.ART_DATA && root.ART_DATA.boardGrid;
+      const bImg = root.ART && root.ART.board;
+      if (bImg && G) {
+        const bw = COLS * C, bh = ROWS * C;
+        const cw = G.w / 8, ch = G.h / 8;
+        const padX = 16, padTop = 12, padBot = 18;
+        const srcL = Math.min(G.x - G.visX0, cw * 0.48);
+        const srcR = Math.min(G.visX1 - (G.x + G.w), cw * 0.48);
+        const srcT = Math.min(G.y - G.visY0, ch * 0.36);
+        const srcB = Math.min(G.visY1 - (G.y + G.h), ch * 0.52);
+        // sombra projetada da laje principal
+        x.save();
+        x.shadowColor = 'rgba(0,0,0,.78)'; x.shadowBlur = 18; x.shadowOffsetY = 6;
+        x.fillStyle = '#0c0f0b';
+        x.fillRect(X0 - padX + 2, Y0 - padTop + 2, bw + padX * 2 - 4, bh + padTop + padBot - 4);
+        x.restore();
+        // moldura esquerda (sobe contínua até a cena ao lado do poço) e direita
+        x.drawImage(bImg, G.x - srcL, G.y, srcL, G.h, X0 - padX, Y0, padX, bh);
+        x.drawImage(bImg, G.x - srcL, G.y, srcL, ch * 0.36, X0 - padX, Y0 - padTop, padX, padTop);
+        x.drawImage(bImg, G.x + G.w, G.y, srcR, G.h, X0 + bw, Y0, padX, bh);
+        // moldura superior (da col. 1 até o canto direito; col. 0 fica aberta para o poço desembocar)
+        x.drawImage(bImg, G.x + cw, G.y - srcT, cw * (COLS - 1), srcT, X0 + C, Y0 - padTop, (COLS - 1) * C, padTop);
+        x.drawImage(bImg, G.x + G.w, G.y - srcT, srcR, srcT, X0 + bw, Y0 - padTop, padX, padTop);
+        // moldura inferior e cantos de baixo
+        x.drawImage(bImg, G.x, G.y + G.h, cw * COLS, srcB, X0, Y0 + bh, bw, padBot);
+        x.drawImage(bImg, G.x - srcL, G.y + G.h, srcL, srcB, X0 - padX, Y0 + bh, padX, padBot);
+        x.drawImage(bImg, G.x + G.w, G.y + G.h, srcR, srcB, X0 + bw, Y0 + bh, padX, padBot);
+        // grade real 7x8 recortada sem esticar das células do tabuleiro principal
+        x.drawImage(bImg, G.x, G.y, cw * COLS, G.h, X0, Y0, bw, bh);
+        // sombra sutil na boca do poço para integrar a passagem ao topo da col. 0
+        const boca = x.createLinearGradient(0, Y0 - 2, 0, Y0 + 12);
+        boca.addColorStop(0, 'rgba(0,0,0,.55)'); boca.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = boca; x.fillRect(X0, Y0, C, 12);
+      } else {
+        const grd = x.createLinearGradient(0, Y0, 0, Y0 + ROWS * C); grd.addColorStop(0, '#2a2f24'); grd.addColorStop(1, '#171b14');
+        x.fillStyle = grd; x.fillRect(X0, Y0, COLS * C, ROWS * C);
+        for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+          const px = X0 + c * C, py = Y0 + r * C;
+          x.fillStyle = (r + c) % 2 ? 'rgba(255,238,190,.035)' : 'rgba(0,0,0,.13)'; caixa(x, px + 2, py + 2, C - 4, C - 4, 11); x.fill();
+          x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 1.5; x.stroke();
+        }
+        const p = arte.parede, e = 13;
+        if (p.width) {
+          const deitada = (y, x0, larg) => { x.save(); x.translate(x0, y + e); x.rotate(-Math.PI / 2); for (let a = 0; a < larg; a += 252) x.drawImage(p, 0, 0, p.width, Math.min(720, (larg - a) / .35), 0, a, e, Math.min(252, larg - a)); x.restore(); };
+          x.drawImage(p, 0, 0, 36, 720 * (Y0 - 318 + ROWS * C + e) / 252, X0 - e, 318, e, Y0 - 318 + ROWS * C + e);
+          x.save(); x.translate(X0 + COLS * C + e, 318); x.scale(-1, 1); x.drawImage(p, 0, 0, 36, 720 * (Y0 - 318 + ROWS * C + e) / 252, 0, 0, e, Y0 - 318 + ROWS * C + e); x.restore();
+          deitada(318, X0 + C, COLS * C - C + e);
+          deitada(Y0 + ROWS * C, X0 - e, COLS * C + 2 * e);
+        }
       }
       // ralos sob cada coluna: é por onde a pedra sai
-      for (let c = 0; c < COLS; c++) { x.fillStyle = '#050604'; caixa(x, X0 + c * C + 11, Y0 + ROWS * C + 2, C - 22, 8, 4); x.fill(); }
+      for (let c = 0; c < COLS; c++) {
+        x.fillStyle = 'rgba(6,8,6,.85)';
+        caixa(x, X0 + c * C + 11, Y0 + ROWS * C + 4, C - 22, 8, 4); x.fill();
+        x.strokeStyle = 'rgba(214,176,102,.32)'; x.lineWidth = 1; x.stroke();
+      }
       const alt = Y0 - POCO.topo;
       caches.poco = tela(POCO.w, alt, (z) => {
         if (arte.poco.width) z.drawImage(arte.poco, 0, 0, POCO.w, alt);
@@ -722,10 +808,10 @@
       }
       if (o.t === 'j') {
         if (sel && sel[0] === r && sel[1] === c) { esc = 1.1; g.strokeStyle = '#fff2a8'; g.lineWidth = 3; caixa(g, x - 24, y - 24, 48, 48, 12); g.stroke(); }
-        const d = 48 * esc;
+        const d = C * esc;
         if (alfa < 1) g.globalAlpha = alfa;
-        g.drawImage(caches.joias[o.v], x - d / 2, y - d / 2 + 24 * (1 - sy), d, d * sy);
-        if (o.sp) desenhaEspecial(o.sp, x, y + 24 * (1 - sy), d);
+        g.drawImage(caches.joias[o.v], x - d / 2, y - d / 2 + (C / 2) * (1 - sy), d, d * sy);
+        if (o.sp) desenhaEspecial(o.sp, x, y + (C / 2) * (1 - sy), d);
         if (alfa < 1) g.globalAlpha = 1;
       } else {
         if (alfa < 1) g.globalAlpha = alfa;
