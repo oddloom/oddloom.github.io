@@ -181,7 +181,7 @@
     festaFim(); festaAberto = true;
     var x = el('button', 'mfesta-fechar', '×'); x.type = 'button'; x.setAttribute('aria-label', tx().fechar);
     x.onclick = function (e) { e.stopPropagation(); d.close(); };
-    var img = el('img', 'mfesta-arte'); img.src = BASE + 'arte/evento/lumi-aviso-festa.webp?v=2'; img.alt = ''; img.decoding = 'async'; img.draggable = false;
+    var img = el('img', 'mfesta-arte'); img.src = BASE + 'arte/evento/lumi-aviso-festa.webp?v=3'; img.alt = ''; img.decoding = 'async'; img.draggable = false;
     var bt = el('button', 'mfesta-btn', T.btn); bt.type = 'button';
     palco.appendChild(x); palco.appendChild(img); palco.appendChild(el('h2', '', T.tit)); palco.appendChild(el('p', '', T.txt)); palco.appendChild(bt);
     d.appendChild(palco);
