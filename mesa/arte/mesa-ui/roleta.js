@@ -1,38 +1,36 @@
 // Roleta da Mesa v2 — SVG nítido, animação física com pinos e ponteiro reativo, som opcional via Web Audio.
 // O sorteio real continua 100% no servidor (girar-roleta).
-const CUSTO_GIRO = 10, CUSTO_DEZ = 90, MOEDA_BASE = 10
-const MOEDAS_PREMIO = { moedas10: 100, moedas30: 300, moedas500: 5000 }
-const CHANCES_BASE = {
-  moedas10: 35, "item-raro": 22, moedas30: 15, moedas500: 10,
-  "item-epico": 10, "item-muitoraro": 4.5,
-  diamantes5: 2, diamantes20: 0.8, diamantes100: 0.2,
-  "item-lendario": 0.5,
-}
-const PITY_EPICO = 40, PITY_LENDARIO = 150
+const CUSTO_GIRO = 10, CUSTO_DEZ = 90, META_BAU_ESPECIAL = 30
 const NOMES_RAR = { raro: "Incomum", epico: "Raro", muitoraro: "Épico", lendario: "Lendário" }
 const TIPOS = {
   avatar: "Ícone", moldura: "Moldura", faixa: "Faixa", tabuleiro: "Tabuleiro",
   capacete: "Capacete", piloto: "Piloto", musica: "Música",
 }
 
-// 8 fatias ilustrativas de 45° (centro da fatia k em k*45° a partir do topo).
-// O tamanho visual das fatias NÃO representa a probabilidade — a tabela de chances é a referência.
+// 12 fatias de 30° (centro da fatia k em k*30° a partir do topo).
 const FATIAS = [
-  { k: 0, premios: ["moedas10"], grad: ["#fff7cf", "#ffdf78"], claro: false, icone: "moeda", rotulo: "10×" },
-  { k: 1, premios: ["item-raro"], grad: ["#66e8ab", "#18a866"], claro: true, icone: "estrela", rotulo: "Incomum" },
-  { k: 2, premios: ["moedas30"], grad: ["#ffcb7a", "#f58524"], claro: true, icone: "moeda", rotulo: "30×" },
-  { k: 3, premios: ["item-epico"], grad: ["#6ac4ff", "#1c7ce0"], claro: true, icone: "estrela", rotulo: "Raro" },
-  { k: 4, premios: ["moedas500"], grad: ["#ff8d7a", "#e63e45"], claro: true, icone: "moeda", rotulo: "500×" },
-  { k: 5, premios: ["item-muitoraro"], grad: ["#c58fff", "#7935db"], claro: true, icone: "estrela", rotulo: "Épico" },
-  { k: 6, premios: ["diamantes5", "diamantes20", "diamantes100"], grad: ["#6ef0ff", "#0ea4c4"], claro: true, icone: "diamante", rotulo: "Diamantes" },
-  { k: 7, premios: ["item-lendario"], grad: ["#fff3a3", "#f2a207"], claro: false, icone: "coroa", rotulo: "Lendário" },
+  { k: 0,  premios: ["moedas50"],       grad: ["#fff8d6", "#ffe082"], claro: false, icone: "moeda",          rotulo: "50" },
+  { k: 1,  premios: ["item-raro"],      grad: ["#66e8ab", "#18a866"], claro: true,  icone: "estrela",        rotulo: "Incomum" },
+  { k: 2,  premios: ["moedas100"],      grad: ["#ffdf99", "#f5a623"], claro: false, icone: "moeda",          rotulo: "100" },
+  { k: 3,  premios: ["bau-misterioso"], grad: ["#ff9be2", "#b832a8"], claro: true,  icone: "bau-misterioso", rotulo: "Baú" },
+  { k: 4,  premios: ["moedas250"],      grad: ["#ffc880", "#ee7b24"], claro: true,  icone: "moeda",          rotulo: "250" },
+  { k: 5,  premios: ["item-epico"],     grad: ["#6ac4ff", "#1c7ce0"], claro: true,  icone: "estrela",        rotulo: "Raro" },
+  { k: 6,  premios: ["diamantes5"],     grad: ["#7bf2ff", "#12a8c9"], claro: true,  icone: "diamante",       rotulo: "5" },
+  { k: 7,  premios: ["moedas500"],      grad: ["#ff9680", "#e2474b"], claro: true,  icone: "moeda",          rotulo: "500" },
+  { k: 8,  premios: ["item-muitoraro"], grad: ["#c58fff", "#7935db"], claro: true,  icone: "estrela",        rotulo: "Épico" },
+  { k: 9,  premios: ["moedas2500"],     grad: ["#ffd275", "#d96b00"], claro: true,  icone: "moeda",          rotulo: "2.500" },
+  { k: 10, premios: ["diamantes20"],    grad: ["#4ee8ff", "#0984a8"], claro: true,  icone: "diamante",       rotulo: "20" },
+  { k: 11, premios: ["item-lendario"],  grad: ["#fff3a3", "#f2a207"], claro: false, icone: "coroa",          rotulo: "Lendário" },
 ]
+const PASSO_FATIA = 360 / FATIAS.length
+const MEIA_FATIA = PASSO_FATIA / 2
 
 // prioridade para destacar o melhor prêmio em um pacote de 10 giros
 const PESO_PREMIO = {
-  "item-lendario": 100, diamantes100: 90, "item-muitoraro": 80,
-  diamantes20: 70, moedas500: 60, "item-epico": 50,
-  diamantes5: 40, "item-raro": 30, moedas30: 20, moedas10: 10,
+  "item-lendario": 100, "item-muitoraro": 85, diamantes20: 75,
+  "bau-misterioso": 65, moedas2500: 60, "item-epico": 55,
+  diamantes5: 45, "item-raro": 35, moedas500: 25,
+  moedas250: 20, moedas100: 15, moedas50: 10,
 }
 
 const BASE = new URL("./", import.meta.url).href
@@ -142,14 +140,15 @@ function somVitoria(forte) {
 }
 
 function visao() {
-  if (estado?.roleta?.chances) return estado.roleta
-  const semEpico = estado?.roleta?.semEpico ?? estado?.roleta?.semEpicoPlus ?? 0
-  const semLendario = estado?.roleta?.semLendario ?? 0
+  const r = estado?.roleta
+  const barra = Math.max(0, Math.floor(Number(r?.barraBauEspecial) || 0))
+  const meta = Math.max(1, Math.floor(Number(r?.metaBauEspecial) || META_BAU_ESPECIAL))
   return {
-    custo: CUSTO_GIRO, custoDez: CUSTO_DEZ, semEpico, semLendario,
-    garantiaEpicoEm: Math.max(0, PITY_EPICO - semEpico),
-    garantiaLendarioEm: Math.max(0, PITY_LENDARIO - semLendario),
-    chances: { ...CHANCES_BASE },
+    custo: r?.custo ?? CUSTO_GIRO,
+    custoDez: r?.custoDez ?? CUSTO_DEZ,
+    barraBauEspecial: barra,
+    metaBauEspecial: meta,
+    faltaBauEspecial: Math.max(0, meta - barra),
   }
 }
 
@@ -219,23 +218,24 @@ function nomeItem(chave) {
 }
 function rotulo(g) {
   if (g.item) return nomeItem(g.item)
-  if (g.premio === "moedas10") return `${numero(g.moedas || 100)} moedas (10×)`
-  if (g.premio === "moedas30") return `${numero(g.moedas || 300)} moedas (30×)`
-  if (g.premio === "moedas500") return `${numero(g.moedas || 5000)} moedas (500×)`
+  if (g.premio === "bau-misterioso" || g.bauMisterioso) {
+    if (g.diamantes) return `Baú Misterioso · +${numero(g.diamantes)} diamantes`
+    return `Baú Misterioso · +${numero(g.moedas || 500)} moedas`
+  }
   if (String(g.premio).startsWith("diamantes")) return `${numero(g.diamantes || Number(String(g.premio).slice(9)))} diamantes`
   return `${numero(g.moedas || 0)} moedas`
 }
 function classeR(g) {
   if (g.raridade) return `r-${g.raridade}`
+  if (g.premio === "bau-misterioso" || g.bauMisterioso) return "r-bau"
   if (String(g.premio).startsWith("diamantes")) return "r-diamante"
   return "r-moedas"
 }
 function selo(g) {
   if (g.raridade) return NOMES_RAR[g.raridade] || g.raridade
-  if (g.premio === "moedas500") return "500×"
-  if (g.premio === "moedas30") return "30×"
+  if (g.premio === "bau-misterioso" || g.bauMisterioso) return "Baú Misterioso"
   if (String(g.premio).startsWith("diamantes")) return "Diamantes"
-  return "10×"
+  return "Moedas"
 }
 function destaqueDe(giros) {
   let melhor = giros[giros.length - 1]
@@ -247,8 +247,8 @@ function destaqueDe(giros) {
   return melhor
 }
 function premioForte(g) {
-  return g?.raridade === "muitoraro" || g?.raridade === "lendario" ||
-    String(g?.premio) === "moedas500" || String(g?.premio).startsWith("diamantes")
+  return g?.raridade === "muitoraro" || g?.raridade === "lendario" || !!g?.bauEspecial ||
+    g?.premio === "bau-misterioso" || g?.premio === "moedas2500" || String(g?.premio).startsWith("diamantes")
 }
 
 // ---------- geometria da roda SVG ----------
@@ -263,9 +263,9 @@ function caminhoFatia(cx, cy, r, a0, a1) {
 }
 
 function iconeFatiaSvg(tipo, claro) {
-  if (tipo === "moeda" || tipo === "diamante") {
+  if (tipo === "moeda" || tipo === "diamante" || tipo === "bau-misterioso") {
     return svgEl("image", {
-      href: ARTE(tipo), x: -15, y: -15, width: 30, height: 30,
+      href: ARTE(tipo), x: -13, y: -13, width: 26, height: 26,
       preserveAspectRatio: "xMidYMid meet",
     })
   }
@@ -318,30 +318,27 @@ function palcoEl(podeGirar) {
     ),
   )
 
-  // fatias + rótulos + ícones (posicionados radialmente, sem jamais cruzar a divisória)
+  // fatias + rótulos + ícones (12 fatias de 30°)
   const grupoDisco = svgEl("g", { class: "ro-disco", style: `transform:rotate(${anguloAtual.toFixed(2)}deg)` })
   for (const f of FATIAS) {
-    const a0 = f.k * 45 - 22.5
-    const a1 = f.k * 45 + 22.5
+    const a0 = f.k * PASSO_FATIA - MEIA_FATIA
+    const a1 = f.k * PASSO_FATIA + MEIA_FATIA
     grupoDisco.append(
       svgEl("path", {
         d: caminhoFatia(cx, cy, rRoda, a0, a1),
         fill: `url(#roFat${f.k})`,
         stroke: "#ffffffdd",
-        "stroke-width": 2.4,
+        "stroke-width": 2,
         "stroke-linejoin": "round",
       }),
     )
-    // grupo rotacionado para o eixo central da fatia k (apontando para fora, 12h)
-    const gConteudo = svgEl("g", { transform: `translate(${cx} ${cy}) rotate(${f.k * 45})` })
-    // rótulo na borda externa (onde a fatia é larga, sem jamais encostar nas divisórias)
+    const gConteudo = svgEl("g", { transform: `translate(${cx} ${cy}) rotate(${f.k * PASSO_FATIA})` })
     const txt = svgEl("text", {
-      x: 0, y: -116,
-      class: `ro-txt ${f.claro ? "ro-txt-claro" : "ro-txt-escuro"}${f.rotulo.length >= 7 ? " ro-txt-sm" : ""}`,
+      x: 0, y: -119,
+      class: `ro-txt ${f.claro ? "ro-txt-claro" : "ro-txt-escuro"} ro-txt-12${f.rotulo.length >= 6 ? " ro-txt-sm" : ""}`,
       text: f.rotulo,
     })
-    // ícone na faixa intermediária logo abaixo do rótulo
-    const gIcone = svgEl("g", { transform: "translate(0 -82) scale(0.9)" }, iconeFatiaSvg(f.icone, f.claro))
+    const gIcone = svgEl("g", { transform: "translate(0 -88) scale(0.82)" }, iconeFatiaSvg(f.icone, f.claro))
     gConteudo.append(txt, gIcone)
     grupoDisco.append(gConteudo)
   }
@@ -349,16 +346,16 @@ function palcoEl(podeGirar) {
   // destaque da fatia vencedora (overlay no topo sob o ponteiro)
   const vencedora = svgEl("path", {
     class: "ro-vencedora",
-    d: caminhoFatia(cx, cy, rRoda - 1, -22.5, 22.5),
+    d: caminhoFatia(cx, cy, rRoda - 1, -MEIA_FATIA, MEIA_FATIA),
     fill: "#ffffff",
   })
 
-  // 8 pinos metálicos nas divisórias (giram junto com o disco!)
-  for (let i = 0; i < 8; i++) {
-    const [px, py] = polar(cx, cy, rRoda - 4, 22.5 + i * 45)
+  // 12 pinos metálicos nas divisórias (giram junto com o disco!)
+  for (let i = 0; i < FATIAS.length; i++) {
+    const [px, py] = polar(cx, cy, rRoda - 4, MEIA_FATIA + i * PASSO_FATIA)
     grupoDisco.append(
-      svgEl("circle", { cx: px.toFixed(1), cy: py.toFixed(1), r: 5.2, fill: "#7a3f0055" }),
-      svgEl("circle", { cx: px.toFixed(1), cy: (py - 0.8).toFixed(1), r: 4.5, fill: "url(#roPinoGrad)", stroke: "#fff6cc", "stroke-width": 1 }),
+      svgEl("circle", { cx: px.toFixed(1), cy: py.toFixed(1), r: 4.6, fill: "#7a3f0055" }),
+      svgEl("circle", { cx: px.toFixed(1), cy: (py - 0.7).toFixed(1), r: 4, fill: "url(#roPinoGrad)", stroke: "#fff6cc", "stroke-width": 1 }),
     )
   }
 
@@ -457,9 +454,8 @@ function montar() {
   fechar.onclick = () => j.close()
   const corpo = el("div", { className: "bn-corpo" })
   j.replaceChildren(fechar, corpo)
-  if (tela === "chances") { corpo.append(cabecalho(), abas()); pintarChances(corpo) }
-  else if (tela === "resultado" && ultimo) pintarResultado(corpo, ultimo.giros)
-  else { corpo.append(cabecalho(), abas()); pintarGiro(corpo) }
+  if (tela === "resultado" && ultimo) pintarResultado(corpo, ultimo.giros)
+  else { corpo.append(cabecalho()); pintarGiro(corpo) }
 }
 
 function cabecalho() {
@@ -472,29 +468,26 @@ function cabecalho() {
   )
 }
 
-function abas() {
-  const mk = (id, texto, badge) => {
-    const b = el("button", {
-      className: "ro-aba", type: "button", role: "tab",
-      "aria-selected": tela === id ? "true" : "false",
-    }, texto, badge ? el("span", { className: "ro-aba-badge", "aria-hidden": "true", text: badge }) : null)
-    b.onclick = () => { if (!girando && tela !== id) { tela = id; montar() } }
-    return b
-  }
-  return el("div", { className: "ro-abas", role: "tablist", "aria-label": "Roleta" },
-    mk("giro", "Girar"),
-    mk("chances", "Chances", "%"),
-  )
-}
-
-function garantia(tipo, titulo, texto, valor, max) {
-  return el("div", { className: `ro-garantia g-${tipo}` },
-    el("div", { className: "ro-garantia-topo" },
-      el("span", { className: "ro-chip", text: titulo }),
-      el("span", { className: "ro-garantia-cont", text: `${valor ?? 0}/${max}` }),
+function barraBauEspecialEl(v) {
+  const texto = v.faltaBauEspecial <= 1
+    ? "Baú Especial garantido no próximo giro! (Épico ou Lendário)"
+    : `Faltam ${v.faltaBauEspecial} giros · Épico ou Lendário garantido`
+  return el("div", { className: "ro-pity ro-pity-unico" },
+    el("div", { className: "ro-garantia g-bau-especial" },
+      el("div", { className: "ro-garantia-topo" },
+        el("span", { className: "ro-bau-head" },
+          el("img", { className: "ro-bau-ico", src: ARTE("bau-especial"), alt: "", draggable: "false" }),
+          el("span", { className: "ro-chip", text: "Baú Especial" }),
+        ),
+        el("span", { className: "ro-garantia-cont", text: `${v.barraBauEspecial}/${v.metaBauEspecial}` }),
+      ),
+      el("strong", { text: texto }),
+      el("progress", {
+        value: String(v.barraBauEspecial),
+        max: String(v.metaBauEspecial),
+        "aria-label": "Progresso para o Baú Especial garantido",
+      }),
     ),
-    el("strong", { text: texto }),
-    el("progress", { value: String(valor ?? 0), max: String(max), "aria-label": `Progresso para ${titulo.toLowerCase()} garantido` }),
   )
 }
 
@@ -522,56 +515,7 @@ function pintarGiro(c) {
   if (!estado) status.textContent = "Entre na sua conta para girar a roleta."
   else if (diamantes < CUSTO_GIRO) status.textContent = `Você precisa de ${CUSTO_GIRO} diamantes para girar.`
 
-  const pity = el("div", { className: "ro-pity" },
-    garantia("epico", "Épico",
-      v.garantiaEpicoEm === 0 ? "Garantido no próximo giro!" : `Garantido em ${v.garantiaEpicoEm} giro${v.garantiaEpicoEm === 1 ? "" : "s"}`,
-      v.semEpico, PITY_EPICO),
-    garantia("lenda", "Lendário",
-      v.garantiaLendarioEm === 0 ? "Garantido no próximo giro!" : `Garantido em ${v.garantiaLendarioEm} giro${v.garantiaLendarioEm === 1 ? "" : "s"}`,
-      v.semLendario, PITY_LENDARIO),
-  )
-
-  c.append(el("div", { className: "ro-acoes" }, um, dez), status, pity)
-}
-
-function pintarChances(c) {
-  const v = visao()
-  const linhas = [
-    ["moedas10", `${numero(100)} moedas (10×)`],
-    ["item-raro", `Item ${NOMES_RAR.raro}`],
-    ["moedas30", `${numero(300)} moedas (30×)`],
-    ["moedas500", `${numero(5000)} moedas (500×)`],
-    ["item-epico", `Item ${NOMES_RAR.epico}`],
-    ["item-muitoraro", `Item ${NOMES_RAR.muitoraro}`],
-    ["diamantes5", `${numero(5)} diamantes`],
-    ["diamantes20", `${numero(20)} diamantes`],
-    ["diamantes100", `${numero(100)} diamantes`],
-    ["item-lendario", `Item ${NOMES_RAR.lendario}`],
-  ]
-  const classe = {
-    "item-raro": "c-incomum", "item-epico": "c-raro", "item-muitoraro": "c-epico",
-    "item-lendario": "c-lendario", diamantes5: "c-diamante", diamantes20: "c-diamante", diamantes100: "c-diamante",
-  }
-  const maior = Math.max(...Object.values(CHANCES_BASE))
-  const lista = el("ol")
-  for (const [id, nome] of linhas) {
-    const base = CHANCES_BASE[id], atual = v.chances[id]
-    const li = el("li", {
-      className: classe[id] || "",
-      style: `--p:${Math.max(2, (base / maior) * 100).toFixed(1)}%`,
-    }, el("span", { text: nome }), el("span", { className: "ro-pct", text: pct(base) }))
-    if (Math.abs((atual ?? base) - base) >= 0.05) {
-      li.append(el("span", { className: "ro-atual", text: `Agora, com o seu pity: ${pct(atual)}` }))
-    }
-    lista.append(li)
-  }
-  c.append(
-    el("div", { className: "ro-chances" },
-      el("p", { className: "ro-sub", text: "Chance de cada giro. As cores seguem a raridade do prêmio." }),
-      lista,
-    ),
-    el("p", { className: "bn-nota", text: "Um item épico é garantido a cada 40 giros sem épico; um lendário, a cada 150 giros sem lendário. Se você já tiver o item, recebe moedas no lugar. As fatias da roda são só ilustração: o tamanho delas não mostra a chance." }),
-  )
+  c.append(el("div", { className: "ro-acoes" }, um, dez), status, barraBauEspecialEl(v))
 }
 
 const CONFETE = ["#ffcb3b", "#ff6b6b", "#4aa3ff", "#52d394", "#b275ff", "#ff8fc1", "#3fd2ea"]
@@ -605,7 +549,10 @@ function soltarFaiscas(palco) {
 function medalha(g) {
   const dentro = g.item
     ? el("span", { className: "ro-estrela", "aria-hidden": "true", text: g.raridade === "lendario" ? "♛" : "★" })
-    : el("img", { src: ARTE(String(g.premio).startsWith("diamantes") ? "diamante" : "moeda"), alt: "", draggable: "false" })
+    : el("img", {
+      src: ARTE(g.premio === "bau-misterioso" || g.bauMisterioso ? "bau-misterioso" : String(g.premio).startsWith("diamantes") ? "diamante" : "moeda"),
+      alt: "", draggable: "false",
+    })
   return el("div", { className: `ro-vitrine ${classeR(g)}`, "aria-hidden": "true" },
     el("div", { className: "ro-medalha" }, dentro),
   )
@@ -613,6 +560,7 @@ function medalha(g) {
 
 function pintarResultado(c, giros) {
   const g = giros.length > 1 ? destaqueDe(giros) : giros[0]
+  const bausEspeciais = giros.map((x) => x.bauEspecial).filter(Boolean)
   const bloco = el("div", { className: "ro-resultado", role: "status" },
     medalha(g),
     el("span", { className: `ro-selo ${classeR(g)}`, text: giros.length > 1 ? `Destaque · ${selo(g)}` : selo(g) }),
@@ -620,6 +568,17 @@ function pintarResultado(c, giros) {
   )
   if (g.repetido) bloco.append(el("p", { className: "ro-sub", text: "Você já tinha este item. Ganhou moedas no lugar." }))
   if (g.moedas && g.item) bloco.append(valorMoedas(g.moedas))
+  for (const be of bausEspeciais) {
+    const card = el("div", { className: `ro-bau-especial-res r-${be.raridade}` },
+      el("img", { className: "ro-bau-ico", src: ARTE("bau-especial"), alt: "", draggable: "false" }),
+      el("div", {},
+        el("span", { className: `ro-selo r-${be.raridade}`, text: `Baú Especial · ${NOMES_RAR[be.raridade] || be.raridade}` }),
+        el("strong", { text: be.item ? nomeItem(be.item) : `${numero(be.moedas || 0)} moedas` }),
+        be.repetido ? el("span", { className: "ro-sub", text: `Repetido: +${numero(be.moedas)} moedas` }) : null,
+      ),
+    )
+    bloco.append(card)
+  }
   if (giros.length > 1) {
     const lista = el("ul", { className: "ro-lista" })
     giros.forEach((x, idx) => {
@@ -661,8 +620,8 @@ function pintarResultado(c, giros) {
 function anguloAlvo(premio) {
   const f = FATIAS.find((x) => x.premios.includes(premio))
   const k = f ? f.k : 0
-  // folga segura dentro do meio da fatia (±13° em fatia de ±22.5°)
-  return ((360 - 45 * k) % 360) + (Math.random() * 26 - 13)
+  // folga segura dentro do meio da fatia (±9° em fatia de ±15°)
+  return ((360 - PASSO_FATIA * k) % 360) + (Math.random() * 18 - 9)
 }
 
 function animarImpulso(palco) {
@@ -697,7 +656,7 @@ function animarGiro(palco, premio, forte, aoTerminar) {
   const duracao = 3600
 
   let inicio = 0
-  let ultimoPino = Math.floor((inicioAng + 22.5) / 45)
+  let ultimoPino = Math.floor((inicioAng + MEIA_FATIA) / PASSO_FATIA)
   let ptrAng = 0
   let ptrVel = 0
   let angAnt = inicioAng
@@ -719,7 +678,7 @@ function animarGiro(palco, premio, forte, aoTerminar) {
     disco.style.transform = `rotate(${ang.toFixed(2)}deg)`
 
     // detecta passagem de pino pelo ponteiro no topo
-    const pino = Math.floor((ang + 22.5) / 45)
+    const pino = Math.floor((ang + MEIA_FATIA) / PASSO_FATIA)
     if (pino !== ultimoPino) {
       ultimoPino = pino
       ptrVel -= Math.min(24, 7 + vel * 0.95)

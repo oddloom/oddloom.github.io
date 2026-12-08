@@ -482,3 +482,24 @@ dialog.bn-janela.bn-roleta .ro-confete i.fita{width:6px;height:16px;border-radiu
   dialog.bn-janela.bn-roleta .ro-confete,
   dialog.bn-janela.bn-roleta .ro-faiscas{display:none}
 }
+
+
+/* ---------- Roleta v2: 12 fatias, Baú Misterioso e Barrinha do Baú Especial ---------- */
+.bn-roleta .ro-txt-12 { font-size: 11px; }
+.bn-roleta .ro-txt-12.ro-txt-sm { font-size: 9.5px; }
+.bn-roleta .ro-pity-unico { grid-template-columns: 1fr; }
+.bn-roleta .ro-bau-head { display: inline-flex; align-items: center; gap: 6px; }
+.bn-roleta .ro-bau-ico { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; }
+.bn-roleta .g-bau-especial .ro-chip { background: linear-gradient(135deg, #8b3dff, #f2a207); color: #fff; }
+.bn-roleta .g-bau-especial progress::-webkit-progress-value { background: linear-gradient(90deg, #8b3dff, #f2a207); }
+.bn-roleta .g-bau-especial progress::-moz-progress-bar { background: linear-gradient(90deg, #8b3dff, #f2a207); }
+.bn-roleta .r-bau { color: #a82296; }
+.bn-roleta .ro-selo.r-bau { background: linear-gradient(135deg, #ff9be2, #b832a8); color: #fff; }
+.bn-roleta .ro-bau-especial-res {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 10px; padding: 10px 12px; border-radius: 14px;
+  background: linear-gradient(135deg, #f8eeff, #fff6db);
+  border: 1.5px solid #e0b8ff; text-align: left; width: 100%; box-sizing: border-box;
+}
+.bn-roleta .ro-bau-especial-res .ro-bau-ico { width: 38px; height: 38px; }
+.bn-roleta .ro-bau-especial-res strong { display: block; font-size: 14px; color: #221a36; margin-top: 2px; }
