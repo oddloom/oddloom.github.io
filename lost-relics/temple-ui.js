@@ -403,7 +403,7 @@
       '<div class="menu-buttons tp-hub">' +
         '<button type="button" class="btn dark" id="tpGoKingdom">' + esc(T('tabKingdom')) + '</button>' +
         '<button type="button" class="btn dark" id="tpGoHarvest">' + esc(T('tabHarvest')) + (harvestBadge ? ' !' : '') + '</button>' +
-        '<button type="button" class="btn dark" id="tpGoPets">' + esc(root.LRSantuario ? root.LRSantuario.title() : T('tabPets')) + (root.LRSantuario && root.LRSantuario.hasAttention() ? ' !' : '') + '</button>' +
+        '<button type="button" class="btn dark" id="tpGoPets">' + esc((root.LRSantuario && root.LRSantuario.title()) || T('tabPets')) + (root.LRSantuario && root.LRSantuario.hasAttention() ? ' !' : '') + '</button>' +
       '</div>';
     body.querySelector('#tpGoKingdom').onclick = () => { playSfx('click'); ui.tab = 'kingdom'; ui.sel = null; render(); };
     body.querySelector('#tpGoHarvest').onclick = () => { playSfx('click'); ui.tab = 'harvest'; ui.sel = null; render(); };

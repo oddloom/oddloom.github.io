@@ -5004,7 +5004,6 @@
     const stack = view.k === 'me' ? [{ k: 'top' }] : [];
     const forward = (v) => { Sound.play('click'); stack.push(view); view = v; render(); };
     const render = () => {
-      const tabbed = view.k === 'top' || view.k === 'levels';
       const withAvatars = () => view.k === 'me' || view.k === 'top' || view.k === 'level';
       if (withAvatars() && !ART.skinGem(0, 'solar')) ART.loadSkinGems('solar').then((ok) => { if (ok && withAvatars() && modalOpen() && $('modalCard').classList.contains('champ-page')) render(); });
       if (withAvatars() && !EXTRA.done) extraReady().then(() => { if (withAvatars() && modalOpen() && $('modalCard').classList.contains('champ-page')) render(); });
@@ -5013,15 +5012,13 @@
         '<header class="sp-head">' +
           '<button type="button" class="sp-back" id="mBack" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
           '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span>' + title + '</span></h2><i></i></header>' +
-        (tabbed ? '<nav class="ch-tabs">' + ['top', 'levels'].map((k) => '<button type="button" data-v="' + k + '"' + (view.k === k ? ' class="on"' : '') + '>' + T(k === 'top' ? 'champ.rank' : 'champ.levels') + '</button>').join('') + '</nav>' : '') +
-        (view.k === 'levels' || view.k === 'level' ? '<nav class="ch-sub">' + ['all', 'week'].map((p) => '<button type="button" data-p="' + p + '"' + (period === p ? ' class="on"' : '') + ' aria-pressed="' + (period === p) + '">' + T(p === 'week' ? 'records.tabWeek' : 'records.tabAll') + '</button>').join('') + '</nav>' : '') +
-        (tabbed ? '<p class="sp-help">' + T(view.k === 'top' ? 'champ.help' : 'champ.levels.help') + '</p>' +
-          (view.k === 'top' ? '<div class="ch-legend">' + [1, 2, 3, 4, 5].map((n) => '<span>' + medalHTML(n) + champPoints(n) + ' ' + T('champ.pt') + '</span>').join('') + '</div>' : '') : '') +
+        (view.k === 'level' ? '<nav class="ch-sub">' + ['all', 'week'].map((p) => '<button type="button" data-p="' + p + '"' + (period === p ? ' class="on"' : '') + ' aria-pressed="' + (period === p) + '">' + T(p === 'week' ? 'records.tabWeek' : 'records.tabAll') + '</button>').join('') + '</nav>' : '') +
+        (view.k === 'top' ? '<p class="sp-help">' + T('champ.help') + '</p>' +
+          '<div class="ch-legend">' + [1, 2, 3, 4, 5].map((n) => '<span>' + medalHTML(n) + champPoints(n) + ' ' + T('champ.pt') + '</span>').join('') + '</div>' : '') +
         '<div class="sp-list ch-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' +
         (view.k === 'top' ? '<div class="ch-foot"><button class="btn dark small" id="mProfile" type="button">' + T('champ.me') + '</button></div>' : ''));
       card.classList.add('shop-page', 'champ-page');
       card.querySelector('#mBack').onclick = () => { Sound.play('click'); if (stack.length) { view = stack.pop(); render(); return; } closeModal(); };
-      card.querySelectorAll('.ch-tabs button').forEach((b) => { b.onclick = () => { if (view.k === b.dataset.v) return; Sound.play('click'); view = { k: b.dataset.v }; render(); }; });
       const box = card.querySelector('.ch-list'), mine = view;
       const alive = () => box.isConnected && view === mine;
       const empty = (k) => { box.innerHTML = rankEmptyHTML(k); };
@@ -5044,19 +5041,6 @@
             '<span class="ch-n"><strong>' + nf(p.points) + '</strong><small>' + T('champ.unit') + '</small></span></button></li>').join('') + '</ol>' + rankOpenHTML(list.length);
           box.querySelectorAll('.ch-row[data-i]').forEach((b) => { b.onclick = () => { const i = +b.dataset.i; forward({ k: 'profile', p: list[i], i }); }; });
         });
-      } else if (view.k === 'levels') {
-        // só as fases que ESTE jogador já alcançou: a lista nunca entrega quantas fases existem
-        const ids = LEVELS.map((L) => L.id).filter((id) => id <= (save.unlocked || 1));
-        box.innerHTML = '<div class="ch-grid">' + ids.map((id) => '<button type="button" data-id="' + id + '"><small>' + T('level') + '</small><b>' + id + '</b></button>').join('') + '</div>';
-        box.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => forward({ k: 'level', id: +b.dataset.id }); });
-        // p1 ouro, p2 prata, p3 bronze: posição DESTE jogador na fase; do 4º em diante fica a pedra comum
-        let medals = null;
-        onPeriod = () => box.querySelectorAll('.ch-grid button').forEach((b) => {
-          const pos = medals ? medals[period][b.dataset.id] : 0;
-          [1, 2, 3].forEach((n) => b.classList.toggle('p' + n, pos === n));
-          b.setAttribute('aria-label', T('level') + ' ' + b.dataset.id + (pos >= 1 && pos <= 3 ? ' · #' + pos : ''));
-        });
-        Records.levelMedals().then((m) => { if (!alive()) return; medals = m; onPeriod(); });
       } else if (view.k === 'level') {
         onPeriod = () => {
           const asked = period;

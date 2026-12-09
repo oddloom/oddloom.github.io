@@ -4,6 +4,9 @@
   'use strict';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  // Moa: abre direto no jaguar; o hub fica preservado para reativacao futura.
+  const SOLO_PET = 'onca';
+
   let H = null, G = null, NAV = null, D = null, E = null;
   let ui = { open: false, screen: 'hub', pen: null, sector: null, sheet: null, pet: null, tray: null, bath: null, motion: null, shownCoins: 0, shownGems: 0, sig: '' };
   let card = null, el = null, body = null, sheetBack = null, sheetEl = null, coachEl = null, toastEl = null;
@@ -130,10 +133,23 @@
   function snapshotRect(node) { const r = node.getBoundingClientRect(); return { getBoundingClientRect: () => r }; }
 
   // ---------- abrir / fechar ----------
+  function ensureSoloPet() {
+    if (!SOLO_PET || !E) return;
+    const st = E.state();
+    if (!E.petView(SOLO_PET)) E.grantPet(SOLO_PET);
+    if (st && !st.corn && G) { st.corn = 1; G.giveFood('milho', D.ftueCorn); }
+    E.setFtue(8);
+  }
   function open() {
     if (!E || !H.openModal) return;
     sceneKey = '';
-    ui = { open: true, screen: 'hub', pen: null, sector: null, sheet: null, pet: null, tray: null, bath: null, motion: null, shownCoins: E.coins(), shownGems: E.diamonds(), sig: '' };
+    if (SOLO_PET) {
+      ensureSoloPet();
+      const sp = spec(SOLO_PET), p = penOf(SOLO_PET);
+      ui = { open: true, screen: 'habitat', pen: p ? p.id : 'cats', sector: sp ? sp.sector : 'felinos', sheet: null, pet: SOLO_PET, tray: null, bath: null, motion: null, shownCoins: E.coins(), shownGems: E.diamonds(), sig: '' };
+    } else {
+      ui = { open: true, screen: 'hub', pen: null, sector: null, sheet: null, pet: null, tray: null, bath: null, motion: null, shownCoins: E.coins(), shownGems: E.diamonds(), sig: '' };
+    }
     card = H.openModal(
       '<div class="st-wrap" id="stRoot">' +
         '<div class="st-bg" id="stBg"></div>' +
@@ -156,7 +172,7 @@
     sheetEl = el.querySelector('#stSheet'); coachEl = el.querySelector('#stCoach'); toastEl = el.querySelector('#stToast');
     el.querySelector('#stBack').onclick = () => { sfx('click'); handleBack(); };
     sheetBack.addEventListener('click', (ev) => { if (ev.target === sheetBack) { closeSheet(); render(); } });
-    E.startFtue();
+    if (!SOLO_PET) E.startFtue();
     track('pet_open');
     clearInterval(tickIv); tickIv = setInterval(tick, 1000);
     render();
@@ -170,6 +186,11 @@
     if (!ui.open) return false;
     if (game) { stopGame(); render(); return true; }
     if (ui.sheet) { closeSheet(); render(); return true; }
+    if (SOLO_PET) {
+      if (ui.bath || ui.tray) { ui.bath = null; ui.tray = null; render(); return true; }
+      teardown(); NAV.back();
+      return true;
+    }
     if (ui.screen !== 'hub') { ui.screen = 'hub'; ui.pen = null; ui.pet = null; ui.tray = null; ui.bath = null; render(); return true; }
     teardown(); NAV.back();
     return true;
@@ -194,11 +215,16 @@
 
   function render() {
     if (!ui.open || !el || game) return;
+    if (SOLO_PET) {
+      ensureSoloPet();
+      const p = penOf(SOLO_PET);
+      ui.screen = 'habitat'; ui.pen = p ? p.id : 'cats'; ui.pet = SOLO_PET;
+    }
     const v = E.view();
     stopWalk();
     if (ui.screen === 'album') renderAlbum(v); else if (ui.screen === 'habitat') renderHabitat(v); else renderHub(v);
     const title = el.querySelector('#stTitle');
-    title.textContent = ui.screen === 'album' ? T('album') : ui.screen === 'habitat' && pen(ui.pen) ? penName(pen(ui.pen)) : T('title');
+    title.textContent = SOLO_PET ? nm(spec(SOLO_PET)) : ui.screen === 'album' ? T('album') : ui.screen === 'habitat' && pen(ui.pen) ? penName(pen(ui.pen)) : T('title');
     el.querySelector('.st-plate').classList.toggle('long', title.textContent.length > 8);
     const hab = ui.screen === 'habitat' && pen(ui.pen) ? ui.pen : '';
     el.querySelector('#stBg').style.backgroundImage = "url('" + (ui.screen === 'album' ? bgUrl(D.art + 'mundo-jogavel') : hab ? habBg(hab) : 'assets/templo/fazenda/fazenda-fundo.jpg') + "')";
@@ -587,9 +613,9 @@
 
   // ---------- tela de um criadouro ----------
   const UI_ICONS = {
-    h: '<svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="stIcH" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffd573"/><stop offset="55%" stop-color="#ff8a47"/><stop offset="100%" stop-color="#e85838"/></linearGradient><linearGradient id="stIcLeaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9cf07c"/><stop offset="100%" stop-color="#2ca158"/></linearGradient></defs><circle cx="18" cy="20.5" r="10.8" fill="url(#stIcH)"/><path d="M18.2 10.6c.4-3.6 3-6.2 7.2-6.5-.4 3.9-2.6 6.3-7.2 6.5z" fill="url(#stIcLeaf)"/><path d="M18 10.8c-.6-2.4-2-4-4.1-4.7" fill="none" stroke="#854f22" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="14" cy="16.8" rx="3.2" ry="1.8" transform="rotate(-30 14 16.8)" fill="#fff8e0" opacity=".78"/></svg>',
-    c: '<svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="stIcC" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#d4f9ff"/><stop offset="50%" stop-color="#5cd6f2"/><stop offset="100%" stop-color="#2297cf"/></linearGradient></defs><path d="M15.8 5.8c3.6 5.4 8.4 10.2 8.4 15.8a8.4 8.4 0 1 1-16.8 0c0-5.6 4.8-10.4 8.4-15.8z" fill="url(#stIcC)"/><ellipse cx="12.8" cy="19.6" rx="2.1" ry="3.7" transform="rotate(-14 12.8 19.6)" fill="#ffffff" opacity=".82"/><circle cx="26.4" cy="11.4" r="4.2" fill="url(#stIcC)"/><circle cx="25.2" cy="10.1" r="1.4" fill="#ffffff" opacity=".9"/><circle cx="28.2" cy="20.2" r="2.7" fill="#9deeff"/></svg>',
-    f: '<svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="stIcF" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a8f285"/><stop offset="55%" stop-color="#45c47d"/><stop offset="100%" stop-color="#1c8c64"/></linearGradient></defs><circle cx="18" cy="18.2" r="11.2" fill="url(#stIcF)"/><path d="M9.6 14.8c4.8-2.4 11.8-2 17 1.4M8.8 20.6c5.2-2 12-1.2 17.6 2.2M13.8 8.8c-1.7 5-1.2 12 2.4 19M20.8 8c-2 5.2-1.5 12.6 1.8 19.8" fill="none" stroke="#f5ffe6" stroke-width="1.8" stroke-linecap="round" opacity=".88"/><ellipse cx="13.6" cy="13.2" rx="3" ry="1.7" transform="rotate(-26 13.6 13.2)" fill="#ffffff" opacity=".72"/></svg>'
+    h: '<img class="st-ui-ic" src="assets/santuario/ui/ic-alimentar.webp" alt="" draggable="false">',
+    c: '<img class="st-ui-ic" src="assets/santuario/ui/ic-banho.webp" alt="" draggable="false">',
+    f: '<img class="st-ui-ic" src="assets/santuario/ui/ic-brincar.webp" alt="" draggable="false">',
   };
   const playIcon = (sp) => sp.id === 'macaco' ? food('banana').art : sp.sector === 'aves' ? A('flor-1') : A('novelo');
   const NEEDS = [['h', 'needHunger'], ['c', 'needClean'], ['f', 'needFun']];
@@ -899,8 +925,8 @@
           '</nav>' +
           '<div class="st-sub">' +
             (can ? '' : '<small>' + esc(T('noPrize')) + ' · ' + timer(pv.playWaitMs, 'playIn') + '</small>') +
-            (mine.length > 1 ? '<button type="button" class="st-link" id="stSwitchPet">' + esc(T('switchPet')) + '</button>' : '') +
-            (pv.stage === 'adulto' && v.ftue >= 8 ? '<button type="button" class="st-link st-release" id="stRelease">' + esc(T('release')) + '</button>' : '') +
+            (!SOLO_PET && mine.length > 1 ? '<button type="button" class="st-link" id="stSwitchPet">' + esc(T('switchPet')) + '</button>' : '') +
+            (!SOLO_PET && pv.stage === 'adulto' && v.ftue >= 8 ? '<button type="button" class="st-link st-release" id="stRelease">' + esc(T('release')) + '</button>' : '') +
           '</div>' +
         '</div>' +
       '</div>';
@@ -1255,7 +1281,6 @@
     finishBtn.onclick = () => { sfx('click'); if (!g.over) endGame(g, Math.min(1, g.score / target)); };
     const setScore = (n) => {
       g.score = n; num.textContent = n;
-      if (mascot && !reduce()) { mascot.classList.remove('pop'); void mascot.offsetWidth; mascot.classList.add('pop'); }
       if (fb) { fb.classList.add('on'); clearTimeout(fb._t); fb._t = setTimeout(() => fb.classList.remove('on'), 900); }
     };
     const later = (fn, ms) => g.timers.push(setTimeout(() => { if (game === g && !g.over) fn(); }, ms));
@@ -1380,6 +1405,7 @@
   // ---------- primeira visita ----------
   function renderCoach(v) {
     el.querySelectorAll('.st-glow').forEach((n) => n.classList.remove('st-glow'));
+    if (SOLO_PET) { coachEl.hidden = true; return; }
     const f = v.ftue;
     if (!f || f >= 8 || ui.sheet === 'born') { coachEl.hidden = true; return; }
     let key = 'ft' + f, glow = null, next = false;
@@ -1416,8 +1442,13 @@
     init, open, handleBack,
     isOpen: () => ui.open && !!el && el.isConnected,
     refresh: () => { if (ui.open) render(); },
-    title: () => (D ? T('title') : ''),
-    hasAttention: () => (E ? E.hasAttention() : false),
+    title: () => (SOLO_PET ? '' : D ? T('title') : ''),
+    hasAttention: () => {
+      if (!E) return false;
+      if (!SOLO_PET) return E.hasAttention();
+      const pv = E.petView(SOLO_PET);
+      return !!(pv && (pv.gift > 0 || pv.care || (pv.evo && pv.evo.ready)));
+    },
     bossWin: (kind) => (E ? E.bossWin(kind) : null),
     _engine: () => E,
   };
