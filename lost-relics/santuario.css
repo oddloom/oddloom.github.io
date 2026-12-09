@@ -1855,3 +1855,32 @@ div.st-pick.locked b { color: #b9cfc4; }
   .st-play-card { padding: 1px 2px; border-width: 11px 13px; border-image-width: 14px 16px; }
   .st-pill-cta.big { min-height: 48px; font-size: 14px; }
 }
+
+/* Indicadores do habitat: centralizar conteúdo e remover medalha por trás dos ícones. */
+.st-hab.clean3d .st-need {
+  align-items: center;
+  text-align: center;
+}
+.st-hab.clean3d .st-need .st-ni-badge,
+.st-hab.clean3d .st-need[data-need="c"] .st-ni-badge,
+.st-hab.clean3d .st-need[data-need="f"] .st-ni-badge {
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  background: none;
+  box-shadow: none;
+}
+.st-hab.clean3d .st-ni {
+  width: 30px;
+  height: 30px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35));
+}
+.st-hab.clean3d .st-nv,
+.st-hab.clean3d .st-nl {
+  align-self: center;
+  text-align: center;
+}
+.st-hab.clean3d .st-nb {
+  align-self: stretch;
+  width: 100%;
+}
