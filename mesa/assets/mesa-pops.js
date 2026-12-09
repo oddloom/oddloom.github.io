@@ -19,6 +19,8 @@
 
   var s = ler(), agora0 = Date.now();
   if (!s.primeiro) s.primeiro = agora0;
+  s.abertos = Math.max(+s.abertos || 0, (s.dias || []).length) + 1; /* 1o acesso nao mostra a Festa */
+  gravar(s);
   s.dias = Array.isArray(s.dias) ? s.dias : [];
   if (s.dias.indexOf(hojeLocal()) < 0) { s.dias.push(hojeLocal()); s.dias = s.dias.slice(-40); }
   s.anuncioMin = +s.anuncioMin || 0;
@@ -198,6 +200,8 @@
     var agora = Date.now();
     if (emSala()) return festaFim();
     if (!s.inaugVisto || inaugAberto) { festaT0 = agora; return; } /* presente de 1o acesso primeiro */
+    var hist = historico();
+    if (!hist || !hist.length) { if (s.abertos < 2) return; } /* so apos 1a partida ou 2o acesso */
     if (agora - festaT0 >= 25000) return festaFim(); /* nao segura a fila pra sempre */
     if (agora - inaugT0 < 2500 || !telaLivre()) return;
     var e = estado(); if (!e || !e.beneficios) return; /* espera o estado da conta */

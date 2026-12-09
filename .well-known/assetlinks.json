@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.oddloom.mesa",
+      "sha256_cert_fingerprints": [
+        "A6:32:8F:EF:9F:C3:23:60:32:32:58:F7:2E:68:E3:80:63:1B:33:93:8B:8B:66:F7:CA:4D:D2:B0:D8:65:E0:2A",
+        "83:5A:30:28:E2:F2:AE:81:F0:A4:9B:C9:31:12:75:6B:14:34:08:E8:AF:C9:A1:B4:15:A6:DF:BC:21:3B:F9:A5"
+      ]
+    }
+  }
+]
