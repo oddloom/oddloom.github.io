@@ -169,7 +169,7 @@
     needFun: L('Diversão', 'Fun', 'Diversión', 'Amusement', 'Spaß', 'Gioco', 'Seru', 'たのしさ'),
     actFeed: L('Alimentar', 'Feed', 'Alimentar', 'Nourrir', 'Füttern', 'Dai da mangiare', 'Beri makan', 'ごはん'),
     actBath: L('Dar banho', 'Bathe', 'Bañar', 'Baigner', 'Baden', 'Fai il bagno', 'Mandikan', 'おふろ'),
-    bathHint: L('Esfregue o bichinho com o dedo!', 'Rub your pet with your finger!', '¡Frota a tu mascota con el dedo!', 'Frotte ton animal avec le doigt !', 'Reibe dein Tier mit dem Finger!', 'Strofina il tuo cucciolo con il dito!', 'Gosok hewanmu dengan jari!', 'ゆびでこすってあげよう！'),
+    bathHint: L('Toque e esfregue com o dedo para dar banho!', 'Tap and rub with your finger to bathe your pet!', '¡Toca y frota con el dedo para bañar a tu mascota!', 'Touche et frotte avec le doigt pour laver ton animal !', 'Tippe und reibe mit dem Finger, um dein Tier zu baden!', 'Tocca e strofina con il dito per fare il bagno al tuo animale!', 'Ketuk dan gosok dengan jari untuk memandikan hewanmu!', 'タップして指でこすって、おふろに入れてあげよう！'),
     bathDone: L('Banho completo!', 'Squeaky clean!', '¡Bien limpio!', 'Tout propre !', 'Blitzblank!', 'Pulitissimo!', 'Bersih kinclong!', 'ぴかぴか！'),
     careNeeded: L('Precisa de cuidado', 'Needs care', 'Necesita cuidados', 'A besoin de soins', 'Braucht Pflege', 'Ha bisogno di cure', 'Butuh perawatan', 'おせわが必要'),
     emptyHabitat: L('Ainda não há bichos aqui. Crie um filhote!', 'No animals here yet. Raise a baby!', 'Aún no hay animales aquí. ¡Cría uno!', 'Pas encore d’animal ici. Élève un bébé !', 'Noch keine Tiere hier. Zieh ein Baby auf!', 'Ancora nessun animale qui. Alleva un cucciolo!', 'Belum ada hewan di sini. Rawat satu bayi!', 'まだ動物がいません。こどもを育てよう！'),

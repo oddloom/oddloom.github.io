@@ -10,7 +10,7 @@
   let H = null, G = null, NAV = null, D = null, E = null;
   let ui = { open: false, screen: 'hub', pen: null, sector: null, sheet: null, pet: null, tray: null, bath: null, motion: null, shownCoins: 0, shownGems: 0, sig: '' };
   let card = null, el = null, body = null, sheetBack = null, sheetEl = null, coachEl = null, toastEl = null;
-  let tickIv = 0, walkIv = 0, toastT = 0, game = null, drag = null, src = null, audio = null;
+  let tickIv = 0, walkIv = 0, toastT = 0, game = null, drag = null, src = null, audio = null, limparBanhoF1 = () => {};
   let sceneKey = '';
 
   const lang = () => (H && H.getLang ? H.getLang() : 'pt');
@@ -178,7 +178,7 @@
     render();
   }
   function teardown() {
-    stopGame(); stopWalk(); endDrag(null);
+    stopGame(); stopWalk(); limparBanhoF1(); limparBanhoF1 = () => {}; endDrag(null);
     clearInterval(tickIv); tickIv = 0; clearTimeout(toastT);
     ui.open = false; card = el = body = sheetBack = sheetEl = coachEl = toastEl = null;
   }
@@ -221,7 +221,7 @@
       ui.screen = 'habitat'; ui.pen = p ? p.id : 'cats'; ui.pet = SOLO_PET;
     }
     const v = E.view();
-    stopWalk();
+    stopWalk(); limparBanhoF1(); limparBanhoF1 = () => {};
     if (ui.screen === 'album') renderAlbum(v); else if (ui.screen === 'habitat') renderHabitat(v); else renderHub(v);
     const title = el.querySelector('#stTitle');
     title.textContent = SOLO_PET ? nm(spec(SOLO_PET)) : ui.screen === 'album' ? T('album') : ui.screen === 'habitat' && pen(ui.pen) ? penName(pen(ui.pen)) : T('title');
@@ -648,6 +648,7 @@
     const media = clean3dPack(pv.id, evoStage);
     const fb = media && media.fallback ? media.fallback : null;
     if (mode === 'bath') {
+      if (pv.id === 'onca' && evoStage === 1 && media) return f1BathActorHtml(media);
       const fallback = viva
         ? '<img class="st-body-fallback" src="' + viva.bath + '" alt="" draggable="false">'
         : sprite(pv.id, pv.stage, 'big');
@@ -673,6 +674,36 @@
       '</div>';
     }
     return baseFallback;
+  }
+  function f1BathDirtState(progress) {
+    const p = Math.max(0, Math.min(1, Number(progress) || 0));
+    return p < .35 ? 'heavy' : p < .8 ? 'medium' : 'clean';
+  }
+  function f1BathTouchPoint(x, y, rect) {
+    const w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+    return {
+      x: Math.max(0, Math.min(100, (x - rect.left) / w * 100)),
+      y: Math.max(0, Math.min(100, (y - rect.top) / h * 100)),
+    };
+  }
+  function f1BathActorHtml(media) {
+    const poster = media.playHead || media.closePoster || '';
+    const video = (clip, posterUrl, webm, mp4) => {
+      const sources = (webm ? '<source src="' + esc(webm) + '" type="video/webm">' : '') +
+        (mp4 ? '<source src="' + esc(mp4) + '" type="video/mp4">' : '');
+      return sources
+        ? '<video class="st-bath-f1-video" data-clip="' + clip + '" muted loop playsinline preload="none"' +
+          (posterUrl ? ' poster="' + esc(posterUrl) + '"' : '') + '>' + sources + '</video>'
+        : '';
+    };
+    return '<div class="st-bath-f1" data-dirt="heavy" data-clip="close">' +
+      '<div class="st-bath-f1-face">' +
+        (poster ? '<img class="st-bath-f1-poster" ' + optImgAttr(poster, media.fallback && media.fallback.closePoster) + ' alt="" draggable="false">' : '') +
+        video('close', media.closePoster, media.closeVideoWebm, media.closeVideo) +
+        video('play-head', media.playHead, media.playHeadVideoWebm, media.playHeadVideo) +
+      '</div>' +
+      '<canvas class="st-bath-f1-grime" width="400" height="400" aria-hidden="true"></canvas>' +
+    '</div>';
   }
   function wireOptionalMedia(rootEl) {
     if (!rootEl) return;
@@ -712,6 +743,85 @@
       if (last) last.addEventListener('error', onErr, { once: true });
       if (vid.readyState >= 2) onReady();
     });
+  }
+  function wireBathF1Dirt(actor) {
+    const canvas = actor && actor.querySelector('.st-bath-f1-grime');
+    const ctx = canvas && canvas.getContext && canvas.getContext('2d');
+    if (!actor || !canvas || !ctx) return () => {};
+    let image = null, source = '', state = null, stopped = false;
+    const draw = () => {
+      if (stopped) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (state === 'clean') return;
+      if (!image || !image.complete || !image.naturalWidth) return;
+      ctx.globalAlpha = state === 'medium' ? .92 : 1;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = 1;
+    };
+    const refresh = () => {
+      const nextState = actor.dataset.dirt || 'heavy';
+      if (nextState === state) return;
+      state = nextState;
+      if (state === 'clean') { source = ''; image = null; draw(); return; }
+      const next = state === 'medium'
+        ? 'assets/santuario/criaturas/onca/sujeira-meio.svg?v=10'
+        : 'assets/santuario/criaturas/onca/sujeira-muito.svg?v=7';
+      if (source !== next) {
+        source = next; image = new Image(); image.onload = draw; image.onerror = draw; image.src = source;
+      } else draw();
+    };
+    const observer = new MutationObserver(refresh);
+    observer.observe(actor, { attributes: true, attributeFilter: ['data-dirt'] });
+    refresh();
+    return () => { stopped = true; observer.disconnect(); };
+  }
+  function eraseBathF1Point(actor, x, y) {
+    const canvas = actor && actor.querySelector('.st-bath-f1-grime');
+    const ctx = canvas && canvas.getContext && canvas.getContext('2d');
+    if (!ctx) return;
+    const point = f1BathTouchPoint(x, y, canvas.getBoundingClientRect());
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(point.x / 100 * canvas.width, point.y / 100 * canvas.height, canvas.width * .055, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  function wireBathF1Motion(rootEl) {
+    const actor = rootEl && rootEl.querySelector('.st-bath-f1');
+    const videos = actor ? [...actor.querySelectorAll('.st-bath-f1-video')] : [];
+    if (!actor) return () => {};
+    const stopDirt = wireBathF1Dirt(actor);
+    if (videos.length < 2 || reduce() || lite()) return stopDirt;
+    let active = null, timer = 0, index = 0, stopped = false;
+    const select = (nextIndex) => {
+      if (stopped) return;
+      const next = videos[nextIndex], old = active;
+      index = nextIndex;
+      actor.dataset.clip = next.dataset.clip;
+      next.playbackRate = nextIndex ? 1.04 : .98;
+      if (!next.dataset.requested) { next.dataset.requested = '1'; next.load(); }
+      const promise = next.play();
+      if (promise && promise.catch) promise.catch(() => actor.classList.add('poster-only'));
+      if (old && old !== next) setTimeout(() => { if (active !== old) old.pause(); }, 320);
+      active = next;
+    };
+    videos.forEach((v) => {
+      v.addEventListener('playing', () => { if (actor.isConnected) { actor.classList.add('has-video'); actor.classList.remove('poster-only'); } });
+      v.addEventListener('error', () => { if (actor.isConnected && v === active) { actor.classList.remove('has-video'); actor.classList.add('poster-only'); } });
+    });
+    const nextClip = () => {
+      if (stopped || !actor.isConnected) return;
+      select(index ? 0 : 1);
+      timer = setTimeout(nextClip, 3600);
+    };
+    select(0);
+    timer = setTimeout(nextClip, 3600);
+    return () => {
+      stopped = true; clearTimeout(timer);
+      videos.forEach((v) => { v.pause(); v.removeAttribute('src'); v.querySelectorAll('source').forEach((s) => s.removeAttribute('src')); });
+      stopDirt();
+    };
   }
   function playFaceHtml(petId, stage, evoStage) {
     const media = clean3dPack(petId, evoStage || 1);
@@ -931,6 +1041,7 @@
         '</div>' +
       '</div>';
     wireOptionalMedia(body);
+    limparBanhoF1 = wireBathF1Motion(body);
     wireHabitat(v, p, pv, mine);
   }
 
@@ -1037,10 +1148,25 @@
       stage.appendChild(b); setTimeout(() => b.remove(), 1500 + i * 90);
     }
   }
+  function reactBathF1(stage, actor, x, y) {
+    const point = f1BathTouchPoint(x, y, actor.getBoundingClientRect());
+    eraseBathF1Point(actor, x, y);
+    const patch = document.createElement('i');
+    patch.className = 'st-bath-f1-clean-patch';
+    patch.style.setProperty('--scrub-x', point.x + '%');
+    patch.style.setProperty('--scrub-y', point.y + '%');
+    actor.appendChild(patch);
+    setTimeout(() => patch.remove(), 720);
+    clearTimeout(actor._bathReactTimer);
+    actor.classList.remove('is-reacting'); void actor.offsetWidth; actor.classList.add('is-reacting');
+    actor._bathReactTimer = setTimeout(() => { if (actor.isConnected) actor.classList.remove('is-reacting'); }, 430);
+    burst(stage, 'spark', 2, actor);
+  }
 
-  // banho: esfregar o bichinho de corpo inteiro com o dedo enche a barra; ao completar, enxágue e limpeza
+  // Banho F1: toque e esfregue o rosto para limpar; o progresso enche a barra.
   function startScrub(stage, pv) {
     const box = body.querySelector('#stScrub'), bar = box && box.querySelector('b'), pctEl = body.querySelector('#stScrubPct');
+    const f1Face = stage.querySelector('.st-bath-f1');
     if (box) box.hidden = false;
     stage.classList.add('bathing');
     let lx = null, ly = null, since = 0, done = false;
@@ -1048,6 +1174,7 @@
       const pct = Math.round(ui.bath.p * 100);
       if (bar) bar.style.width = pct + '%';
       if (pctEl) pctEl.textContent = pct + '%';
+      if (f1Face) f1Face.dataset.dirt = f1BathDirtState(ui.bath.p);
     };
     const add = (d) => {
       if (done) return;
@@ -1060,12 +1187,20 @@
       b.style.left = (x - r.left) + 'px'; b.style.top = (y - r.top) + 'px'; b.style.setProperty('--s', (12 + Math.random() * 18).toFixed(0) + 'px');
       stage.appendChild(b); setTimeout(() => b.remove(), 1100);
     };
-    stage.addEventListener('pointerdown', (ev) => { lx = ev.clientX; ly = ev.clientY; add(.06); foam(ev.clientX, ev.clientY); });
+    stage.addEventListener('pointerdown', (ev) => {
+      if (f1Face && !f1Face.contains(ev.target)) return;
+      lx = ev.clientX; ly = ev.clientY; add(.06); foam(ev.clientX, ev.clientY);
+      if (f1Face) reactBathF1(stage, f1Face, ev.clientX, ev.clientY);
+    });
     stage.addEventListener('pointermove', (ev) => {
       if (lx == null || ev.buttons === 0 && ev.pointerType === 'mouse') return;
       const d = Math.hypot(ev.clientX - lx, ev.clientY - ly); lx = ev.clientX; ly = ev.clientY;
       since += d; add(d / (stage.clientWidth * 4.5));
-      if (since > 16) { since = 0; foam(ev.clientX, ev.clientY); const w = stage.querySelector('#stPetWrap'); if (w) w.classList.add('shake'); }
+      if (since > 16) {
+        since = 0; foam(ev.clientX, ev.clientY);
+        const w = stage.querySelector('#stPetWrap'); if (w) w.classList.add('shake');
+        if (f1Face) reactBathF1(stage, f1Face, ev.clientX, ev.clientY);
+      }
     });
     const end = () => { lx = null; ly = null; const w = stage.querySelector('#stPetWrap'); if (w) w.classList.remove('shake'); };
     stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
@@ -1452,4 +1587,7 @@
     bossWin: (kind) => (E ? E.bossWin(kind) : null),
     _engine: () => E,
   };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { f1BathActorHtml, f1BathDirtState, f1BathTouchPoint };
+  }
 })(typeof window !== 'undefined' ? window : globalThis);
