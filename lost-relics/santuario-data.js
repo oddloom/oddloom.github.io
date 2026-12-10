@@ -66,7 +66,7 @@
         playEyes: p + 'play-eyes.webp',
         // Rosto em canvas (funciona no Safari). band = topo e base da cabeça no quadro de 400px.
         anim: id !== 'onca' ? null : st === 1
-          ? { poster: p + 'anim-neutro.webp', clips: [p + 'anim-sorriso', p + 'anim-bocejo', p + 'anim-ronronar'], band: [63, 337] }
+          ? { poster: p + 'anim-neutro.webp', clips: [p + 'anim-base', p + 'anim-repouso', p + 'anim-boca'], band: [63, 337] }
           : { poster: p + 'play-head.webp', clips: [p + 'anim-idle'], band: [52, 348] },
         fallback: fb,
       };
