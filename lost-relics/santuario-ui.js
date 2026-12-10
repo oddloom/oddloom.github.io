@@ -648,7 +648,7 @@
     const media = clean3dPack(pv.id, evoStage);
     const fb = media && media.fallback ? media.fallback : null;
     if (mode === 'bath') {
-      if (pv.id === 'onca' && evoStage === 1 && media) return f1BathActorHtml(media);
+      if (pv.id === 'onca' && evoStage === 1 && media && media.anim) return f1BathActorHtml(media);
       const fallback = viva
         ? '<img class="st-body-fallback" src="' + viva.bath + '" alt="" draggable="false">'
         : sprite(pv.id, pv.stage, 'big');
@@ -687,22 +687,8 @@
     };
   }
   function f1BathActorHtml(media) {
-    const poster = media.playHead || media.closePoster || '';
-    const video = (clip, posterUrl, webm, mp4) => {
-      const sources = (webm ? '<source src="' + esc(webm) + '" type="video/webm">' : '') +
-        (mp4 ? '<source src="' + esc(mp4) + '" type="video/mp4">' : '');
-      return sources
-        ? '<video class="st-bath-f1-video" data-clip="' + clip + '" muted loop playsinline preload="none"' +
-          (posterUrl ? ' poster="' + esc(posterUrl) + '"' : '') + '>' + sources + '</video>'
-        : '';
-    };
-    return '<div class="st-bath-f1" data-dirt="heavy" data-clip="close">' +
-      '<div class="st-bath-f1-face">' +
-        (poster ? '<img class="st-bath-f1-poster" ' + optImgAttr(poster, media.fallback && media.fallback.closePoster) + ' alt="" draggable="false">' : '') +
-        video('close', media.closePoster, media.closeVideoWebm, media.closeVideo) +
-        video('play-head', media.playHead, media.playHeadVideoWebm, media.playHeadVideo) +
-      '</div>' +
-      '<canvas class="st-bath-f1-grime" width="400" height="400" aria-hidden="true"></canvas>' +
+    return '<div class="st-bath-f1" data-dirt="heavy">' +
+      '<div class="st-bath-f1-face">' + root.LROncaPlayer.html(media.anim) + '</div>' +
     '</div>';
   }
   function wireOptionalMedia(rootEl) {
@@ -744,87 +730,38 @@
       if (vid.readyState >= 2) onReady();
     });
   }
-  function wireBathF1Dirt(actor) {
-    const canvas = actor && actor.querySelector('.st-bath-f1-grime');
-    const ctx = canvas && canvas.getContext && canvas.getContext('2d');
-    if (!actor || !canvas || !ctx) return () => {};
-    let image = null, source = '', state = null, stopped = false;
-    const draw = () => {
-      if (stopped) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (state === 'clean') return;
-      if (!image || !image.complete || !image.naturalWidth) return;
-      ctx.globalAlpha = state === 'medium' ? .92 : 1;
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      ctx.globalAlpha = 1;
-    };
-    const refresh = () => {
-      const nextState = actor.dataset.dirt || 'heavy';
-      if (nextState === state) return;
-      state = nextState;
-      if (state === 'clean') { source = ''; image = null; draw(); return; }
-      const next = state === 'medium'
-        ? 'assets/santuario/criaturas/onca/sujeira-meio.svg?v=10'
-        : 'assets/santuario/criaturas/onca/sujeira-muito.svg?v=7';
-      if (source !== next) {
-        source = next; image = new Image(); image.onload = draw; image.onerror = draw; image.src = source;
-      } else draw();
-    };
-    const observer = new MutationObserver(refresh);
-    observer.observe(actor, { attributes: true, attributeFilter: ['data-dirt'] });
-    refresh();
-    return () => { stopped = true; observer.disconnect(); };
-  }
+  const F1_DIRT = {
+    heavy: 'assets/santuario/criaturas/onca/sujeira-muito.svg?v=7',
+    medium: 'assets/santuario/criaturas/onca/sujeira-meio.svg?v=10',
+  };
   function eraseBathF1Point(actor, x, y) {
-    const canvas = actor && actor.querySelector('.st-bath-f1-grime');
-    const ctx = canvas && canvas.getContext && canvas.getContext('2d');
-    if (!ctx) return;
-    const point = f1BathTouchPoint(x, y, canvas.getBoundingClientRect());
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.arc(point.x / 100 * canvas.width, point.y / 100 * canvas.height, canvas.width * .055, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
+    const box = actor && actor.querySelector('.st-onca-player');
+    if (!box || !box._onca) return;
+    const point = f1BathTouchPoint(x, y, box.getBoundingClientRect());
+    box._onca.erase(point.x, point.y);
   }
-  function wireBathF1Motion(rootEl) {
-    const actor = rootEl && rootEl.querySelector('.st-bath-f1');
-    const videos = actor ? [...actor.querySelectorAll('.st-bath-f1-video')] : [];
-    if (!actor) return () => {};
-    const stopDirt = wireBathF1Dirt(actor);
-    if (videos.length < 2 || reduce() || lite()) return stopDirt;
-    let active = null, timer = 0, index = 0, stopped = false;
-    const select = (nextIndex) => {
-      if (stopped) return;
-      const next = videos[nextIndex], old = active;
-      index = nextIndex;
-      actor.dataset.clip = next.dataset.clip;
-      next.playbackRate = nextIndex ? 1.04 : .98;
-      if (!next.dataset.requested) { next.dataset.requested = '1'; next.load(); }
-      const promise = next.play();
-      if (promise && promise.catch) promise.catch(() => actor.classList.add('poster-only'));
-      if (old && old !== next) setTimeout(() => { if (active !== old) old.pause(); }, 320);
-      active = next;
-    };
-    videos.forEach((v) => {
-      v.addEventListener('playing', () => { if (actor.isConnected) { actor.classList.add('has-video'); actor.classList.remove('poster-only'); } });
-      v.addEventListener('error', () => { if (actor.isConnected && v === active) { actor.classList.remove('has-video'); actor.classList.add('poster-only'); } });
+  // Liga os rostos animados que estiverem na tela; devolve a função que desliga.
+  function wireOncaPlayers(rootEl) {
+    if (!rootEl || !root.LROncaPlayer) return () => {};
+    const players = [...rootEl.querySelectorAll('.st-onca-player')].map((box) => {
+      const actor = box.closest('.st-bath-f1');
+      return root.LROncaPlayer.mount(box, {
+        still: reduce() || lite(),
+        dirt: actor ? () => F1_DIRT[actor.dataset.dirt] || '' : null,
+        dirtAlpha: actor ? () => (actor.dataset.dirt === 'medium' ? .92 : 1) : null,
+      });
     });
-    const nextClip = () => {
-      if (stopped || !actor.isConnected) return;
-      select(index ? 0 : 1);
-      timer = setTimeout(nextClip, 3600);
-    };
-    select(0);
-    timer = setTimeout(nextClip, 3600);
-    return () => {
-      stopped = true; clearTimeout(timer);
-      videos.forEach((v) => { v.pause(); v.removeAttribute('src'); v.querySelectorAll('source').forEach((s) => s.removeAttribute('src')); });
-      stopDirt();
-    };
+    return () => players.forEach((p) => { if (p) p.stop(); });
   }
   function playFaceHtml(petId, stage, evoStage) {
     const media = clean3dPack(petId, evoStage || 1);
+    if (media && media.anim && root.LROncaPlayer) {
+      // cabeça encosta exatamente no topo e na base da faixa: --t/--b = onde ela começa e acaba no quadro
+      const [t, b] = media.anim.band;
+      return '<div class="st-play-mascot onca-live" id="stPlayMascot" style="--t:' + t / 400 + ';--b:' + b / 400 + '">' +
+        '<div class="st-play-face" data-gaze="off">' + root.LROncaPlayer.html(media.anim) + '</div>' +
+      '</div>';
+    }
     const fb = media && media.fallback ? media.fallback : null;
     const viva = oncaVivaPack(petId, stage);
     const fallback = viva
@@ -1041,7 +978,7 @@
         '</div>' +
       '</div>';
     wireOptionalMedia(body);
-    limparBanhoF1 = wireBathF1Motion(body);
+    limparBanhoF1 = wireOncaPlayers(body);
     wireHabitat(v, p, pv, mine);
   }
 
@@ -1068,7 +1005,8 @@
       '</div>';
     el.appendChild(fx);
     wireOptionalMedia(fx);
-    fx.querySelector('#stEvoOk').onclick = () => { sfx('click'); fx.remove(); };
+    const stopEvoFace = wireOncaPlayers(fx);
+    fx.querySelector('#stEvoOk').onclick = () => { sfx('click'); stopEvoFace(); fx.remove(); };
   }
 
   function renderPetSwitcher(mine) {
@@ -1408,6 +1346,7 @@
         '<button type="button" class="st-pill-cta big" id="stPlayFinish"><span>' + esc(T('again')) + '</span><i>→</i></button>' +
       '</div>';
     wireOptionalMedia(body);
+    wireOncaPlayers(body);
     const arena = body.querySelector('.st-arena'), bar = body.querySelector('.st-timebar i'), num = body.querySelector('#stPlayStat b');
     const mascot = body.querySelector('#stPlayMascot'), fb = body.querySelector('#stPlayFb'), finishBtn = body.querySelector('#stPlayFinish');
     body.querySelector('#stPlayClose').onclick = () => { sfx('click'); stopGame(); render(); };

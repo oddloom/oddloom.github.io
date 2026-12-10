@@ -1452,6 +1452,27 @@ div.st-pick.locked b { color: #b9cfc4; }
   .st-play-face.blink .st-play-face-v3 { animation: none; }
 }
 
+/* Onça no Brincar: cabeça grande, cortando só nas bordas de cima (barra do topo) e de baixo (cartão). */
+.st-play-mascot.onca-live {
+  --onca-h: 150px;
+  --size: calc(var(--onca-h) / (var(--b) - var(--t)));
+  display: block;
+  width: 100%;
+  height: var(--onca-h);
+  overflow: hidden;
+}
+.st-play-mascot.onca-live .st-play-face {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--size) * var(--t) * -1);
+  width: var(--size);
+  height: var(--size);
+  margin-left: calc(var(--size) / -2);
+  animation: none;
+}
+.st-game.clean-play .st-play-mascot.onca-live { margin: -10px 0; } /* anula o espaço entre as faixas */
+.st-evo-avatar .st-play-mascot.onca-live { --onca-h: 124px; }
+
 /* Card de pedra e jade oficial do desafio (dz-tabua-rara.webp) */
 .st-play-card {
   flex: 1 1 auto;
@@ -1864,76 +1885,20 @@ div.st-pick.locked b { color: #b9cfc4; }
   transform-origin: 50% 58%;
   isolation: isolate;
 }
-.st-bath-f1-face,
-.st-bath-f1-poster,
-.st-bath-f1-video {
+.st-bath-f1-face {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.st-bath-f1-face {
   z-index: 1;
   overflow: visible;
   animation: stBathF1Breathe 3.2s ease-in-out infinite;
 }
-.st-bath-f1-poster,
-.st-bath-f1-video {
-  object-fit: contain;
-  filter: drop-shadow(0 10px 18px rgba(4, 18, 16, .48));
-  pointer-events: none;
-  -webkit-mask-image: url('assets/santuario/criaturas/onca/f1-play-head.webp');
-  mask-image: url('assets/santuario/criaturas/onca/f1-play-head.webp');
-  -webkit-mask-size: 80% 86%;
-  mask-size: 80% 86%;
-  -webkit-mask-position: 48% 49%;
-  mask-position: 48% 49%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-}
-.st-bath-f1-video[data-clip="close"] {
-  object-fit: cover;
-  object-position: center 18%;
-  -webkit-mask-size: 84% 100%;
-  mask-size: 84% 100%;
-  -webkit-mask-position: 48% center;
-  mask-position: 48% center;
-}
-.st-bath-f1-video[data-clip="play-head"] { object-fit: contain; }
-.st-bath-f1-poster { opacity: 1; transition: opacity .32s ease; }
-.st-bath-f1-video { opacity: 0; transition: opacity .3s ease; }
-.st-bath-f1.has-video .st-bath-f1-poster { opacity: 0; }
-.st-bath-f1.has-video[data-clip="close"] .st-bath-f1-video[data-clip="close"],
-.st-bath-f1.has-video[data-clip="play-head"] .st-bath-f1-video[data-clip="play-head"] { opacity: 1; }
-.st-bath-f1-grime {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-  opacity: 1;
-  transition: opacity .35s ease, transform .35s ease;
-  -webkit-mask-image: url('assets/santuario/criaturas/onca/f1-play-head.webp');
-  mask-image: url('assets/santuario/criaturas/onca/f1-play-head.webp');
-  -webkit-mask-size: 80% 86%;
-  mask-size: 80% 86%;
-  -webkit-mask-position: 48% 49%;
-  mask-position: 48% 49%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-}
-.st-bath-f1[data-clip="close"] .st-bath-f1-grime {
-  transform: scale(1.12);
-  -webkit-mask-size: 84% 100%;
-  mask-size: 84% 100%;
-  -webkit-mask-position: 48% center;
-  mask-position: 48% center;
-}
-.st-bath-f1[data-dirt="medium"] .st-bath-f1-grime { opacity: .92; mix-blend-mode: multiply; }
-.st-bath-f1[data-dirt="clean"] .st-bath-f1-grime { opacity: 0; transform: scale(1.06); }
+/* Rosto animado em canvas: sem máscara nem recorte por CSS (a transparência vem do próprio quadro). */
+.st-onca-player { position: relative; width: 100%; height: 100%; }
+.st-onca-canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.st-onca-source { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: .01; pointer-events: none; }
+.st-bath-f1 .st-onca-canvas { filter: drop-shadow(0 10px 18px rgba(4, 18, 16, .48)); }
 .st-bath-f1-clean-patch {
   position: absolute;
   z-index: 2;
