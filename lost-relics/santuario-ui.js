@@ -136,7 +136,7 @@
   function ensureSoloPet() {
     if (!SOLO_PET || !E) return;
     const st = E.state();
-    if (!E.petView(SOLO_PET)) E.grantPet(SOLO_PET);
+    E.claimJaguarRescue(H.rescueLevel); // converte também o progresso anterior à mudança da fase 10
     if (st && !st.corn && G) { st.corn = 1; G.giveFood('milho', D.ftueCorn); }
     E.setFtue(8);
   }
@@ -1396,7 +1396,7 @@
         '<div class="st-play-top">' +
           '<button type="button" class="st-play-x" id="stPlayClose" aria-label="' + esc(T('close')) + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.2 4.1 10 8.9l4.8-4.8 1.1 1.1L11.1 10l4.8 4.8-1.1 1.1L10 11.1l-4.8 4.8-1.1-1.1L8.9 10 4.1 5.2z"/></svg></button>' +
           '<div class="st-timebar"><i></i></div>' +
-          '<span class="st-play-stat" id="stPlayStat"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.2C4.2 13 2 9.9 2 6.6A4.3 4.3 0 0 1 6.3 2.3c1.6 0 3 .9 3.7 2.2.7-1.3 2.1-2.2 3.7-2.2A4.3 4.3 0 0 1 18 6.6c0 3.3-2.2 6.4-8 10.6z"/></svg><b>0</b></span>' +
+          '<span class="st-play-stat" id="stPlayStat" role="status" aria-label="0"><b>0</b></span>' +
         '</div>' +
         playFaceHtml(petId, p.stage, p.evo ? p.evo.stage : 1) +
         '<section class="st-play-card">' +
@@ -1415,7 +1415,7 @@
     const target = kind !== 'canto' ? Math.round(secs * 0.7) : secs > 12 ? 3 : 2;
     finishBtn.onclick = () => { sfx('click'); if (!g.over) endGame(g, Math.min(1, g.score / target)); };
     const setScore = (n) => {
-      g.score = n; num.textContent = n;
+      g.score = n; num.textContent = n; body.querySelector('#stPlayStat').setAttribute('aria-label', String(n));
       if (fb) { fb.classList.add('on'); clearTimeout(fb._t); fb._t = setTimeout(() => fb.classList.remove('on'), 900); }
     };
     const later = (fn, ms) => g.timers.push(setTimeout(() => { if (game === g && !g.over) fn(); }, ms));
@@ -1503,26 +1503,25 @@
     } catch (e) {}
   }
   function endGame(g, score) {
+    if (!g || g.over) return;
     g.over = true; g.timers.forEach(clearTimeout);
-    const box = document.createElement('div'); box.className = 'st-result clean-res';
-    const stars = 1 + (score >= 0.5) + (score >= 1);
-    const pv = E.petView(g.pet);
-    box.innerHTML = '<div class="st-res-card">' +
-      '<p class="st-stars">' + [1, 2, 3].map((i) => '<i class="' + (i <= stars ? 'on' : '') + '">★</i>').join('') + '</p>' +
-      playFaceHtml(g.pet, pv.stage, pv.evo ? pv.evo.stage : 1) +
-      '<p class="st-gain" id="stGain"></p>' +
-      '<button type="button" class="st-pill-cta big" id="stDone"><span>' + esc(T('again')) + '</span><i>→</i></button>' +
-      '<button type="button" class="st-link" id="stReplay">' + esc(T('playAgain')) + '</button>' +
-    '</div>';
-    body.querySelector('.st-game').appendChild(box);
-    wireOptionalMedia(box);
+    const play = body.querySelector('.st-game');
+    if (!play) { stopGame(); render(); return; }
+    play.classList.add('ending');
     sfx('win');
-    if (g.practice) { run(() => E.playFun(g.pet)); box.querySelector('#stGain').textContent = T('noPrize'); }
-    else { const r = run(() => E.finishPlay(g.pet, score), box.querySelector('.st-play-face')); if (r && r.ok) box.querySelector('#stGain').innerHTML = '<span>+' + r.coins + ' ' + img(COIN()) + '</span><span>+' + r.xp + ' XP</span>'; }
-    box.querySelector('#stReplay').onclick = () => { const id = g.pet; sfx('click'); stopGame(); startGame(id); };
-    box.querySelector('#stDone').onclick = () => { sfx('click'); stopGame(); enter(penOf(g.pet).id, g.pet); };
+    const face = play.querySelector('.st-play-face');
+    if (g.practice) {
+      run(() => E.playFun(g.pet), face);
+      stopGame(); render();
+      return;
+    }
+    run(() => E.finishPlay(g.pet, score), face);
+    g.timers.push(setTimeout(() => {
+      if (game !== g) return;
+      stopGame(); render();
+    }, 1500));
   }
-  function stopGame() { if (!game) return; cancelAnimationFrame(game.raf); game.timers.forEach(clearTimeout); game = null; }
+    function stopGame() { if (!game) return; cancelAnimationFrame(game.raf); game.timers.forEach(clearTimeout); game = null; }
 
   // ---------- álbum ----------
   function renderAlbum(v) {

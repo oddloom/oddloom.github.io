@@ -1569,10 +1569,18 @@
       const sa = older.santuario, sb = newer.santuario;
       if (sa && sb) out.santuario = ((+sa.rev || 0) > (+sb.rev || 0) || ((+sa.rev || 0) === (+sb.rev || 0) && (+sa.updatedAt || 0) > (+sb.updatedAt || 0))) ? sa : sb;
       else out.santuario = sb || sa;
-      // Um aparelho pode resgatar a Onça enquanto o outro faz mais ações no Santuário.
-      const rescuePet = (newer.oncaPrize && sb?.pets?.onca) || (older.oncaPrize && sa?.pets?.onca);
-      if (rescuePet && !out.santuario.pets?.onca) {
-        out.santuario = { ...out.santuario, pets: { ...out.santuario.pets, onca: rescuePet } };
+      if (out.oncaPrize) {
+        // Quando dois aparelhos salvam a mesma geração, preserva o progresso da Onça.
+        const current = out.santuario.pets?.onca;
+        const other = (out.santuario === sa ? sb : sa)?.pets?.onca;
+        const sameGeneration = current && other && (+current.gen || 1) === (+other.gen || 1);
+        const otherGrewMore = sameGeneration && (
+          (+other.evo || 1) > (+current.evo || 1) ||
+          ((+other.evo || 1) === (+current.evo || 1) && (+other.xp || 0) > (+current.xp || 0))
+        );
+        if (other && (!current || otherGrewMore)) {
+          out.santuario = { ...out.santuario, pets: { ...out.santuario.pets, onca: other } };
+        }
       }
       mergeReleases(out, older, newer);
     }

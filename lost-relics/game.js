@@ -629,7 +629,7 @@
     });
     return true;
   }
-  const ticketAutoDue = () => !!window.TicketAventura && ticketShownDay !== drDayKey(new Date()) && (save.unlocked > 1 || !!cloud);
+  const ticketAutoDue = () => !isNewPlayer() && !!window.TicketAventura && ticketShownDay !== drDayKey(new Date()) && (save.unlocked > 1 || !!cloud);
   const ticketCanOpen = () => (scene === 'map' || (scene === 'menu' && !welcomeHold)) &&
     !ticketSyncPending && !document.hidden && !modalOpen() && !ticketOpen() && !(window.LRTemple && LRTemple.isOpen()) && ticketAutoDue();
   function queueTicket() {
@@ -688,7 +688,7 @@
     paintChalBadge();
   }
   // Desafios abrem depois de passar esta fase (o Templo usa TEMPLE_AT); o '!' é relíquia esperando resgate
-  const CHAL_DOCK_AT = 3;
+  const CHAL_DOCK_AT = 10;
   const chalUnlocked = () => (save.unlocked || 1) > CHAL_DOCK_AT;
   function paintChalBadge() { const b = $('mapChalBadge'); if (b) b.hidden = !(chalUnlocked() && relicPending().coins); }
   function startMapTick() { clearInterval(mapTick); paintEnergy(); mapTick = setInterval(() => { if (scene === 'map') paintEnergy(); else clearInterval(mapTick); }, 1000); }
@@ -769,7 +769,7 @@
     let free = 0;
     const look = () => {
       const dailyPending = ticketAutoDue() || ticketOpen();
-      free = !welcomeHold && !dailyPending && scene === 'menu' && !$('screen-menu').hidden && !modalOpen() ? free + 1 : 0;
+      free = !isNewPlayer() && !welcomeHold && !dailyPending && scene === 'menu' && !$('screen-menu').hidden && !modalOpen() ? free + 1 : 0;
       if (free >= 2) return show();
       setTimeout(look, 400);
     };
@@ -1134,10 +1134,8 @@
     if (FILE_GEM_SKINS.includes(save.skins.gem) || save.skins.board === 'forest') await withSpin(skinsReady());
     runCharged = !!charged;
     const hardAllowed = Number.isInteger(id) && !!hard && !!save.stars[id];
-    let Ld = id === 'resgate' ? LR.rescueLevel() : id === 'oncinha' ? levelMode(ONCA_FASE, false) : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : levelMode(id, hardAllowed);
-    if (id === 1 && !hardAllowed && f1HookOn()) Ld = f1Level(Ld); // 04/12: fase 1 "o filhote e a água"
-    if (id === ONCA_FASE && !hardAllowed && f1UmaOn()) Ld = oncaLevel(Ld);
-    if (id === 'oncinha') Ld = Object.assign(oncaLevel(levelMode(ONCA_FASE, false)), { id: 'oncinha', oncinha: true, boss: false, tut: null });
+    if (id === 'oncinha' && (!templeOpen() || !f1UmaOn())) return;
+    const Ld = id === 'resgate' ? LR.rescueLevel() : id === 'oncinha' ? { ...campaignLevel(TEMPLE_AT, false), id, oncinha: true } : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : campaignLevel(id, hardAllowed);
     if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river) && !EXTRA.done) await withSpin(extraReady(), extraProgress);
     level = Ld;
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
@@ -1190,16 +1188,20 @@
     }
     if (level.rescue) {} // sem aviso: a entrada tem a própria janela
     else if (level.weekly) showPraise(T('weekly.hint'), 'info');
-    else announceLevel(level);
+    else if (!firstLesson()) announceLevel(level);
     intro = null;
     if (level.boss || level.bossKind) startIntro(level);
     await Promise.all(proms);
     if (intro) await wait(Math.max(0, intro.t0 + INTRO_DUR - now)); // sem jogar durante a entrada do chefe
     busy = false;
     // resumo de 3 s quando o tabuleiro fica pronto (depois da entrada do chefe, pra não brigar com ela)
-    // 29/10 (pedido dele): fase 1 sem tutorial; o jogo é intuitivo e a trava "mexa só a que pisca" atrapalhava
     if (level.rescue) { if (rgAskIntro && scene === 'play' && level === Ld) rgIntro(); }
     else if (level.hook && scene === 'play' && level === Ld) f1Guide();
+    else if (scene === 'play' && level === Ld && firstLesson()) {
+      hint = LR.findMove(state);
+      track('tutorial_begin', { level: 1, mode: 'normal' });
+      showTutorialTip(T('tutorial.firstSwap'), true);
+    }
     else if (!level.weekly && scene === 'play' && level === Ld) briefLevel(level);
   }
 
@@ -1232,15 +1234,19 @@
 
   // dica do tutorial: fixa fora do tabuleiro (embaixo; em cima se não couber) até a primeira jogada
   let tutTip = null, announcedAt = 0;
+  const firstLesson = () => level && level.id === 1 && !level.hard && !level.hook && !save.stars[1] && !save.tutorialDone;
   function placeTutorialTip() {
     const below = oy + cs * state.H + 12;
-    if (below + 64 < innerHeight) { tutTip.style.top = below + 'px'; tutTip.style.transform = 'translateX(-50%)'; }
+    const banner = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ad-banner-h')) || 0;
+    const bottom = innerHeight - banner - safeInset('bottom');
+    if (below + tutTip.offsetHeight + 8 <= bottom) { tutTip.style.top = below + 'px'; tutTip.style.transform = 'translateX(-50%)'; }
     else { tutTip.style.top = Math.max(8, oy - 12) + 'px'; tutTip.style.transform = 'translate(-50%,-100%)'; }
   }
-  function showTutorialTip(text) {
+  function showTutorialTip(text, first = false) {
     if (tutTip) return;
     tutTip = document.createElement('div');
-    tutTip.className = 'tut-tip';
+    tutTip.className = first ? 'tut-tip first-swap-tip' : 'tut-tip';
+    tutTip.setAttribute('role', 'status');
     tutTip.textContent = text || T('tutorial.follow');
     document.body.appendChild(tutTip);
     placeTutorialTip();
@@ -1406,6 +1412,12 @@
       busy = false; return;
     }
     if (level.weekly || level.hard) weeklyReplay.push([a[0], a[1], b[0], b[1]]);
+    if (firstLesson()) {
+      save.tutorialDone = 1;
+      persist();
+      hideTutorialTip();
+      track('tutorial_complete', { level: 1, mode: 'normal' });
+    }
     if (level.hook) { f1Hand(false); if (tutorialMove) { tutorialMove = null; hideTutorialTip(); } hint = null; }
     if (tutorialMove) {
       tutorialMove = null; hint = null; save.tutorialDone = 1; persist();
@@ -2473,9 +2485,6 @@
   // ---------- 04/12: fase 1 "o filhote e a água" (cena do Design: f1-agua.js) ----------
   // O filhote está preso numa câmara que vai enchendo de água. Um poço de pedrinhas desce pela coluna da esquerda e escorre
   // entre as joias: cada combinação encostada solta pedrinhas, o poço baixa e a porta abre. Tutorial passo a passo, sem derrota.
-  // Só liga para todos depois do OK do Moa (F1_HOOK_LIVE); até lá, prévia com ?fase1=agua.
-  const F1_HOOK_LIVE = true;
-  const f1HookOn = () => !!(window.F1Uma || window.F1Agua) && (F1_HOOK_LIVE || /[?&]fase1=(uma|engine|agua|fuga|onca)\b/.test(location.search));
   const F1_BASE = 'assets/fase1/agua/', F1_AGUA = [0, 3, 5, 7]; // altura da água na cena em cada estágio (3 = afogou)
   // semente fixa: as duas jogadas guiadas saem sempre iguais. 3 jogadas sem descer pedra = a água sobe um estágio; no 3º, perdeu
   const F1_NIVEL = { moves: 25, colors: 5, fixedSeed: 153, pebbles: { stock: 14, min: 0, max: 9, hold: 11, water: { every: 3, max: 2 } },
@@ -2484,9 +2493,11 @@
   let f1 = null, gravel = [], pedraImg = null;
   const pedraCache = {};
   function f1Level(L) { return Object.assign({}, L, F1_NIVEL, { hook: true, tut: null, goals: [{ type: 'pebble', f1: true }], stars: [200, 400, 600] }); }
-  // fase difícil do filhote: mesma cena numa das primeiras fases, com derrota; a primeira vitória dá o mascote Onça
-  const ONCA_FASE = 6;
-  const oncaLevel = (L) => Object.assign(f1Level(L), { dificil: true });
+  function campaignLevel(id, hard) {
+    const base = levelMode(id, hard);
+    if (id !== TEMPLE_AT || hard || !f1UmaOn()) return base;
+    return { ...f1Level(base), dificil: true, boss: false, bossKind: null };
+  }
   const f1Frac = () => { const g = state && state.goals[0]; return g && g.target ? Math.min(1, g.count / g.target) : 0; };
   const f1Left = () => Math.ceil((1 - f1Frac()) * 100);
   function f1Sound(n) {
@@ -2648,8 +2659,7 @@
   }
   // ---------- 05/12: fase 1 com tabuleiro próprio do Design (f1-uma.js): pedras e joias caem juntas, filhote em vídeo ----------
   // O módulo cobre a tela por cima da fase; vitória, derrota, recompensas e medições continuam sendo as do jogo.
-  // ?fase1=engine mostra a versão anterior (tabuleiro do engine com a cena em sprites).
-  const f1UmaOn = () => !!window.F1Uma && f1HookOn() && !/[?&]fase1=engine\b/.test(location.search);
+  const f1UmaOn = () => !!window.F1Uma;
   const F1U_BASE = 'assets/fase1/uma/', F1U_TEXTOS = ['dica', 'dicaPedras', 'dicaAgua', 'pedras', 'agua', 'venceu', 'continuar', 'perdeu', 'denovo'];
   function f1UmaSetup() {
     const host = document.createElement('div'); host.id = 'f1Uma';
@@ -2663,7 +2673,13 @@
       aoDrenar: (n) => { if (f1 === cur && state) state.score += n * 30; },
       aoJogada: () => f1UmaMove(cur),
       aoVitoria: (etapa) => { if (etapa === 'fim') f1UmaWin(cur); },
-      aoDerrota: () => { if (f1 !== cur || !state) return; finishRun('lose', { reason: 'water' }); if (!cur.L.oncinha) breakStreak(); cur.over = false; p.hidden = false; } }); // na tela de derrota a pausa volta: é a saída para o mapa
+      aoDerrota: () => {
+        if (f1 !== cur || !state || runEnded) return;
+        finishRun('lose', { reason: 'water' });
+        if (!cur.L.oncinha) { breakStreak(); persist(); }
+        cur.over = false;
+        p.hidden = false;
+      } });
     p = document.createElement('button'); p.type = 'button'; p.className = 'f1u-pausa'; p.setAttribute('aria-label', T('pause')); p.innerHTML = $('btnPause').innerHTML;
     p.onclick = openPause; area.querySelector('.f1u-palco').appendChild(p);
     // "Tentar de novo": é uma partida nova para o jogo também (medição de início, jogadas e pontos do zero)
@@ -2687,7 +2703,6 @@
     if (f1 !== cur || !state) return;
     cur.moves++; cur.combo = 0;
     state.moves = Math.max(0, cur.L.moves - cur.moves);
-    if (cur.L.id === 1 && cur.moves === 2 && !save.stars[1]) { save.tutorialDone = 1; persist(); track('tutorial_complete', { level: 1, mode: 'normal' }); }
   }
   function f1UmaSound(cur, n) {
     if (f1 !== cur) return;
@@ -2706,17 +2721,15 @@
     }
   }
   function f1UmaWin(cur) {
-    if (f1 !== cur || level !== cur.L || scene !== 'play' || !state) return;
+    if (f1 !== cur || level !== cur.L || scene !== 'play' || !state || runEnded) return;
     if (modalOpen()) closeModal();
     runStats.left = state.moves;
     for (const g of state.goals) if (g.type === 'pebble') g.count = g.target;
     state.score = Math.max(state.score, cur.L.stars[2]);
-    const done = () => { if (f1 !== cur) return; if (cur.L.oncinha) oncinhaWin(); else showWin(); };
-    if (cur.L.oncinha) finishRun('win');
-    if (cur.L.dificil && !save.oncaPrize) oncaPrize(done);
-    else done();
+    if (cur.L.oncinha) { finishRun('win'); oncinhaWin(); }
+    else showWin();
   }
-  // 05/12 (Moa): o resgate do filhote também é o 1º desafio. Não mexe no progresso, não gasta energia; a 1ª vitória vale o mascote
+  // Após a fase 10, Desafios permite repetir o resgate sem mexer no progresso.
   function startOncinha() { closeModal(); wipe(() => startLevel('oncinha')); }
   function oncinhaLeave() { abandonRun('map'); closeModal(); wipe(() => { openMap(); chalTab = 'chal'; openChallenges(); }); }
   function oncinhaWin() {
@@ -2726,25 +2739,12 @@
     card.querySelector('#mChal').onclick = () => { Sound.play('click'); oncinhaLeave(); };
   }
   function oncinhaCardHTML() {
-    if (!f1UmaOn()) return '';
+    if (!f1UmaOn() || !templeOpen()) return '';
     return '<li class="chal chal-rescue chal-oncinha"><div class="chal-scene" style="background-image:url(assets/ui-lr/resgate-onca.webp)"></div>' +
       '<div class="chal-txt"><b>' + T('onca.ch.title') + '</b><span>' + T('onca.ch.desc') + '</span></div>' +
-      '<div class="chal-foot"><small>' + T(save.oncaPrize ? 'rg.cardfoot' : 'onca.ch.foot') + '</small><button class="chal-go" type="button" data-oncinha="1">' + T('play') + '</button></div></li>';
+      '<div class="chal-foot"><small>' + T('rg.cardfoot') + '</small><button class="chal-go" type="button" data-oncinha="1">' + T('play') + '</button></div></li>';
   }
-  const ONCA_MOEDAS = 500;
   const oncaPreHTML = () => (save.oncaPrize ? '' : '<div class="onca-pre"><i class="onca-spr"></i><span>' + T('onca.pre') + '</span></div>');
-  // o mascote entra no Santuário na hora; quem já tem a Onça leva moedas no lugar
-  function oncaPrize(next) {
-    const S = sanctuary(), got = !!(S && S.grantPet('onca').ok);
-    if (S) save.oncaPrize = 1; // sem o Santuário carregado o prêmio fica para a próxima vitória
-    else return next();
-    const coinsBefore = save.coins;
-    if (!got) save.coins += ONCA_MOEDAS;
-    persist(); cloudPush(true); Sound.play('chest'); buzz([30, 40, 70]);
-    const card = openModal('<h2 class="plaque-title">' + T(got ? 'onca.won' : 'onca.dupe') + '</h2><div class="orn"><i></i></div><i class="onca-spr onca-art"></i><p>' + T(got ? 'onca.won.say' : 'onca.dupe.say', { n: ONCA_MOEDAS }) + '</p><div class="btns"><button class="btn" id="mOnca" type="button">' + T('tk.go') + '</button></div>');
-    if (!got) gainFx('coins', save.coins - coinsBefore, card.querySelector('.onca-art').getBoundingClientRect(), 200);
-    card.querySelector('#mOnca').onclick = () => { Sound.play('click'); closeModal(); next(); };
-  }
   // texto do passo, abaixo do tabuleiro
   function f1Tip(text, secs) {
     if (!f1) return;
@@ -2825,7 +2825,7 @@
   let firstHand = null, firstHandKey = '';
   function firstHandTick() {
     const want = scene === 'play' && state && level && level.id === 1 && !level.hook && !level.hard && !level.weekly && !level.rescue && !level.puzzle &&
-      !busy && !drag && hint && !modalOpen() && ((idle > 3.5 && state.moves === level.moves && isNewPlayer()) || idle > 8); // 06/12: parado por 8 s na fase 1, a mão mostra a jogada de novo
+      !busy && !drag && hint && !modalOpen() && (firstLesson() || idle > 8);
     const key = want ? [cs, ox, oy, hint].join() : '';
     if (key === firstHandKey) return;
     if (firstHand) { firstHand.remove(); firstHand = null; }
@@ -3916,9 +3916,7 @@
     track('pre_level_open', { level: id, mode: hard ? 'hard' : 'normal' });
     const hardOpen = !!save.stars[id], hardMode = !!hard && hardOpen;
     preOpen = { id, hard: hardMode };
-    let L = levelMode(id, hardMode);
-    if (id === 1 && !hardMode && f1HookOn()) L = f1Level(L); // a janela mostra a mesma meta da fase com a onça
-    if (id === ONCA_FASE && !hardMode && f1UmaOn()) L = oncaLevel(L);
+    const L = campaignLevel(id, hardMode);
     const tutKey = tutKeyOf(L);
     prePuzzle = !!L.puzzle;
     const rows = goalRowsHTML(L);
@@ -3988,6 +3986,7 @@
     const id = level.id, hardMode = !!level.hard, stars = LR.stars(state);
     const weeklyBest = hardMode ? hardWeeklyScores() : null;
     const firstClear = !hardMode && !(save.stars[id] > 0); // para os avisos de marco
+    const firstWin = id === 1 && firstClear;
     const prevBest = hardMode ? (weeklyBest[id] || 0) : (save.best[id] || 0), isNew = state.score > prevBest && prevBest > 0;
     if (hardMode) {
       save.hardBest[id] = Math.max(save.hardBest[id] || 0, state.score);
@@ -4007,6 +4006,7 @@
     const petBonusPct = !hardMode && window.LRTemple ? (LRTemple.bonuses().winCoinsPct || 0) : 0;
     const earned = petBonusPct ? Math.round(baseEarned * (1 + petBonusPct / 100)) : baseEarned;
     if (!hardMode) save.coins += earned;
+    const rescuedJaguar = !hardMode && id === TEMPLE_AT && level.hook && !!sanctuary()?.claimJaguarRescue(TEMPLE_AT);
     if (Number.isInteger(id) && !level.puzzle) missionEvent({ type: 'win', stars, hard: hardMode, level: id, specials: runStats.specials });
     persist();
     if (!hardMode && level.boss) { maybeReview(); if (window.LRSantuario) LRSantuario.bossWin(bossKindOf(level)); }
@@ -4021,12 +4021,13 @@
         ? '<div class="final-score painted"><span id="mScore" class="digits"></span></div>'
         : '<div class="final-score"><img class="coin" alt="" src="' + COIN_IMG + '">+<span id="mScore">0</span></div>') +
       '<div class="best' + (isNew ? ' new' : '') + '">' + (isNew ? T('win.new') + ' · ' : '') + (hardMode ? T('mode.hard.score', { n: state.score.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') }) : walletHTML()) + '</div>' +
-      (hardMode ? '<div class="weekly-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' : '<div class="moves-line streak-up">' + T('streak.up', { n: save.streak }) + '</div>') +
+      (hardMode ? '<div class="weekly-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' : firstWin ? '' : '<div class="moves-line streak-up">' + T('streak.up', { n: save.streak }) + '</div>') +
       (sealNew ? '<div class="seal-line on">' + T('seal.done', { c: SEAL_COINS }) + '</div>' : '') +
       (last ? '<p>' + T('map.soon') + '</p>' : '') +
       '<div class="btns">' + (!hardMode && earned > 0 ? '<button class="btn stack" id="mDouble" type="button" hidden>' + T('win.double', { n: earned }) + '<span class="sub">' + T('win.doubleAd') + '</span></button>' : '') + (last || hardMode ? '' : '<button class="btn" id="mNext" type="button">' + T('next') + '</button>') +
       (hardMode ? '<button class="btn" id="mShare" type="button">' + T('records.share') + '</button>' : '') +
       '<button class="btn dark small" id="mMap" type="button">' + T('map') + '</button></div>');
+    if (firstWin) card.classList.add('first-win-card');
     fitText(card.querySelector('.win-plate span'), 10);
     winBurst(hardMode ? 14 : 10 + stars * 6);
     const imgs = card.querySelectorAll('.stars-big img');
@@ -4047,7 +4048,7 @@
     if (!hardMode && earned > 0) gainFx('coins', earned, card.querySelector('.final-score'), 1100);
     const next = card.querySelector('#mNext');
     let doubled = false;
-    if (!hardMode && earned > 0) {
+    if (!hardMode && id > 1 && earned > 0) {
       Ads.offerReward({
         level: id,
         placement: 'win_double_coins',
@@ -4075,11 +4076,12 @@
     // 29/11: o convite de login saiu da fase 3 (bem no começo) para depois do 1º chefe; continua sendo uma vez só
     const loginDue = !hardMode && id >= LOGIN_PROMPT_LEVEL && APP && CLOUD_ON && !MESA_ACCOUNT && !cloud && !save.loginPrompted && !lsGet('lr.loginAsked');
     const fbDue = !hardMode && (save.matches || 0) >= 3 && !save.fbPrompted && !save.fbTip && !save.feedbackRewarded;
-    const markDue = firstClear && (id === 3 || id === TEMPLE_AT) && !(save.marks || {})[id];
+    let markDue = rescuedJaguar || (firstClear && (id === 3 || id === TEMPLE_AT) && !(save.marks || {})[id]);
     const runPostWin = (after, placement) => {
-      if (markDue && !(save.marks || {})[id]) {
+      if (markDue) {
+        markDue = false;
         save.marks = Object.assign({}, save.marks, { [id]: 1 }); persist();
-        openMilestone(id, () => runPostWin(after, placement));
+        openMilestone(id, () => runPostWin(after, placement), rescuedJaguar);
         return;
       }
       if (loginDue) {
@@ -4099,7 +4101,13 @@
     };
     if (next) next.onclick = () => {
       Sound.play('click'); closeModal();
-      runPostWin(() => (level && level.hook ? wipe(openMap) : openPre(id + 1)), 'win_next'); // fase 1 da onça: o mapa leva até a fase 2
+      if (firstWin) {
+        const nextId = id + 1;
+        return payEnergy(nextId, false, (charged) => {
+          persist(); wipe(() => startLevel(nextId, {}, false, charged));
+        }, () => openPre(nextId));
+      }
+      runPostWin(() => (level && level.hook ? wipe(openMap) : openPre(id + 1)), 'win_next');
     };
     const share = card.querySelector('#mShare');
     if (share) share.onclick = async () => {
@@ -4145,12 +4153,12 @@
 
   // 04/12 (Moa): avisos de marco, uma vez, ao passar a fase 3 (o que vem pela frente) e a do Templo
   const CHAL_NOTICE_AT = 0; // linha dos Desafios na janela da fase 3: aguarda decisão do Moa (0 = não mostra)
-  function openMilestone(id, after) {
+  function openMilestone(id, after, rescuedJaguar) {
     const temple = id === TEMPLE_AT, art = temple ? 'fase10' : 'fase3';
     const card = popOpen('mk-pop',
       popBanner(art) +
       '<h2 class="metal">' + T(temple ? 'mk10.title' : 'mk3.title') + '</h2>' +
-      '<p class="pop-say">' + (temple ? T('mk10.body') : T('mk3.temple', { n: TEMPLE_AT }) + (CHAL_NOTICE_AT ? '<br>' + T('mk3.chal', { n: CHAL_NOTICE_AT }) : '')) + '</p>' +
+      '<p class="pop-say">' + (temple ? T(rescuedJaguar ? 'onca.templeReady' : 'mk10.body') : T('mk3.temple', { n: TEMPLE_AT }) + (CHAL_NOTICE_AT ? '<br>' + T('mk3.chal', { n: CHAL_NOTICE_AT }) : '')) + '</p>' +
       '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T(temple ? 'mk10.go' : 'mk3.go') + '</button>' +
       (temple ? '<button class="btn dark small" id="mWelcomePlay" type="button">' + T('mk.later') + '</button>' : '') + '</div>');
     const banner = card.querySelector('.pop-banner'), img = banner && banner.querySelector('img');
@@ -4158,7 +4166,11 @@
     track('milestone', { level: id, result: 'shown' });
     const seguir = () => { Sound.play('click'); closeModal(); after(); };
     card.querySelector('#mWelcomeX').onclick = seguir;
-    card.querySelector('#mWelcomeTut').onclick = temple ? () => { Sound.play('click'); closeModal(); wipe(openMenu); } : seguir; // no menu o cadeado do Templo se quebra
+    card.querySelector('#mWelcomeTut').onclick = temple ? () => {
+      Sound.play('click');
+      closeModal();
+      wipe(() => { openMenu(); if (templeOpen() && window.LRTemple) LRTemple.open(); });
+    } : seguir;
     const later = card.querySelector('#mWelcomePlay'); if (later) later.onclick = seguir;
   }
 
@@ -4205,7 +4217,7 @@
       (!level.hard && save.streak ? '<div class="moves-line streak-lost">' + T('streak.lost') + '</div>' : '') +
       '<div class="btns">' +
       '<button class="btn stack" id="mExtra" type="button" hidden>' + T('lose.extra') + '<span class="sub">' + T('lose.extraAd') + '</span></button>' +
-      '<button class="btn' + (usedExtra ? '' : ' stone') + '" id="mRetry" type="button">' + T('retry') + '</button>' +
+      '<button class="btn' + (id === 1 || usedExtra ? '' : ' stone') + '" id="mRetry" type="button">' + T('retry') + '</button>' +
       '<button class="btn dark small" id="mMap" type="button">' + T('map') + '</button></div>');
     card.classList.add('lose-card');
     // perdeu e desistiu (tentar de novo ou mapa) = trilha zera; se pegar +5 movimentos e vencer, mantém
@@ -4220,7 +4232,7 @@
       const go = () => wipe(openMap);
       if (id >= 4) Ads.interstitial(go, { level: id, placement: 'lose_map' }); else go();
     };
-    if (!level.hard && !usedExtra && !state.cursed) { // desafio difícil e maldição não aceitam movimentos extras
+    if (id > 1 && !level.hard && !usedExtra && !state.cursed) { // mantém a primeira fase focada em jogar e tentar novamente
       Ads.offerReward({
         level: id,
         placement: 'lose_extra_moves',
@@ -4791,7 +4803,7 @@
   }
   // ---------- popups da abertura (30/11): 1º boas-vindas + inauguração, 2º missões, um de cada vez ----------
   // Ordem na entrada: inauguração → missões → Recompensa Diária (se não resgatada) → prêmio da semana → aviso de atualização.
-  // Quem nunca jogou vê só o 1º (com o presente). Tocar em Jogar / tutorial sai da fila na hora.
+  // A fila espera o jogador vencer a primeira fase e voltar ao menu.
   // 01/12 (Moa): inauguração e missões 1 vez por dia (dia do aparelho). Contam como vistas quando aparecem: se o jogo
   // fechar antes de uma delas, ela ainda aparece no mesmo dia.
   // welcomeHold segura os outros popups enquanto a fila está aberta.
@@ -4818,9 +4830,10 @@
     const c = card.querySelector('#mPopHide');
     if (c) c.onchange = () => { if (c.checked) { popHide(id); Sound.play('click'); close(); } };
   }
-  async function maybeWelcome(synced) {
+  let welcomeSync;
+  async function maybeWelcome() {
     // quem ainda não recebeu o presente e entra com Google: primeiro vê o que a nuvem sabe
-    if (LR.welcomeDue(save, localDay())) await Promise.race([Promise.resolve(synced).catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]);
+    if (LR.welcomeDue(save, localDay())) await Promise.race([Promise.resolve(welcomeSync).catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]);
     let tries = 0;
     const tryShow = () => {
       if (!festaDue() && !missionsPopDue()) return popQueueEnd();
@@ -4831,7 +4844,7 @@
   }
   function popQueueEnd() {
     welcomeHold = false;
-    if (scene === 'menu' && !$('screen-menu').hidden) menuPops();
+    if (scene === 'menu' && !$('screen-menu').hidden) menuNotices();
     else queueTicket();
   }
   function openWelcome() {
@@ -5157,6 +5170,7 @@
     const adPrivacy = $('adPrivacy');
     if (adPrivacy) { adPrivacy.hidden = !Ads.privacyRequired(); adPrivacy.onclick = () => { Sound.play('click'); Ads.showPrivacy(); }; }
     const going = save.unlocked > 1; // botão principal: maior, com seta e, para quem já começou, a fase em que parou
+    $('screen-menu').classList.toggle('first-session-menu', isNewPlayer());
     $('btnPlay').innerHTML = '<span class="play-main">' + T(going ? 'menu.continue' : 'menu.play') + '</span>'; // 30/11: só o nome, centrado
     const drBtn = $('btnDailyReward');
     if (drBtn) drBtn.hidden = true;
@@ -5166,6 +5180,7 @@
     }
     $('btnLang').textContent = T('lang');
     $('btnPause').setAttribute('aria-label', T('pause'));
+    $('btnHammer').setAttribute('aria-label', T('item.hammer'));
     paintAccount();
     const chBtn = $('btnChallenges');
     chBtn.textContent = T('chal.btn') + (relicPending().coins ? ' !' : '');
@@ -5611,7 +5626,7 @@
     }
     const scr = $('screen-tutorial');
     if (scr) scr.hidden = true;
-    const go = toGame ? (firstTime() ? playFirst : openMap) : openMenu;
+    const go = toGame ? (isNewPlayer() ? playFirst : openMap) : openMenu;
     if (fromPop || REDUCED) go(); else wipe(go);
   }
   function openTutorial(startPage = 0, immediate = false, short = false) {
@@ -5649,6 +5664,15 @@
     menuPops();
   }
   function menuPops() {
+    if (isNewPlayer() || welcomeHold) return;
+    if (festaDue() || missionsPopDue()) {
+      welcomeHold = true;
+      maybeWelcome();
+      return;
+    }
+    menuNotices();
+  }
+  function menuNotices() {
     queuePrizeNotice();
     queueTicket();
   }
@@ -5658,8 +5682,7 @@
     if (scene === 'menu') menuPops();
     else queueTicket();
   });
-  // 04/12: quem nunca terminou uma partida vai de Jogar direto para a fase 1 (sem mapa nem janela da fase no meio)
-  const firstTime = () => isNewPlayer() && !save.matches;
+  // Até a primeira vitória, Jogar volta direto à fase 1.
   let firstStarting = false;
   function playFirst() {
     if (firstStarting) return;
@@ -5672,7 +5695,7 @@
     Sound.init(); Sound.play('click');
     if (firstStarting) return;
     track('play_tap', { level: save.unlocked || 1 });
-    wipe(() => { if (firstTime()) return playFirst(); openMap(); if (save.unlocked === 1 && !save.stars[1]) openPre(1); });
+    wipe(() => { if (isNewPlayer()) return playFirst(); openMap(); });
   };
   $('btnWeekly').onclick = () => { Sound.init(); Sound.play('click'); openChampions(); };
   $('btnAccount').onclick = () => { Sound.init(); Sound.play('click'); openAccount(); };
@@ -5681,6 +5704,7 @@
     LRTemple.init({
       pushNow: () => cloudPush(true), // envia já (despedida do Santuário)
       getSave: () => save,
+      rescueLevel: TEMPLE_AT,
       persist,
       paintWallet,
       paintMenu: () => { paintMenu(); queueTicket(); }, // ao sair do Templo, o ticket que esperava aparece
@@ -6559,7 +6583,7 @@
     draw();
     probeGfx(dt);
     // a dica do tutorial some se o jogador sair da fase, e acompanha o tabuleiro se a tela mudar de tamanho
-    if (tutTip) { if (scene !== 'play' || (!tutorialMove && !(f1 && tutTip.classList.contains('f1-tip')))) hideTutorialTip(); else placeTutorialTip(); }
+    if (tutTip) { if (scene !== 'play' || (!firstLesson() && !tutorialMove && !(f1 && tutTip.classList.contains('f1-tip')))) hideTutorialTip(); else placeTutorialTip(); }
     requestAnimationFrame(frame);
   }
 
@@ -6581,6 +6605,7 @@
     try { at = JSON.parse(lsGet(RESUME_KEY) || 'null'); } catch (e) {}
     lsSet(RESUME_KEY, '');
     if (!at || !(Date.now() - at.t < RESUME_MAX) || (at.pre != null && !(Number.isInteger(at.pre) && at.pre >= 1 && at.pre <= Math.min(save.unlocked, LEVELS.length)))) return false;
+    if (at.pre === 1 && isNewPlayer()) return false; // Jogar retoma a primeira fase sem passar pelo mapa.
     openMap(); if (at.pre != null) openPre(at.pre, at.hard);
     return true;
   }
@@ -6598,7 +6623,7 @@
     }
     if (e.key === 'Escape') { if (modalOpen() && $('modalCard').querySelector('#mResume')) closeModal(); else openPause(); }
   });
-  Ads.setHooks({ pause: () => Sound.pause(), resume: () => Sound.resume(), quiet: () => LR.adsQuiet(save, Date.now()), holdMenu: () => welcomeHold });
+  Ads.setHooks({ pause: () => Sound.pause(), resume: () => Sound.resume(), quiet: () => LR.adsQuiet(save, Date.now()), holdMenu: () => isNewPlayer() || welcomeHold });
   window.addEventListener('lr:adprivacy', () => { if (scene === 'menu') paintMenu(); });
 
   // atalho de teste automático: avança o relógio do jogo sem depender da tela (aba escondida não anima)
@@ -6703,7 +6728,7 @@
     else if (location.hash === '#novademo') { startLevel(3); setTimeout(() => { const g = state.grid; g[3][3].special = 'nova'; g[5][2].vine = true; g[5][2].slime = 2; g[2][5].vine = true; g[2][5].slime = 1; g[6][5].clock = true; g[1][1].clock = true; }, 700); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 50) clearInterval(iv); }, 50); }
     else if (location.hash === '#aranhademo') { startLevel(20); setTimeout(() => { state.grid[3][2] = { id: 9001, kind: 'rock', hp: 1, cocoon: 3 }; state.grid[5][5] = { id: 9002, kind: 'rock', hp: 1, cocoon: 1 }; }, 800); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
     else if (location.hash === '#fracodemo') { startLevel(+(location.search.slice(1)) || 21); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
-    else if (location.hash === '#oncademo') { startLevel(6); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
+    else if (location.hash === '#oncademo') { startLevel(TEMPLE_AT); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
     else if (location.hash === '#sapodemo') { startLevel(13); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
     // #serpdemo: fase 20 com o laço rodando por timer (o Chrome sem janela não roda requestAnimationFrame) e um rastro em curva
     else if (location.hash === '#serpdemo') {
@@ -6722,11 +6747,11 @@
     else {
       if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data);
       ticketSyncPending = !!cloud;
-      welcomeHold = festaDue() || missionsPopDue();
+      const synced = syncRanking();
+      welcomeSync = synced;
       openMenu();
       takeResume();
       iapInit();
-      const synced = syncRanking();
       if (ticketSyncPending) {
         Promise.race([synced, new Promise((ok) => setTimeout(ok, 3000))]).finally(() => {
           ticketSyncPending = false;
@@ -6734,7 +6759,6 @@
         });
       }
       startWebPay();
-      if (welcomeHold) maybeWelcome(synced);
       setTimeout(() => checkAppUpdate(), 1200);
     }
     requestAnimationFrame(frame);

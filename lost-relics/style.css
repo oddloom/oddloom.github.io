@@ -2731,6 +2731,42 @@ html .card.rg-card .btns #rgGo.btn:active, html.ui-kit .card.rg-card .btns #rgGo
 
 /* título da vitória numa placa dourada centrada sobre a placa do topo da moldura (as 8 línguas) */
 .win-plate { margin: 0; text-align: center; }
+.first-session-menu .menu-buttons > :is(#btnWeekly, #btnChallenges, #btnTemple, #btnTutorial, #btnFeedback),
+.first-session-menu #btnPlayStore { display: none; }
+html .first-session-menu .menu-buttons .btn#btnPlay {
+  min-height: 60px;
+  font-size: clamp(18px, 5vw, 22px);
+}
+.tut-tip.first-swap-tip {
+  max-width: min(calc(100vw - 24px), 340px);
+  padding: 8px 12px;
+  background: #142019;
+  color: #fff6d6;
+  border: 1px solid #ddb866;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.card.first-win-card .btns #mNext {
+  min-height: 48px;
+  background: #e7c675;
+  color: #281a09;
+  border: 1px solid #f5dc94;
+  border-radius: 8px;
+  text-shadow: none;
+  font-weight: 800;
+  box-shadow: 0 4px 12px #0008;
+}
+.card.first-win-card .btns #mNext:focus-visible {
+  outline: 2px solid #fff6d6;
+  outline-offset: 2px;
+}
+.card.first-win-card .btns #mMap {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: #f5e4b6;
+  min-height: 44px;
+}
 .win-plate span { display: block; width: 100%; overflow: hidden; white-space: nowrap; font: 900 18px/1.45 Georgia, 'Noto Serif', 'Times New Roman', serif; font-variant-numeric: lining-nums; letter-spacing: .03em; text-transform: uppercase; color: #ffe6a0; text-shadow: 0 2px 0 #2a1903, 0 0 3px #000, 0 0 10px rgba(255,190,70,.55); }
 html:lang(ja) .win-plate span { font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Noto Serif CJK JP', serif; }
 html.ui-kit .card h2.win-plate { position: absolute; z-index: 2; left: 50%; top: calc(var(--cw) * .06); transform: translate(-50%, -50%); box-sizing: border-box; width: calc(var(--cw) * .68); height: calc(var(--cw) * .13); display: flex; align-items: center; border-style: solid; border-color: transparent; border-width: 0 calc(var(--cw) * .085); border-image: url('assets/ui-lr/placa-ouro.webp') 0 104 fill / 0 calc(var(--cw) * .085) stretch; filter: drop-shadow(0 4px 5px rgba(0,0,0,.7)); }

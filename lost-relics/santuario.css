@@ -205,11 +205,7 @@ html .modal .card.shop-page.sant-page, html.ui-kit .modal .card.shop-page.sant-p
 .st-pads.wait .st-pad { filter: brightness(.68) saturate(.75); }
 .st-pads .st-pad.on { filter: brightness(1.4) drop-shadow(0 0 16px #fff2a8); transform: scale(1.08); }
 .st-pads.miss { animation: stMiss .3s; }
-@keyframes stMiss { 25% { margin-left: -10px; } 75% { margin-left: 10px; } }
-.st-result { position: absolute; inset: -4px -10px -8px; z-index: 4; display: grid; place-items: center; background: rgba(3,12,9,.72); }
-.st-result > div { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 88%; padding: 14px; border-radius: 22px; background: linear-gradient(180deg, #1d4638, #0d241c); box-shadow: inset 0 0 0 2px #d4a84b; }
-.st-result .st-spr { width: min(60%, 28vh); }
-.st-wrap .st-stars { margin: 0; font-size: 40px; line-height: 1; color: rgba(255,255,255,.18); }
+@keyframes stMiss { 25% { margin-left: -10px; } 75% { margin-left: 10px; } }.st-wrap .st-stars { margin: 0; font-size: 40px; line-height: 1; color: rgba(255,255,255,.18); }
 .st-stars i { font-style: normal; margin: 0 3px; }
 .st-stars i.on { color: #ffd35c; text-shadow: 0 0 12px rgba(255,211,92,.8); }
 .st-wrap .st-gain { display: flex; gap: 14px; margin: 0; font: 900 22px var(--f-display); color: #ffe9a8; }
@@ -267,9 +263,7 @@ html .modal .card.shop-page.sant-page, html.ui-kit .modal .card.shop-page.sant-p
   .st-sheet h3 { font-size: 15px; margin: 3px 0 4px; }
   .st-wrap .st-hint { margin: 4px 0 2px; font-size: 11px; }
   .st-actions { margin-top: 7px; }
-  .st-btn { min-height: 38px; }
-  .st-result .st-stars { font-size: 32px; }
-}
+  .st-btn { min-height: 38px; }}
 .gfx-lite .st-rays, .gfx-lite .st-badge, .gfx-lite .st-gift, .gfx-lite .st-nest.full .st-nest-egg { animation: none; }
 @media (prefers-reduced-motion: reduce) { .st-wrap *, .st-wrap *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
 
@@ -1278,8 +1272,7 @@ div.st-pick.locked b { color: #b9cfc4; }
 .st-wrap[data-screen="game"] .st-bg { display: none; }
 .st-wrap[data-screen="game"] .st-top {
   display: none;
-}
-.st-wrap[data-screen="game"]:has(.st-result) .st-top {
+}.st-wrap[data-screen="game"]:has(.st-game.ending) .st-top {
   display: flex;
   position: absolute;
   top: max(8px, env(safe-area-inset-top));
@@ -1289,11 +1282,11 @@ div.st-pick.locked b { color: #b9cfc4; }
   justify-content: flex-end;
   pointer-events: none;
 }
-.st-wrap[data-screen="game"]:has(.st-result) .st-top #stBack,
-.st-wrap[data-screen="game"]:has(.st-result) .st-top .st-plate {
+.st-wrap[data-screen="game"]:has(.st-game.ending) .st-top #stBack,
+.st-wrap[data-screen="game"]:has(.st-game.ending) .st-top .st-plate {
   display: none;
 }
-.st-wrap[data-screen="game"]:has(.st-result) .st-top .st-pill {
+.st-wrap[data-screen="game"]:has(.st-game.ending) .st-top .st-pill {
   border-style: solid;
   border-color: transparent;
   border-width: 5px 12px;
@@ -1306,11 +1299,11 @@ div.st-pick.locked b { color: #b9cfc4; }
   color: #f7e2a1;
   text-shadow: 0 1px 2px #000;
 }
-.st-wrap[data-screen="game"]:has(.st-result) .st-top .st-pill b {
+.st-wrap[data-screen="game"]:has(.st-game.ending) .st-top .st-pill b {
   color: #f7e2a1;
   text-shadow: 0 1px 2px #000;
 }
-.st-wrap[data-screen="game"]:has(.st-result) .st-top .st-pill.gems b {
+.st-wrap[data-screen="game"]:has(.st-game.ending) .st-top .st-pill.gems b {
   color: #d8f6ff;
 }
 
@@ -1345,7 +1338,7 @@ div.st-pick.locked b { color: #b9cfc4; }
 }
 .st-game.clean-play .st-timebar i {
   border-radius: 999px;
-  background: linear-gradient(90deg, #7fc79a 0%, #f7e2a1 60%, #e09c38 100%);
+  background: #fff;
 }
 .st-play-stat {
   display: flex;
@@ -1361,32 +1354,31 @@ div.st-pick.locked b { color: #b9cfc4; }
   box-shadow: none;
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .55));
   font: 900 15px/1 var(--f-body);
-  color: #f7e2a1;
+  color: #fff;
   text-shadow: 0 1px 2px #000;
 }
-.st-play-stat svg { width: 17px; height: 17px; fill: #ff6f7d; filter: drop-shadow(0 0 4px rgba(255, 111, 125, .45)); }
 
 /* Rostinho 3D fofo flutuando livremente (sem recorte circular nas orelhas/queixo e sem amassar ao clicar) */
 .st-play-mascot {
   position: relative;
   flex: none;
-  height: 112px;
+  height: 126px;
   display: grid;
   place-items: center;
   overflow: visible;
 }
 .st-play-rings {
   position: absolute;
-  width: 156px;
-  height: 156px;
+  width: 176px;
+  height: 176px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(247, 226, 161, .18) 0%, rgba(127, 199, 154, .08) 44%, transparent 72%);
   pointer-events: none;
 }
 .st-play-face {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: 108px;
+  height: 108px;
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -1432,7 +1424,7 @@ div.st-pick.locked b { color: #b9cfc4; }
 .st-play-face:has(.st-play-face-v3.ready) .st-play-face-fb,
 .st-play-face:has(.st-play-face-v3.ready) .st-play-face-3d { display: none; }
 .st-play-face .st-play-video {
-  position: absolute; inset: -16%; width: 132%; height: 132%;
+  position: absolute; inset: -23%; width: 146%; height: 146%;
   object-fit: contain; z-index: 4; opacity: 0; transition: opacity .25s ease;
   pointer-events: none;
   filter: drop-shadow(0 12px 22px rgba(0, 0, 0, .6)) drop-shadow(0 0 14px rgba(247, 226, 161, .22));
@@ -1606,36 +1598,7 @@ div.st-pick.locked b { color: #b9cfc4; }
   display: grid;
   place-items: center;
   font-size: 12px;
-}
-
-/* Resultado no estilo Lost Relics */
-.st-result.clean-res {
-  background: rgba(6, 18, 13, .88);
-  backdrop-filter: blur(8px);
-}
-.st-result.clean-res .st-res-card {
-  width: 90%;
-  max-width: 340px;
-  padding: 8px 6px 6px;
-  border-style: solid;
-  border-color: transparent;
-  border-width: 16px 18px;
-  border-image: url('assets/ui-lr/dz-tabua-rara.webp') 46 52 fill / 19px 21px stretch;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .75));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-.st-result.clean-res .st-stars { color: rgba(212, 168, 75, .28); font-size: 36px; }
-.st-result.clean-res .st-stars i.on { color: #f7e2a1; text-shadow: 0 0 12px rgba(247, 226, 161, .65); }
-.st-result.clean-res .st-gain { color: #f7e2a1; font-size: 20px; }
-.st-result.clean-res .st-link { color: #b7cbbf; text-decoration: none; font-size: 13px; }
-
-/* ==========================================================================
+}/* ==========================================================================
    Evolução em 2 fases (visual Lost Relics + animação de transformação)
    ========================================================================== */
 .st-hero-stage-tag {
@@ -1849,8 +1812,9 @@ div.st-pick.locked b { color: #b9cfc4; }
   .st-evo-btn { padding: 6px 10px; font-size: 12px; }
   .st-hab.clean3d .st-act { min-height: 52px; border-width: 9px 15px; border-image-width: 10px 18px; font-size: 10.5px; }
   .st-hab.clean3d .st-act img { width: 20px; height: 20px; }
-  .st-play-mascot { height: 92px; }
-  .st-play-face { width: 78px; height: 78px; }
+  .st-play-mascot { height: 124px; }
+  .st-play-rings { width: 156px; height: 156px; }
+  .st-play-face { width: 94px; height: 94px; }
   .st-play-face.has-custom { width: 80px; height: 80px; }
   .st-play-card { padding: 1px 2px; border-width: 11px 13px; border-image-width: 14px 16px; }
   .st-pill-cta.big { min-height: 48px; font-size: 14px; }

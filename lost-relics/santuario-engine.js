@@ -224,6 +224,17 @@
       s.pets[id] = born(s, id, 0); touch(s);
       return { ok: true };
     }
+    function claimJaguarRescue(level) {
+      const sv = getSave();
+      if (!sv || sv.oncaPrize || !SPEC.onca || !Number.isInteger(level)) return false;
+      if (!(sv.stars?.[level] > 0 || sv.unlocked > level)) return false;
+      const s = state();
+      const alreadyHadJaguar = s.pets.onca || s.released.onca || s.gone.onca || s.seen.onca;
+      sv.oncaPrize = 1;
+      if (!alreadyHadJaguar) s.pets.onca = born(s, 'onca', 0);
+      touch(s);
+      return !alreadyHadJaguar;
+    }
     function grantEgg(sector, rarity) {
       const s = state();
       if (!canGetEgg(sector, rarity)) return fail('soldout');
@@ -425,7 +436,7 @@
 
     return {
       data: D, now, state, view, petView, evoView, evolve, levelOf, foodXp, on: (f) => { listeners.push(f); },
-      coins, diamonds, sectorOpen, eggPrice, canGetEgg, playFun, bath, buyEgg, grantEgg, grantPet, toNest, hatch, feed, canPlay, finishPlay,
+      coins, diamonds, sectorOpen, eggPrice, canGetEgg, playFun, bath, buyEgg, grantEgg, grantPet, claimJaguarRescue, toNest, hatch, feed, canPlay, finishPlay,
       collectGift, giftTotal, releasePreview, releasePet, albumView, claimAlbum, bossWin, startFtue, setFtue, ftuePet, hasAttention,
     };
   }

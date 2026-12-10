@@ -533,6 +533,17 @@
   Object.assign(STRINGS.it, {"mk3.title":"NUOVE STRADE!","mk3.temple":"Completa il livello {n} per aprire il Tempio.","mk3.chal":"Le Sfide si aprono al livello {n}.","mk3.go":"CONTINUA","mk10.title":"TEMPIO APERTO!","mk10.body":"Rigioca i livelli in Difficile: lascia la tua eredità e vinci premi.","mk10.go":"VAI AL TEMPIO","mk.later":"DOPO"});
   Object.assign(STRINGS.id, {"mk3.title":"JALAN BARU!","mk3.temple":"Selesaikan level {n} untuk membuka Kuil.","mk3.chal":"Tantangan terbuka di level {n}.","mk3.go":"LANJUT","mk10.title":"KUIL TERBUKA!","mk10.body":"Mainkan lagi level di mode Sulit: tinggalkan warisanmu dan raih hadiah.","mk10.go":"LIHAT KUIL","mk.later":"NANTI"});
   Object.assign(STRINGS.ja, {"mk3.title":"新しい道！","mk3.temple":"レベル{n}をクリアすると神殿が開きます。","mk3.chal":"チャレンジはレベル{n}で開きます。","mk3.go":"つづける","mk10.title":"神殿が開放！","mk10.body":"ハードでレベルに再挑戦して、名を残し、報酬を手に入れよう。","mk10.go":"神殿を見る","mk.later":"あとで"});
+  const FIRST_SESSION = {
+    pt: ['Arraste uma joia para juntar 3 iguais.', 'Você salvou a onça! Ela está no Santuário do Templo.'],
+    en: ['Swipe a gem to match 3 of the same colour.', 'You saved the jaguar! Find it in the Temple Sanctuary.'],
+    es: ['Desliza una gema para juntar 3 iguales.', '¡Salvaste al jaguar! Está en el Santuario del Templo.'],
+    fr: ['Faites glisser un joyau pour en aligner 3 identiques.', 'Vous avez sauvé le jaguar ! Retrouvez-le au Sanctuaire du Temple.'],
+    de: ['Wische einen Edelstein, um 3 gleiche zu verbinden.', 'Du hast den Jaguar gerettet! Er ist im Schutzgebiet des Tempels.'],
+    it: ['Trascina una gemma per allinearne 3 uguali.', 'Hai salvato il giaguaro! Lo trovi nel Santuario del Tempio.'],
+    id: ['Geser permata untuk mencocokkan 3 warna yang sama.', 'Kamu menyelamatkan jaguar! Temukan dia di Suaka dalam Kuil.'],
+    ja: ['宝石をスワイプして同じ色を3つそろえよう。', 'ジャガーを助けた！神殿の保護区で会えるよ。'],
+    hi: ['एक रत्न खिसकाकर एक जैसे रंग के 3 रत्न मिलाएँ।', 'आपने जगुआर को बचा लिया! वह मंदिर के अभयारण्य में है।'],
+  };
   const LANG_ORDER = ['pt', 'en', 'es', 'fr', 'de', 'it', 'id', 'ja', 'hi'];
   const LANG_HTML = { pt: 'pt-BR', en: 'en', es: 'es', fr: 'fr', de: 'de', it: 'it', id: 'id', ja: 'ja', hi: 'hi' };
   const GEM_NAMES = {
@@ -620,6 +631,10 @@
     hi: { 'shop.tag.best': 'सबसे बढ़िया', 'shop.tag.popular': 'लोकप्रिय', 'shop.tag.offer': 'मंदिर ऑफ़र', 'shop.tag.used': 'सबसे ज़्यादा' },
   };
   for (const l in SHOP_TAGS) if (STRINGS[l]) Object.assign(STRINGS[l], SHOP_TAGS[l]);
+  for (const [lang, [swap, temple]] of Object.entries(FIRST_SESSION)) Object.assign(STRINGS[lang], {
+    'tutorial.firstSwap': swap,
+    'onca.templeReady': temple,
+  });
   function detectLang(loc) {
     const s = String(loc || '').toLowerCase();
     if (s.startsWith('pt')) return 'pt';
