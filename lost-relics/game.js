@@ -110,7 +110,12 @@
       im.src = 'assets/palavras/' + id + '.webp';
     });
   }
-  const paintedWord = (k) => (I18N.lang === 'pt' ? (k === 'rush' ? ART.nodeImg('rush') : wordImg(k)) : wordFiles[(/^p[123]$/.test(k) ? 'en' : I18N.lang) + '/' + k] || null);
+  function paintedWord(k) {
+    if (I18N.lang === 'pt') return k === 'rush' ? ART.nodeImg('rush') : wordImg(k);
+    const useEnglishArt = /^p[123]$/.test(k) || (k === 'rush' && I18N.lang === 'hi');
+    const lang = useEnglishArt ? 'en' : I18N.lang;
+    return wordFiles[lang + '/' + k] || null;
+  }
   const keepSave = () => { try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
   const persist = () => { save.savedAt = Date.now(); try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} if (typeof cloudPush === 'function') cloudPush(); };
   const hardWeeklyScores = () => {
