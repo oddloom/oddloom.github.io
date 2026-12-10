@@ -99,7 +99,7 @@
   // Português segue no pacote de arte. Se a imagem não carregar, fica o texto de sempre.
   const WORD_LANGS = { en: ['p1', 'p2', 'p3', 'rush'] }, wordFiles = {};
   function loadWords() {
-    const lang = I18N.lang;
+    const lang = I18N.lang === 'pt' ? 'pt' : 'en';
     (WORD_LANGS[lang] || []).forEach((k) => {
       const id = lang + '/' + k;
       if (id in wordFiles) return;
@@ -110,7 +110,7 @@
       im.src = 'assets/palavras/' + id + '.webp';
     });
   }
-  const paintedWord = (k) => (I18N.lang === 'pt' ? (k === 'rush' ? ART.nodeImg('rush') : wordImg(k)) : wordFiles[I18N.lang + '/' + k] || null);
+  const paintedWord = (k) => (I18N.lang === 'pt' ? (k === 'rush' ? ART.nodeImg('rush') : wordImg(k)) : wordFiles[(/^p[123]$/.test(k) ? 'en' : I18N.lang) + '/' + k] || null);
   const keepSave = () => { try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
   const persist = () => { save.savedAt = Date.now(); try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} if (typeof cloudPush === 'function') cloudPush(); };
   const hardWeeklyScores = () => {
