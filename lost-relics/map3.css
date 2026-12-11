@@ -82,6 +82,7 @@ html #screen-map.cc.m3 .map-head .coin-pill.energy-pill img { left: 6px; width: 
 
 /* HUD dourado revisado: arte do Moa nos botões existentes; os valores continuam no DOM e atualizados pelo jogo. */
 #screen-map.cc.m3 { --cc-dock: clamp(122px, 38vw, 148px); }
+#screen-map.cc.m3 #mapScroll { top: 0; bottom: 0; }
 #screen-map.cc.m3 .map-head {
   gap: 4px; padding-left: 6px; padding-right: 6px;
   background: transparent; border: 0; box-shadow: none;

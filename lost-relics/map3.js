@@ -145,7 +145,7 @@
     screen.classList.add('cc', 'sphere', 'm3', 'v3');
     screen.classList.toggle('m3-calm', calm);
     screen.classList.toggle('m3-lite', lite);
-    screen.style.backgroundImage = 'none'; screen.style.background = '#0e1d1a';
+    screen.style.backgroundImage = 'none'; screen.style.background = 'transparent';
     const oldBoard = scroll.querySelector('.cc-board:not(.m3-stage)'); if (oldBoard) oldBoard.remove();
     ctx.inner.innerHTML = ''; ctx.inner.className = ''; ctx.inner.style.cssText = 'display:none';
     scroll.onscroll = null; scroll.style.cssText = ''; scroll.scrollTop = 0;
