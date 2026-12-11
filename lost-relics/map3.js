@@ -496,8 +496,7 @@
     const soon = { key: 'soon', wy: zoneMid(gateZ) + stepY * 0.55, wx: 0, h: 70 };
     // marcador do jogador: uma joia com brilho e pulinho (04/12, sem bichos); a joia escolhida na Loja vira selo
     const pin = document.createElement('div'); pin.className = 'cc-at cc-pin'; pin.setAttribute('aria-hidden', 'true');
-    const badge = /cc-face gem/.test(ctx.avatarHtml) ? '<span class="m3-av">' + ctx.avatarHtml + '</span>' : '';
-    pin.innerHTML = '<div class="cc-pin-body m3-pin"><i class="m3-aura"></i><img class="cc-pin-frame" alt="" src="' + DIR + 'marcador.webp' + '"><i class="m3-spark"></i>' + badge + '</div>';
+    pin.innerHTML = '<div class="cc-pin-body m3-pin"><i class="m3-aura"></i><img class="cc-pin-frame" alt="" src="assets/ui-lr/perfil/moldura.webp">' + ctx.avatarHtml + '<i class="m3-spark"></i></div>';
     things.appendChild(pin);
 
     // 06/12 (Moa): o que sobe até a curva some aos poucos (opacidade contínua, amarrada à distância até o horizonte) e reaparece do mesmo jeito
@@ -919,7 +918,7 @@
     const { screen, T } = ctx, head = screen.querySelector('.map-head');
     let avatar = head.querySelector('.v3-avatar');
     if (!avatar) {
-      avatar = document.createElement('div'); avatar.className = 'v3-avatar'; avatar.setAttribute('aria-hidden', 'true');
+      avatar = document.createElement('button'); avatar.type = 'button'; avatar.className = 'v3-avatar';
       avatar.innerHTML = '<span class="v3-avatar-face"></span><b class="v3-avatar-level"></b>';
       head.insertBefore(avatar, screen.querySelector('#btnMapBack'));
     }
@@ -927,6 +926,7 @@
     avatar.classList.toggle('v3-avatar-reference', referenceAvatar);
     avatar.querySelector('.v3-avatar-face').innerHTML = referenceAvatar ? '' : ctx.avatarHtml;
     avatar.querySelector('.v3-avatar-level').textContent = Math.max(1, ctx.save && ctx.save.unlocked || 1).toLocaleString();
+    avatar.setAttribute('aria-label', T('pf.title')); avatar.onclick = ctx.openProfile;
     if (!head.querySelector('.v3-gear')) {
       const pill = (id, icon, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'v3-pill'; b.id = id; b.innerHTML = '<img alt="" src="' + icon + '"><b id="' + id + 'N"></b>'; b.onclick = fn; head.appendChild(b); };
       pill('v3Coins', ctx.coinImg, () => ctx.openShop());

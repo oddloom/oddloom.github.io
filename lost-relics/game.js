@@ -5319,7 +5319,7 @@
         pf.av = n; persist(); Sound.play('create'); track('profile_avatar', { av: n });
         card.querySelectorAll('.pf-pick').forEach((o) => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); });
         card.querySelector('.pf-head .pf-pic').src = pfSrc(n, true);
-        paintProfileBtn(); showPraise(T('pf.av.set'), 'info');
+        paintProfileBtn(); document.querySelectorAll('#screen-map.m3 .cc-face.exp').forEach((img) => { img.src = pfSrc(n, false); }); showPraise(T('pf.av.set'), 'info');
       };
     });
     card.querySelector('#pfRename').onclick = () => { Sound.play('click'); closeModal(); askProfileName(openProfile); };
@@ -5367,7 +5367,7 @@
         (view.k === 'top' ? '<p class="sp-help">' + T('champ.help') + '</p>' +
           '<div class="ch-legend">' + [1, 2, 3, 4, 5].map((n) => '<span>' + medalHTML(n) + champPoints(n) + ' ' + T('champ.pt') + '</span>').join('') + '</div>' : '') +
         '<div class="sp-list ch-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' +
-        (view.k === 'top' ? '<div class="ch-foot"><button class="btn dark small" id="mProfile" type="button">' + T('champ.me') + '</button></div>' : ''));
+        '');
       card.classList.add('shop-page', 'champ-page');
       card.querySelector('#mBack').onclick = () => { Sound.play('click'); if (stack.length) { view = stack.pop(); render(); return; } closeModal(); };
       const box = card.querySelector('.ch-list'), mine = view;
@@ -5381,7 +5381,6 @@
         onPeriod();
       }; });
       if (view.k === 'top') {
-        card.querySelector('#mProfile').onclick = () => { Sound.play('click'); closeModal(); openProfile(); };
         Records.champions().then((rows) => {
           if (!alive()) return;
           if (!rows) return empty('champ.offline');
@@ -6402,6 +6401,7 @@
       modalOpen, isMap: () => scene === 'map',
       openLevel: (id) => { Sound.init(); Sound.play('click'); openPre(id); },
       openShop: (back, tab) => { Sound.init(); Sound.play('click'); openShop(back, tab); },
+      openProfile: () => { Sound.init(); Sound.play('click'); openProfile(); },
       openSettings: () => { Sound.init(); Sound.play('click'); openSettings(); },
     });
     paintWallet();

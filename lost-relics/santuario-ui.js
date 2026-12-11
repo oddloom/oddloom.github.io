@@ -39,11 +39,12 @@
 
   // quadro 0 = parado; 1 e 2 = andando
   function arteBicho(id, stage) {
+    if (id === 'onca') return 'assets/santuario/onca-viva/onca-neutra.webp?v=cartoon1';
     const artId = id === 'arara' ? 'revisao2-arara' : ['onca', 'macaco', 'pantera', 'beijaflor', 'tucano', 'jaguatirica', 'espirito', 'quetzal'].includes(id) ? 'revisao-' + id : id;
     return A(artId + '-' + (spec(id).adultOnlyArt ? 'adulto' : stage));
   }
   function sprite(id, stage, cls, extra) {
-    const one = !!spec(id).adultOnlyArt;
+    const one = id === 'onca' || !!spec(id).adultOnlyArt;
     return '<span class="st-spr ' + (cls || '') + (one ? ' one' : '') + ' ' + (one ? 'adulto' : stage) + '" style="background-image:url(\'' + arteBicho(id, stage) + '\')">' + (extra || '') + '</span>';
   }
 
@@ -622,6 +623,7 @@
   const needIcon = (k) => UI_ICONS[k] || UI_ICONS.f;
   // Mídia 3D modular por criatura e fase de evolução (config declarativa em D.creatures -> assets/santuario/criaturas/<id>/f1..f2-*)
   function clean3dPack(id, evoStage) {
+    if (id === 'onca') return null; // o conjunto cartoon substitui todos os clipes realistas
     const ext = root.SANTUARIO_MASCOTE_3D && root.SANTUARIO_MASCOTE_3D[id];
     if (ext) return ext;
     return D.creatureMedia ? D.creatureMedia(id, evoStage || 1) : null;
@@ -629,18 +631,16 @@
   const optImgAttr = (primary, fallback) => 'src="' + esc(primary) + '"' + (fallback && fallback !== primary ? ' data-fallback-src="' + esc(fallback) + '"' : '') + ' data-optional-img="1"';
   // Nova arte da Onça Viva (6 expressões alinhadas 512x512 WebP em assets/santuario/onca-viva/)
   const ONCA_VIVA_DEFAULT = {
-    idle: 'assets/santuario/onca-viva/onca-neutra.webp',
-    blink: 'assets/santuario/onca-viva/onca-piscando.webp',
-    happy: 'assets/santuario/onca-viva/onca-feliz.webp',
-    eat: 'assets/santuario/onca-viva/onca-comendo.webp',
-    bath: 'assets/santuario/onca-viva/onca-brincando.webp',
-    party: 'assets/santuario/onca-viva/onca-festa.webp',
+    idle: 'assets/santuario/onca-viva/onca-neutra.webp?v=cartoon1',
+    blink: 'assets/santuario/onca-viva/onca-piscando.webp?v=cartoon1',
+    happy: 'assets/santuario/onca-viva/onca-feliz.webp?v=cartoon1',
+    eat: 'assets/santuario/onca-viva/onca-comendo.webp?v=cartoon1',
+    bath: 'assets/santuario/onca-viva/onca-brincando.webp?v=cartoon1',
+    party: 'assets/santuario/onca-viva/onca-festa.webp?v=cartoon1',
   };
   function oncaVivaPack(id, stage) {
     if (id !== 'onca') return null;
-    const pack = root.SANTUARIO_ONCA_VIVA;
-    const st = pack && (pack[stage] || pack.adulto || pack);
-    return (st && st.idle) ? st : ONCA_VIVA_DEFAULT;
+    return ONCA_VIVA_DEFAULT;
   }
   function petActorHtml(pv, mode) {
     const evoStage = pv.evo ? pv.evo.stage : 1;
@@ -648,6 +648,7 @@
     const media = clean3dPack(pv.id, evoStage);
     const fb = media && media.fallback ? media.fallback : null;
     if (mode === 'bath') {
+      if (viva) return cartoonBathActorHtml(viva);
       if (pv.id === 'onca' && evoStage === 1 && media && media.anim) return f1BathActorHtml(media);
       const fallback = viva
         ? '<img class="st-body-fallback" src="' + viva.bath + '" alt="" draggable="false">'
@@ -660,6 +661,7 @@
     const baseFallback = viva
       ? '<div class="st-actor-viva">' + ['idle', 'blink', 'happy', 'eat', 'bath', 'party', 'sad'].filter((k) => viva[k]).map((k) => '<img class="st-viva-img" data-expr-img="' + k + '" src="' + viva[k] + '" alt="" draggable="false">').join('') + '</div>'
       : sprite(pv.id, pv.stage, 'big', faceFxHtml(pv.id, pv.stage));
+    if (viva && !media) return '<div class="st-hero-media">' + baseFallback + '</div>';
     if (media && !lite()) {
       const poster = media.closePoster || (fb && fb.closePoster) || (viva ? viva.idle : '');
       const sources =
@@ -678,6 +680,9 @@
   function f1BathDirtState(progress) {
     const p = Math.max(0, Math.min(1, Number(progress) || 0));
     return p < .35 ? 'heavy' : p < .8 ? 'medium' : 'clean';
+  }
+  function cartoonBathActorHtml(viva) {
+    return '<div class="st-bath-f1 st-bath-cartoon" data-dirt="heavy"><div class="st-bath-f1-face"><img src="' + esc(viva.bath) + '" alt="" draggable="false"><canvas class="st-cartoon-dirt" width="512" height="512"></canvas></div></div>';
   }
   function f1BathTouchPoint(x, y, rect) {
     const w = Math.max(1, rect.width), h = Math.max(1, rect.height);
@@ -735,6 +740,11 @@
     medium: 'assets/santuario/criaturas/onca/sujeira-meio.svg?v=10',
   };
   function eraseBathF1Point(actor, x, y) {
+    const canvas = actor && actor.querySelector('.st-cartoon-dirt');
+    if (canvas && canvas._dirtReady) {
+      const point = f1BathTouchPoint(x, y, canvas.getBoundingClientRect()), c = canvas.getContext('2d');
+      c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(point.x * 5.12, point.y * 5.12, 48, 0, Math.PI * 2); c.fill(); c.restore();
+    }
     const box = actor && actor.querySelector('.st-onca-player');
     if (!box || !box._onca) return;
     const point = f1BathTouchPoint(x, y, box.getBoundingClientRect());
@@ -742,8 +752,18 @@
   }
   // Liga os rostos animados que estiverem na tela; devolve a função que desliga.
   function wireOncaPlayers(rootEl) {
-    if (!rootEl || !root.LROncaPlayer) return () => {};
-    const players = [...rootEl.querySelectorAll('.st-onca-player')].map((box) => {
+    if (!rootEl) return () => {};
+    rootEl.querySelectorAll('.st-cartoon-dirt').forEach((canvas) => {
+      const mask = canvas.parentElement.querySelector('img'), c = canvas.getContext('2d');
+      const draw = () => {
+        if (!canvas.isConnected || !mask.naturalWidth) return;
+        c.clearRect(0, 0, 512, 512); c.fillStyle = 'rgba(93,55,22,.40)'; c.fillRect(0, 0, 512, 512);
+        for (const [x, y, r] of [[190,118,16],[300,155,13],[220,245,21],[340,278,14],[270,362,19],[155,335,12]]) { c.beginPath(); c.fillStyle = 'rgba(65,36,15,.55)'; c.ellipse(x, y, r * 1.35, r, .5, 0, Math.PI * 2); c.fill(); }
+        c.globalCompositeOperation = 'destination-in'; c.drawImage(mask, 0, 0, 512, 512); c.globalCompositeOperation = 'source-over'; canvas._dirtReady = true;
+      };
+      if (mask.complete && mask.naturalWidth) draw(); else mask.addEventListener('load', draw, { once: true });
+    });
+    const players = [...rootEl.querySelectorAll('.st-onca-player')].filter(() => root.LROncaPlayer).map((box) => {
       const actor = box.closest('.st-bath-f1');
       return root.LROncaPlayer.mount(box, {
         still: reduce() || lite(),
@@ -1505,7 +1525,7 @@
     coachEl.hidden = false;
     // o balão nunca cobre o que ele manda tocar: no mapa fica no alto (os botões ficam embaixo)
     coachEl.className = 'st-coach' + (ui.screen === 'habitat' && !ui.sheet ? ' stage' : ui.screen === 'hub' || ui.sheet ? ' top' : ' mid');
-    coachEl.innerHTML = img('assets/templo/mascote-onca.webp', 'st-guide') + '<p>' + esc(T(key)) + '</p>' + '<button type="button" class="st-link" id="stSkip">' + esc(T(next ? 'again' : 'skip')) + '</button>';
+    coachEl.innerHTML = img(ONCA_VIVA_DEFAULT.idle, 'st-guide') + '<p>' + esc(T(key)) + '</p>' + '<button type="button" class="st-link" id="stSkip">' + esc(T(next ? 'again' : 'skip')) + '</button>';
     coachEl.querySelector('#stSkip').onclick = () => { sfx('click'); E.setFtue(8); render(); };
     const target = glow && el.querySelector(glow);
     if (target) target.classList.add('st-glow');
@@ -1526,6 +1546,6 @@
     _engine: () => E,
   };
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { f1BathActorHtml, f1BathDirtState, f1BathTouchPoint };
+    module.exports = { cartoonBathActorHtml, f1BathActorHtml, f1BathDirtState, f1BathTouchPoint };
   }
 })(typeof window !== 'undefined' ? window : globalThis);
