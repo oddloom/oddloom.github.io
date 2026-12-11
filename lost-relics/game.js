@@ -4385,6 +4385,7 @@
       '<button class="btn dark small" id="sLang" type="button"></button>' +
       '<button class="btn dark small" id="sPriv" type="button" hidden></button>' +
       '<button class="btn dark small" id="sFb" type="button">' + T('fb.btn') + '</button>' +
+      '<button class="btn dark small" id="sMenu" type="button">' + T('menu.back') + '</button>' +
       '<button class="btn" id="sClose" type="button">' + T('close') + '</button></div>');
     const priv = $('adPrivacy');
     const paint = () => {
@@ -4392,7 +4393,7 @@
       card.querySelector('#sGfx').textContent = T('gfx') + ': ' + T('gfx.' + gfxPref);
       card.querySelector('#sLang').textContent = T('lang');
       const pb = card.querySelector('#sPriv'); pb.hidden = !(priv && !priv.hidden); if (priv) pb.textContent = priv.textContent.trim();
-      card.querySelector('h2').textContent = T('map.settings'); card.querySelector('#sFb').textContent = T('fb.btn'); card.querySelector('#sClose').textContent = T('close');
+      card.querySelector('h2').textContent = T('map.settings'); card.querySelector('#sFb').textContent = T('fb.btn'); card.querySelector('#sMenu').textContent = T('menu.back'); card.querySelector('#sClose').textContent = T('close');
     };
     paint();
     let gfxChanged = false, langChanged = false;
@@ -4402,6 +4403,7 @@
     card.querySelector('#sLang').onclick = () => { Sound.play('click'); I18N.toggle(); paintMenu(); langChanged = true; paint(); };
     card.querySelector('#sPriv').onclick = () => { Sound.play('click'); Ads.showPrivacy(); };
     card.querySelector('#sFb').onclick = () => { Sound.play('click'); openFeedback(openSettings); };
+    card.querySelector('#sMenu').onclick = () => { closeModal(); const back = $('btnMapBack'); if (back) back.click(); };
     card.querySelector('#sClose').onclick = () => { Sound.play('click'); closeModal(); if ((gfxChanged || langChanged) && scene === 'map') buildMap(); };
   }
   $('modal').addEventListener('pointerdown', (e) => { e.stopPropagation(); });
@@ -6372,6 +6374,7 @@
       }
       const open = (save.unlocked || 1) > at, label = b.querySelector('strong'), msg = lockText(lk, at);
       b.classList.toggle('dock-locked', !open);
+      b.setAttribute('data-unlock-level', String(reachAt(at)));
       label.textContent = T(name); fitText(label, 8);
       b.querySelector('.dock-at').textContent = T('dock.at', { n: reachAt(at) });
       b.setAttribute('aria-label', T(name) + (open ? '' : ': ' + msg));

@@ -81,12 +81,12 @@ html #screen-map.cc.m3 .map-head .coin-pill.energy-pill img { left: 6px; width: 
 .gfx-lite #screen-map.m3 .cc-pin .cc-pin-body.m3-pin, .reduce-motion #screen-map.m3 .cc-pin .cc-pin-body.m3-pin { animation: none !important; }
 
 /* HUD dourado revisado: arte do Moa nos botões existentes; os valores continuam no DOM e atualizados pelo jogo. */
-#screen-map.cc.m3 { --cc-dock: 108px; }
+#screen-map.cc.m3 { --cc-dock: clamp(122px, 38vw, 148px); }
 #screen-map.cc.m3 .map-head {
   gap: 4px; padding-left: 6px; padding-right: 6px;
-  background: linear-gradient(180deg, rgba(16, 62, 46, .96), rgba(7, 31, 25, .95));
-  border-bottom: 1px solid rgba(255, 221, 129, .62); box-shadow: 0 3px 10px rgba(0, 0, 0, .36);
+  background: transparent; border: 0; box-shadow: none;
 }
+#screen-map.cc.m3 .map-head > #btnMapBack { display: none; }
 #screen-map.m3 .v3-avatar {
   position: relative; flex: 0 0 40px; width: 40px; height: 40px; box-sizing: border-box; overflow: visible;
 }
@@ -113,7 +113,7 @@ html #screen-map.cc.m3 .map-head .v3-pill { position: relative; flex: 1 1 0; min
 
 #mapDock.cc-dock {
   height: var(--cc-dock); padding: 0; overflow: hidden; border: 0; box-shadow: none;
-  background: #06201b url('assets/ui-lr/hud-refresh/nav-bar.webp') center / 110% auto no-repeat;
+  background: transparent url('assets/ui-lr/hud-refresh/nav-bar.webp') center / 100% 100% no-repeat;
 }
 #mapDock .cc-dock-in {
   position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
@@ -145,8 +145,12 @@ html #screen-map.cc.m3 #mapDock .cc-dock-in > #mapChal {
   background: rgba(4, 14, 18, .32); pointer-events: none;
 }
 #mapDock .cc-dock-in > .map-extra.dock-locked::after {
-  content: ''; position: absolute; left: 50%; top: 28%; z-index: 2; width: 24px; height: 28px; transform: translateX(-50%);
-  background: url('assets/ui-lr/cadeado.webp') center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .8)); pointer-events: none;
+  content: 'Lv ' attr(data-unlock-level); position: absolute; left: 50%; top: clamp(5px, 1.5vw, 8px); z-index: 2;
+  display: grid; place-items: center; min-width: 34px; min-height: 18px; padding: 2px 5px; box-sizing: border-box;
+  transform: translateX(-50%); border: 1px solid #e8bb48; border-radius: 7px;
+  background: linear-gradient(180deg, #59462e, #2d2318); color: #fff2c7;
+  font: 900 clamp(9px, 2.8vw, 11px)/1 var(--f-display); text-shadow: 0 1px 2px #000;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 2px 4px rgba(0,0,0,.65); pointer-events: none;
 }
 #mapDock .cc-dock-in > #btnMapMissions:focus-visible,
 #mapDock .cc-dock-in > #btnShop:focus-visible,
