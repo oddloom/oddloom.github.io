@@ -3,7 +3,7 @@
   'use strict';
   var M = window.ArenaMotor, J = M.Jogo, Lt = M.Luta, D = window.ARENA_DADOS;
   var raiz = document.getElementById('app');
-  var DEV = false; // producao: painel de teste desligado
+var DEV = false; // producao: painel de teste desligado
   var arte = window.ArenaArte;
   var HORA = 3600000;
   var VEL_CPU = 700; // ms entre as vezes da CPU
@@ -293,10 +293,13 @@
     if (ef.precMenos > 0) t += '<span class="tag">Ofuscado</span>';
     if (ef.defendendo) t += '<span class="tag def">Defendendo</span>';
     if (ef.contra) t += '<span class="tag contra">Contra pronto</span>';
+    var rq = reacaoLuta(L);
+    if (rq && rq.unidade === u.id && Date.now() <= rq.ate) t += '<span class="tag reacao">Reação!</span>';
     var vez = Lt.vezDoJogador(L);
     if (vez && u.lado !== vez.lado && u.pv > 0) {
       var me = M.multElemento(D, vez.elemento, u.elemento);
-      if (me > 1) t += '<span class="tag preso">vantagem</span>'; else if (me < 1) t += '<span class="tag queima">resiste</span>';
+      var txm = String(me).replace('.', ',');
+      if (me > 1) t += '<span class="tag elem-forte">▲ forte ×' + txm + '</span>'; else if (me < 1) t += '<span class="tag elem-fraco">▼ fraco ×' + txm + '</span>'; else t += '<span class="tag elem-neutro">= neutro</span>';
     }
     return t;
   }
@@ -333,6 +336,25 @@
     app.efeitoLuta = ultimo ? { atacante:ultimo.unidade, alvo:ultimo.dano || ultimo.cura ? ultimo.alvo : null,
       cura:ultimo.cura, reacao:novos.some(e => e.efeito === 'reacao') } : null;
   }
+  // v3: Reacao de elemento visivel na luta (selo na mesa + etiqueta no mascote por ~3,5 s)
+  var SELO_MS = 3500;
+  function reacaoLuta(L) {
+    var n = L.eventos.length;
+    if (app.reacaoLutaN !== n) {
+      for (var i = (app.reacaoLutaN != null && app.reacaoLutaN <= n ? app.reacaoLutaN : 0); i < n; i++) {
+        var e = L.eventos[i];
+        if (e.efeito === 'reacao') { var rc = D.luta.reacaoVantagem || {}; app.reacaoLuta = { unidade: e.unidade, energia: rc.energia || 0, foco: rc.foco || 0, ate: Date.now() + SELO_MS, luta: L }; setTimeout(function () { if (app.tela === 'luta') render(); }, SELO_MS + 50); }
+      }
+      app.reacaoLutaN = n;
+    }
+    return app.reacaoLuta && app.reacaoLuta.luta === L ? app.reacaoLuta : null;
+  }
+  function seloReacao(L) {
+    var rq = reacaoLuta(L);
+    if (!rq || L.fim || Date.now() > rq.ate) return '';
+    var novo = app.reacaoLutaPop !== rq; app.reacaoLutaPop = rq;
+    return '<div class="selo-reacao' + (novo ? ' pop' : '') + '">' + esc(Lt.unid(L, rq.unidade).nome) + ': Reação! ' + (rq.energia ? '+' + rq.energia + ' Energia ' : '') + (rq.foco ? '+' + rq.foco + ' Foco' : '') + '</div>';
+  }
   function dado(valor, novo) {
     const pontos = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][valor] || [];
     return '<div class="dado' + (novo ? ' rola' : '') + '" role="img" aria-label="Dado ' + valor + '">' +
@@ -347,14 +369,14 @@
     if (r.tipo === 'defender') {
       return '<div class="mesa"><div class="sub">' + esc(quem.nome) + ' defendeu</div><div class="dados">' +
         dado(r.dados[0],nova) + '</div><div class="faixa acerto">' +
-        (r.dados[0] >= D.luta.contraFace ? 'Contra-ataque pronto!' : 'Defendendo') + '</div></div>';
+        (r.dados[0] >= D.luta.contraFace ? 'Contra-ataque pronto!' : 'Defendendo') + '</div>' + seloReacao(L) + '</div>';
     }
     const alvo = Lt.unid(L,r.alvo), mod = r.mod ? (r.mod > 0 ? ' +' : ' ') + r.mod : '';
     return '<div class="mesa"><div class="sub">' + esc(quem.nome) + ' → ' + esc(alvo.nome) +
       '</div><div class="dados">' + dado(r.d1,nova) + dado(r.d2,nova) + '</div><div class="faixa ' + r.faixa +
       '">' + esc(r.nome) + (r.dupla ? ' · Dupla!' : '') + (app.efeitoLuta && app.efeitoLuta.reacao ? ' · Reação!' : '') +
       '</div><div class="sub soma">' + r.soma + mod + ' = ' + r.total +
-      (r.dano != null ? ' · ' + r.dano + ' dano' : r.cura != null ? ' · +' + r.cura + ' PV' : '') + '</div></div>';
+      (r.dano != null ? ' · ' + r.dano + ' dano' : r.cura != null ? ' · +' + r.cura + ' PV' : '') + '</div>' + seloReacao(L) + '</div>';
   }
 
   function painelHtml(L) {
@@ -371,7 +393,7 @@
     if (!u) return '<div class="painel sub" data-a="pular">Vez da CPU… (toque para acelerar)</div>';
     if (L.fase === 'acao') {
       if (app.alvoDe) {
-        return '<div class="painel"><b>' + (app.alvoDe.tipo === 'atacar' ? 'Atacar' : D.especiais[u.especial].nome) + ':</b> toque no alvo piscando.<div class="botoes"><button data-a="cancelar-alvo">Voltar</button></div></div>';
+        return '<div class="painel"><b>' + (app.alvoDe.tipo === 'atacar' ? 'Atacar' : D.especiais[u.especial].nome) + ':</b> toque no alvo piscando. <span class="sub">▲ forte = mais dano (o alvo ganha Reação) · ▼ fraco = menos dano</span><div class="botoes"><button data-a="cancelar-alvo">Voltar</button></div></div>';
       }
       var op = Lt.opcoes(L, u), es = op.especial;
       var h = '<div class="painel"><b>Vez de ' + esc(u.nome) + '</b><div class="botoes">' +

@@ -210,3 +210,13 @@ input,select{max-width:100%;font-size:14px}
 .dado { align-items: stretch; justify-items: stretch; }
 .dado .ponto { align-self: center; justify-self: center; width: 8px; height: 8px; }
 .masc[data-pose="faint"] { animation-timing-function: steps(2,end); }
+
+/* v3: vantagem de elemento ao escolher o alvo + selo de Reação */
+.tag.elem-forte { background: #1f7a3a; color: #fff; font-size: 11px; font-weight: bold; }
+.tag.elem-fraco { background: #8a2f2f; color: #fff; font-size: 11px; font-weight: bold; }
+.tag.elem-neutro { background: #4a4f65; color: #fff; }
+.tag.reacao { background: #d9a400; color: #1b1b1b; font-weight: bold; }
+.selo-reacao { margin-top: 6px; display: inline-block; padding: 4px 10px; border-radius: 12px; background: #ffcc33; color: #1b1b1b; font-weight: bold; font-size: 13px; }
+.selo-reacao.pop { animation: selopop .5s ease-out; }
+@keyframes selopop { 0% { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .selo-reacao.pop { animation: none; } }
