@@ -94,7 +94,9 @@
   }
   window.ArenaCenario={ render(root) {
     root.querySelectorAll('[data-cenario]').forEach(el=>{
-      el.style.setProperty('--paisagem','url('+background(el.dataset.cenario)+')');
+      const floresta=el.dataset.cenario==='quintal'||el.dataset.cenario==='floresta';
+      el.style.setProperty('--paisagem',floresta?'none':'url('+background(el.dataset.cenario)+')');
+      el.classList.toggle('visor-floresta',floresta);
     });
   }};
 })();

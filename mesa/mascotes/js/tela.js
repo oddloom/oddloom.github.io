@@ -3,7 +3,7 @@
   'use strict';
   var M = window.ArenaMotor, J = M.Jogo, Lt = M.Luta, D = window.ARENA_DADOS;
   var raiz = document.getElementById('app');
-var DEV = false; // producao: painel de teste desligado
+  var DEV = false; // producao: painel de teste desligado
   var arte = window.ArenaArte;
   var HORA = 3600000;
   var VEL_CPU = 700; // ms entre as vezes da CPU
@@ -225,7 +225,7 @@ var DEV = false; // producao: painel de teste desligado
           return '<option value="' + cor + '"' + (cor === m.destaque ? ' selected' : '') + '>' + cor + '</option>';
         }).join('') + '</select></label><button class="prim" data-a="visual-ok" data-id="' + m.id + '">Aplicar (' + D.progressao.loja.cosmetico + '★)</button></div>';
       }
-      h += '</div><div class="acoes"><button data-a="sel" data-id="' + m.id + '">Casa</button><button data-a="visual" data-id="' + m.id + '">Visual</button>' +
+      h += '</div><div class="acoes"><button data-a="sel" data-id="' + m.id + '">Casa</button>' +
         (save.mascotes.length > 1 ? '<button class="perigo" data-a="despedir" data-id="' + m.id + '">' + (app.confirmar === 'despedir-' + m.id ? 'Confirmar' : 'Despedir') + '</button>' : '') +
         '</div></div>';
     });

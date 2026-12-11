@@ -114,6 +114,7 @@ input,select{max-width:100%;font-size:14px}
 .luz-casa{width:29px;height:11px;border-radius:6px;background:#29234d;border:2px solid #6355a3;flex:none}
 .luz-casa::before{content:"";display:block;background:#a8e4ae;width:7px;height:5px;margin:1px 0 0 3px;border-radius:3px}
 .visor{position:relative;isolation:isolate;background-color:#70b8a0;background-image:var(--paisagem);background-size:100% 100%;image-rendering:pixelated;border:5px solid #211a3c;border-radius:21px;overflow:hidden}
+.visor.visor-floresta{background-image:url(arte/floresta.webp?v=1);background-size:cover;background-position:center bottom;image-rendering:auto}
 .casa-visor{height:365px}
 .hud{position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:9px;background:#201a37;color:#fff5eb}
 .medidor{min-width:0}
@@ -135,7 +136,7 @@ input,select{max-width:100%;font-size:14px}
 .nome-casa{position:absolute;bottom:8px;left:50%;translate:-50%;white-space:nowrap;z-index:2;font-size:11px;display:flex;align-items:center;gap:7px}
 .nome-casa b{font-size:14px}
 .nome-casa span{color:#e4d6ed}
-.masc{display:inline-block;flex:none;width:var(--tam);height:var(--tam);background-size:calc(var(--quadros)*100%) 100%;background-repeat:no-repeat;image-rendering:pixelated;vertical-align:middle;animation:quadros 1.25s steps(var(--quadros)) infinite}
+.masc{display:inline-block;flex:none;width:var(--tam);height:var(--tam);background-size:calc(var(--quadros)*100%) 100%;background-repeat:no-repeat;image-rendering:auto;vertical-align:middle;animation:quadros 1.25s steps(var(--quadros)) infinite}
 .masc.espelha{transform:scaleX(-1)}
 .masc[data-pose="walk"]{animation-duration:.56s}
 .masc[data-pose="attack"],.masc[data-pose="hit"],.masc[data-pose="faint"]{animation-duration:.48s;animation-iteration-count:1}

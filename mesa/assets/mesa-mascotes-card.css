@@ -1,5 +1,5 @@
 /* Card da Arena de Mascotes na lista de jogos (selo Novo) */
 .jogos-colorido .card-mascotes{--mj-a:#e9ddff;--mj-b:#c3abf5}
 :root[data-tema-ui=classico] .jogos-colorido .card-mascotes{--mj-a:#3d3270;--mj-b:#262049}
-.jogos-colorido .card-jogo.card-mascotes>img{image-rendering:pixelated;width:42%;height:66%;top:58%;right:6px}
+.jogos-colorido .card-jogo.card-mascotes>img{image-rendering:auto;width:42%;height:66%;top:58%;right:6px}
 .card-jogo>.mj-novo{position:absolute;top:8px;right:8px;z-index:2;margin:0;opacity:1;padding:3px 8px;border-radius:999px;background:#ff4f7b;color:#fff;font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;line-height:1.2;box-shadow:0 2px 6px #0003}
