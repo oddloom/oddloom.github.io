@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1935">
+<title>Arena de Mascotes · Mesa</title>
+<meta name="description" content="Cuide dos seus mascotes e lute em duplas na Arena de Mascotes, um minigame do Mesa.">
+<link rel="icon" href="/mesa/arte/favicon/favicon-espadas.ico?v=1" sizes="16x16 32x32 48x48">
+<link rel="stylesheet" href="estilo.css?v=33e00c110a">
+<style>
+.volta-mesa{display:flex;max-width:470px;margin:0 auto;padding:10px 12px 0;box-sizing:border-box}
+.volta-mesa a{display:inline-flex;align-items:center;gap:4px;color:#e4d8ff;text-decoration:none;font:800 13px/1 "Trebuchet MS",system-ui,sans-serif;background:#2a244a;border:1px solid #484068;border-radius:999px;padding:7px 12px 7px 9px}
+.volta-mesa a:active{transform:scale(.96)}
+.volta-mesa svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+<nav class="volta-mesa"><a href="/mesa/" aria-label="Voltar para o Mesa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Mesa</a></nav>
+<div id="app"><p style="padding:20px">Carregando…</p></div>
+<script src="js/regras.js?v=ab6e4c28f9"></script>
+<script src="js/cpu.js?v=d7aadde6f6"></script>
+<script src="js/luta.js?v=80df145401"></script>
+<script src="js/jogo.js?v=fbbee3cf94"></script>
+<script src="js/dados.js?v=d825e9ad95"></script>
+<script src="js/mascotes.js?v=d50ad82e2a"></script>
+<script src="js/cenarios.js?v=566a1515e0"></script>
+<script src="js/tela.js?v=ea50752759"></script>
+</body>
+</html>
