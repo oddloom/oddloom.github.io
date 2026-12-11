@@ -544,6 +544,15 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 .lrc-dentro { transform: translateY(-100%); will-change: transform; }
 .lrc-pct { position: absolute; left: -40px; right: -40px; top: calc(100% + 18px); text-align: center; font: 600 13px/18px system-ui, -apple-system, Roboto, sans-serif; letter-spacing: .14em; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.86); }
 .ld-txt { position: absolute; left: 24px; right: 24px; top: calc(50% + 108px); text-align: center; font: 600 14px/1.4 system-ui, -apple-system, Roboto, sans-serif; letter-spacing: .02em; text-shadow: none; color: rgba(255,255,255,.58); }
+#loading.loading { background: #0a0907 url('assets/ui-lr/carregamento/fundo-onca.webp') 50% 55% / cover no-repeat; }
+#loading .lrc { position: absolute; top: max(5.5%, calc(var(--safe-top) + 18px)); left: 50%; width: min(62vw, 250px); transform: translateX(-50%); background: url('assets/ui-lr/carregamento/logo-branco.svg') center / contain no-repeat; filter: drop-shadow(0 2px 8px #0008); }
+#loading .lrc > svg, #loading .lrc-brilho { visibility: hidden; }
+#loading .lrc::before, #loading .lrc::after { content: ''; position: fixed; left: 50%; bottom: 9%; width: min(64vw, 240px); height: 3px; margin-left: max(-32vw, -120px); border-radius: 3px; background: #ffffff26; }
+#loading .lrc::after { background: linear-gradient(90deg, #e7bb55, white); transform: scaleX(var(--load-progress, 0)); transform-origin: left; }
+#loading .lrc-pct { position: fixed; top: auto; left: auto; right: max(18vw, calc((100vw - 240px) / 2)); bottom: calc(9% + 7px); text-align: right; color: white; }
+#loading .ld-txt { top: auto; bottom: 3.5%; color: #fff; text-shadow: 0 1px 4px #000; }
+#loading .lrc { position: static; width: 0; height: 0; transform: none; background: none; filter: none; }
+#loading::before { content: ''; position: absolute; top: max(5.5%, calc(var(--safe-top) + 18px)); left: 50%; width: min(62vw, 250px); aspect-ratio: 324 / 232; transform: translateX(-50%); background: url('assets/ui-lr/carregamento/logo-branco.svg') center / contain no-repeat; filter: drop-shadow(0 2px 8px #0008); }
 
 /* mapa em tela larga: laterais com a pintura desfocada e escurecida */
 #screen-map { background: #0a0907 center / cover no-repeat; }

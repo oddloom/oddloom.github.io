@@ -116,6 +116,7 @@ html #screen-map.cc.m3 .map-head .v3-pill { position: relative; flex: 1 1 0; min
   height: var(--cc-dock); padding: 0; overflow: hidden; border: 0; box-shadow: none;
   background: transparent url('assets/ui-lr/hud-refresh/nav-bar.webp') center / 100% 100% no-repeat;
 }
+#mapDock.cc-dock::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; z-index: -1; background: #102219; pointer-events: none; }
 #mapDock .cc-dock-in {
   position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
   width: 100%; max-width: none; height: 100%; margin: 0; align-items: stretch; justify-content: stretch;

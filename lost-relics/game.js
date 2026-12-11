@@ -5294,9 +5294,23 @@
       '<button type="button" class="pf-rename" id="pfRename">' + T('pf.rename') + '</button></div></div>' +
       '<h3 class="sp-sec">' + T('pf.avatar') + '</h3><div class="pf-grid">' +
       PF_AVS.map((n) => '<button type="button" class="pf-pick' + (n === pf.av ? ' on' : '') + '" data-av="' + n + '" aria-pressed="' + (n === pf.av) + '" aria-label="' + T('pf.av', { n }) + '">' + pfFace(n) + '</button>').join('') + '</div>' +
+      '<h3 class="sp-sec">' + T('champ.title') + '</h3><p class="sp-help">' + T('champ.photo.help') + '</p><div id="pfRankAvatars"></div>' +
       '<h3 class="sp-sec">' + T('pf.stats') + '</h3><ul class="pf-stats">' + rows.map(([k, v]) => '<li><span>' + T(k) + '</span><b>' + v + '</b></li>').join('') + '</ul>' +
       '<div class="btns"><button class="btn dark small" id="pfClose" type="button">' + T('close') + '</button></div>');
     card.classList.add('pf-card');
+    const renderRankingAvatars = () => {
+      const box = card.querySelector('#pfRankAvatars'); if (!box || !card.isConnected) return;
+      const owned = (set) => set === 'classic' || save.owned.includes('gem.' + set), cur = save.avatar || '', myName = Records.getName();
+      const tile = (id, inner, locked, label) => '<button type="button" class="av-pick' + (cur === id ? ' on' : '') + (locked ? ' locked' : '') + '" data-av="' + id + '" aria-pressed="' + (cur === id) + '" aria-label="' + label + '">' + inner + (locked ? '<i class="av-lock" aria-hidden="true"></i>' : '') + '</button>';
+      box.innerHTML = '<h3 class="sp-sec">' + T('champ.initials') + '</h3><div class="av-grid av-one">' + tile('', avatarHTML('', myName), false, T('champ.initials')) + '</div>' +
+        AVATAR_SETS.map((set) => '<h3 class="sp-sec">' + T(set === 'classic' ? 'champ.standard' : 'codex.gem.' + set) + '</h3><div class="av-grid">' + [0, 1, 2, 3, 4, 5].map((n) => { const src = ART.skinGem(n, set); return src ? tile(set + ':' + n, '<span class="avatar' + (set === 'classic' ? ' av-classic' : '') + '"><img alt="" src="' + src + '"></span>', !owned(set), T(set === 'classic' ? 'champ.standard' : 'codex.gem.' + set) + ' ' + (n + 1) + (owned(set) ? '' : ' · ' + T('champ.locked'))) : ''; }).join('') + '</div>' + (owned(set) ? '' : '<button type="button" class="av-shop">' + T('champ.locked') + '</button>')).join('');
+      const toShop = () => { closeModal(); openShop(openProfile, 'gems'); };
+      box.querySelectorAll('.av-shop').forEach((b) => { b.onclick = toShop; });
+      box.querySelectorAll('.av-pick').forEach((b) => { b.onclick = () => { if (b.classList.contains('locked')) return toShop(); save.avatar = b.dataset.av; persist(); publishAvatar(); Sound.play('create'); renderRankingAvatars(); }; });
+    };
+    renderRankingAvatars();
+    if (!ART.skinGem(0, 'solar')) ART.loadSkinGems('solar').then(renderRankingAvatars);
+    if (!EXTRA.done) extraReady().then(renderRankingAvatars);
     card.querySelectorAll('.pf-pick').forEach((b) => {
       b.onclick = () => {
         const n = +b.dataset.av; if (n === pf.av) return;
@@ -5334,12 +5348,12 @@
   const posHTML = (i) => (i < 3 ? medalHTML(i + 1) : '<i class="rk-pos">' + (i + 1) + '</i>');
   function openChampions(start) {
     track('leaderboard_open', { mode: 'champions' });
-    let view = start && start.k === 'me' ? start : { k: 'top' };
+    let view = { k: 'top' };
     let period = 'all'; // 02/12: Total vem primeiro; sub-abas dos recordes de fase: 'week' (semana atual) ou 'all' (total)
-    const stack = view.k === 'me' ? [{ k: 'top' }] : [];
+    const stack = [];
     const forward = (v) => { Sound.play('click'); stack.push(view); view = v; render(); };
     const render = () => {
-      const withAvatars = () => view.k === 'me' || view.k === 'top' || view.k === 'level';
+      const withAvatars = () => view.k === 'top' || view.k === 'level';
       if (withAvatars() && !ART.skinGem(0, 'solar')) ART.loadSkinGems('solar').then((ok) => { if (ok && withAvatars() && modalOpen() && $('modalCard').classList.contains('champ-page')) render(); });
       if (withAvatars() && !EXTRA.done) extraReady().then(() => { if (withAvatars() && modalOpen() && $('modalCard').classList.contains('champ-page')) render(); });
       const title = view.k === 'level' ? T('level') + ' ' + view.id : view.k === 'profile' || view.k === 'me' ? T('champ.profile') : T('champ.title');
@@ -5365,7 +5379,7 @@
         onPeriod();
       }; });
       if (view.k === 'top') {
-        card.querySelector('#mProfile').onclick = () => forward({ k: 'me' });
+        card.querySelector('#mProfile').onclick = () => { Sound.play('click'); closeModal(); openProfile(); };
         Records.champions().then((rows) => {
           if (!alive()) return;
           if (!rows) return empty('champ.offline');
@@ -5393,24 +5407,6 @@
           });
         };
         onPeriod();
-      } else if (view.k === 'me') {
-        const owned = (set) => set === 'classic' || save.owned.includes('gem.' + set), cur = save.avatar || '', myName = Records.getName();
-        const setName = (set) => T(set === 'classic' ? 'champ.standard' : 'codex.gem.' + set);
-        const tile = (id, inner, locked, label) => '<button type="button" class="av-pick' + (cur === id ? ' on' : '') + (locked ? ' locked' : '') + '" data-av="' + id + '" aria-pressed="' + (cur === id) + '" aria-label="' + label + '">' + inner + (locked ? '<i class="av-lock" aria-hidden="true"></i>' : '') + '</button>';
-        box.innerHTML = '<div class="pf-head">' + avatarHTML(cur, myName, 'big') + '<b>' + esc(myName || T('weekly.placeholder')) + '</b>' +
-          '<button type="button" class="btn dark small ch-play" id="mWeeklyName">' + T('weekly.change') + '</button></div>' +
-          '<p class="sp-help">' + T('champ.photo.help') + '</p>' +
-          '<h3 class="sp-sec">' + T('champ.initials') + '</h3><div class="av-grid av-one">' + tile('', avatarHTML('', myName), false, T('champ.initials')) + '</div>' +
-          AVATAR_SETS.map((set) => '<h3 class="sp-sec">' + setName(set) + '</h3><div class="av-grid">' +
-            [0, 1, 2, 3, 4, 5].map((n) => { const src = ART.skinGem(n, set); return src ? tile(set + ':' + n, '<span class="avatar' + (set === 'classic' ? ' av-classic' : '') + '"><img alt="" src="' + src + '"></span>', !owned(set), setName(set) + ' ' + (n + 1) + (owned(set) ? '' : ' · ' + T('champ.locked'))) : ''; }).join('') + '</div>' +
-            (owned(set) ? '' : '<button type="button" class="av-shop">' + T('champ.locked') + '</button>')).join('');
-        box.querySelector('#mWeeklyName').onclick = () => { Sound.play('click'); closeModal(); askWeeklyName(openChampions, openChampions); };
-        const toShop = () => { closeModal(); openShop(() => openChampions({ k: 'me' }), 'gems'); };
-        box.querySelectorAll('.av-shop').forEach((b) => { b.onclick = toShop; });
-        box.querySelectorAll('.av-pick').forEach((b) => { b.onclick = () => {
-          if (b.classList.contains('locked')) return toShop();
-          save.avatar = b.dataset.av; persist(); publishAvatar(); Sound.play('create'); const y = box.scrollTop; render(); $('modalCard').querySelector('.ch-list').scrollTop = y;
-        }; });
       } else {
         Records.champion(mine.p.id).then((d) => {
           if (!alive()) return;
@@ -6398,7 +6394,7 @@
     const avm = /^(classic|obsidian|gold|temple|solar):([0-5])$/.exec(save.avatar || '');
     LRMap3.build({
       screen: mapa, scroll: $('mapScroll'), inner: $('mapInner'), save, persist, LEVELS, WORLDS, T, Sound, nodeFace,
-      avatarHtml: avm ? '<img class="cc-face gem" alt="" src="' + ART.skinGem(+avm[2], avm[1]) + '">' : '<img class="cc-face exp" alt="" src="assets/mapa/explorador/parado.png">',
+      avatarHtml: '<img class="cc-face exp" alt="" src="' + pfSrc(PF_AVS.includes(+pfData().av) ? +pfData().av : 7, false) + '">',
       coinImg: COIN_IMG, diamondImg: DIAMOND_IMG,
       lite: html.contains('gfx-lite'), calm: !!REDUCED || html.contains('reduce-motion'),
       modalOpen, isMap: () => scene === 'map',
