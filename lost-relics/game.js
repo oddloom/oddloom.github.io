@@ -4510,13 +4510,12 @@
         return '';
       };
       // joias padrão: qualquer uma vira o ícone de perfil, de graça (linha própria, com área de toque de dedo)
-      const avatarRow = () => '<div class="sp-avrow"><small>' + T('shop.avatar') + '</small><div class="sp-avs">' + [0, 1, 2, 3, 4, 5].map((n) => { const src = ART.skinGem(n, 'classic'), id = 'classic:' + n; return src ? '<button type="button" class="sp-av' + (save.avatar === id ? ' on' : '') + '" data-av="' + id + '" aria-pressed="' + (save.avatar === id) + '" aria-label="' + T('shop.avatar') + ' ' + (n + 1) + '"><img alt="" src="' + src + '"></button>' : ''; }).join('') + '</div></div>';
       const row = (o) => '<li class="sp-item' + (o.key === 'gem.resgate' ? ' sp-featured' : '') + (o.key === 'gem.classic' ? ' sp-classic' : '') + (o.btn === 'soon' ? ' soon' : '') + (o.btn === 'inuse' ? ' on' : '') + '">' +
         (o.key === 'hammer' ? '<span class="sp-ribbon-tag jade">' + T('shop.tag.used') + '</span>' : '') +
         '<div class="sp-art"><img alt="" src="' + o.img + '"></div>' +
         '<div class="sp-text"><b>' + o.name + '</b>' + (o.desc ? '<span>' + o.desc + '</span>' : '') +
         (o.strip ? '<span class="sp-strip">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" src="assets/skins-lr/' + o.strip + '/' + k + '.webp">').join('') + '</span>' : '') + (o.note ? '<small>' + o.note + '</small>' : '') +'</div>' +
-        '<div class="sp-act">' + action(o) + '</div>' + (o.key === 'gem.classic' ? avatarRow() : '') + '</li>';
+        '<div class="sp-act">' + action(o) + '</div></li>';
       const packSection = () => {
         if (!coinOffers.length) return '';
         const ordered = coinOffers.slice().sort((a, b) => b.pack.coins - a.pack.coins);
@@ -4605,9 +4604,6 @@
       }; });
       card.querySelectorAll('[data-noads]').forEach((b) => { b.onclick = async () => { b.disabled = true; Sound.play('click'); await iapBuy(IAP_NO_ADS); if (shopOpen()) render(); }; });
       card.querySelectorAll('[data-restore]').forEach((b) => { b.onclick = async () => { b.disabled = true; Sound.play('click'); await iapRestore(); if (shopOpen()) render(); }; });
-      card.querySelectorAll('.sp-av').forEach((b) => { b.onclick = () => {
-        save.avatar = b.dataset.av; persist(); publishAvatar(); Sound.play('create'); render(); showPraise(T('shop.avatar.set'), 'info');
-      }; });
       card.querySelectorAll('.sp-use').forEach((b) => { b.onclick = () => {
         const o = find(b.dataset.k); if (!o) return;
         save.skins[T0.slot] = o.sk.value; persist(); applySkins(); Sound.play('create'); render();
@@ -4972,18 +4968,12 @@
     const paint = (rows) => { if (box && box.isConnected) box.innerHTML = weeklyRowsHTML(rows); };
     promise.then(paint).catch(() => paint([]));
   }
-  // visual pago só vale no ranking se a conta o tiver: primeiro sobe o progresso (é por ele que o servidor confere)
-  async function publishAvatar() {
-    try {
-      if (cloud) await cloudPush(true);
-      if (await Records.setAvatar(save.avatar) === 'not_owned') showPraise(T('avatar.login'), 'info');
-    } catch (e) {}
-  }
   // ao abrir ou entrar na conta: usa a entrada desta conta no ranking e envia o ícone escolhido que ainda não subiu
   async function syncRanking() {
     try {
       if (cloud) { await cloudPush(true); await Records.identity(); }
       await Records.syncAvatar(save.avatar);
+      if (Records.syncPf) await Records.syncPf(PF_AVS.includes(+pfData().av) ? +pfData().av : 7);
     } catch (e) {}
   }
   // fase Difícil: duas abas, Semanal (reseta toda segunda) e Total (recordista de todos os tempos)
@@ -5296,51 +5286,30 @@
       '<button type="button" class="pf-rename" id="pfRename">' + T('pf.rename') + '</button></div></div>' +
       '<h3 class="sp-sec">' + T('pf.avatar') + '</h3><div class="pf-grid">' +
       PF_AVS.map((n) => '<button type="button" class="pf-pick' + (n === pf.av ? ' on' : '') + '" data-av="' + n + '" aria-pressed="' + (n === pf.av) + '" aria-label="' + T('pf.av', { n }) + '">' + pfFace(n) + '</button>').join('') + '</div>' +
-      '<h3 class="sp-sec">' + T('champ.title') + '</h3><p class="sp-help">' + T('champ.photo.help') + '</p><div id="pfRankAvatars"></div>' +
       '<h3 class="sp-sec">' + T('pf.stats') + '</h3><ul class="pf-stats">' + rows.map(([k, v]) => '<li><span>' + T(k) + '</span><b>' + v + '</b></li>').join('') + '</ul>' +
       '<div class="btns"><button class="btn dark small" id="pfClose" type="button">' + T('close') + '</button></div>');
     card.classList.add('pf-card');
-    const renderRankingAvatars = () => {
-      const box = card.querySelector('#pfRankAvatars'); if (!box || !card.isConnected) return;
-      const owned = (set) => set === 'classic' || save.owned.includes('gem.' + set), cur = save.avatar || '', myName = Records.getName();
-      const tile = (id, inner, locked, label) => '<button type="button" class="av-pick' + (cur === id ? ' on' : '') + (locked ? ' locked' : '') + '" data-av="' + id + '" aria-pressed="' + (cur === id) + '" aria-label="' + label + '">' + inner + (locked ? '<i class="av-lock" aria-hidden="true"></i>' : '') + '</button>';
-      box.innerHTML = '<h3 class="sp-sec">' + T('champ.initials') + '</h3><div class="av-grid av-one">' + tile('', avatarHTML('', myName), false, T('champ.initials')) + '</div>' +
-        AVATAR_SETS.map((set) => '<h3 class="sp-sec">' + T(set === 'classic' ? 'champ.standard' : 'codex.gem.' + set) + '</h3><div class="av-grid">' + [0, 1, 2, 3, 4, 5].map((n) => { const src = ART.skinGem(n, set); return src ? tile(set + ':' + n, '<span class="avatar' + (set === 'classic' ? ' av-classic' : '') + '"><img alt="" src="' + src + '"></span>', !owned(set), T(set === 'classic' ? 'champ.standard' : 'codex.gem.' + set) + ' ' + (n + 1) + (owned(set) ? '' : ' · ' + T('champ.locked'))) : ''; }).join('') + '</div>' + (owned(set) ? '' : '<button type="button" class="av-shop">' + T('champ.locked') + '</button>')).join('');
-      const toShop = () => { closeModal(); openShop(openProfile, 'gems'); };
-      box.querySelectorAll('.av-shop').forEach((b) => { b.onclick = toShop; });
-      box.querySelectorAll('.av-pick').forEach((b) => { b.onclick = () => { if (b.classList.contains('locked')) return toShop(); save.avatar = b.dataset.av; persist(); publishAvatar(); Sound.play('create'); renderRankingAvatars(); }; });
-    };
-    renderRankingAvatars();
-    if (!ART.skinGem(0, 'solar')) ART.loadSkinGems('solar').then(renderRankingAvatars);
-    if (!EXTRA.done) extraReady().then(renderRankingAvatars);
+    // 11/12 (Moa): joias e iniciais como foto saíram do perfil; a foto é só o avatar novo (pf.av). Compras de joias seguem na Loja (visual do tabuleiro).
     card.querySelectorAll('.pf-pick').forEach((b) => {
       b.onclick = () => {
         const n = +b.dataset.av; if (n === pf.av) return;
-        pf.av = n; persist(); Sound.play('create'); track('profile_avatar', { av: n });
+        pf.av = n; persist(); Sound.play('create'); track('profile_avatar', { av: n }); if (Records.setPf) Records.setPf(n);
         card.querySelectorAll('.pf-pick').forEach((o) => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); });
         card.querySelector('.pf-head .pf-pic').src = pfSrc(n, true);
-        paintProfileBtn(); document.querySelectorAll('#screen-map.m3 .cc-face.exp').forEach((img) => { img.src = pfSrc(n, false); }); showPraise(T('pf.av.set'), 'info');
+        document.querySelectorAll('#screen-map.m3 .cc-face.exp').forEach((img) => { img.src = pfSrc(n, false); }); showPraise(T('pf.av.set'), 'info');
       };
     });
     card.querySelector('#pfRename').onclick = () => { Sound.play('click'); closeModal(); askProfileName(openProfile); };
     card.querySelector('#pfClose').onclick = () => { Sound.play('click'); closeModal(); };
   }
-  function paintProfileBtn() {
-    const b = $('btnProfile'); if (!b) return;
-    b.innerHTML = pfFace(pfData().av, 'mini') + '<span>' + T('pf.title') + '</span>';
-    b.setAttribute('aria-label', T('pf.title'));
-  }
   // ---------- Campeões (28/11, no lugar de Recordes) ----------
   // Telas: top 10 (mais 1º lugares no Difícil) | fases -> top 10 da fase | perfil de um campeão (1º, 2º e 3º lugares)
   // pontos por fase no Difícil (28/11, regra do Moa): 1º=5, 2º=4, 3º=3, 4º=2, 5º=1; do 6º em diante não pontua
   const champPoints = (pos) => (pos >= 1 && pos <= 5 ? 6 - pos : 0);
-  // foto de perfil: iniciais (grátis) ou uma joia de um conjunto comprado. Formato: '<conjunto>:<cor 0-5>'; vazio = iniciais
-  const AVATAR_SETS = ['classic', 'obsidian', 'gold', 'temple', 'solar']; // 'classic' = joias padrão, grátis
-  const initialsOf = (n) => { const w = String(n || '?').trim().split(/\s+/); return ((w.length > 1 ? w[0][0] + w[w.length - 1][0] : w[0].slice(0, 2)) || '?').toLocaleUpperCase(); };
-  const avatarHTML = (av, name, cls) => {
-    const m = /^(classic|obsidian|gold|temple|solar):([0-5])$/.exec(av || ''), src = m && ART.skinGem(+m[2], m[1]);
-    return '<span class="avatar ' + (cls || '') + (src && m[1] === 'classic' ? ' av-classic' : '') + '">' + (src ? '<img alt="" src="' + src + '">' : '<b>' + esc(initialsOf(name)) + '</b>') + '</span>';
-  };
+  // 11/12 (Moa): foto nos rankings = avatar novo do perfil (joias/iniciais como foto saíram).
+  // O servidor devolve pf (1 a 8; 0 = sem avatar novo, ex.: app antigo): sem avatar aparece o padrão (7).
+  const myAv = () => (PF_AVS.includes(+pfData().av) ? +pfData().av : 7);
+  const avatarHTML = (me, cls, pf) => pfFace(me ? myAv() : (PF_AVS.includes(+pf) ? +pf : 7), cls);
   const medalHTML = (pos) => (pos <= 3 ? '<i class="medal m' + pos + '">' + pos + '</i>' : '<i class="rk-pos">' + pos + '</i>');
   const flagHTML = (cc) => {
     if (!/^[A-Z]{2}$/.test(cc || '')) return '';
@@ -5355,10 +5324,7 @@
     const stack = [];
     const forward = (v) => { Sound.play('click'); stack.push(view); view = v; render(); };
     const render = () => {
-      const withAvatars = () => view.k === 'top' || view.k === 'level';
-      if (withAvatars() && !ART.skinGem(0, 'solar')) ART.loadSkinGems('solar').then((ok) => { if (ok && withAvatars() && modalOpen() && $('modalCard').classList.contains('champ-page')) render(); });
-      if (withAvatars() && !EXTRA.done) extraReady().then(() => { if (withAvatars() && modalOpen() && $('modalCard').classList.contains('champ-page')) render(); });
-      const title = view.k === 'level' ? T('level') + ' ' + view.id : view.k === 'profile' || view.k === 'me' ? T('champ.profile') : T('champ.title');
+      const title = view.k === 'level' ? T('level') + ' ' + view.id : view.k === 'profile' ? T('champ.profile') : T('champ.title');
       const card = openModal(
         '<header class="sp-head">' +
           '<button type="button" class="sp-back" id="mBack" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
@@ -5387,7 +5353,7 @@
           const list = rows.slice(0, 10);
           if (!list.length) return empty('champ.empty');
           box.innerHTML = '<ol>' + list.map((p, i) => '<li><button type="button" class="ch-row av' + (i < 3 ? ' t' + (i + 1) : '') + (p.me ? ' me' : '') + '" data-i="' + i + '">' + posHTML(i) +
-            avatarHTML(p.me ? save.avatar : p.avatar, p.name, 'ch-av') + '<span class="ch-name"><b>' + esc(p.name) + '</b>' + (p.me ? '<em class="rk-you">' + T('rank.you') + '</em>' : '') + '</span>' +
+            avatarHTML(p.me, 'ch-av', p.pf) + '<span class="ch-name"><b>' + esc(p.name) + '</b>' + (p.me ? '<em class="rk-you">' + T('rank.you') + '</em>' : '') + '</span>' +
             '<span class="ch-n"><strong>' + nf(p.points) + '</strong><small>' + T('champ.unit') + '</small></span></button></li>').join('') + '</ol>' + rankOpenHTML(list.length);
           box.querySelectorAll('.ch-row[data-i]').forEach((b) => { b.onclick = () => { const i = +b.dataset.i; forward({ k: 'profile', p: list[i], i }); }; });
         });
@@ -5400,7 +5366,7 @@
           const me = Records.getName().toLocaleLowerCase();
           if (!rows || !rows.length) empty(asked === 'week' ? 'weekly.empty' : 'records.allEmpty');
           else box.innerHTML = '<ol>' + rows.slice(0, 10).map((p, i) => '<li><div class="ch-row av' + (i < 3 ? ' t' + (i + 1) : '') + (isMeRow(p, me) ? ' me' : '') + '">' + posHTML(i) +
-            avatarHTML(isMeRow(p, me) ? save.avatar || p.avatar : p.avatar, p.name, 'ch-av') + '<span class="ch-name"><b>' + esc(p.name) + '</b></span><span class="ch-n"><strong>' + nf(p.score) + '</strong></span></div></li>').join('') + '</ol>' + rankOpenHTML(rows.length);
+            avatarHTML(isMeRow(p, me), 'ch-av', p.pf) + '<span class="ch-name"><b>' + esc(p.name) + '</b></span><span class="ch-n"><strong>' + nf(p.score) + '</strong></span></div></li>').join('') + '</ol>' + rankOpenHTML(rows.length);
           if (save.stars[mine.id]) {
             box.insertAdjacentHTML('beforeend', '<button type="button" class="btn small ch-play">' + T('champ.play') + '</button>');
             box.querySelector('.ch-play').onclick = () => { Sound.play('click'); closeModal(); wipe(() => { openMap(); openPre(mine.id, true); }); };
@@ -5414,7 +5380,7 @@
           if (!d) return empty('champ.offline');
           const recs = (d.records || []).filter((x) => x.pos >= 1 && x.pos <= 5).sort((x, y) => x.pos - y.pos || x.level - y.level);
           const shown = recs.filter((x) => x.level <= (save.unlocked || 1)), hidden = recs.length - shown.length;
-          box.innerHTML = '<div class="pf-head">' + avatarHTML(mine.p.me ? save.avatar : d.avatar, d.name || mine.p.name, 'big') + '<b>' + esc(d.name || mine.p.name) + '</b>' + flagHTML(d.country) +
+          box.innerHTML = '<div class="pf-head">' + avatarHTML(mine.p.me, 'big', d.pf || mine.p.pf) + '<b>' + esc(d.name || mine.p.name) + '</b>' + flagHTML(d.country) +
             '<div class="pf-points"><strong>' + nf(recs.reduce((n, x) => n + champPoints(x.pos), 0)) + '</strong> ' + T('champ.unit') + '</div>' +
             '<div class="pf-count">' + [1, 2, 3, 4, 5].map((n) => '<span>' + medalHTML(n) + recs.filter((x) => x.pos === n).length + '</span>').join('') + '</div></div>' +
             '<ol>' + shown.map((x) => '<li><button type="button" class="ch-row t' + x.pos + '" data-id="' + x.level + '">' + medalHTML(x.pos) + '<span class="ch-name"><b>' + T('level') + ' ' + x.level + '</b></span><span class="ch-n"><strong>' + nf(x.score) + '</strong><small>+' + champPoints(x.pos) + ' ' + T('champ.pt') + '</small></span></button></li>').join('') + '</ol>' +
@@ -5510,7 +5476,6 @@
     const drBtn = $('btnDailyReward');
     if (drBtn) drBtn.hidden = true;
     $('btnWeekly').textContent = T('weekly.btn');
-    paintProfileBtn();
     for (const [id, on, key] of [['btnSfx', Sound.sfx, 'menu.sound'], ['btnMusic', Sound.music, 'menu.music']]) {
       const b = $(id); b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', T(key) + ': ' + T(on ? 'on' : 'off')); b.title = T(key);
     }
@@ -6061,7 +6026,6 @@
     wipe(() => { if (isNewPlayer()) return playFirst(); openMap(); });
   };
   $('btnWeekly').onclick = () => { Sound.init(); Sound.play('click'); openChampions(); };
-  if ($('btnProfile')) $('btnProfile').onclick = () => { Sound.init(); Sound.play('click'); openProfile(); };
   $('btnAccount').onclick = () => { Sound.init(); Sound.play('click'); openAccount(); };
   $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); if (!chalUnlocked()) return showPraise(lockText('chal', CHAL_DOCK_AT), 'info'); chalTab = 'chal'; openChallenges(); };
   if (window.LRTemple) {
@@ -6392,7 +6356,6 @@
     ccHud(); if ($('mapSettings')) $('mapSettings').remove(); mapDockExtras(); mapChestIcon();
     const mapa = $('screen-map'), html = document.documentElement.classList;
     save.orbAt = Math.min(Math.max(1, save.unlocked || 1), LEVELS.length) - 1;
-    const avm = /^(classic|obsidian|gold|temple|solar):([0-5])$/.exec(save.avatar || '');
     LRMap3.build({
       screen: mapa, scroll: $('mapScroll'), inner: $('mapInner'), save, persist, LEVELS, WORLDS, T, Sound, nodeFace,
       avatarHtml: '<img class="cc-face exp" alt="" src="' + pfSrc(PF_AVS.includes(+pfData().av) ? +pfData().av : 7, false) + '">',
@@ -6607,8 +6570,7 @@
     }
 
     // ---- pino do jogador (avatar escolhido na Loja ou o explorador) ----
-    const avm = /^(classic|obsidian|gold|temple|solar):([0-5])$/.exec(save.avatar || '');
-    const face = avm ? '<img class="cc-face gem" alt="" src="' + ART.skinGem(+avm[2], avm[1]) + '">' : '<img class="cc-face exp" alt="" src="assets/mapa/explorador/parado.png">';
+    const face = '<img class="cc-face exp" alt="" src="' + pfSrc(myAv(), false) + '">';
     const pin = document.createElement('div');
     pin.className = 'cc-at cc-pin';
     pin.dataset.k = 900;

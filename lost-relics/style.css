@@ -4213,8 +4213,9 @@ html.f1-ativa #boostBar { display: none !important; }
 .pf-face .pf-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pf-face.big { width: clamp(92px, 28vw, 118px); height: clamp(92px, 28vw, 118px); }
 .pf-face.mini { width: 34px; height: 34px; }
-.first-session-menu .menu-buttons > #btnProfile { display: none; }
-html .menu-buttons .btn.pf-btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.champ-page .pf-face.ch-av { width: 48px; height: 48px; justify-self: center; }
+.champ-page .pf-head > .pf-face.big { display: block; margin: 0 auto; }
+@media (max-width: 359px) { .champ-page .pf-face.ch-av { width: 40px; height: 40px; } }
 .card.pf-card { max-height: calc(100dvh - 24px); overflow-y: auto; }
 .pf-head { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 2px 0 0; }
 .pf-who { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; max-width: 100%; text-align: center; }

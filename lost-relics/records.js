@@ -231,6 +231,27 @@
     if (data.avatar === undefined && saved) return setAvatar(saved);
     return pushAvatar();
   }
+  // avatar novo do perfil (1 a 8): guardado aqui até o servidor aceitar; servidor antigo responde 400 e fica pendente
+  const PF_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
+  async function pushPf() {
+    if (!data.pfDirty || !PF_IDS.includes(data.pf)) return true;
+    if (!API || ((!data.playerId || !data.token) && !getSession())) return false;
+    try {
+      await request('/avatar', { method: 'POST', body: JSON.stringify({
+        playerId: data.playerId, token: data.token, pf: data.pf, session: getSession() || undefined,
+      }) });
+      data.pfDirty = false; save();
+      return true;
+    } catch (e) { return false; }
+  }
+  function setPf(n) {
+    n = +n;
+    if (!PF_IDS.includes(n)) return Promise.resolve(false);
+    if (data.pf !== n) { data.pf = n; data.pfDirty = true; save(); }
+    return pushPf();
+  }
+  // envia a escolha guardada no perfil se o servidor ainda não tem (uma vez; depois só se mudar)
+  function syncPf(n) { return setPf(n); }
   async function seasons() {
     if (!API) return [];
     try { return (await request('/seasons')).seasons || []; } catch (e) { return []; }
@@ -255,5 +276,5 @@
     } else status('local');
     return listLevel(id, w);
   }
-  root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar };
+  root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar, setPf, syncPf };
 })(window);
