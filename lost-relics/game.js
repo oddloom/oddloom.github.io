@@ -224,6 +224,8 @@
   // (pode passar de 5). Notificações locais avisam baú pronto e energia cheia (plugin LocalNotifications, se existir).
   // No site fica desligado; pra testar no navegador: ?energia=1
   const ENERGY_ON = APP || /[?&]energia=1\b/.test(location.search);
+  // O relógio e a mesclagem do servidor ainda não foram implantados. Não oferecer nem consumir o bônus até então.
+  const INFINITE_ON = false;
   const E_MAX = 5, E_REGEN = 30 * 60e3, E_FREE_UNTIL = 10, E_COINS = 60, E_COINS_DAY = 5, CHEST_EVERY = 12 * 3600e3;
   const maxEnergy = () => E_MAX + ((window.LRTemple && LRTemple.bonuses().energyMax) || 0);
   save.energy = save.energy || { n: E_MAX, t: Date.now() };
@@ -251,7 +253,7 @@
     return energiaSync;
   }
   function premioEnergia(id, minutos) {
-    if (!ENERGY_ON || !energiaInfinita.registrar(save, id, minutos)) return;
+    if (!ENERGY_ON || !INFINITE_ON || !energiaInfinita.registrar(save, id, minutos)) return;
     if (energiaInfinita.ativarPendentes(save)) paintEnergy();
     persist();
     sincronizarEnergia();
@@ -272,7 +274,7 @@
   // cobra 1 energia (se a fase cobra) e segue com go(cobrou?); sem energia abre a janela de energia
   function payEnergy(id, hard, go, back) {
     if (!energyCost(id, hard)) return go(false);
-    const infinito = energiaInfinita.restante(save);
+    const infinito = INFINITE_ON ? energiaInfinita.restante(save) : 0;
     if (infinito > 0) return go(false);
     const energiaPendente = Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate);
     if (infinito === null && ((+save.energiaInfinitaAte || 0) > 0 || energiaPendente)) {
@@ -445,7 +447,7 @@
     if (card.querySelector('[data-iap]')) card.classList.add('has-iap'); // com os pacotes são 4 botões: compacta pra caber na moldura
     const paint = () => {
       if (!card.isConnected || $('modal').hidden || !card.querySelector('#enCount')) return clearInterval(iv);
-      const n = energyNow(), cap = maxEnergy(), inf = energiaInfinita.restante(save);
+      const n = energyNow(), cap = maxEnergy(), inf = INFINITE_ON ? energiaInfinita.restante(save) : 0;
       card.querySelector('#enCount').textContent = inf > 0 ? '∞' : n + '/' + cap;
       card.querySelector('#enNext').textContent = inf > 0 ? T('energy.infinite') + ' · ' + clock(inf) : n >= cap ? T('energy.full') : T('energy.next', { t: clock(energyNextIn()) });
       if (n > 0 && startN === 0) { clearInterval(iv); closeModal(); onReady(); }
@@ -576,7 +578,7 @@
     if (c) parts.push('+' + c);
     if (r.diamonds) parts.push('+' + r.diamonds + ' 💎');
     if (r.energy && ENERGY_ON) parts.push('+1 ⚡');
-    if (r.infiniteMinutes && ENERGY_ON) parts.push('∞ ' + T('energy.minutes', { n: r.infiniteMinutes }));
+    if (r.infiniteMinutes && ENERGY_ON && INFINITE_ON) parts.push('∞ ' + T('energy.minutes', { n: r.infiniteMinutes }));
     const fmtItem = (id, qty) => { const one = 'item.' + id + '.one', nm = qty === 1 && T(one) !== one ? T(one) : T('item.' + id); return (qty === 1 && nm.startsWith('+')) ? nm : '+' + qty + ' ' + nm; };
     if (r.item) parts.push(fmtItem(r.item, r.qty || 1));
     if (r.item2) parts.push(fmtItem(r.item2, r.qty2 || 1));
@@ -613,7 +615,7 @@
     for (const id in p.food || {}) { const f = D.foods.find((x) => x.id === id); add((f && f.art) || COIN_IMG, p.food[id], nm(f)); }
     for (const id in p.items || {}) { const it = drShopItem(id), one = 'item.' + id + '.one'; add(it ? itemImg(it, 128) : COIN_IMG, p.items[id], p.items[id] === 1 && T(one) !== one ? T(one) : T('item.' + id)); }
     if (p.energy) { if (ENERGY_ON) add(TK_BOLT, p.energy, T('tk.energy')); else add(COIN_IMG, p.energyCoins, T('shop.coins')); }
-    if (ENERGY_ON && day === 6) add(TK_BOLT, '∞ 15:00', T('energy.infinite'));
+    if (ENERGY_ON && INFINITE_ON && day === 6) add(TK_BOLT, '∞ 15:00', T('energy.infinite'));
     return out;
   }
   // carimbo + prêmio gravados de uma vez, na batida; se o app fechar antes, o carimbo continua esperando
@@ -723,8 +725,8 @@
       b.hidden = !ENERGY_ON;
       if (ENERGY_ON) {
         if (!$('mapEnergyIc').getAttribute('src')) $('mapEnergyIc').src = ART.icon('sun', 64);
-        const n = energyNow(), left = energyNextIn(), infinito = energiaInfinita.restante(save);
-        const aguardando = infinito === null && (!!save.energiaInfinitaAte || Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate));
+        const n = energyNow(), left = energyNextIn(), infinito = INFINITE_ON ? energiaInfinita.restante(save) : 0;
+        const aguardando = INFINITE_ON && infinito === null && (!!save.energiaInfinitaAte || Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate));
         $('mapEnergy').textContent = infinito > 0 || aguardando ? '∞' : n + '/' + maxEnergy();
         $('mapEnergyT').textContent = infinito > 0 ? clock(infinito) : aguardando ? '…' : left ? clock(left) : '';
         for (const el of [$('v3CoinsN'), $('v3GemsN')]) if (el && el.clientWidth) { el.style.fontSize = ''; fitText(el, 7); }
@@ -1280,7 +1282,7 @@
     const n = Math.min(3, save.streak || 0);
     return '<div class="streak"><div class="moves-line">' + T('streak.title') + '</div><div class="streak-row">' +
       ['ixarrow', 'ixseal', 'ixorb'].map((k, i) => '<img alt="" class="' + (i < n ? 'on' : '') + '" src="' + ART.nodeImg(k) + '">').join('<i></i>') +
-      '</div><small>' + (n ? T('streak.n', { n }) : T('streak.0')) + (ENERGY_ON ? ' · ∞ 30:00 (' + T('energy.infinite') + ')' : '') + '</small></div>';
+      '</div><small>' + (n ? T('streak.n', { n }) : T('streak.0')) + (ENERGY_ON && INFINITE_ON ? ' · ∞ 30:00 (' + T('energy.infinite') + ')' : '') + '</small></div>';
   };
   // vantagens da loja aplicadas no começo da fase
   function applyBoosts(b) {
@@ -5620,7 +5622,7 @@
     const out = [];
     if (r.coins) out.push(part(COIN_IMG, '+' + r.coins, T('shop.coins')));
     if (r.diamonds) out.push(part(DIAMOND_IMG, '+' + r.diamonds, T('shop.tab.diamonds')));
-    if (r.infiniteMinutes && ENERGY_ON) out.push(part(TK_BOLT, '∞ ' + T('energy.minutes', { n: r.infiniteMinutes }), T('energy.infinite')));
+    if (r.infiniteMinutes && ENERGY_ON && INFINITE_ON) out.push(part(TK_BOLT, '∞ ' + T('energy.minutes', { n: r.infiniteMinutes }), T('energy.infinite')));
     if (r.item) { const it = drShopItem(r.item); out.push(part(it ? itemImg(it, 64) : COIN_IMG, drRewardLabel({ item: r.item, qty: r.qty }))); }
     return out.join('');
   }
@@ -6976,9 +6978,9 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { saveResume(); Sound.pause(); scheduleNotes(); cloudPush(true); } else { lsSet(RESUME_KEY, ''); cloudPush(true); Sound.resume(); if (scene === 'map') paintEnergy(); } syncMapAttention(); });
   document.addEventListener('visibilitychange', () => {
     energiaInfinita.invalidar();
-    if (!document.hidden && ENERGY_ON) sincronizarEnergia();
+    if (!document.hidden && ENERGY_ON && INFINITE_ON) sincronizarEnergia();
   });
-  if (ENERGY_ON) {
+  if (ENERGY_ON && INFINITE_ON) {
     const precisaHoraEnergia = () => !!save.energiaInfinitaAte || Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate);
     if (precisaHoraEnergia()) sincronizarEnergia();
     setInterval(() => { if (!document.hidden && precisaHoraEnergia()) sincronizarEnergia(); }, 30000);
