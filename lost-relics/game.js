@@ -5277,16 +5277,13 @@
   }
   function openProfile() {
     const pf = pfData();
-    const best = Math.max(0, ...Object.values(save.hardBest || {}).map((v) => +v || 0)); // maior pontuação no recorde semanal (Difícil)
-    const relics = relicLevels().filter((L) => save.stars[L.id] > 0).length;
-    const rows = [['pf.first', nf(pf.first || 0)], ['pf.wins', nf(save.wins || 0)], ['pf.week', best ? nf(best) : '—'], ['pf.relics', nf(relics)], ['pf.bosses', nf(pf.boss || 0)]];
+    // 11/12 (Moa): perfil sem status e sem rolagem: só foto, nome e escolha do avatar.
     const card = openModal(
       '<h2 class="plaque-title">' + T('pf.title') + '</h2><div class="orn"><i></i></div>' +
       '<div class="pf-head">' + pfFace(pf.av, 'big') + '<div class="pf-who"><b>' + esc(Records.getName() || T('pf.noname')) + '</b>' +
       '<button type="button" class="pf-rename" id="pfRename">' + T('pf.rename') + '</button></div></div>' +
       '<h3 class="sp-sec">' + T('pf.avatar') + '</h3><div class="pf-grid">' +
       PF_AVS.map((n) => '<button type="button" class="pf-pick' + (n === pf.av ? ' on' : '') + '" data-av="' + n + '" aria-pressed="' + (n === pf.av) + '" aria-label="' + T('pf.av', { n }) + '">' + pfFace(n) + '</button>').join('') + '</div>' +
-      '<h3 class="sp-sec">' + T('pf.stats') + '</h3><ul class="pf-stats">' + rows.map(([k, v]) => '<li><span>' + T(k) + '</span><b>' + v + '</b></li>').join('') + '</ul>' +
       '<div class="btns"><button class="btn dark small" id="pfClose" type="button">' + T('close') + '</button></div>');
     card.classList.add('pf-card');
     // 11/12 (Moa): joias e iniciais como foto saíram do perfil; a foto é só o avatar novo (pf.av). Compras de joias seguem na Loja (visual do tabuleiro).

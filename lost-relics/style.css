@@ -4216,7 +4216,8 @@ html.f1-ativa #boostBar { display: none !important; }
 .champ-page .pf-face.ch-av { width: 48px; height: 48px; justify-self: center; }
 .champ-page .pf-head > .pf-face.big { display: block; margin: 0 auto; }
 @media (max-width: 359px) { .champ-page .pf-face.ch-av { width: 40px; height: 40px; } }
-.card.pf-card { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.card.pf-card { max-height: calc(100dvh - 24px); overflow: visible; }
+.pf-card .pf-grid { margin-bottom: 8px; }
 .pf-head { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 2px 0 0; }
 .pf-who { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; max-width: 100%; text-align: center; }
 .pf-who b { font: 900 clamp(16px, 5vw, 20px) var(--f-display); color: #fff1c9; overflow-wrap: anywhere; text-shadow: 0 2px 0 #000; }
