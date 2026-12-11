@@ -188,6 +188,8 @@
     playHintCanto: L('Repita a sequência das flores', 'Repeat the flower sequence', 'Repite la secuencia de flores', 'Répète la séquence des fleurs', 'Wiederhole die Blumenfolge', 'Ripeti la sequenza dei fiori', 'Ulangi urutan bunga', 'はなのじゅんばんをまねよう'),
     playHintFruta: L('Toque na fruta para marcar!', 'Tap the fruit to score!', '¡Toca la fruta para sumar!', 'Touche le fruit pour marquer !', 'Tippe die Frucht an!', 'Tocca il frutto per fare punti!', 'Ketuk buah untuk skor!', 'フルーツをタップしよう！'),
     playNice: L('Muito bem!', 'Great!', '¡Muy bien!', 'Super !', 'Super!', 'Ottimo!', 'Hebat!', 'すごい！'),
+    bathHintSoap: L('Toque no sabonete sempre que ele aparecer!', 'Tap the soap every time it pops up!', '¡Toca el jabón cada vez que aparezca!', 'Touche le savon chaque fois qu’il apparaît !', 'Tippe auf die Seife, wann immer sie auftaucht!', 'Tocca il sapone ogni volta che appare!', 'Ketuk sabun setiap kali muncul!', 'せっけんが出たらタップしよう！'),
+    playHintBola: L('Toque na bola!', 'Tap the ball!', '¡Toca la pelota!', 'Touche la balle !', 'Tippe den Ball an!', 'Tocca la palla!', 'Ketuk bolanya!', 'ボールをタップしよう！'),
     bathTitle: L('Hora do banho', 'Bath time', 'Hora del baño', 'Heure du bain', 'Badezeit', 'Ora del bagnetto', 'Waktunya mandi', 'おふろタイム'),
     giftReady: L('Presente pronto', 'Gift ready', 'Regalo listo', 'Cadeau prêt', 'Geschenk bereit', 'Regalo pronto', 'Hadiah siap', 'プレゼントあり'),
     evoStage1: L('Bolinha Fofa', 'Fluffy Puff', 'Bolita Tierna', 'Boule Douce', 'Flauschkugel', 'Pallina Morbida', 'Bola Imut', 'ふわふわ丸'),

@@ -38,7 +38,8 @@ function encaixar(img, cx, cy, w, ancora = 'centro', giro = 0, alfa = 1) {
 const E = { modo: 'idle', sujeira: 0, exprManual: '', poseManual: '', colar: 'colar-ouro-esmeralda', aces: 'nenhum', cena: 'casa-arvore',
   pose: 'sentado', poseAnt: 'sentado', k: 1, espelho: false, expr: 'neutra', pisca: 0, proxPisca: 2,
   pulo: 0, tremor: 0, espuma: 0, olharX: 0, olharY: 0, alvoX: 0, alvoY: 0, sono: 0, espirro: 0, pouso: 0 };
-const bola = { x: 700, y: 820, vx: 0, vy: 0, r: 34, ativa: false, giro: 0 };
+const bola = { x: 700, y: 820, vx: 0, vy: 0, r: opts.raioBola || 34, ativa: false, giro: 0 };
+let LIM = [40, 500], festa = 0; // paredes da bola (centro, unidades da tela) e tempo de comemoração após um toque
 let fase = { nome: '', t: 0 }, gotas = [], estrelas = [], zs = [], t0 = performance.now(), tAnt = t0, CAB = [270, 600];
 
 // conversão unidade do rig -> tela (540x960). S = escala do personagem.
@@ -202,7 +203,7 @@ function particulas(dt) {
 function iniciarModo(m) {
   E.modo = m; fase = { nome: '', t: 0 }; E.pulo = 0; E.tremor = 0; E.espuma = 0; E.sono = 0; E.espelho = false;
   mudarPose(E.poseManual || 'sentado');
-  bola.ativa = m === 'brincar'; if (bola.ativa) Object.assign(bola, { x: 560, y: 600, vx: -260, vy: -200 });
+  bola.ativa = m === 'brincar'; if (bola.ativa) Object.assign(bola, { x: LIM[1] - 10, y: 600, vx: -260, vy: -200 });
 
 }
 function definirSujeira(n) { E.sujeira = Math.max(0, Math.min(2, n | 0)); }
@@ -248,15 +249,17 @@ function brincar(dt) {
   if (bola.ativa) {
     bola.vy += 1300 * dt; bola.x += bola.vx * dt; bola.y += bola.vy * dt; bola.giro += bola.vx * dt / bola.r;
     if (bola.y > CHAO_Y) { bola.y = CHAO_Y; bola.vy *= -0.55; bola.vx *= 0.92; if (Math.abs(bola.vy) < 60) bola.vy = 0; }
-    if (bola.x < 40 || bola.x > 500) { bola.vx *= -0.8; bola.x = clamp(bola.x, 40, 500); }
+    if (bola.x < LIM[0] || bola.x > LIM[1]) { bola.vx *= -0.8; bola.x = clamp(bola.x, LIM[0], LIM[1]); }
+    if (bola.y < 140 + bola.r && bola.vy < 0) { bola.y = 140 + bola.r; bola.vy *= -0.4; } // teto
     if (bola.y >= CHAO_Y) bola.vx *= 0.985;
   }
+  festa = Math.max(0, festa - dt);
   // olhos e cabeça seguem a bola o tempo todo (horizontal e vertical)
   const dxb = bola.x - CX, dyb = (bola.y - bola.r) - CAB[1];
   E.alvoX = clamp(dxb / 170, -1, 1); E.alvoY = clamp(dyb / 220, -1, 1);
   const lenta = Math.abs(bola.vx) < 40 && bola.vy === 0;
   if (fase.nome === '') {
-    irPara('sentado'); E.expr = Math.abs(bola.vy) > 500 ? 'surpresa' : Math.abs(dxb) < 150 ? 'animada' : 'neutra';
+    irPara('sentado'); E.expr = festa > 0 ? 'riso' : Math.abs(bola.vy) > 500 ? 'surpresa' : Math.abs(dxb) < 150 ? 'animada' : 'neutra';
     if (lenta && fase.t > 0.6) fase = { nome: 'agacha', t: 0 };
   } else if (fase.nome === 'agacha') {
     if (fase.t < 0.45) mudarPose('agachado', 0.22); else mudarPose('impulso', 0.16); // quadro-ponte: comprime antes do salto
@@ -368,7 +371,21 @@ function banho(dt) {
       banho(p) { banhoProgresso = Math.max(0, Math.min(1, p)); },
       comer() { banhoProgresso = -1; comerAte = performance.now() + COMER_MS; },
       reagir(nome, ms) { E.exprManual = nome; setTimeout(() => { E.exprManual = ''; }, ms || 900); },
-      bola(x, y) { bola.x = clamp(x * 540, 40, 500); bola.y = clamp(y * 960, 50, 880); bola.vx = bola.vy = 0; }
+      bola(x, y) { bola.x = clamp(x * 540, 40, 500); bola.y = clamp(y * 960, 50, 880); bola.vx = bola.vy = 0; },
+      // paredes visíveis da bola em fração da largura da tela (a cena cheia corta as laterais em telas estreitas)
+      limites(x0, x1) { LIM = [clamp(x0 * 540 + bola.r, 40, 270), clamp(x1 * 540 - bola.r, 270, 500)]; bola.x = clamp(bola.x, LIM[0], LIM[1]); },
+      // toque do jogador (fração da tela): acertou a bola? então ela sobe e a onça comemora
+      toque(x, y) {
+        if (!bola.ativa || E.modo !== 'brincar') return false;
+        const tx = x * 540, ty = y * 960, cy = bola.y - bola.r;
+        if (Math.hypot(tx - bola.x, ty - cy) > bola.r * 1.9) return false;
+        bola.vy = -(950 + Math.random() * 150);
+        bola.vx = clamp((bola.x - tx) / bola.r, -1.2, 1.2) * 320 + (Math.random() - 0.5) * 140;
+        festa = 0.7; E.pouso = Math.max(E.pouso, 0.6);
+        return true;
+      },
+      bolaPos() { return { x: bola.x / 540, y: (bola.y - bola.r) / 960 }; }, // centro da bola (fração da tela), para testes
+      comemorar() { if (E.modo === 'brincar') { festa = 2; fase = { nome: 'pulo', t: 0 }; mudarPose('pulo', 0.12); } }
     };
   }
   root.LRSantuarioRig = { mount };

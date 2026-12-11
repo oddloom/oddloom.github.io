@@ -620,7 +620,11 @@
   };
   const playIcon = (sp) => sp.id === 'macaco' ? food('banana').art : sp.sector === 'aves' ? A('flor-1') : A('novelo');
   const NEEDS = [['h', 'needHunger'], ['c', 'needClean'], ['f', 'needFun']];
-  const needIcon = (k) => UI_ICONS[k] || UI_ICONS.f;
+  // Onça F1 (rig 2D) brinca com a bola vermelha e dourada em vez do novelo de cipó
+  const BALL_ART = 'assets/santuario/mascote-2d/08-acessorios-fx/ac-bola.webp';
+  const ballPet = (pv) => !!pv && pv.id === 'onca' && (pv.evo ? pv.evo.stage : 1) === 1;
+  const funIcon = (pv) => ballPet(pv) ? '<img class="st-ui-ic st-ui-ball" src="' + BALL_ART + '" alt="" draggable="false">' : UI_ICONS.f;
+  const needIcon = (k, sp, pv) => k === 'f' ? funIcon(pv) : UI_ICONS[k] || funIcon(pv);
   // Mídia 3D modular por criatura e fase de evolução (config declarativa em D.creatures -> assets/santuario/criaturas/<id>/f1..f2-*)
   function clean3dPack(id, evoStage) {
     if (id === 'onca') return null; // o conjunto cartoon substitui todos os clipes realistas
@@ -759,7 +763,8 @@
     if (!rootEl) return () => {};
     const rigs = root.LRSantuarioRig ? [...rootEl.querySelectorAll('.st-rig-canvas')].map((canvas) => {
       const actor = canvas.closest('.st-rig-actor');
-      const rig = root.LRSantuarioRig.mount(canvas, { sujeira: Number(actor.dataset.sujeira) || 0, modo: actor.dataset.modo || 'idle', bolaExterna: actor.dataset.modo === 'brincar' });
+      const cena = actor.dataset.cena === '1';
+      const rig = root.LRSantuarioRig.mount(canvas, { sujeira: Number(actor.dataset.sujeira) || 0, modo: actor.dataset.modo || 'idle', bolaExterna: actor.dataset.modo === 'brincar' && !cena, raioBola: cena ? 46 : 0 });
       canvas._rig = rig;
       return rig;
     }) : [];
@@ -893,7 +898,7 @@
     return '<div class="st-needs">' + NEEDS.map((n) => {
       const val = Math.round(pv.needs[n[0]]);
       return '<div class="st-need' + (val < D.needs.low ? ' low' : '') + '" data-need="' + n[0] + '">' +
-        '<span class="st-ni-badge"><span class="st-ni">' + needIcon(n[0], sp) + '</span></span>' +
+        '<span class="st-ni-badge"><span class="st-ni">' + needIcon(n[0], sp, pv) + '</span></span>' +
         '<b class="st-nv">' + val + '%</b>' +
         '<span class="st-nl">' + esc(T(n[1])) + '</span>' +
         '<span class="st-nb"><i style="width:' + val + '%"></i></span></div>';
@@ -936,7 +941,7 @@
     } else if (isBath) {
       midCard = '<div class="st-info-card st-bath-card" id="stScrub">' +
         '<div class="st-info-row"><strong>' + esc(T('bathTitle')) + '</strong><span class="st-pill-soft" id="stScrubPct">0%</span></div>' +
-        '<p class="st-bath-sub">' + esc(T('bathHint')) + '</p>' +
+        '<p class="st-bath-sub">' + esc(T(ballPet(pv) ? 'bathHintSoap' : 'bathHint')) + '</p>' +
         '<div class="st-bath-bar"><b></b></div>' +
       '</div>';
     } else if (evo) {
@@ -987,7 +992,7 @@
       '<div class="st-hab clean3d' + (isBath ? ' is-bath' : '') + '">' +
         '<section class="st-stage st-hero-stage ' + pv.mood + (pv.stage === 'adulto' ? ' grown' : '') + (isBath ? ' mode-bath bathing' : ' mode-close') + '" id="stStage" data-pet="' + pv.id + '" data-mode="' + (isBath ? 'bath' : 'close') + '" data-evo="' + (evo ? evo.stage : 1) + '">' +
           '<div class="st-pet-wrap" id="stPetWrap" data-pet-actor="' + pv.id + '" data-base-expr="' + baseExpr + '" data-expr="' + baseExpr + '">' +
-            (pv.mood === 'sad' && !isBath ? '<span class="st-bubble" data-need-icon="' + low[0] + '">' + needIcon(low[0], sp) + '</span>' : '') +
+            (pv.mood === 'sad' && !isBath ? '<span class="st-bubble" data-need-icon="' + low[0] + '">' + needIcon(low[0], sp, pv) + '</span>' : '') +
             petActorHtml(pv, isBath ? 'bath' : 'close') +
           '</div>' +
           '<div class="st-hero-caption">' +
@@ -1000,7 +1005,7 @@
           midCard +
           '<nav class="st-acts">' +
             '<button type="button" class="st-act' + (ui.tray === 'feed' ? ' on' : '') + '" id="stFeed" aria-pressed="' + (ui.tray === 'feed') + '">' + UI_ICONS.h + '<span>' + esc(T('actFeed')) + '</span></button>' +
-            '<button type="button" class="st-act gold" id="stPlay">' + UI_ICONS.f + '<span>' + esc(T(can ? 'play' : 'freePlay')) + '</span></button>' +
+            '<button type="button" class="st-act gold" id="stPlay">' + funIcon(pv) + '<span>' + esc(T(can ? 'play' : 'freePlay')) + '</span></button>' +
             '<button type="button" class="st-act' + (isBath ? ' on' : '') + '" id="stBath" aria-pressed="' + isBath + '">' + UI_ICONS.c + '<span>' + esc(T('actBath')) + '</span></button>' +
           '</nav>' +
           '<div class="st-sub">' +
@@ -1160,6 +1165,7 @@
       b.style.left = (x - r.left) + 'px'; b.style.top = (y - r.top) + 'px'; b.style.setProperty('--s', (12 + Math.random() * 18).toFixed(0) + 'px');
       stage.appendChild(b); setTimeout(() => b.remove(), 1100);
     };
+    if (f1Face && f1Face.querySelector('.st-rig-canvas')) { soapBath(stage, f1Face, add, foam, () => done); return; }
     stage.addEventListener('pointerdown', (ev) => {
       if (f1Face && !f1Face.contains(ev.target)) return;
       lx = ev.clientX; ly = ev.clientY; add(.06); foam(ev.clientX, ev.clientY);
@@ -1177,6 +1183,39 @@
     });
     const end = () => { lx = null; ly = null; const w = stage.querySelector('#stPetWrap'); if (w) w.classList.remove('shake'); };
     stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+  }
+  // Banho da Onça F1 (rig): o sabonete aparece em pontos aleatórios; cada toque limpa um pouco (8 toques = limpa).
+  const SOAP_ART = 'assets/santuario/mascote-2d/08-acessorios-fx/ac-sabonete.webp';
+  const SOAP_FALLBACK = 'assets/santuario/mascote-2d/08-acessorios-fx/ac-espuma.webp';
+  function soapBath(stage, actor, add, foam, isDone) {
+    const soap = document.createElement('button');
+    soap.type = 'button'; soap.className = 'st-soap'; soap.setAttribute('aria-label', T('actBath'));
+    soap.innerHTML = '<img src="' + SOAP_ART + '" alt="" draggable="false">';
+    const im = soap.firstChild; im.onerror = () => { im.onerror = null; im.src = SOAP_FALLBACK; };
+    stage.appendChild(soap);
+    let timer = 0, last = -1;
+    const alive = () => stage.isConnected && !isDone();
+    const show = () => {
+      if (!alive()) return;
+      // 6 regiões em volta da onça; nunca repete a anterior
+      let i; do { i = Math.floor(Math.random() * 6); } while (i === last); last = i;
+      const x = [18, 50, 82, 22, 78, 50][i] + (Math.random() - .5) * 10, y = [22, 14, 24, 58, 60, 78][i] + (Math.random() - .5) * 8;
+      soap.style.left = x + '%'; soap.style.top = y + '%';
+      soap.classList.remove('pop', 'out'); void soap.offsetWidth; soap.classList.add('in');
+      timer = setTimeout(hide, reduce() ? 2600 : 1500);
+    };
+    const hide = () => { if (!alive()) return; soap.classList.remove('in'); soap.classList.add('out'); timer = setTimeout(show, 380); };
+    soap.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      if (!alive() || !soap.classList.contains('in')) return;
+      clearTimeout(timer); sfx('click');
+      soap.classList.remove('in'); soap.classList.add('pop');
+      for (let k = 0; k < 3; k++) foam(ev.clientX + (Math.random() - .5) * 40, ev.clientY + (Math.random() - .5) * 30);
+      burst(stage, 'spark', 2, actor);
+      add(1 / 8);
+      timer = setTimeout(show, 420);
+    });
+    timer = setTimeout(show, 500);
   }
   function finishBath(stage, pv) {
     ui.bath = null;
@@ -1360,6 +1399,7 @@
     const sp = spec(petId), p = E.petView(petId), kind = petId === 'macaco' ? 'fruta' : sect(sp.sector).game;
     const secs = E.state().ftue === 4 ? D.play.ftueSeconds : D.play.seconds;
     closeSheet(); stopWalk(); ui.bath = null; ui.tray = null; coachEl.hidden = true;
+    if (kind === 'novelo' && ballPet(p) && root.LRSantuarioRig) { startSceneGame(petId, secs); return; }
     el.dataset.screen = 'game';
     el.querySelector('#stTitle').textContent = T('play');
     el.querySelector('#stBg').style.backgroundImage = 'none';
@@ -1416,6 +1456,54 @@
       const ball = arena.querySelector('.st-ball, .st-fruit'), rigCanvas = mascot && mascot.querySelector('.st-rig-canvas');
       if (ball && rigCanvas && rigCanvas._rig) { const b = ball.getBoundingClientRect(), a = arena.getBoundingClientRect(); rigCanvas._rig.bola((b.left + b.width / 2 - a.left) / a.width, (b.top + b.height / 2 - a.top) / a.height); }
       if (k >= 1) { endGame(g, Math.min(1, g.score / target)); return; }
+      g.raf = requestAnimationFrame(loop);
+    };
+    g.raf = requestAnimationFrame(loop);
+  }
+  // Onça F1: brincar na própria casa-da-árvore, em tela cheia, sem HUD (só X e um contador pequeno).
+  // Mesma regra de antes: mesmo tempo, mesma meta e mesma recompensa (endGame).
+  function startSceneGame(petId, secs) {
+    el.dataset.screen = 'game';
+    el.querySelector('#stBg').style.backgroundImage = 'none';
+    body.innerHTML =
+      '<div class="st-game scene-play">' +
+        '<div class="st-scene-stage" id="stSceneStage">' +
+          '<div class="st-rig-actor st-rig-scene st-play-face" data-modo="brincar" data-cena="1"><canvas class="st-rig-canvas" width="540" height="960" aria-label="' + esc(T('play')) + '"></canvas></div>' +
+        '</div>' +
+        '<button type="button" class="st-play-x st-scene-x" id="stPlayClose" aria-label="' + esc(T('close')) + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.2 4.1 10 8.9l4.8-4.8 1.1 1.1L11.1 10l4.8 4.8-1.1 1.1L10 11.1l-4.8 4.8-1.1-1.1L8.9 10 4.1 5.2z"/></svg></button>' +
+        '<span class="st-scene-count" id="stPlayStat" role="status" aria-label="0"><img src="' + BALL_ART + '" alt="" draggable="false"><b>0</b><i><u></u></i></span>' +
+        '<p class="st-scene-hint">' + esc(T('playHintBola')) + '</p>' +
+      '</div>';
+    limparBanhoF1 = wireOncaPlayers(body);
+    const stage = body.querySelector('#stSceneStage'), canvas = stage.querySelector('.st-rig-canvas'), play = body.querySelector('.st-game');
+    const num = body.querySelector('#stPlayStat b'), bar = body.querySelector('#stPlayStat u');
+    const rig = canvas._rig;
+    const g = game = { pet: petId, practice: !E.canPlay(petId), raf: 0, timers: [], t0: performance.now(), over: false, score: 0 };
+    const target = Math.round(secs * 0.7);
+    body.querySelector('#stPlayClose').onclick = () => { sfx('click'); stopGame(); render(); };
+    // paredes da bola = parte do cenário que aparece na tela
+    const fit = () => {
+      const s = stage.getBoundingClientRect(), v = play.getBoundingClientRect();
+      if (rig && s.width) rig.limites(Math.max(0, (v.left - s.left) / s.width), Math.min(1, (v.right - s.left) / s.width));
+    };
+    fit(); g.timers.push(setTimeout(fit, 300));
+    stage.addEventListener('pointerdown', (ev) => {
+      if (g.over || !rig) return;
+      ev.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      if (!rig.toque((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height)) return;
+      g.score++; num.textContent = g.score; body.querySelector('#stPlayStat').setAttribute('aria-label', String(g.score));
+      sfx('click'); play.classList.add('touched');
+      const fx = document.createElement('i'), sr = stage.getBoundingClientRect();
+      fx.className = 'st-spark'; fx.style.left = (ev.clientX - sr.left) + 'px'; fx.style.top = (ev.clientY - sr.top) + 'px';
+      stage.appendChild(fx); setTimeout(() => fx.remove(), 500);
+    });
+    const loop = (t) => {
+      if (game !== g) return;
+      if (!stage.isConnected) { stopGame(); return; }
+      const k = Math.min(1, (t - g.t0) / (secs * 1000));
+      bar.style.width = (100 - k * 100) + '%';
+      if (k >= 1) { if (rig) rig.comemorar(); endGame(g, Math.min(1, g.score / target)); return; }
       g.raf = requestAnimationFrame(loop);
     };
     g.raf = requestAnimationFrame(loop);
