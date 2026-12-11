@@ -13,7 +13,7 @@
   let save = { unlocked: 1, stars: {}, best: {}, wins: 0 };
   try { const s = JSON.parse(LRStorage.getItem(SAVE_KEY)); if (s && s.unlocked) save = Object.assign(save, s); } catch (e) {}
   save.coins = save.coins == null ? 300 : save.coins;
-  save.items = Object.assign({ moves: 0, dyn: 0, seal: 0, orb: 0, hammer: 1 }, save.items);
+  save.items = Object.assign({ moves: 0, dyn: 0, seal: 0, orb: 0, hammer: 0 }, save.items); // martelo libera na fase 3 (com x3 grátis)
   // 18/10: entrou a Onça normal como fase 9; o progresso que era da fase 9 em diante passa a ser da fase seguinte (uma vez só, e já grava)
   if (!save.v2) {
     const sh = (o) => { const n = {}; for (const k in (o || {})) n[+k >= 9 ? +k + 1 : k] = o[k]; return n; };
@@ -230,6 +230,32 @@
   save.chest = save.chest || { next: 0, streak: 0, day: '' };
   save.dailyReward = save.dailyReward || { day: 0, last: 0, streak: 0 };
   let runCharged = false, runChargedFrom = E_MAX;
+  const energiaInfinita = LREnergiaInfinita.criar({
+    monotonic: () => performance.now(), parede: () => Date.now(),
+    buscar: async () => {
+      const r = await fetch((window.LR_RECORDS_API || '') + '/energia/hora', { cache: 'no-store' });
+      if (!r.ok) throw new Error('hora indisponível');
+      return (await r.json()).now;
+    },
+  });
+  let energiaSync = null;
+  function sincronizarEnergia() {
+    if (energiaSync) return energiaSync;
+    energiaSync = energiaInfinita.sincronizar().then((ok) => {
+      let mudou = ok && energiaInfinita.ativarPendentes(save);
+      if (ok && save.energiaInfinitaAte && energiaInfinita.restante(save) === 0) { save.energiaInfinitaAte = 0; mudou = true; }
+      if (mudou) persist();
+      paintEnergy();
+      return ok;
+    }).finally(() => { energiaSync = null; });
+    return energiaSync;
+  }
+  function premioEnergia(id, minutos) {
+    if (!ENERGY_ON || !energiaInfinita.registrar(save, id, minutos)) return;
+    if (energiaInfinita.ativarPendentes(save)) paintEnergy();
+    persist();
+    sincronizarEnergia();
+  }
   function energyNow() {
     const e = save.energy, now = Date.now(), cap = maxEnergy();
     if (e.t > now) e.t = now; // relógio voltou: não dá energia de graça nem trava
@@ -246,6 +272,14 @@
   // cobra 1 energia (se a fase cobra) e segue com go(cobrou?); sem energia abre a janela de energia
   function payEnergy(id, hard, go, back) {
     if (!energyCost(id, hard)) return go(false);
+    const infinito = energiaInfinita.restante(save);
+    if (infinito > 0) return go(false);
+    const energiaPendente = Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate);
+    if (infinito === null && ((+save.energiaInfinitaAte || 0) > 0 || energiaPendente)) {
+      sincronizarEnergia();
+      showPraise(T('energy.sync'), 'info');
+      return;
+    }
     if (energyNow() < 1) return openEnergy(() => payEnergy(id, hard, go, back), back);
     runChargedFrom = save.energy.n; save.energy.n--; persist(); paintEnergy(); scheduleNotes();
     go(true);
@@ -411,8 +445,9 @@
     if (card.querySelector('[data-iap]')) card.classList.add('has-iap'); // com os pacotes são 4 botões: compacta pra caber na moldura
     const paint = () => {
       if (!card.isConnected || $('modal').hidden || !card.querySelector('#enCount')) return clearInterval(iv);
-      const n = energyNow(), cap = maxEnergy(); card.querySelector('#enCount').textContent = n + '/' + cap;
-      card.querySelector('#enNext').textContent = n >= cap ? T('energy.full') : T('energy.next', { t: clock(energyNextIn()) });
+      const n = energyNow(), cap = maxEnergy(), inf = energiaInfinita.restante(save);
+      card.querySelector('#enCount').textContent = inf > 0 ? '∞' : n + '/' + cap;
+      card.querySelector('#enNext').textContent = inf > 0 ? T('energy.infinite') + ' · ' + clock(inf) : n >= cap ? T('energy.full') : T('energy.next', { t: clock(energyNextIn()) });
       if (n > 0 && startN === 0) { clearInterval(iv); closeModal(); onReady(); }
     };
     // 02/12: aberto pelo mapa com energia (ex. 5/5) o popup ficava aberto só 1 s e fechava sozinho; só fecha sozinho se abriu zerado
@@ -541,6 +576,7 @@
     if (c) parts.push('+' + c);
     if (r.diamonds) parts.push('+' + r.diamonds + ' 💎');
     if (r.energy && ENERGY_ON) parts.push('+1 ⚡');
+    if (r.infiniteMinutes && ENERGY_ON) parts.push('∞ ' + T('energy.minutes', { n: r.infiniteMinutes }));
     const fmtItem = (id, qty) => { const one = 'item.' + id + '.one', nm = qty === 1 && T(one) !== one ? T(one) : T('item.' + id); return (qty === 1 && nm.startsWith('+')) ? nm : '+' + qty + ' ' + nm; };
     if (r.item) parts.push(fmtItem(r.item, r.qty || 1));
     if (r.item2) parts.push(fmtItem(r.item2, r.qty2 || 1));
@@ -577,6 +613,7 @@
     for (const id in p.food || {}) { const f = D.foods.find((x) => x.id === id); add((f && f.art) || COIN_IMG, p.food[id], nm(f)); }
     for (const id in p.items || {}) { const it = drShopItem(id), one = 'item.' + id + '.one'; add(it ? itemImg(it, 128) : COIN_IMG, p.items[id], p.items[id] === 1 && T(one) !== one ? T(one) : T('item.' + id)); }
     if (p.energy) { if (ENERGY_ON) add(TK_BOLT, p.energy, T('tk.energy')); else add(COIN_IMG, p.energyCoins, T('shop.coins')); }
+    if (ENERGY_ON && day === 6) add(TK_BOLT, '∞ 15:00', T('energy.infinite'));
     return out;
   }
   // carimbo + prêmio gravados de uma vez, na batida; se o app fechar antes, o carimbo continua esperando
@@ -589,6 +626,7 @@
     if (farm && p.water) farm.giveWater(p.water);
     if (farm) for (const id in p.food || {}) farm.giveFood(id, p.food[id]);
     if (p.egg && !(S && S.grantEgg(p.egg, 'r').ok)) save.diamonds = (save.diamonds || 0) + p.eggDiamonds;
+    if (r.day === 6) premioEnergia('ticket:' + r.card + ':' + r.day, 15);
     persist(); paintWallet(); paintEnergy(); askNotes(); scheduleNotes();
     track('chest_open', { streak: r.day });
     if (p.diamonds || p.egg || p.jewelSet) cloudPush(true);
@@ -684,9 +722,12 @@
     if (b) {
       b.hidden = !ENERGY_ON;
       if (ENERGY_ON) {
-        const n = energyNow(), left = energyNextIn();
-        $('mapEnergy').textContent = n + '/' + maxEnergy();
-        $('mapEnergyT').textContent = left ? clock(left) : '';
+        if (!$('mapEnergyIc').getAttribute('src')) $('mapEnergyIc').src = ART.icon('sun', 64);
+        const n = energyNow(), left = energyNextIn(), infinito = energiaInfinita.restante(save);
+        const aguardando = infinito === null && (!!save.energiaInfinitaAte || Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate));
+        $('mapEnergy').textContent = infinito > 0 || aguardando ? '∞' : n + '/' + maxEnergy();
+        $('mapEnergyT').textContent = infinito > 0 ? clock(infinito) : aguardando ? '…' : left ? clock(left) : '';
+        for (const el of [$('v3CoinsN'), $('v3GemsN')]) if (el && el.clientWidth) { el.style.fontSize = ''; fitText(el, 7); }
       }
     }
     if (ch) ch.hidden = true; // 04/12: o Ticket Aventura abre sozinho, sem ícone
@@ -1132,6 +1173,10 @@
   const cellX = (x) => ox + (x + 0.5) * cs, cellY = (y) => oy + (y + 0.5) * cs;
 
   let runStats = { items: false, cascade: 0, left: 0, specials: 0 };
+  // continuar com moedas: +5 jogadas por 300, 600, 900 (teto) na mesma tentativa; volta a 300 quando a fase recomeça ou é vencida
+  let coinConts = 0;
+  const CONT_STEP = 300, CONT_MAX = 900;
+  const contPrice = () => Math.min(CONT_MAX, CONT_STEP * (coinConts + 1));
   let rgEl = null, rgSeen = { open: 0 }, rgOver = '', rgAskIntro = false, rgNoteT = 0; // Resgate da Oncinha (tela)
   async function startLevel(id, boosts, hard, charged) {
     loadWords(); // sem esperar: não atrasa a fase
@@ -1147,6 +1192,8 @@
     weeklyReplay = level.weekly || level.hard ? [] : weeklyReplay;
     state = level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : LR.createState(level, level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
     runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0, specials: 0 };
+    pfAttempt(id, Ld);
+    coinConts = 0;
     if (level.run) applyBoosts(boosts || {}); // desafio: só o poder escolhido entre as etapas
     else if (!level.rescue && !level.weekly && !level.hard && !level.puzzle && !(level.hook && f1UmaOn())) { applyBoosts(boosts || {}); applyStreak(); applyRelicPower(); } // modos competitivos são iguais pra todos: sem loja nem trilha
     hammerMode = false;
@@ -1207,7 +1254,14 @@
       track('tutorial_begin', { level: 1, mode: 'normal' });
       showTutorialTip(T('tutorial.firstSwap'), true);
     }
-    else if (!level.weekly && scene === 'play' && level === Ld) briefLevel(level);
+    else if (!level.weekly && scene === 'play' && level === Ld) {
+      // Etapa 1 (B): reforço que acabou de liberar ganha o aviso antes do resumo da fase
+      // Etapa 1 (E): por volta da fase 8, quem ainda não tem nome é convidado a escolher um (uma vez só)
+      const brief = () => { if (scene === 'play' && level === Ld) briefLevel(level); };
+      const next = () => { if (scene !== 'play' || level !== Ld) return; if (pfNameDue(Ld)) { busy = true; askProfileName(() => { if (level === Ld) busy = false; brief(); }); } else brief(); };
+      if (boostGiftNext()) showBoostGift(next);
+      else next();
+    }
   }
 
   // Trilha do Explorador: 1 vitória seguida = 1 Joia Flecha grátis; 2 = + Joia Selo; 3 = + Orbe Solar
@@ -1226,7 +1280,7 @@
     const n = Math.min(3, save.streak || 0);
     return '<div class="streak"><div class="moves-line">' + T('streak.title') + '</div><div class="streak-row">' +
       ['ixarrow', 'ixseal', 'ixorb'].map((k, i) => '<img alt="" class="' + (i < n ? 'on' : '') + '" src="' + ART.nodeImg(k) + '">').join('<i></i>') +
-      '</div><small>' + (n ? T('streak.n', { n }) : T('streak.0')) + '</small></div>';
+      '</div><small>' + (n ? T('streak.n', { n }) : T('streak.0')) + (ENERGY_ON ? ' · ∞ 30:00 (' + T('energy.infinite') + ')' : '') + '</small></div>';
   };
   // vantagens da loja aplicadas no começo da fase
   function applyBoosts(b) {
@@ -3936,7 +3990,7 @@
     const card = openModal(
       '<h2 class="pre-title" style="text-align:center">' + id + '</h2>' +
       '<div class="mode-pick"><button type="button" id="mNormal" class="' + (!hardMode ? 'on' : '') + '">' + T('mode.normal') + '</button>' +
-      '<button type="button" id="mHard" class="' + (hardMode ? 'on' : '') + '"' + (hardOpen ? '' : ' disabled aria-label="' + T('mode.hard.locked') + '"') + '>' + (hardOpen ? '' : lockSvg) + T('mode.hard') + '</button>' +
+      '<button type="button" id="mHard" class="' + (hardMode ? 'on' : hardOpen ? '' : 'locked') + '"' + (hardOpen ? '' : ' aria-disabled="true" aria-label="' + lockText('hard', id) + '"') + '>' + (hardOpen ? '' : lockSvg) + T('mode.hard') + '</button>' +
       '<button type="button" id="mInfo" class="info-dot" aria-label="' + T('info.btn') + '" aria-expanded="false">i</button></div>' +
       '<div class="pre-body"><div class="pre-main">' +
         (L.boss ? '<div class="boss-tag">' + T('boss') + '</div>' : '') +
@@ -3963,7 +4017,8 @@
     const shopLink = card.querySelector('#mShop'); if (shopLink) shopLink.onclick = () => { Sound.play('click'); openShop(() => openPre(id, false)); };
     card.querySelector('#mNormal').onclick = () => { if (hardMode) { Sound.play('click'); openPre(id, false); } };
     card.querySelector('#mHard').onclick = () => {
-      if (!hardOpen || hardMode) return;
+      if (!hardOpen) { Sound.play('click'); showPraise(lockText('hard', id), 'info'); return; }
+      if (hardMode) return;
       Sound.play('click');
       if (!Records.validName(Records.getName())) return askWeeklyName(() => openPre(id, false), () => openPre(id, true));
       openPre(id, true);
@@ -4004,12 +4059,16 @@
       if (worldOf(save.unlocked) > worldOf(prevUnlocked)) { track('map_unlock', { map: worldOf(save.unlocked) + 1 }); mapWorld = worldOf(save.unlocked); mapFocusFirst = true; }
       else { const wCur = worldOf(id); if (id === WORLDS[wCur].to && wCur + 1 < WORLDS.length && save.unlocked >= WORLDS[wCur + 1].from) { mapWorld = wCur + 1; mapFocusFirst = true; } }
       save.wins = (save.wins || 0) + 1;
-      save.streak = Math.min(3, (save.streak || 0) + 1);
+      const streakAntes = save.streak || 0;
+      save.streak = Math.min(3, streakAntes + 1);
+      if (streakAntes === 2 && !level.weekly && !level.rescue) premioEnergia('trilha:' + save.wins, 30);
+      pfWin(id, firstClear, level);
     }
     const sealNew = !hardMode && sealCheck(level);
     const baseEarned = (hardMode ? 0 : coinsOf(state.score) + stars * 10) + (sealNew ? SEAL_COINS : 0);
     const petBonusPct = !hardMode && window.LRTemple ? (LRTemple.bonuses().winCoinsPct || 0) : 0;
     const earned = petBonusPct ? Math.round(baseEarned * (1 + petBonusPct / 100)) : baseEarned;
+    if (!hardMode) track('win_coins', { level: Number.isInteger(id) ? id : 0, coins: earned, continues: coinConts });
     if (!hardMode) save.coins += earned;
     const rescuedJaguar = !hardMode && id === TEMPLE_AT && level.hook && !!sanctuary()?.claimJaguarRescue(TEMPLE_AT);
     if (Number.isInteger(id) && !level.puzzle) missionEvent({ type: 'win', stars, hard: hardMode, level: id, specials: runStats.specials });
@@ -4204,27 +4263,50 @@
     popBindHide(card, 'recorde', no);
   }
 
-  function showLose() {
+  // again = voltou da loja de moedas para a mesma tela (sem tocar o som nem encerrar a tentativa de novo)
+  function showLose(again) {
     if (level.run) return runLost();
     if (level.rescue) return rescueEnd(false);
-    Ads.gameplay(false);
-    if (level.hard || state.cursed || usedExtra) finishRun('lose', { reason: state.cursed ? 'cursed' : 'moves' });
-    Sound.play('lose');
+    if (!again) {
+      Ads.gameplay(false);
+      if (level.hard || state.cursed || usedExtra) finishRun('lose', { reason: state.cursed ? 'cursed' : 'moves' });
+      Sound.play('lose');
+    }
     const id = level.id;
+    // continuar com moedas: nunca no Difícil nem quando a derrota não é por falta de jogadas
+    const coinOk = !level.hard && !level.weekly && !level.oncinha && !state.cursed && !(level.hook && f1UmaOn());
+    const price = contPrice();
     const rows = state.goals.filter((g) => !LR.goalDone(state, g)).map((g) =>
       '<div class="goal-row"><img alt="" src="' + goalIcon(g, 80) + '"><span>' + goalText(g) + '</span><b>' + (g.type === 'score' ? goalLeft(g).toLocaleString() : goalLeft(g)) + '</b></div>').join('');
     const card = openModal(
       '<div class="eyebrow">' + T('level') + ' ' + id + '</div>' +
       '<h2 class="plaque-title">' + T('lose.title') + '</h2><div class="orn"><i></i></div>' +
       (state.cursed ? '<p>' + T(state.escaped ? 'lose.escaped' : 'lose.cursed') + '</p>' : '') +
-      '<div class="moves-line">' + T('lose.left') + '</div>' +
+      '<div class="moves-line">' + T(coinOk ? 'lose.almost' : 'lose.left') + '</div>' +
       '<div class="goal-list">' + rows + '</div>' +
       (!level.hard && save.streak ? '<div class="moves-line streak-lost">' + T('streak.lost') + '</div>' : '') +
       '<div class="btns">' +
       '<button class="btn stack" id="mExtra" type="button" hidden>' + T('lose.extra') + '<span class="sub">' + T('lose.extraAd') + '</span></button>' +
+      (coinOk ? '<button class="btn stack lose-coins' + ((save.coins || 0) < price ? ' short' : '') + '" id="mCoins" type="button" aria-label="' + T('lose.coins.aria', { n: nf(price) }) + '">' + T('lose.coins') + '<span class="sub"><img class="coin" alt="" src="' + COIN_IMG + '">' + nf(price) + '</span></button>' : '') +
       '<button class="btn' + (id === 1 || usedExtra ? '' : ' stone') + '" id="mRetry" type="button">' + T('retry') + '</button>' +
       '<button class="btn dark small" id="mMap" type="button">' + T('map') + '</button></div>');
     card.classList.add('lose-card');
+    const coinBtn = card.querySelector('#mCoins');
+    if (coinBtn) coinBtn.onclick = () => {
+      const p = contPrice(), have = save.coins || 0;
+      if (have < p) { // sem moedas: loja de moedas; ao fechar, volta para esta mesma tela (a fase e a tentativa continuam)
+        track('continue_coins_short', { level: id, price: p, coins: have });
+        openShop(() => { if (scene === 'play' && level && level.id === id && state && state.moves <= 0 && !LR.isWon(state)) showLose(true); }, 'coins', p - have);
+        return;
+      }
+      save.coins = have - p; coinConts++; persist();
+      track('continue_coins', { level: id, price: p, n: coinConts });
+      Sound.play('create');
+      state.moves += 5;
+      closeModal(); renderHUD();
+      Ads.gameplay(true);
+      busy = false;
+    };
     // perdeu e desistiu (tentar de novo ou mapa) = trilha zera; se pegar +5 movimentos e vencer, mantém
     card.querySelector('#mRetry').onclick = () => {
       Sound.play('click'); finishRun('lose', { reason: state.cursed ? 'cursed' : 'moves' }); breakStreak();
@@ -4370,10 +4452,10 @@
   // moedas compradas com diamantes. O menor custa 20: é a sobra de quem compra um item de 100 no pacote de 120
   const COIN_PACKS = [{ coins: 400, gems: 20 }, { coins: 1500, gems: 60 }, { coins: 4000, sku: 'coins_4000' }]; // 06/12 (Moa): o de 4.000 é por dinheiro real (Play Billing)
   const GEM_PACKS = [50, 120, 300]; // quantidades provisórias; a venda só liga quando os produtos existirem na Play
-  function openShop(back, startTab) {
+  function openShop(back, startTab, need) {
     if (!ART.nodeImg('cxcard')) return openShopList(back);
     Sound.play('click');
-    let tab = startTab || 'items', ret = null, short = null; // ret = aba de onde veio quando faltou saldo
+    let tab = startTab || 'items', ret = null, short = need > 0 ? need : null; // ret = aba de onde veio quando faltou saldo; need = quanto falta (continuar com moedas)
     const coin = (sz) => '<img class="coin" alt="" src="' + COIN_IMG + '">';
     const gemIc = () => '<img class="coin gem-ic" alt="" src="' + DIAMOND_IMG + '">';
     const render = () => {
@@ -4555,13 +4637,12 @@
       if (n.animate) n.animate([{ scale: '1' }, { scale: '1.25' }, { scale: '1' }], { duration: 300, delay: 620 + i * 140 });
     });
   }
+  // Etapa 1 (Moa): sem intersticial e sem banner em lugar nenhum, então a oferta "Remover anúncios" saiu da loja.
+  // O produto (IAP_NO_ADS) e o registro de quem comprou (save.noAds) continuam; a restauração segue automática (iapRecover).
+  // Quem já comprou só vê a confirmação.
   function noAdsHTML() {
-    if (!APP) return '';
-    if (LR.hasNoAds(save)) return '<div class="sp-noads on"><b>✓ ' + T('noads.owned') + '</b><span>' + T('noads.rewarded') + '</span></div>';
-    const price = iapPrice(IAP_NO_ADS);
-    return '<div class="sp-noads"><b>' + T('noads.title') + '</b><span>' + T('noads.desc') + '</span><span class="na-note">' + T('noads.rewarded') + '</span>' +
-      (price ? '<button type="button" class="sp-buy gems" data-noads="1"><b>' + price + '</b></button>' : '<small class="sp-miss">' + T('codex.paid.soon') + '</small>') +
-      '<button type="button" class="na-restore" data-restore="1">' + T('noads.restore') + '</button></div>';
+    if (!APP || !LR.hasNoAds(save)) return '';
+    return '<div class="sp-noads on"><b>✓ ' + T('noads.owned') + '</b><span>' + T('noads.rewarded') + '</span></div>';
   }
   const AD_COINS = 40, AD_COINS_PER_DAY = 3;
   const adCoinsLeft = () => AD_COINS_PER_DAY - (save.adCoins && String(save.adCoins.day) === String(drDayKey(new Date())) ? +save.adCoins.n || 0 : 0);
@@ -4666,15 +4747,158 @@
   }
   function updateHammerBtn() {
     const b = $('btnHammer'); if (!b) return;
-    b.hidden = scene !== 'play' || (level && (level.weekly || level.hard || level.run || level.rescue)) || !(save.items.hammer > 0);
+    // Etapa 1 (C): o martelo mora na barra de reforços e aparece mesmo sem unidades (apagado); antes da fase 3, com cadeado
+    b.hidden = scene !== 'play' || (level && (level.weekly || level.hard || level.run || level.rescue));
     b.classList.toggle('on', hammerMode);
     const n = save.items.hammer || 0, hc = $('hammerCount');
+    b.classList.toggle('empty', !n);
+    paintBoostBar();
     if (b.classList.contains('painted')) {
       $('hammerIc').src = ART.nodeImg(hammerMode ? 'hhamon' : 'hham');
       hc.innerHTML = digitsHTML(n); hc.classList.add('digits');
     } else hc.textContent = '×' + n;
   }
-  $('btnHammer').onclick = () => { if (busy || scene !== 'play' || (level && (level.hard || level.rescue)) || !(save.items.hammer > 0)) return; hammerMode = !hammerMode; Sound.play('click'); updateHammerBtn(); };
+  $('btnHammer').onclick = () => useBoostSlot('hammer');
+  // ---------- Etapa 1 (C): barra de reforços dentro da fase ----------
+  // Ordem fixa: +3 movimentos, flecha, martelo (no meio), selo, orbe. Item que ainda não liberou aparece cinza com cadeado;
+  // tocar mostra "Libera na fase X". Quem já tem unidades (comprou na loja) pode usar antes da fase, menos o martelo:
+  // ele é o 1º a liberar (fase 3) e os martelos guardados antes disso (presente de lançamento, ticket, loja) só aparecem nessa hora.
+  const BOOST_AT = { hammer: 3, moves: 5, dyn: 8, seal: 12, orb: 16 };
+  const BAR_ORDER = ['moves', 'dyn', 'hammer', 'seal', 'orb'];
+  const boostReached = (k) => (save.unlocked || 1) >= BOOST_AT[k];
+  // saves antigos: quem já tinha passado da fase de um item não recebe o aviso de "reforço novo" dele (marca uma vez só)
+  function boostGifts() {
+    if (!save.boostGift) {
+      save.boostGift = {};
+      const veteran = (save.unlocked || 1) > 1 || (save.wins || 0) > 0;
+      // martelo: quem já passou da fase 3 continua com ele liberado, sem popup retroativo
+      for (const k in BOOST_AT) if (veteran && (k === 'hammer' ? (save.unlocked || 1) > BOOST_AT.hammer : boostReached(k))) save.boostGift[k] = 1;
+      persist();
+    }
+    return save.boostGift;
+  }
+  const boostGiftDue = (k) => boostReached(k) && !boostGifts()[k];
+  const boostOpen = (k) => (k !== 'hammer' && (save.items[k] || 0) > 0) || (boostReached(k) && !boostGiftDue(k));
+  const boostBarOff = () => scene !== 'play' || !level || !state || !!(level.weekly || level.hard || level.run || level.rescue || level.puzzle || (level.hook && f1UmaOn())) || document.documentElement.classList.contains('f1-ativa');
+  function boostBar() {
+    let bar = $('boostBar'); if (bar) return bar;
+    bar = document.createElement('div'); bar.id = 'boostBar'; bar.hidden = true;
+    for (const k of BAR_ORDER) {
+      if (k === 'hammer') { const hb = $('btnHammer'); hb.dataset.k = k; hb.insertAdjacentHTML('beforeend', '<img class="bb-lock" alt="" src="assets/ui-lr/cadeado.webp" hidden>'); bar.appendChild(hb); continue; }
+      const it = SHOP.find((x) => x.id === k);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'tool-btn bb-slot'; b.dataset.k = k;
+      b.innerHTML = '<img class="bb-ic" alt="" src="' + itemImg(it, 80) + '"><b class="bb-n"></b><img class="bb-lock" alt="" src="assets/ui-lr/cadeado.webp" hidden>';
+      b.onclick = () => useBoostSlot(k);
+      bar.appendChild(b);
+    }
+    document.body.appendChild(bar);
+    return bar;
+  }
+  function paintBoostBar() {
+    const bar = boostBar(), off = boostBarOff();
+    bar.hidden = off;
+    if (off) return;
+    if (ART.nodeImg('hbtn') && !bar.classList.contains('painted')) {
+      bar.classList.add('painted');
+      bar.style.setProperty('--h-btn', 'url(' + ART.nodeImg('hbtn') + ')');
+      bar.style.setProperty('--h-badge', 'url(' + ART.nodeImg('hbadge') + ')');
+      bar.querySelectorAll('.bb-slot').forEach((b) => b.classList.add('painted'));
+    }
+    bar.querySelectorAll('.bb-slot').forEach((b) => {
+      const k = b.dataset.k, open = boostOpen(k) && !giftFlying.has(k), n = save.items[k] || 0, nEl = b.querySelector('.bb-n');
+      b.classList.toggle('locked', !open); b.classList.toggle('empty', open && !n);
+      b.querySelector('.bb-lock').hidden = open; nEl.hidden = !open;
+      b.setAttribute('aria-label', T('item.' + k) + (open ? ' ×' + n : '. ' + T('boost.at', { n: BOOST_AT[k] })));
+      if (open && nEl.dataset.n !== String(n)) { nEl.dataset.n = n; if (b.classList.contains('painted') && ART.nodeImg('s0')) { nEl.innerHTML = digitsHTML(n); nEl.classList.add('digits'); } else nEl.textContent = '×' + n; }
+    });
+    const hb = $('btnHammer'), hOpen = boostOpen('hammer') && !giftFlying.has('hammer');
+    hb.classList.toggle('locked', !hOpen);
+    if (!hOpen) hb.classList.remove('empty');
+    hb.querySelector('.bb-lock').hidden = hOpen; $('hammerCount').hidden = !hOpen;
+    hb.setAttribute('aria-label', T('item.hammer') + (hOpen ? ' ×' + (save.items.hammer || 0) : '. ' + T('boost.at', { n: BOOST_AT.hammer })));
+  }
+  function useBoostSlot(k) {
+    if (scene !== 'play' || !state || boostBarOff()) return;
+    if (!boostOpen(k)) { Sound.play('click'); showPraise(T('boost.at', { n: BOOST_AT[k] }), 'info'); return; }
+    if (!(save.items[k] > 0)) { Sound.play('click'); showPraise(T('boost.none'), 'info'); return; }
+    if (busy || LR.isWon(state) || state.moves <= 0) return;
+    Sound.play('click');
+    if (k === 'hammer') { hammerMode = !hammerMode; updateHammerBtn(); return; }
+    hammerMode = false;
+    save.items[k]--; runStats.items = true; persist();
+    if (k === 'moves') state.moves += 3;
+    else {
+      const had = new Set();
+      for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) { const p = state.grid[y][x]; if (p && p.special) had.add(p); }
+      applyBoosts({ [k]: 1 });
+      for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) { const p = state.grid[y][x]; if (p && p.special && !had.has(p)) ring(x, y, 'rgba(255,215,110,0.95)', 1.3); }
+    }
+    Sound.play('create');
+    renderHUD();
+  }
+  // ---------- Etapa 1 (B): "Novo reforço desbloqueado!" ----------
+  // Na 1ª fase em que o item libera: raios girando, painel de ouro com o item grande, nome e x3. Tocar resgata
+  // 3 unidades grátis, que voam até o espaço do item na barra (o espaço só destrava quando elas chegam).
+  const BOOST_GIFT = 3, giftFlying = new Set();
+  const boostGiftNext = () => (boostBarOff() ? null : BAR_ORDER.find((k) => boostGiftDue(k)) || null);
+  function showBoostGift(done) {
+    const k = boostGiftNext();
+    if (!k) { if (done) done(); return; }
+    const it = SHOP.find((x) => x.id === k), wasBusy = busy;
+    busy = true;
+    const ovl = document.createElement('div');
+    ovl.className = 'bg-ovl'; ovl.setAttribute('role', 'dialog'); ovl.setAttribute('aria-modal', 'true'); ovl.setAttribute('aria-label', T('boost.new'));
+    ovl.innerHTML = '<h2 class="bg-title">' + T('boost.new') + '</h2>' +
+      '<div class="bg-stage"><img class="bg-rays" alt="" src="assets/ui-lr/reforco/popup-raios-1024.webp"><img class="bg-panel" alt="" src="assets/ui-lr/reforco/popup-painel-ouro.webp">' +
+      '<img class="bg-item" alt="" src="' + itemImg(it, 128) + '"><b class="bg-x">x' + BOOST_GIFT + '</b></div>' +
+      '<p class="bg-name">' + T('item.' + k) + '</p>' +
+      '<button type="button" class="btn bg-claim">' + T('boost.claim') + '</button>';
+    document.body.appendChild(ovl);
+    Sound.play('chest');
+    setTimeout(() => { const b = ovl.querySelector('.bg-claim'); if (b) b.focus({ preventScroll: true }); }, 60);
+    let claimed = false;
+    ovl.onclick = () => {
+      if (claimed) return; claimed = true;
+      Sound.play('click');
+      // grava já (não perde o prêmio se o app fechar no meio do voo); o espaço continua travado até os itens chegarem
+      giftFlying.add(k);
+      save.items[k] = (save.items[k] || 0) + BOOST_GIFT; boostGifts()[k] = 1; persist();
+      track('boost_unlock', { item: k, level: Number.isInteger(level && level.id) ? level.id : 0 });
+      const src = rectOf(ovl.querySelector('.bg-item'));
+      const finish = () => {
+        giftFlying.delete(k); if (k === 'hammer') updateHammerBtn(); else paintBoostBar(); // martelo: o contador mora no próprio botão
+        const slot = boostSlotEl(k);
+        if (slot && slot.animate && !calm()) slot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.34,1.5,.64,1)' });
+        Sound.play('star');
+        busy = wasBusy;
+        if (boostGiftNext()) setTimeout(() => showBoostGift(done), 350); else if (done) done();
+      };
+      if (ovl.animate && !calm()) ovl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => ovl.remove();
+      else ovl.remove();
+      flyToSlot(k, itemImg(it, 80), src, BOOST_GIFT, finish);
+    };
+  }
+  const boostSlotEl = (k) => (k === 'hammer' ? $('btnHammer') : document.querySelector('#boostBar [data-k="' + k + '"]'));
+  // n cópias do ícone saem do item grande e pousam no espaço da barra, uma atrás da outra
+  function flyToSlot(k, img, src, n, done) {
+    const dst = rectOf(boostSlotEl(k));
+    if (!src || !dst || calm()) { done(); return; }
+    const sx = src.left + src.width / 2, sy = src.top + src.height / 2, tx = dst.left + dst.width / 2, ty = dst.top + dst.height / 2;
+    let left = n;
+    const land = () => { if (--left === 0) done(); };
+    for (let i = 0; i < n; i++) {
+      const f = document.createElement('img'); f.className = 'bg-fly'; f.alt = ''; f.src = img;
+      document.body.appendChild(f);
+      const at = (x, y, s) => 'translate(' + (x - 28).toFixed(1) + 'px,' + (y - 28).toFixed(1) + 'px) scale(' + s + ')';
+      const mx = (sx + tx) / 2 + (i - 1) * 60, my = Math.min(sy, ty) - 40 + i * 20;
+      let ended = false;
+      const end = () => { if (ended) return; ended = true; f.remove(); land(); };
+      if (!f.animate) { end(); continue; }
+      f.animate([{ transform: at(sx, sy, 1.5), opacity: 1 }, { transform: at(mx, my, 1.15), opacity: 1, offset: 0.4 }, { transform: at(tx, ty, 0.7), opacity: 1 }],
+        { duration: 820, delay: i * 140, easing: 'cubic-bezier(.5,.05,.35,1)', fill: 'both' }).onfinish = end;
+      setTimeout(end, 1300 + i * 140);
+    }
+  }
   async function useHammer(c) {
     hammerMode = false; save.items.hammer--; runStats.items = true; persist(); updateHammerBtn();
     busy = true; praiseLevel = 0;
@@ -4997,6 +5221,97 @@
     card.querySelector('#mWeeklyName').onclick = () => { Sound.play('click'); closeModal(); askWeeklyName(openLegacyWeeklyHub); };
     card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); };
   }
+  // ---------- Etapa 1 (E): perfil (avatar, nome e estatísticas) ----------
+  // save.pf = { av: 1-8, first: vitórias de primeira, boss: chefes derrotados, att: { fase: tentativas até a 1ª vitória }, nameAsked }
+  // Os avatares ficam só no perfil (o servidor do ranking ainda só aceita as joias). Saves antigos: chefes = relíquias já ganhas
+  const PF_NAME_AT = 8, PF_AVS = [1, 2, 3, 4, 5, 6, 7, 8];
+  function pfData() {
+    if (!save.pf || typeof save.pf !== 'object') save.pf = { av: 7, first: 0, boss: LEVELS.filter((L) => L.boss && save.stars[L.id] > 0).length, att: {}, nameAsked: 0 };
+    if (!save.pf.att) save.pf.att = {};
+    return save.pf;
+  }
+  // conta as tentativas de cada fase da campanha até a primeira vitória (repetir depois de perder conta de novo)
+  function pfAttempt(id, L) {
+    if (!Number.isInteger(id) || L.id !== id || L.hard || L.weekly || L.run || L.rescue || save.stars[id] > 0) return;
+    const a = pfData().att; a[id] = (a[id] || 0) + 1;
+  }
+  function pfWin(id, firstClear, L) {
+    const pf = pfData();
+    if (firstClear && Number.isInteger(id)) { if ((pf.att[id] || 1) <= 1) pf.first = (pf.first || 0) + 1; delete pf.att[id]; }
+    if (L && L.boss) pf.boss = (pf.boss || 0) + 1;
+  }
+  const pfNameDue = (L) => Number.isInteger(L.id) && L.id >= PF_NAME_AT && !L.hard && !L.run && !Records.getName() && !pfData().nameAsked;
+  const pfSrc = (n, big) => 'assets/ui-lr/perfil/avatar-0' + n + '-' + (big ? 256 : 128) + '.webp';
+  const pfFace = (n, cls) => '<span class="pf-face' + (cls ? ' ' + cls : '') + '"><img class="pf-pic" alt="" src="' + pfSrc(n, cls === 'big') + '"><img class="pf-frame" alt="" src="assets/ui-lr/perfil/moldura.webp"></span>';
+  function askProfileName(done) {
+    const pf = pfData(); pf.nameAsked = 1; persist();
+    track('profile_name_ask', { level: level && Number.isInteger(level.id) ? level.id : 0 });
+    const card = openModal(
+      '<h2 class="plaque-title">' + T('pf.title') + '</h2><div class="orn"><i></i></div>' +
+      '<div class="pf-ask-av">' + pfFace(pf.av, 'big') + '</div><p class="pf-ask-q">' + T('pf.ask') + '</p>' +
+      '<input id="pfName" class="weekly-name" maxlength="18" autocomplete="nickname" placeholder="' + T('weekly.placeholder') + '" value="' + esc(Records.getName()) + '">' +
+      '<p class="weekly-rules">' + T('pf.ask.d') + ' ' + T('name.once') + '</p><div class="btns"><button class="btn" id="pfSave" type="button">' + T('pf.save') + '</button>' +
+      '<button class="btn dark small" id="pfLater" type="button">' + T('pf.later') + '</button></div>');
+    card.classList.add('pf-card');
+    const input = card.querySelector('#pfName');
+    const say = (msg) => {
+      let err = card.querySelector('.name-error');
+      if (!err) { err = document.createElement('p'); err.className = 'name-error'; err.setAttribute('role', 'status'); input.after(err); }
+      err.textContent = msg;
+    };
+    const nameDate = (ts) => new Date(ts).toLocaleDateString(I18N.lang === 'pt' ? 'pt-BR' : I18N.lang);
+    const info = Records.nameInfo();
+    if (info.locked) { input.value = info.name; input.readOnly = true; say(T('name.locked', { d: nameDate(info.nextChangeAt) })); }
+    let sending = false;
+    const finish = () => { closeModal(); if (done) done(); };
+    const go = async () => {
+      if (sending) return;
+      if (input.readOnly) { Sound.play('click'); return finish(); }
+      if (!Records.validName(input.value)) { say(T('rank.nameRule')); input.focus(); return; }
+      sending = true; card.querySelector('#pfSave').disabled = true;
+      const r = await Records.rename(input.value);
+      sending = false;
+      if (!card.isConnected || !input.isConnected) return;
+      card.querySelector('#pfSave').disabled = false;
+      if (r.ok) { Sound.play('create'); track('profile_name_set', {}); return finish(); }
+      if (r.error === 'name_locked') { input.value = r.name || Records.getName(); input.readOnly = true; say(T('name.locked', { d: nameDate(r.nextChangeAt) })); }
+      else { say(T(r.error === 'name_taken' ? 'name.taken' : r.error === 'invalid_name' ? 'rank.nameRule' : 'name.offline')); input.focus(); }
+    };
+    card.querySelector('#pfSave').onclick = go;
+    input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    card.querySelector('#pfLater').onclick = () => { Sound.play('click'); finish(); };
+  }
+  function openProfile() {
+    const pf = pfData();
+    const best = Math.max(0, ...Object.values(save.hardBest || {}).map((v) => +v || 0)); // maior pontuação no recorde semanal (Difícil)
+    const relics = relicLevels().filter((L) => save.stars[L.id] > 0).length;
+    const rows = [['pf.first', nf(pf.first || 0)], ['pf.wins', nf(save.wins || 0)], ['pf.week', best ? nf(best) : '—'], ['pf.relics', nf(relics)], ['pf.bosses', nf(pf.boss || 0)]];
+    const card = openModal(
+      '<h2 class="plaque-title">' + T('pf.title') + '</h2><div class="orn"><i></i></div>' +
+      '<div class="pf-head">' + pfFace(pf.av, 'big') + '<div class="pf-who"><b>' + esc(Records.getName() || T('pf.noname')) + '</b>' +
+      '<button type="button" class="pf-rename" id="pfRename">' + T('pf.rename') + '</button></div></div>' +
+      '<h3 class="sp-sec">' + T('pf.avatar') + '</h3><div class="pf-grid">' +
+      PF_AVS.map((n) => '<button type="button" class="pf-pick' + (n === pf.av ? ' on' : '') + '" data-av="' + n + '" aria-pressed="' + (n === pf.av) + '" aria-label="' + T('pf.av', { n }) + '">' + pfFace(n) + '</button>').join('') + '</div>' +
+      '<h3 class="sp-sec">' + T('pf.stats') + '</h3><ul class="pf-stats">' + rows.map(([k, v]) => '<li><span>' + T(k) + '</span><b>' + v + '</b></li>').join('') + '</ul>' +
+      '<div class="btns"><button class="btn dark small" id="pfClose" type="button">' + T('close') + '</button></div>');
+    card.classList.add('pf-card');
+    card.querySelectorAll('.pf-pick').forEach((b) => {
+      b.onclick = () => {
+        const n = +b.dataset.av; if (n === pf.av) return;
+        pf.av = n; persist(); Sound.play('create'); track('profile_avatar', { av: n });
+        card.querySelectorAll('.pf-pick').forEach((o) => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); });
+        card.querySelector('.pf-head .pf-pic').src = pfSrc(n, true);
+        paintProfileBtn(); showPraise(T('pf.av.set'), 'info');
+      };
+    });
+    card.querySelector('#pfRename').onclick = () => { Sound.play('click'); closeModal(); askProfileName(openProfile); };
+    card.querySelector('#pfClose').onclick = () => { Sound.play('click'); closeModal(); };
+  }
+  function paintProfileBtn() {
+    const b = $('btnProfile'); if (!b) return;
+    b.innerHTML = pfFace(pfData().av, 'mini') + '<span>' + T('pf.title') + '</span>';
+    b.setAttribute('aria-label', T('pf.title'));
+  }
   // ---------- Campeões (28/11, no lugar de Recordes) ----------
   // Telas: top 10 (mais 1º lugares no Difícil) | fases -> top 10 da fase | perfil de um campeão (1º, 2º e 3º lugares)
   // pontos por fase no Difícil (28/11, regra do Moa): 1º=5, 2º=4, 3º=3, 4º=2, 5º=1; do 6º em diante não pontua
@@ -5135,6 +5450,19 @@
   // 04/12: o Templo (Reino, Colheita, Mascotes) só abre depois da fase TEMPLE_AT. Cadeado do Design (f1-cadeado.js)
   const TEMPLE_AT = 10;
   const templeOpen = () => (save.unlocked || 1) > TEMPLE_AT;
+  // Etapa 1 (F): recurso travado aparece com cadeado e "Alcance a Fase X para desbloquear ___!".
+  // X = a fase seguinte à que libera (o recurso abre quando o jogador chega nela)
+  const reachAt = (at) => at + 1;
+  const lockText = (k, at) => T('lock.' + k, { n: reachAt(at) });
+  // Relíquias (Códice): abrem depois do primeiro chefe que guarda relíquia
+  const relicsAt = () => Math.min(...relicLevels().map((L) => L.id));
+  const relicsOpen = () => (save.unlocked || 1) > relicsAt();
+  function paintLockedBtn(btn, nameKey, k, at) {
+    btn.classList.add('menu-locked'); btn.classList.remove('prize-ready');
+    btn.setAttribute('aria-disabled', 'true');
+    btn.innerHTML = '<img class="ml-lock" alt="" src="assets/ui-lr/cadeado.webp"><span class="tp-name">' + T(nameKey) + '</span><small class="tp-msg">' + lockText(k, at) + '</small>';
+  }
+  function unlockBtn(btn) { btn.classList.remove('menu-locked'); btn.removeAttribute('aria-disabled'); }
   let tpLock = null, tpFreeing = false, tpRetry = 0, tpCalm = 0;
   function paintTempleBtn() {
     const tpBtn = $('btnTemple'); if (!tpBtn || tpFreeing) return;
@@ -5152,8 +5480,8 @@
     }
     tpBtn.classList.add('tp-locked'); tpBtn.classList.remove('prize-ready');
     tpBtn.setAttribute('aria-disabled', 'true');
-    tpBtn.innerHTML = '<span class="tp-name">' + T('menu.temple') + '</span><small class="tp-msg">' + T('temple.lock', { n: TEMPLE_AT }) + '</small>';
-    tpLock = window.F1Cadeado ? F1Cadeado.mount(tpBtn, { base: 'assets/fase1/', lado: 'esquerda', reduced: !!REDUCED || document.documentElement.classList.contains('reduce-motion') }) : null;
+    tpBtn.innerHTML = '<span class="tp-name">' + T('menu.temple') + '</span><small class="tp-msg">' + lockText('temple', TEMPLE_AT) + '</small>';
+    tpLock = window.F1Cadeado ? F1Cadeado.mount(tpBtn, { base: 'assets/fase1/', lado: 'topo', sombra: false, fechado: 'assets/ui-lr/cadeado.webp', aberto: 'assets/ui-lr/cadeado.webp', reduced: !!REDUCED || document.documentElement.classList.contains('reduce-motion') }) : null;
     if (!open) { if (!save.templeLockSeen) { save.templeLockSeen = true; persist(); } return; }
     tpCalm = 0; clearTimeout(tpRetry); tpRetry = setTimeout(tryFreeTemple, 700);
   }
@@ -5176,10 +5504,14 @@
     if (adPrivacy) { adPrivacy.hidden = !Ads.privacyRequired(); adPrivacy.onclick = () => { Sound.play('click'); Ads.showPrivacy(); }; }
     const going = save.unlocked > 1; // botão principal: maior, com seta e, para quem já começou, a fase em que parou
     $('screen-menu').classList.toggle('first-session-menu', isNewPlayer());
-    $('btnPlay').innerHTML = '<span class="play-main">' + T(going ? 'menu.continue' : 'menu.play') + '</span>'; // 30/11: só o nome, centrado
+    // Etapa 1 (G): o botão principal mostra a fase em que o jogador parou ("FASE 6"); quem nunca jogou vê JOGAR
+    $('btnPlay').innerHTML = '<span class="play-main">' + (going ? T('level') + ' ' + Math.min(save.unlocked, LEVELS.length) : T('menu.play')) + '</span>';
+    $('btnPlay').classList.toggle('play-level', going);
+    paintHomeMissions();
     const drBtn = $('btnDailyReward');
     if (drBtn) drBtn.hidden = true;
     $('btnWeekly').textContent = T('weekly.btn');
+    paintProfileBtn();
     for (const [id, on, key] of [['btnSfx', Sound.sfx, 'menu.sound'], ['btnMusic', Sound.music, 'menu.music']]) {
       const b = $(id); b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', T(key) + ': ' + T(on ? 'on' : 'off')); b.title = T(key);
     }
@@ -5188,8 +5520,8 @@
     $('btnHammer').setAttribute('aria-label', T('item.hammer'));
     paintAccount();
     const chBtn = $('btnChallenges');
-    chBtn.textContent = T('chal.btn') + (relicPending().coins ? ' !' : '');
-    chBtn.classList.remove('prize-ready');
+    if (!chalUnlocked()) paintLockedBtn(chBtn, 'chal.btn', 'chal', CHAL_DOCK_AT);
+    else { unlockBtn(chBtn); chBtn.textContent = T('chal.btn') + (relicPending().coins ? ' !' : ''); chBtn.classList.remove('prize-ready'); }
     paintTempleBtn();
     $('btnFeedback').textContent = T('fb.btn');
     if ($('btnTutorial')) $('btnTutorial').textContent = T('guide.btn');
@@ -5290,6 +5622,7 @@
     const out = [];
     if (r.coins) out.push(part(COIN_IMG, '+' + r.coins, T('shop.coins')));
     if (r.diamonds) out.push(part(DIAMOND_IMG, '+' + r.diamonds, T('shop.tab.diamonds')));
+    if (r.infiniteMinutes && ENERGY_ON) out.push(part(TK_BOLT, '∞ ' + T('energy.minutes', { n: r.infiniteMinutes }), T('energy.infinite')));
     if (r.item) { const it = drShopItem(r.item); out.push(part(it ? itemImg(it, 64) : COIN_IMG, drRewardLabel({ item: r.item, qty: r.qty }))); }
     return out.join('');
   }
@@ -5311,16 +5644,41 @@
     return ['day', 'week'].map((p) => '<h3 class="ms-sec"><img alt="" src="' + dz('bussola') + '"><span>' + T('ms.' + p) + '</span></h3><ul class="ms-list">' + all.filter((m) => m.period === p).map(row).join('') + '</ul>').join('') +
       '<p class="ms-note">' + T('ms.note') + '</p>';
   }
-  function claimMission(id) {
+  function claimMission(id, fromEl) {
     const r = LRMissions.claim(save, id, missionDay(), Records.week()); // só devolve a recompensa uma vez
     if (!r) return;
-    const from = rectOf(document.querySelector('[data-ms="' + id + '"]')), c0 = save.coins, dem0 = save.diamonds || 0;
+    const from = rectOf(fromEl || document.querySelector('[data-ms="' + id + '"]')), c0 = save.coins, dem0 = save.diamonds || 0;
     drGrant(r, 1);
+    if (id === 'win2') premioEnergia('missao:' + missionDay() + ':' + id, 15);
     // a tela é redesenhada logo depois: o voo começa já com o saldo novo na tela
     setTimeout(() => { gainFx('coins', save.coins - c0, from, 60); gainFx('diamonds', (save.diamonds || 0) - dem0, from, 260); }, 0);
     persist(); paintWallet(); if (r.diamonds) cloudPush(true);
     track('mission_claim', { result: id });
     Sound.play('chest'); showPraise(drRewardLabel(r), 'info');
+  }
+  // Etapa 1 (G): missões na tela inicial, logo abaixo do botão da fase. Barra de progresso com "3/5" e prêmio;
+  // missão cumprida ganha RESGATAR ali mesmo (moedas/diamantes voam até o saldo). Tocar no painel abre a tela Missões.
+  // Mostra até 3: primeiro as prontas, depois as em andamento; as resgatadas saem da lista.
+  function paintHomeMissions() {
+    let box = $('homeMissions');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'homeMissions'; box.className = 'home-ms';
+      $('btnPlay').insertAdjacentElement('afterend', box);
+      box.onclick = (e) => {
+        const b = e.target.closest('[data-hm]');
+        Sound.init(); Sound.play('click');
+        if (b) { b.disabled = true; claimMission(b.dataset.hm, b); return paintMenu(); }
+        chalTab = 'missions'; openChallenges();
+      };
+    }
+    const list = window.LRMissions && !isNewPlayer() ? LRMissions.list(save, missionDay(), Records.week()).filter((m) => !m.claimed) : [];
+    box.hidden = !list.length;
+    if (!list.length) return;
+    list.sort((a, b) => (b.ready - a.ready) || (b.n / b.goal - a.n / a.goal));
+    box.innerHTML = '<h3 class="hm-head"><img alt="" src="' + dz('bussola') + '"><span>' + T('ms.tab') + '</span><i aria-hidden="true">›</i></h3>' +
+      list.slice(0, 3).map((m) => '<div class="hm-row' + (m.ready ? ' ready' : '') + '"><div class="hm-txt"><b>' + T('ms.' + m.id) + '</b>' +
+        '<span class="hm-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + m.goal + '" aria-valuenow="' + m.n + '"><i style="width:' + Math.round(100 * m.n / m.goal) + '%"></i><em>' + m.n + '/' + m.goal + '</em></span></div>' +
+        (m.ready ? '<button type="button" class="hm-claim" data-hm="' + m.id + '">' + T('ms.claim') + '</button>' : '<span class="hm-prize">' + missionPrize(m.reward) + '</span>') + '</div>').join('');
   }
   const CHAL_ART = { curse: 'faixa-maldicao', exp: 'faixa-expedicao', rush: 'faixa-chefes' };
   // 05/12 (Moa): o desafio da lava saiu da lista; o que o jogador ganhou nele continua no save
@@ -5343,7 +5701,8 @@
       '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span class="fit">' + T(tab === 'missions' ? 'ms.tab' : 'chal.title') + '</span></h2>' +
       '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '<button type="button" class="exp-gems" id="mGems" aria-label="' + T('shop.tab.diamonds') + ': ' + (save.diamonds || 0) + '">' + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</button></div></header>' +
       '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? mcHero('missions', 'missoes', T('mc.missions')) + missionsHTML()
-        : '<ul class="chal-list">' + oncinhaCardHTML() + rows() + '</ul><button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>') + '</div>');
+        : '<ul class="chal-list">' + oncinhaCardHTML() + rows() + '</ul>' + (relicsOpen() ? '<button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>'
+          : '<button class="exp-relics locked" id="mRelics" type="button" aria-disabled="true"><img alt="" src="assets/ui-lr/cadeado.webp"><span>' + T('relic.btn') + '<small>' + lockText('relics', relicsAt()) + '</small></span></button>')) + '</div>');
     card.classList.add('shop-page', 'exp-page', tab === 'missions' ? 'exp-missions' : 'exp-chal');
     // textos longos (alemão, francês) encolhem até caber na placa
     const fit = () => card.querySelectorAll('.fit').forEach((el) => {
@@ -5372,7 +5731,7 @@
       save.coins -= cost; save.chalBought = save.chalBought || {}; save.chalBought[k] = 1; persist();
       Sound.play('create'); paintMenu(); openChallenges();
     }; });
-    const relics = card.querySelector('#mRelics'); if (relics) relics.onclick = () => { Sound.play('click'); openRelics(); };
+    const relics = card.querySelector('#mRelics'); if (relics) relics.onclick = () => { Sound.play('click'); if (!relicsOpen()) return showPraise(lockText('relics', relicsAt()), 'info'); openRelics(); };
     const gems = card.querySelector('#mGems'); if (gems) gems.onclick = () => openShop(() => openChallenges(), 'diamonds');
     card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); };
   }
@@ -5703,8 +6062,9 @@
     wipe(() => { if (isNewPlayer()) return playFirst(); openMap(); });
   };
   $('btnWeekly').onclick = () => { Sound.init(); Sound.play('click'); openChampions(); };
+  if ($('btnProfile')) $('btnProfile').onclick = () => { Sound.init(); Sound.play('click'); openProfile(); };
   $('btnAccount').onclick = () => { Sound.init(); Sound.play('click'); openAccount(); };
-  $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); if (!chalUnlocked()) return showPraise(T('dock.locked', { n: CHAL_DOCK_AT }), 'info'); chalTab = 'chal'; openChallenges(); };
+  $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); if (!chalUnlocked()) return showPraise(lockText('chal', CHAL_DOCK_AT), 'info'); chalTab = 'chal'; openChallenges(); };
   if (window.LRTemple) {
     LRTemple.init({
       pushNow: () => cloudPush(true), // envia já (despedida do Santuário)
@@ -5725,7 +6085,7 @@
   }
   if ($('btnTemple')) $('btnTemple').onclick = () => {
     Sound.init();
-    if (!templeOpen() || tpFreeing) { if (tpFreeing) return; Sound.play('click'); if (tpLock) tpLock.negar(); showPraise(T('temple.lock', { n: TEMPLE_AT }), 'info'); return; }
+    if (!templeOpen() || tpFreeing) { if (tpFreeing) return; Sound.play('click'); if (tpLock) tpLock.negar(); showPraise(lockText('temple', TEMPLE_AT), 'info'); return; }
     Sound.play('click'); if (window.LRTemple) LRTemple.open();
   };
   if ($('btnTutorial')) $('btnTutorial').onclick = () => { Sound.init(); Sound.play('click'); openTutorial(); };
@@ -6003,22 +6363,22 @@
   // (Ajustes saiu da barra: a engrenagem do topo abre a mesma tela)
   function mapDockExtras() {
     const din = $('mapDock').firstChild;
-    const make = (id, art, before, name, at, go) => {
+    const make = (id, art, before, name, lk, at, go) => {
       let b = $(id);
       if (!b) {
         b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'map-missions map-extra';
         b.innerHTML = '<span class="dock-art"><img class="map-missions-ic" alt="" src="' + art + '"><img class="dock-lock" alt="" src="assets/ui-lr/cadeado.webp"><small class="dock-at"></small></span><span class="map-missions-plaque"><strong></strong></span>';
         din.insertBefore(b, before());
       }
-      const open = (save.unlocked || 1) > at, label = b.querySelector('strong'), msg = T('dock.locked', { n: at });
+      const open = (save.unlocked || 1) > at, label = b.querySelector('strong'), msg = lockText(lk, at);
       b.classList.toggle('dock-locked', !open);
       label.textContent = T(name); fitText(label, 8);
-      b.querySelector('.dock-at').textContent = T('dock.at', { n: at });
+      b.querySelector('.dock-at').textContent = T('dock.at', { n: reachAt(at) });
       b.setAttribute('aria-label', T(name) + (open ? '' : ': ' + msg));
       b.onclick = () => { Sound.init(); Sound.play('click'); if (!((save.unlocked || 1) > at)) return showPraise(msg, 'info'); go(); };
     };
-    make('mapChal', 'assets/ui-lr/dz-bussola.webp', () => $('btnShop'), 'dock.chal', CHAL_DOCK_AT, () => { chalTab = 'chal'; openChallenges(); });
-    make('mapTemple', 'assets/templo/casa-onca.webp', () => $('btnShop'), 'dock.temple', TEMPLE_AT, () => { if (window.LRTemple) LRTemple.open(); });
+    make('mapChal', 'assets/ui-lr/dz-bussola.webp', () => $('btnShop'), 'dock.chal', 'chal', CHAL_DOCK_AT, () => { chalTab = 'chal'; openChallenges(); });
+    make('mapTemple', 'assets/templo/casa-onca.webp', () => $('btnShop'), 'dock.temple', 'temple', TEMPLE_AT, () => { if (window.LRTemple) LRTemple.open(); });
     if (!$('mapChalBadge')) $('mapChal').insertAdjacentHTML('beforeend', '<i id="mapChalBadge" class="map-missions-badge" hidden>!</i>');
     paintChalBadge();
   }
@@ -6615,6 +6975,15 @@
     return true;
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) { saveResume(); Sound.pause(); scheduleNotes(); cloudPush(true); } else { lsSet(RESUME_KEY, ''); cloudPush(true); Sound.resume(); if (scene === 'map') paintEnergy(); } syncMapAttention(); });
+  document.addEventListener('visibilitychange', () => {
+    energiaInfinita.invalidar();
+    if (!document.hidden && ENERGY_ON) sincronizarEnergia();
+  });
+  if (ENERGY_ON) {
+    const precisaHoraEnergia = () => !!save.energiaInfinitaAte || Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate);
+    if (precisaHoraEnergia()) sincronizarEnergia();
+    setInterval(() => { if (!document.hidden && precisaHoraEnergia()) sincronizarEnergia(); }, 30000);
+  }
   document.addEventListener('pause', saveResume); // evento do Capacitor quando o app vai pro segundo plano
   window.addEventListener('pagehide', () => { saveResume(); if (scene === 'play' && !runEnded) abandonRun('pagehide'); });
   window.addEventListener('popstate', () => { if (tutState.open) { tutState.pushed = false; closeTutorial(true); } });

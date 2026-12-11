@@ -1558,6 +1558,23 @@
     if (older.daily && newer.daily) out.daily = (+older.daily.date || 0) > (+newer.daily.date || 0) ? older.daily : newer.daily;
     if (older.dailyReward && newer.dailyReward) out.dailyReward = (+older.dailyReward.last || 0) > (+newer.dailyReward.last || 0) ? older.dailyReward : newer.dailyReward;
     if (older.ticket || newer.ticket) out.ticket = mergeTicket(older.ticket, newer.ticket);
+    if (older.energiaInfinitaEventos || newer.energiaInfinitaEventos || older.energiaInfinitaAte || newer.energiaInfinitaAte) {
+      const events = {};
+      for (const src of [older.energiaInfinitaEventos, newer.energiaInfinitaEventos]) {
+        for (const [id, e] of Object.entries(src || {})) {
+          if (!/^[a-zA-Z0-9:_-]{1,120}$/.test(id) || !e || ![15, 30, 60, 180, 1440].includes(e.minutos)) continue;
+          const prev = events[id], inicio = Math.max(0, +e.inicio || (+e.ate ? +e.ate - e.minutos * 60000 : 0));
+          if (!prev || (!prev.inicio && inicio) || (prev.inicio && inicio && inicio < prev.inicio)) events[id] = { minutos: e.minutos, inicio, ate: Math.max(0, +e.ate || 0) };
+        }
+      }
+      const ativos = Object.entries(events).filter(([, e]) => e.inicio > 0);
+      ativos.sort((a, b) => (a[1].inicio - b[1].inicio) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+      let ate = 0;
+      for (const [, e] of ativos) { e.ate = Math.max(ate, e.inicio) + e.minutos * 60000; ate = e.ate; }
+      out.energiaInfinitaEventos = events;
+      const legado = (s) => Object.keys(s.energiaInfinitaEventos || {}).length ? 0 : (+s.energiaInfinitaAte || 0);
+      out.energiaInfinitaAte = Math.max(ate, legado(older), legado(newer));
+    }
     if (older.oncaPrize || newer.oncaPrize) out.oncaPrize = 1;
     if (older.colheita || newer.colheita) {
       const ca = older.colheita, cb = newer.colheita;
@@ -1635,6 +1652,8 @@
       out.dailyReward = Object.assign({}, account.dailyReward || { day: 0, last: 0, streak: 0 });
       out.missions = account.missions || null;
       if (account.ticket) out.ticket = Object.assign({}, account.ticket); else delete out.ticket;
+      if (account.energiaInfinitaEventos) out.energiaInfinitaEventos = Object.assign({}, account.energiaInfinitaEventos); else delete out.energiaInfinitaEventos;
+      if (account.energiaInfinitaAte) out.energiaInfinitaAte = account.energiaInfinitaAte; else delete out.energiaInfinitaAte;
       if (account.oncaPrize) out.oncaPrize = 1; else delete out.oncaPrize;
     } else {
       if (account.coins != null || device.coins != null) out.coins = Math.max(whole(out.coins), whole(device.coins));

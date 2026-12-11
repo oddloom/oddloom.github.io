@@ -2,7 +2,7 @@
 <html lang="pt-BR" translate="no" class="notranslate">
 <head>
 <script>window.LR_GOOGLE_ID = "265679649933-hdcm7ub4ng2qi5jlok1t4muiq2ss3gb3.apps.googleusercontent.com";</script>
-<script>window.LR_BUILD = "242963d6"; window.LR_VER = {"art-extra.js":"2c352ce4"};</script>
+<script>window.LR_BUILD = "4f46d44f"; window.LR_VER = {"art-extra.js":"e2e351df"};</script>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -12,12 +12,12 @@
 <link rel="apple-touch-icon" href="assets/icon-512.png">
 <meta name="google-play-app" content="app-id=io.github.oddloom.lostrelics">
 <meta name="theme-color" content="#0a0907">
-<link rel="stylesheet" href="fonts.css?v=a99eca64">
-<link rel="stylesheet" href="style.css?v=976f0607">
+<link rel="stylesheet" href="fonts.css?v=a4046fbc">
+<link rel="stylesheet" href="style.css?v=bfe1ee51">
 <link rel="stylesheet" href="f1-uma.css?v=124d4b5d">
-<link rel="stylesheet" href="temple.css?v=63bbd595">
+<link rel="stylesheet" href="temple.css?v=f11aab4a">
 <link rel="stylesheet" href="santuario.css?v=7d4bc4a8">
-<link rel="stylesheet" href="map3.css?v=3c465d2c">
+<link rel="stylesheet" href="map3.css?v=cef5d6b9">
 <link rel="stylesheet" href="ticket-aventura.css?v=1e4ca2d8">
 <meta property="og:title" content="Lost Relics">
 <meta property="og:description" content="Lost Relics: match-3 grátis numa aventura por templos antigos. Mundos misteriosos, desafios semanais e skins. Baixe grátis na Play Store!">
@@ -55,6 +55,7 @@
   <div class="menu-buttons">
     <button id="btnPlay" class="btn dark" type="button"></button>
     <button id="btnWeekly" class="btn dark" type="button"></button>
+    <button id="btnProfile" class="btn dark small pf-btn" type="button"></button>
     <button id="btnChallenges" class="btn dark" type="button"></button>
     <button id="btnTemple" class="btn dark" type="button"></button>
     <button id="btnTutorial" class="btn dark small" type="button"></button>
@@ -136,7 +137,7 @@
 <div id="modal" class="modal" hidden><div id="modalCard" class="card" role="dialog" aria-modal="true"></div></div>
 <svg class="lrc-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs><path id="lrcM" fill="none" vector-effect="non-scaling-stroke" d="M115 4L205 4L250 162L70 162Z"/><path id="lrcF" fill-rule="evenodd" vector-effect="non-scaling-stroke" d="M137 40A23 23 0 1 0 183 40A23 23 0 1 0 137 40ZM141.5 40A18.5 18.5 0 1 0 178.5 40A18.5 18.5 0 1 0 141.5 40ZM128 37L137 37L137 43L128 43ZM183 37L192 37L192 43L183 43ZM160 32L169 41L160 50L151 41ZM160 37.5L163.5 41L160 44.5L156.5 41ZM149 27L160 35L171 27L171 30.5L160 38.5L149 30.5ZM146 69L174 69L174 74.5L146 74.5ZM150 77L170 77L170 90L164 90L164 81L156 81L156 90L150 90ZM137 93.5L149.4 93.5L147.82 103.1L130.38 103.1ZM170.6 93.5L183 93.5L189.62 103.1L172.18 103.1ZM127.87 106.72L147.22 106.72L145.63 116.32L121.25 116.32ZM172.78 106.72L192.13 106.72L198.75 116.32L174.37 116.32ZM118.75 119.95L145.04 119.95L143.45 129.55L112.13 129.55ZM174.96 119.95L201.25 119.95L207.87 129.55L176.55 129.55ZM109.62 133.18L142.85 133.18L141.27 142.78L103 142.78ZM177.15 133.18L210.38 133.18L217 142.78L178.73 142.78ZM100.5 146.4L140.67 146.4L139.09 156L93.88 156ZM179.33 146.4L219.5 146.4L226.13 156L180.91 156ZM153 93.5L167 93.5L177.31 156L142.69 156ZM17.1 176L29.1 176L26.7 179L26.7 212.4L36.1 212.4L39.1 207.4L39.1 221L17.1 221L19.1 218L19.1 179ZM51.7 176L63.7 176L71.7 185L71.7 212L63.7 221L51.7 221L43.7 212L43.7 185ZM55.57 184.6L59.83 184.6L63.1 189.3L63.1 207.7L59.83 212.4L55.57 212.4L52.3 207.7L52.3 189.3ZM83.3 176L97.3 176L100.3 187L95.3 187L93.3 184.6L86.3 184.6L84.9 187L84.9 191L87.3 194L94.3 195L100.3 201L100.3 214L93.3 221L79.3 221L76.3 210L81.3 210L83.3 212.4L90.3 212.4L91.7 210L91.7 205L89.3 202L82.3 201L76.3 195L76.3 183ZM104.9 176L131.9 176L131.9 190L128.4 184.6L122.9 184.6L122.9 218L125.9 221L110.9 221L113.9 218L113.9 184.6L108.4 184.6L104.9 190ZM146.9 176L165.9 176L172.9 183L172.9 194L166.9 200L173.9 221L164.9 221L158.9 202L157.5 202L157.5 218L159.9 221L146.9 221L148.9 218L148.9 179ZM157.5 184.6L161.9 184.6L164.4 187L164.4 191L161.9 194L157.5 194ZM178.5 176L200.5 176L200.5 189L196.5 184.6L189.1 184.6L189.1 194.5L196.5 194.5L196.5 202.5L189.1 202.5L189.1 212.4L196.5 212.4L200.5 208L200.5 221L178.5 221L180.5 218L180.5 179ZM205.1 176L217.1 176L214.7 179L214.7 212.4L224.1 212.4L227.1 207.4L227.1 221L205.1 221L207.1 218L207.1 179ZM231.7 176L244.7 176L242.7 179L242.7 218L244.7 221L231.7 221L233.7 218L233.7 179ZM257.3 176L270.3 176L274.3 180L274.3 190L268.3 186L266.3 184.6L261.3 184.6L257.9 189L257.9 208L261.3 212.4L266.3 212.4L268.3 211L274.3 207L274.3 217L270.3 221L257.3 221L249.3 212L249.3 185ZM285.9 176L299.9 176L302.9 187L297.9 187L295.9 184.6L288.9 184.6L287.5 187L287.5 191L289.9 194L296.9 195L302.9 201L302.9 214L295.9 221L281.9 221L278.9 210L283.9 210L285.9 212.4L292.9 212.4L294.3 210L294.3 205L291.9 202L284.9 201L278.9 195L278.9 183Z"/></defs></svg>
 <div id="loading" class="loading" role="status"><div class="lrc" data-progresso="0" aria-label="Lost Relics"><svg class="lrc-vazia" viewBox="-2 -2 324 232"><use href="#lrcM"/><use href="#lrcF"/></svg><div class="lrc-brilho"><div class="lrc-corte"><div class="lrc-dentro"><svg class="lrc-cheia" viewBox="-2 -2 324 232"><use href="#lrcM"/><use href="#lrcF"/></svg></div></div></div><b class="lrc-pct">0%</b></div><span id="loadingTxt" class="ld-txt"></span></div>
-<script>window.LR_BYTES = { arte: /*bytes-arte*/4615523, extra: /*bytes-extra*/9642791 };
+<script>window.LR_BYTES = { arte: /*bytes-arte*/4615637, extra: /*bytes-extra*/9642969 };
 /* 05/12: carregamento com a logo enchendo pelo progresso real (substitui a joia azul) */
 (function (w, d) {
   'use strict';
@@ -253,23 +254,24 @@
 })(window, document);
 </script>
 
-<script src="storage.js?v=797e343a"></script>
-<script src="i18n.js?v=006574f3"></script>
+<script src="storage.js?v=4ad31ab5"></script>
+<script src="i18n.js?v=d5444c0a"></script>
 <script>window.LR_RECORDS_API = 'https://lost-relics-records.officialoddloom.workers.dev';</script>
-<script src="telemetry.js?v=0e5cdbef"></script>
-<script src="records.js?v=ec31456a"></script>
-<script src="missions.js?v=d683ce3e"></script>
-<script src="retention.js?v=b6292608"></script>
-<script src="pay-web.js?v=9ac55fd0"></script>
-<script src="ads.js?v=fd4e9d1c"></script>
-<script src="sound.js?v=56559168"></script>
-<script src="engine.js?v=dde1f5dc"></script>
+<script src="telemetry.js?v=a0e69ba1"></script>
+<script src="records.js?v=7195f1f8"></script>
+<script src="energia-infinita.js?v=530e76f4"></script>
+<script src="missions.js?v=684cc852"></script>
+<script src="retention.js?v=1339e415"></script>
+<script src="pay-web.js?v=5e206fa4"></script>
+<script src="ads.js?v=df83a72f"></script>
+<script src="sound.js?v=9c97102e"></script>
+<script src="engine.js?v=0d5cf23e"></script>
 <script src="levels.js?v=bd60472e"></script>
-<script src="portable-save.js?v=e1fc8666"></script>
-<script src="share-card.js?v=ef6a8107"></script>
-<script src="textures.js?v=b46ed567"></script>
-<script src="gems3d.js?v=0505a951"></script>
-<script>LRCarga.iniciar("art-data.js?v=3c12fa20", ["art.js?v=ef0b6c7f", "ui-art.js?v=f6e2bcd0", "colheita-data.js?v=1856655f", "colheita-engine.js?v=9390b26a", "temple-ui.js?v=bb8267b0", "santuario-data.js?v=43fdb540", "santuario-engine.js?v=eaa488a7", "santuario-passada.js?v=5de34e72", "santuario-onca.js?v=3ec87743", "santuario-ui.js?v=6f714692", "map3.js?v=50d878c2", "f1-cadeado.js?v=c2a93203", "ticket-aventura.js?v=3ea2d7a2", "f1-uma.js?v=c38113d3", "game.js?v=242963d6"]);</script>
+<script src="portable-save.js?v=737c6aab"></script>
+<script src="share-card.js?v=29cb2567"></script>
+<script src="textures.js?v=8d50ccfa"></script>
+<script src="gems3d.js?v=392c3408"></script>
+<script>LRCarga.iniciar("art-data.js?v=bc15e874", ["art.js?v=ef0b6c7f", "ui-art.js?v=b066a145", "colheita-data.js?v=1856655f", "colheita-engine.js?v=9390b26a", "temple-ui.js?v=bb8267b0", "santuario-data.js?v=a042e32e", "santuario-engine.js?v=eaa488a7", "santuario-passada.js?v=418f58a0", "santuario-onca.js?v=cbeafc76", "santuario-ui.js?v=6f714692", "map3.js?v=0fdee15d", "f1-cadeado.js?v=91c12b60", "ticket-aventura.js?v=8030d932", "f1-uma.js?v=c38113d3", "game.js?v=4f46d44f"]);</script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').then(function(){return navigator.serviceWorker.ready}).then(function(){document.documentElement.dataset.sw='pronto'}).catch(function(){})})}</script>
 </body>
 </html>

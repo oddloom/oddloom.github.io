@@ -1,6 +1,8 @@
 /* Lost Relics - cadeado dos modos do Templo (só visual; a regra e o texto são do jogo).
    const c = F1Cadeado.mount(botao, { base: 'arte/' });
    opts.lado: 'esquerda' | 'direita' (sem isso fica no centro)
+   opts.fechado / opts.aberto: arte do cadeado (padrão: base + cadeado-fechado/aberto.webp)
+   opts.sombra: false = sem o véu escuro sobre o botão (Etapa 1: o véu fazia um retângulo atrás do botão de pedra do menu)
    c.negar()               balança quando tocam no modo travado
    c.liberar() -> Promise  abre, solta brilhos e some */
 (() => {
@@ -23,9 +25,10 @@
     if (getComputedStyle(botao).position === 'static') botao.style.position = 'relative';
     const box = document.createElement('span'); box.className = 'f1cad' + (opts.lado ? ' f1cad-' + opts.lado : ''); box.setAttribute('aria-hidden', 'true');
     const sombra = document.createElement('span'); sombra.className = 'f1cad-sombra';
-    const img = new Image(); img.src = base + 'cadeado-fechado.webp'; img.alt = '';
-    const aberto = new Image(); aberto.src = base + 'cadeado-aberto.webp';
-    box.append(sombra, img); botao.appendChild(box);
+    const img = new Image(); img.src = opts.fechado || base + 'cadeado-fechado.webp'; img.alt = '';
+    const aberto = new Image(); aberto.src = opts.aberto || base + 'cadeado-aberto.webp';
+    if (opts.sombra === false) box.append(img); else box.append(sombra, img);
+    botao.appendChild(box);
     let abrindo = null;
     const gira = (g, dur) => img.animate(g.map((d) => ({ transform: `rotate(${d}deg)` })), { duration: dur, easing: 'ease-in-out' });
     return {

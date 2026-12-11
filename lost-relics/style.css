@@ -4110,3 +4110,123 @@ html.ui-kit .card.shop-vault .sp-item.sp-kit .sp-act button.sp-buy[data-buykit]:
   .sp-ribbon-tag { font-size: 9px; padding: 3px 8px; }
   .sp-badge-pct { min-width: 36px; height: 36px; font-size: 11px; }
 }
+
+/* ===== Etapa 1 (12/2026) ===== */
+/* F: recurso travado aparece com cadeado e "Alcance a Fase X para desbloquear ___!" */
+.menu-buttons .btn.menu-locked { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding-left: 64px; padding-right: 12px; line-height: 1.05; }
+.menu-buttons .btn.menu-locked .tp-name { display: block; position: relative; z-index: 2; opacity: .8; }
+.menu-buttons .btn.menu-locked .tp-msg { display: block; position: relative; z-index: 2; font-size: .6em; font-weight: 700; letter-spacing: 0; text-transform: none; white-space: normal; color: #ffe9b0; text-shadow: 0 1px 2px #000; }
+.menu-buttons .btn.menu-locked .ml-lock { position: absolute; left: 18px; top: 50%; width: 38px; height: 44px; margin-top: -22px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+.mode-pick button.locked { opacity: .55; }
+.exp-page button.exp-relics.locked { filter: saturate(.55); }
+.exp-page button.exp-relics.locked span { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.exp-page button.exp-relics.locked small { font-size: .72em; font-weight: 700; text-transform: none; letter-spacing: 0; color: #ffe9b0; }
+/* jogador novo: Desafios e Templo aparecem travados (com cadeado) em vez de sumirem */
+.first-session-menu .menu-buttons > :is(#btnChallenges, #btnTemple) { display: flex; }
+/* Etapa 1 (F): Templo travado com o mesmo cadeado de pedra e a mesma posição do Desafios, sem véu escuro */
+#btnTemple.tp-locked .f1cad-esquerda { padding-left: 18px; }
+#btnTemple.tp-locked .f1cad img { width: 38px; height: 44px; max-height: none; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+#btnTemple.tp-locked .tp-name { opacity: .8; }
+/* Etapa 1 (F, ajuste do Moa): botão travado apagado (escuro e sem cor) e o cadeado no meio, em cima do painel; o texto fica embaixo dele */
+html .menu-buttons .btn.menu-locked, html .menu-buttons .btn#btnTemple.tp-locked { justify-content: center; gap: 1px; min-height: 66px; margin-top: 12px; padding: 16px 16px 12px; filter: grayscale(.85) brightness(.78) drop-shadow(0 6px 10px rgba(0,0,0,.6)); opacity: .9; overflow: visible; }
+.menu-buttons .btn.menu-locked .ml-lock { left: 50%; top: -14px; width: 34px; height: 40px; margin: 0 0 0 -17px; z-index: 3; }
+#btnTemple.tp-locked .f1cad-topo { align-items: flex-start; justify-content: center; padding: 0; }
+#btnTemple.tp-locked .f1cad-topo img { width: 34px; height: 40px; margin-top: -14px; }
+#btnTemple.tp-locked .f1cad-topo .f1cad-brilho, #btnTemple.tp-locked .f1cad-topo .f1cad-anel { top: 6px; }
+.menu-buttons .btn.menu-locked .tp-name, #btnTemple.tp-locked .tp-name { opacity: 1; color: #fff; line-height: 1; }
+.menu-buttons .btn.menu-locked .tp-msg, #btnTemple.tp-locked .tp-msg { color: #fff4d2; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+/* Etapa 1 (G): tela inicial — botão grande "FASE X" e as missões logo abaixo, com barra de progresso */
+html .menu-buttons .btn#btnPlay.play-level, html.ui-kit .menu-buttons .btn#btnPlay.play-level { min-height: 78px; font-size: clamp(26px, 8vw, 34px); letter-spacing: .06em; }
+@media (max-height: 760px) { html .menu-buttons .btn#btnPlay.play-level, html.ui-kit .menu-buttons .btn#btnPlay.play-level { min-height: 64px; font-size: 26px; } }
+#homeMissions.home-ms { box-sizing: border-box; width: 100%; padding: 6px 12px 8px; text-align: left; cursor: pointer; color: #f3e6c4;
+  background: linear-gradient(180deg, rgba(16,34,28,.9), rgba(8,18,15,.92)); border: 2px solid #8a6a2c; border-radius: 14px;
+  box-shadow: 0 0 0 1px #2a1d08 inset, 0 6px 14px rgba(0,0,0,.55); animation: menuBtnIn .5s cubic-bezier(.22,1,.36,1) backwards; }
+#homeMissions[hidden] { display: none; }
+#homeMissions .hm-head { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; font: 800 13px/1.2 var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: #ffd98a; text-shadow: 0 1px 2px #000; }
+#homeMissions .hm-head img { width: 22px; height: 22px; object-fit: contain; }
+#homeMissions .hm-head i { margin-left: auto; font-style: normal; font-size: 20px; line-height: 1; color: #ffd98a; }
+#homeMissions .hm-row { display: flex; align-items: center; gap: 10px; padding: 5px 0 3px; border-top: 1px solid rgba(255,217,138,.16); }
+#homeMissions .hm-txt { flex: 1; min-width: 0; }
+#homeMissions .hm-txt b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 12.5px/1.2 var(--f-body); }
+#homeMissions .hm-bar { position: relative; display: block; height: 14px; margin-top: 3px; overflow: hidden; border-radius: 7px; background: #07100d; border: 1px solid #3d5e4c; }
+#homeMissions .hm-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: linear-gradient(180deg, #7ff0bf, #1e9a66); box-shadow: 0 0 6px rgba(95,224,168,.5); }
+#homeMissions .hm-bar em { position: absolute; inset: 0; font: 800 10px/14px var(--f-body); font-style: normal; text-align: center; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+#homeMissions .hm-prize { flex: none; display: flex; gap: 4px; }
+#homeMissions .hm-prize .ms-got { display: inline-flex; align-items: center; gap: 3px; font: 800 12px/1 var(--f-body); color: #ffe7a0; }
+#homeMissions .hm-prize .ms-got img { width: 18px; height: 18px; object-fit: contain; }
+#homeMissions .hm-claim { flex: none; padding: 7px 10px; border: 1px solid #7a4d07; border-radius: 10px; font: 800 11px/1 var(--f-body); letter-spacing: .04em; color: #3a2200;
+  background: linear-gradient(180deg, #ffe08a, #d39a2a); box-shadow: 0 0 10px rgba(255,214,107,.55); animation: hmPulse 1.4s ease-in-out infinite; }
+#homeMissions .hm-row.ready .hm-bar i { background: linear-gradient(180deg, #ffe08a, #d39a2a); }
+@keyframes hmPulse { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { #homeMissions .hm-claim { animation: none; } }
+@media (max-height: 760px) { #homeMissions .hm-row:nth-of-type(n+3) { display: none; } }
+/* Etapa 1 (C): barra de reforços dentro da fase; o martelo fica no meio, item não liberado fica cinza com cadeado no canto */
+#boostBar { --bb: min(62px, 16vw); position: fixed; left: 50%; bottom: max(14px, var(--safe-bottom), var(--ad-space)); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: min(10px, 2.2vw); }
+#boostBar[hidden] { display: none; }
+#boostBar .tool-btn { position: relative; left: auto; bottom: auto; transform: none; flex: none; }
+#boostBar .tool-btn:active, #boostBar .tool-btn.painted:active { transform: scale(.92); }
+#boostBar .bb-slot { width: var(--bb); height: var(--bb); padding: 0; justify-content: center; border-radius: 50%; }
+#boostBar .bb-slot .bb-ic { width: 70%; height: 70%; object-fit: contain; }
+#boostBar .bb-slot.painted { background: var(--h-btn) center / 100% no-repeat; box-shadow: none; animation: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.7)); }
+#boostBar .bb-slot.painted .bb-ic { width: 58%; height: 58%; }
+#boostBar #btnHammer.painted { width: calc(var(--bb) * 1.14); height: calc(var(--bb) * 1.14); }
+#boostBar .bb-n { position: absolute; right: -10px; bottom: -4px; min-width: 30px; height: 23px; padding: 4px 7px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #120f0b; box-shadow: inset 0 0 0 1.5px rgba(212,168,75,.75); font-size: 13px; color: var(--gold-hi); }
+#boostBar.painted .bb-n { background: var(--h-badge) center / 100% 100% no-repeat; box-shadow: none; border-radius: 0; }
+#boostBar .bb-n img { height: 100%; width: auto; }
+#boostBar #btnHammer.painted #hammerCount { right: -10px; width: 34px; height: 23px; padding: 4px 8px; }
+#boostBar .bb-n[hidden] { display: none; }
+#boostBar .tool-btn.empty .bb-ic, #boostBar #btnHammer.empty #hammerIc { filter: grayscale(.6) brightness(.7); }
+#boostBar .bb-slot.locked .bb-ic { filter: grayscale(1) brightness(.55); }
+#boostBar #btnHammer.locked #hammerIc { filter: grayscale(1) brightness(.55); } /* martelo antes da fase 3 */
+#boostBar #btnHammer #hammerCount[hidden] { display: none; }
+#boostBar .bb-lock { position: absolute; right: -4px; bottom: -4px; width: 40%; height: auto; filter: grayscale(.85) brightness(.85) drop-shadow(0 2px 2px rgba(0,0,0,.8)); /* mesmo tom do cadeado do menu (botão apagado) */ pointer-events: none; }
+#boostBar .bb-lock[hidden] { display: none; }
+html.f1-ativa #boostBar { display: none !important; }
+/* Etapa 1 (B): "Novo reforço desbloqueado!" — raios girando, painel de ouro com o item grande, x3 e "Toque para resgatar" */
+.bg-ovl { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: max(16px, var(--safe-top)) 16px max(16px, var(--safe-bottom)); background: radial-gradient(circle at 50% 45%, rgba(40,30,8,.72), rgba(3,8,6,.9) 70%); overflow: hidden; cursor: pointer; animation: bgIn .32s cubic-bezier(.22,1,.36,1) both; }
+.bg-title { margin: 0 0 4px; max-width: 92vw; text-align: center; font-family: var(--f-display); font-weight: 900; font-size: clamp(21px, 6.6vw, 30px); line-height: 1.1; color: #ffe9a8; text-shadow: 0 2px 0 #3a2506, 0 0 14px rgba(255,200,90,.65); }
+.bg-stage { position: relative; width: min(76vw, 330px); aspect-ratio: 672 / 680; }
+.bg-rays { position: absolute; left: 50%; top: 50%; width: 175%; height: auto; max-width: none; transform: translate(-50%,-50%); pointer-events: none; animation: bgSpin 20s linear infinite; }
+.bg-panel { position: relative; width: 100%; height: 100%; border-radius: 6%; filter: drop-shadow(0 10px 18px rgba(0,0,0,.6)); }
+.bg-item { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; object-fit: contain; transform: translate(-50%,-50%); filter: drop-shadow(0 6px 8px rgba(80,40,0,.55)); animation: bgItem 1.6s ease-in-out infinite; }
+.bg-x { position: absolute; right: 17%; bottom: 17%; padding: 2px 12px; border-radius: 999px; background: linear-gradient(180deg, #2b251c, #120f0b); box-shadow: inset 0 0 0 2px rgba(212,168,75,.9), 0 4px 10px rgba(0,0,0,.6); font-family: var(--f-display); font-weight: 900; font-size: clamp(22px, 7vw, 30px); color: #ffe9a8; }
+.bg-name { margin: 2px 0 6px; font-family: var(--f-display); font-weight: 900; font-size: clamp(18px, 5.4vw, 24px); color: #fff6d6; text-shadow: 0 2px 0 #000, 0 0 6px #000; text-align: center; }
+.bg-ovl .bg-claim { position: relative; min-width: min(72vw, 300px); animation: hmPulse 1.4s ease-in-out infinite; }
+.bg-fly { position: fixed; left: 0; top: 0; width: 56px; height: 56px; object-fit: contain; z-index: 61; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
+@keyframes bgSpin { to { transform: translate(-50%,-50%) rotate(360deg); } }
+@keyframes bgItem { 0%, 100% { transform: translate(-50%,-50%) scale(1); } 50% { transform: translate(-50%,-52%) scale(1.06); } }
+@keyframes bgIn { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bg-ovl, .bg-rays, .bg-item, .bg-ovl .bg-claim { animation: none; } }
+.gfx-lite .bg-rays { animation: none; }
+/* Etapa 1 (E): perfil. Avatar redondo (56%) por baixo da moldura de pedra (100%) */
+.pf-face { position: relative; display: inline-block; flex: none; width: 64px; height: 64px; }
+.pf-face .pf-pic { position: absolute; left: 22%; top: 22%; width: 56%; height: 56%; border-radius: 50%; object-fit: cover; }
+.pf-face .pf-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pf-face.big { width: clamp(92px, 28vw, 118px); height: clamp(92px, 28vw, 118px); }
+.pf-face.mini { width: 34px; height: 34px; }
+.first-session-menu .menu-buttons > #btnProfile { display: none; }
+html .menu-buttons .btn.pf-btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.card.pf-card { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.pf-head { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 2px 0 0; }
+.pf-who { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; max-width: 100%; text-align: center; }
+.pf-who b { font: 900 clamp(16px, 5vw, 20px) var(--f-display); color: #fff1c9; overflow-wrap: anywhere; text-shadow: 0 2px 0 #000; }
+.pf-rename { min-height: 36px; padding: 0 14px; border: 1px solid rgba(231,190,92,.6); border-radius: 999px; background: rgba(8,16,12,.85); color: #f3d27a; font: 800 13px var(--f-body); cursor: pointer; }
+.pf-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; justify-items: center; }
+.pf-pick { display: grid; place-items: center; width: 100%; max-width: 76px; aspect-ratio: 1; padding: 0; border: 2px solid transparent; border-radius: 14px; background: rgba(0,0,0,.28); cursor: pointer; }
+.pf-pick .pf-face { width: 100%; height: 100%; }
+.pf-pick.on { border-color: #f3d27a; background: rgba(243,210,122,.16); box-shadow: 0 0 12px rgba(243,210,122,.55); }
+.pf-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pf-stats li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; border-radius: 10px; background: rgba(8,16,12,.7); box-shadow: inset 0 0 0 1px rgba(231,190,92,.28); text-align: left; }
+.pf-stats span { font: 700 14px var(--f-body); color: var(--bone); }
+.pf-stats b { font: 900 17px var(--f-display); color: #ffe9a8; white-space: nowrap; }
+.pf-ask-av { display: flex; justify-content: center; margin: 2px 0 10px; }
+.pf-card .pf-face.big { width: clamp(76px, 22vw, 92px); height: clamp(76px, 22vw, 92px); }
+.pf-card .sp-sec { margin: 10px 0 6px; }
+.pf-card .pf-pick { max-width: 62px; }
+.pf-card .pf-who b { font-size: clamp(15px, 4.4vw, 18px); }
+.pf-card .pf-rename { min-height: 32px; }
+.pf-ask-q { margin: 0 0 10px; font: 900 clamp(17px, 5.2vw, 21px) var(--f-display); color: #ffe9a8; text-shadow: 0 2px 0 #000; }
+/* continuar com moedas: "+5 JOGADAS" e o preço (moeda) embaixo, igual ao botão do vídeo */
+.lose-card .btn.lose-coins .sub { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-weight: 900; font-size: 15px; }
+.lose-card .btn.lose-coins .coin { width: 20px; height: 20px; flex: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.lose-card .btn.lose-coins.short .sub { color: #ffb0a0; } /* sem moedas suficientes: preço em vermelho claro, o toque abre a loja */

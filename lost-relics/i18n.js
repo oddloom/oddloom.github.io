@@ -631,10 +631,90 @@
     hi: { 'shop.tag.best': 'सबसे बढ़िया', 'shop.tag.popular': 'लोकप्रिय', 'shop.tag.offer': 'मंदिर ऑफ़र', 'shop.tag.used': 'सबसे ज़्यादा' },
   };
   for (const l in SHOP_TAGS) if (STRINGS[l]) Object.assign(STRINGS[l], SHOP_TAGS[l]);
+  const INFINITE_ENERGY = {
+    pt: ['Energia infinita', 'Conecte-se para verificar sua energia infinita.'],
+    en: ['Infinite energy', 'Connect to check your infinite energy.'],
+    es: ['Energía infinita', 'Conéctate para verificar tu energía infinita.'],
+    fr: ['Énergie infinie', 'Connectez-vous pour vérifier votre énergie infinie.'],
+    de: ['Unendliche Energie', 'Verbinde dich, um deine unendliche Energie zu prüfen.'],
+    it: ['Energia infinita', 'Connettiti per verificare la tua energia infinita.'],
+    id: ['Energi tak terbatas', 'Hubungkan internet untuk memeriksa energi tak terbatas.'],
+    ja: ['無限エネルギー', '無限エネルギーを確認するには接続してください。'],
+    hi: ['अनंत ऊर्जा', 'अपनी अनंत ऊर्जा जाँचने के लिए इंटरनेट से जुड़ें।'],
+  };
+  for (const [l, [name, sync]] of Object.entries(INFINITE_ENERGY)) Object.assign(STRINGS[l], { 'energy.infinite': name, 'energy.sync': sync });
+  const INFINITE_MINUTES = { pt: '{n} min', en: '{n} min', es: '{n} min', fr: '{n} min', de: '{n} Min.', it: '{n} min', id: '{n} menit', ja: '{n}分', hi: '{n} मिनट' };
+  for (const [l, minutes] of Object.entries(INFINITE_MINUTES)) STRINGS[l]['energy.minutes'] = minutes;
   for (const [lang, [swap, temple]] of Object.entries(FIRST_SESSION)) Object.assign(STRINGS[lang], {
     'tutorial.firstSwap': swap,
     'onca.templeReady': temple,
   });
+  // Etapa 1 (12/2026): recursos travados com aviso (F). {n} = a fase que o jogador precisa alcançar
+  const E1_LOCK = {
+    pt: { 'lock.hard': 'Alcance a Fase {n} para desbloquear o Difícil!', 'lock.chal': 'Alcance a Fase {n} para desbloquear os Desafios!', 'lock.temple': 'Alcance a Fase {n} para desbloquear o Templo!', 'lock.relics': 'Alcance a Fase {n} para desbloquear as Relíquias!' },
+    en: { 'lock.hard': 'Reach Level {n} to unlock Hard mode!', 'lock.chal': 'Reach Level {n} to unlock Challenges!', 'lock.temple': 'Reach Level {n} to unlock the Temple!', 'lock.relics': 'Reach Level {n} to unlock Relics!' },
+    es: { 'lock.hard': '¡Alcanza el nivel {n} para desbloquear el modo Difícil!', 'lock.chal': '¡Alcanza el nivel {n} para desbloquear los Desafíos!', 'lock.temple': '¡Alcanza el nivel {n} para desbloquear el Templo!', 'lock.relics': '¡Alcanza el nivel {n} para desbloquear las Reliquias!' },
+    fr: { 'lock.hard': 'Atteignez le niveau {n} pour débloquer le mode Difficile !', 'lock.chal': 'Atteignez le niveau {n} pour débloquer les Défis !', 'lock.temple': 'Atteignez le niveau {n} pour débloquer le Temple !', 'lock.relics': 'Atteignez le niveau {n} pour débloquer les Reliques !' },
+    de: { 'lock.hard': 'Erreiche Level {n}, um den schweren Modus freizuschalten!', 'lock.chal': 'Erreiche Level {n}, um die Aufgaben freizuschalten!', 'lock.temple': 'Erreiche Level {n}, um den Tempel freizuschalten!', 'lock.relics': 'Erreiche Level {n}, um die Relikte freizuschalten!' },
+    it: { 'lock.hard': 'Raggiungi il livello {n} per sbloccare la modalità Difficile!', 'lock.chal': 'Raggiungi il livello {n} per sbloccare le Sfide!', 'lock.temple': 'Raggiungi il livello {n} per sbloccare il Tempio!', 'lock.relics': 'Raggiungi il livello {n} per sbloccare le Reliquie!' },
+    id: { 'lock.hard': 'Capai Level {n} untuk membuka mode Sulit!', 'lock.chal': 'Capai Level {n} untuk membuka Tantangan!', 'lock.temple': 'Capai Level {n} untuk membuka Kuil!', 'lock.relics': 'Capai Level {n} untuk membuka Relik!' },
+    ja: { 'lock.hard': 'ステージ{n}に到達するとハードが解放されます！', 'lock.chal': 'ステージ{n}に到達するとチャレンジが解放されます！', 'lock.temple': 'ステージ{n}に到達すると神殿が解放されます！', 'lock.relics': 'ステージ{n}に到達するとレリックが解放されます！' },
+    hi: { 'lock.hard': 'कठिन मोड अनलॉक करने के लिए लेवल {n} तक पहुँचें!', 'lock.chal': 'चुनौतियाँ अनलॉक करने के लिए लेवल {n} तक पहुँचें!', 'lock.temple': 'मंदिर अनलॉक करने के लिए लेवल {n} तक पहुँचें!', 'lock.relics': 'अवशेष अनलॉक करने के लिए लेवल {n} तक पहुँचें!' },
+  };
+  for (const l in E1_LOCK) if (STRINGS[l]) Object.assign(STRINGS[l], E1_LOCK[l]);
+  // Etapa 1 (A): o jogo não tem mais anúncio de tela cheia nem banner. A oferta "noads" saiu da loja;
+  // quem já comprou só vê a confirmação (noads.owned + noads.rewarded) e o aviso de restauração (noads.restored).
+  const E1_NOADS = {
+    pt: { 'noads.owned': 'Sua compra sem anúncios continua ativa', 'noads.rewarded': 'O jogo não tem banner nem anúncio de tela cheia. Os anúncios com prêmio são opcionais.', 'noads.restored': 'Compra restaurada.' },
+    en: { 'noads.owned': 'Your no-ads purchase is still active', 'noads.rewarded': 'The game has no banners or full-screen ads. Rewarded ads are optional.', 'noads.restored': 'Purchase restored.' },
+    es: { 'noads.owned': 'Tu compra sin anuncios sigue activa', 'noads.rewarded': 'El juego no tiene banners ni anuncios a pantalla completa. Los anuncios con premio son opcionales.', 'noads.restored': 'Compra restaurada.' },
+    fr: { 'noads.owned': 'Votre achat sans pub reste actif', 'noads.rewarded': 'Le jeu n’a ni bannière ni pub plein écran. Les pubs avec récompense sont facultatives.', 'noads.restored': 'Achat restauré.' },
+    de: { 'noads.owned': 'Dein Kauf ohne Werbung bleibt aktiv', 'noads.rewarded': 'Das Spiel hat keine Banner und keine Vollbildwerbung. Werbung mit Belohnung ist freiwillig.', 'noads.restored': 'Kauf wiederhergestellt.' },
+    it: { 'noads.owned': 'Il tuo acquisto senza pubblicità resta attivo', 'noads.rewarded': 'Il gioco non ha banner né pubblicità a schermo intero. Le pubblicità con premio sono facoltative.', 'noads.restored': 'Acquisto ripristinato.' },
+    id: { 'noads.owned': 'Pembelian tanpa iklanmu tetap aktif', 'noads.rewarded': 'Game ini tidak punya banner atau iklan layar penuh. Iklan berhadiah bersifat opsional.', 'noads.restored': 'Pembelian dipulihkan.' },
+    ja: { 'noads.owned': '広告なしの購入は引き続き有効です', 'noads.rewarded': 'このゲームにはバナー広告も全画面広告もありません。リワード広告は任意です。', 'noads.restored': '購入を復元しました。' },
+    hi: { 'noads.owned': 'आपकी बिना विज्ञापन वाली खरीद अब भी चालू है', 'noads.rewarded': 'इस गेम में न बैनर है न फ़ुल-स्क्रीन विज्ञापन। इनाम वाले विज्ञापन वैकल्पिक हैं।', 'noads.restored': 'खरीद वापस आ गई।', 'noads.restore': 'खरीद वापस लाएँ', 'noads.nothing': 'इस Google Play खाते में यह खरीद नहीं मिली।' },
+  };
+  for (const l in E1_NOADS) if (STRINGS[l]) Object.assign(STRINGS[l], E1_NOADS[l]);
+  // Etapa 1 (C e B): barra de reforços dentro da fase (cadeado "Libera na fase X") e o aviso de reforço novo
+  const E1_BOOST = {
+    pt: { 'boost.at': 'Libera na fase {n}', 'boost.none': 'Você não tem este reforço. Compre na Loja.', 'boost.new': 'Novo reforço desbloqueado!', 'boost.claim': 'Toque para resgatar' },
+    en: { 'boost.at': 'Unlocks at level {n}', 'boost.none': 'You have none of this booster. Get more in the Shop.', 'boost.new': 'New booster unlocked!', 'boost.claim': 'Tap to claim' },
+    es: { 'boost.at': 'Se desbloquea en el nivel {n}', 'boost.none': 'No tienes este potenciador. Cómpralo en la Tienda.', 'boost.new': '¡Nuevo potenciador desbloqueado!', 'boost.claim': 'Toca para recoger' },
+    fr: { 'boost.at': 'Débloqué au niveau {n}', 'boost.none': "Vous n'avez pas ce bonus. Achetez-le dans la Boutique.", 'boost.new': 'Nouveau bonus débloqué !', 'boost.claim': 'Touchez pour récupérer' },
+    de: { 'boost.at': 'Ab Level {n} freigeschaltet', 'boost.none': 'Du hast diesen Booster nicht. Kaufe ihn im Shop.', 'boost.new': 'Neuer Booster freigeschaltet!', 'boost.claim': 'Tippen zum Abholen' },
+    it: { 'boost.at': 'Si sblocca al livello {n}', 'boost.none': 'Non hai questo potenziamento. Compralo nel Negozio.', 'boost.new': 'Nuovo potenziamento sbloccato!', 'boost.claim': 'Tocca per riscattare' },
+    id: { 'boost.at': 'Terbuka di level {n}', 'boost.none': 'Kamu tidak punya booster ini. Beli di Toko.', 'boost.new': 'Booster baru terbuka!', 'boost.claim': 'Ketuk untuk mengambil' },
+    ja: { 'boost.at': 'ステージ{n}で解放', 'boost.none': 'このブースターを持っていません。ショップで購入できます。', 'boost.new': '新しいブースターが解放されました！', 'boost.claim': 'タップして受け取る' },
+    hi: { 'boost.at': 'लेवल {n} पर अनलॉक होगा', 'boost.none': 'यह बूस्टर आपके पास नहीं है। शॉप से खरीदें।', 'boost.new': 'नया बूस्टर अनलॉक हुआ!', 'boost.claim': 'लेने के लिए टैप करें' },
+  };
+  for (const l in E1_BOOST) if (STRINGS[l]) Object.assign(STRINGS[l], E1_BOOST[l]);
+  // Etapa 1 (E): perfil (avatar, nome e estatísticas)
+  const E1_PROFILE = {
+    pt: { 'pf.title': 'PERFIL', 'pf.avatar': 'Escolha seu avatar', 'pf.stats': 'Estatísticas', 'pf.first': 'Vitórias de primeira', 'pf.wins': 'Vitórias totais', 'pf.week': 'Maior recorde semanal', 'pf.relics': 'Relíquias do Códice', 'pf.bosses': 'Chefes derrotados', 'pf.rename': 'Trocar nome', 'pf.noname': 'Explorador sem nome', 'pf.ask': 'Como quer ser chamado?', 'pf.ask.d': 'Seu nome aparece no perfil e nos rankings.', 'pf.save': 'SALVAR', 'pf.later': 'Depois', 'pf.av': 'Avatar {n}', 'pf.av.set': 'Avatar trocado!' },
+    en: { 'pf.title': 'PROFILE', 'pf.avatar': 'Choose your avatar', 'pf.stats': 'Stats', 'pf.first': 'First-try wins', 'pf.wins': 'Total wins', 'pf.week': 'Best weekly record', 'pf.relics': 'Codex relics', 'pf.bosses': 'Bosses defeated', 'pf.rename': 'Change name', 'pf.noname': 'Nameless explorer', 'pf.ask': 'What should we call you?', 'pf.ask.d': 'Your name shows on your profile and leaderboards.', 'pf.save': 'SAVE', 'pf.later': 'Later', 'pf.av': 'Avatar {n}', 'pf.av.set': 'Avatar changed!' },
+    es: { 'pf.title': 'PERFIL', 'pf.avatar': 'Elige tu avatar', 'pf.stats': 'Estadísticas', 'pf.first': 'Victorias al primer intento', 'pf.wins': 'Victorias totales', 'pf.week': 'Mejor récord semanal', 'pf.relics': 'Reliquias del Códice', 'pf.bosses': 'Jefes derrotados', 'pf.rename': 'Cambiar nombre', 'pf.noname': 'Explorador sin nombre', 'pf.ask': '¿Cómo quieres que te llamemos?', 'pf.ask.d': 'Tu nombre aparece en el perfil y en los rankings.', 'pf.save': 'GUARDAR', 'pf.later': 'Después', 'pf.av': 'Avatar {n}', 'pf.av.set': '¡Avatar cambiado!' },
+    fr: { 'pf.title': 'PROFIL', 'pf.avatar': 'Choisis ton avatar', 'pf.stats': 'Statistiques', 'pf.first': 'Victoires du premier coup', 'pf.wins': 'Victoires au total', 'pf.week': 'Meilleur record hebdo', 'pf.relics': 'Reliques du Codex', 'pf.bosses': 'Boss vaincus', 'pf.rename': 'Changer de nom', 'pf.noname': 'Explorateur sans nom', 'pf.ask': 'Comment veux-tu t’appeler ?', 'pf.ask.d': 'Ton nom apparaît sur ton profil et dans les classements.', 'pf.save': 'ENREGISTRER', 'pf.later': 'Plus tard', 'pf.av': 'Avatar {n}', 'pf.av.set': 'Avatar changé !' },
+    de: { 'pf.title': 'PROFIL', 'pf.avatar': 'Wähle deinen Avatar', 'pf.stats': 'Statistiken', 'pf.first': 'Siege im ersten Versuch', 'pf.wins': 'Siege gesamt', 'pf.week': 'Bester Wochenrekord', 'pf.relics': 'Relikte im Kodex', 'pf.bosses': 'Besiegte Bosse', 'pf.rename': 'Namen ändern', 'pf.noname': 'Namenloser Entdecker', 'pf.ask': 'Wie sollen wir dich nennen?', 'pf.ask.d': 'Dein Name erscheint im Profil und in den Ranglisten.', 'pf.save': 'SPEICHERN', 'pf.later': 'Später', 'pf.av': 'Avatar {n}', 'pf.av.set': 'Avatar geändert!' },
+    it: { 'pf.title': 'PROFILO', 'pf.avatar': 'Scegli il tuo avatar', 'pf.stats': 'Statistiche', 'pf.first': 'Vittorie al primo tentativo', 'pf.wins': 'Vittorie totali', 'pf.week': 'Miglior record settimanale', 'pf.relics': 'Reliquie del Codice', 'pf.bosses': 'Boss sconfitti', 'pf.rename': 'Cambia nome', 'pf.noname': 'Esploratore senza nome', 'pf.ask': 'Come vuoi farti chiamare?', 'pf.ask.d': 'Il tuo nome appare nel profilo e nelle classifiche.', 'pf.save': 'SALVA', 'pf.later': 'Dopo', 'pf.av': 'Avatar {n}', 'pf.av.set': 'Avatar cambiato!' },
+    id: { 'pf.title': 'PROFIL', 'pf.avatar': 'Pilih avatarmu', 'pf.stats': 'Statistik', 'pf.first': 'Menang di percobaan pertama', 'pf.wins': 'Total kemenangan', 'pf.week': 'Rekor mingguan terbaik', 'pf.relics': 'Relik Kodeks', 'pf.bosses': 'Bos dikalahkan', 'pf.rename': 'Ganti nama', 'pf.noname': 'Penjelajah tanpa nama', 'pf.ask': 'Mau dipanggil apa?', 'pf.ask.d': 'Namamu muncul di profil dan papan peringkat.', 'pf.save': 'SIMPAN', 'pf.later': 'Nanti', 'pf.av': 'Avatar {n}', 'pf.av.set': 'Avatar diganti!' },
+    ja: { 'pf.title': 'プロフィール', 'pf.avatar': 'アバターを選ぶ', 'pf.stats': '記録', 'pf.first': '一発クリア', 'pf.wins': '合計勝利数', 'pf.week': '週間ベスト記録', 'pf.relics': 'コーデックスの遺物', 'pf.bosses': '倒したボス', 'pf.rename': '名前を変更', 'pf.noname': '名もなき探検家', 'pf.ask': 'なんと呼べばいい？', 'pf.ask.d': '名前はプロフィールとランキングに表示されます。', 'pf.save': '保存', 'pf.later': 'あとで', 'pf.av': 'アバター {n}', 'pf.av.set': 'アバターを変更しました！' },
+    hi: { 'pf.title': 'प्रोफ़ाइल', 'pf.avatar': 'अपना अवतार चुनें', 'pf.stats': 'आँकड़े', 'pf.first': 'पहली कोशिश में जीत', 'pf.wins': 'कुल जीत', 'pf.week': 'सबसे अच्छा साप्ताहिक रिकॉर्ड', 'pf.relics': 'कोडेक्स के अवशेष', 'pf.bosses': 'हराए गए बॉस', 'pf.rename': 'नाम बदलें', 'pf.noname': 'बेनाम खोजकर्ता', 'pf.ask': 'आपको क्या बुलाएँ?', 'pf.ask.d': 'आपका नाम प्रोफ़ाइल और रैंकिंग में दिखता है।', 'pf.save': 'सेव करें', 'pf.later': 'बाद में', 'pf.av': 'अवतार {n}', 'pf.av.set': 'अवतार बदल गया!' },
+  };
+  for (const l in E1_PROFILE) if (STRINGS[l]) Object.assign(STRINGS[l], E1_PROFILE[l]);
+  // continuar com moedas (+5 jogadas na tela de derrota)
+  const CONT_COINS = {
+    pt: { 'lose.almost': 'Quase lá! Faltam:', 'lose.coins': '+5 JOGADAS', 'lose.coins.aria': '+5 jogadas por {n} moedas' },
+    en: { 'lose.almost': 'Almost there! Still missing:', 'lose.coins': '+5 MOVES', 'lose.coins.aria': '+5 moves for {n} coins' },
+    es: { 'lose.almost': '¡Casi! Faltan:', 'lose.coins': '+5 JUGADAS', 'lose.coins.aria': '+5 jugadas por {n} monedas' },
+    fr: { 'lose.almost': 'Presque ! Il manque :', 'lose.coins': '+5 COUPS', 'lose.coins.aria': '+5 coups pour {n} pièces' },
+    de: { 'lose.almost': 'Fast geschafft! Es fehlt noch:', 'lose.coins': '+5 ZÜGE', 'lose.coins.aria': '+5 Züge für {n} Münzen' },
+    it: { 'lose.almost': 'Ci sei quasi! Mancano:', 'lose.coins': '+5 MOSSE', 'lose.coins.aria': '+5 mosse per {n} monete' },
+    id: { 'lose.almost': 'Sedikit lagi! Kurang:', 'lose.coins': '+5 LANGKAH', 'lose.coins.aria': '+5 langkah seharga {n} koin' },
+    ja: { 'lose.almost': 'あと少し！残り：', 'lose.coins': '+5手', 'lose.coins.aria': '{n}コインで+5手' },
+    hi: { 'lose.almost': 'बस थोड़ा और! बाकी:', 'lose.coins': '+5 चालें', 'lose.coins.aria': '{n} सिक्कों में +5 चालें' },
+  };
+  for (const l in CONT_COINS) if (STRINGS[l]) Object.assign(STRINGS[l], CONT_COINS[l]);
   function detectLang(loc) {
     const s = String(loc || '').toLowerCase();
     if (s.startsWith('pt')) return 'pt';

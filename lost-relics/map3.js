@@ -917,6 +917,16 @@
   // ---------- topo e barra de baixo (peças do Design). Sem nome de região/fase: o cenário fala por si ----------
   function hud(ctx) {
     const { screen, T } = ctx, head = screen.querySelector('.map-head');
+    let avatar = head.querySelector('.v3-avatar');
+    if (!avatar) {
+      avatar = document.createElement('div'); avatar.className = 'v3-avatar'; avatar.setAttribute('aria-hidden', 'true');
+      avatar.innerHTML = '<span class="v3-avatar-face"></span><b class="v3-avatar-level"></b>';
+      head.insertBefore(avatar, screen.querySelector('#btnMapBack'));
+    }
+    const referenceAvatar = !ctx.avatarHtml || ctx.avatarHtml.indexOf('assets/mapa/explorador/parado.png') !== -1;
+    avatar.classList.toggle('v3-avatar-reference', referenceAvatar);
+    avatar.querySelector('.v3-avatar-face').innerHTML = referenceAvatar ? '' : ctx.avatarHtml;
+    avatar.querySelector('.v3-avatar-level').textContent = Math.max(1, ctx.save && ctx.save.unlocked || 1).toLocaleString();
     if (!head.querySelector('.v3-gear')) {
       const pill = (id, icon, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'v3-pill'; b.id = id; b.innerHTML = '<img alt="" src="' + icon + '"><b id="' + id + 'N"></b>'; b.onclick = fn; head.appendChild(b); };
       pill('v3Coins', ctx.coinImg, () => ctx.openShop());
@@ -926,6 +936,9 @@
       const back = screen.querySelector('#btnMapBack');
       back.innerHTML = '<img alt="" src="' + DIR + 'hud/hud-voltar.webp">';
     }
+    const coins = head.querySelector('#v3Coins'), gems = head.querySelector('#v3Gems');
+    if (coins) coins.setAttribute('aria-label', T('shop.title'));
+    if (gems) gems.setAttribute('aria-label', T('shop.tab.diamonds'));
     const gear = head.querySelector('.v3-gear'); gear.setAttribute('aria-label', T('map.settings')); gear.onclick = ctx.openSettings;
     const dock = (sel, file) => { const im = screen.querySelector(sel); if (im) im.src = DIR + 'hud/' + file; };
     dock('#btnMapMissions .map-missions-ic', 'barra-missoes.webp');

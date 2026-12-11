@@ -52,6 +52,14 @@ html #screen-map.cc.m3 .map-head .coin-pill.energy-pill img { left: 6px; width: 
 #screen-map.m3 .v3-pill { display: flex; align-items: center; gap: 4px; padding: 0 12px 0 8px; border: 0; background: url('assets/mapa/v3/hud/hud-pilula.webp') center / 100% 100% no-repeat; cursor: pointer; }
 #screen-map.m3 .v3-pill img { flex: none; width: 23px; height: 23px; object-fit: contain; }
 #screen-map.m3 .v3-pill b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-align: center; font: 900 13px/16px var(--f-display); color: #fff3c8; }
+@media (max-width: 360px) {
+  #screen-map.m3 .v3-pill { gap: 1px; padding: 0 3px; }
+  #screen-map.m3 .v3-pill img { width: 16px; height: 16px; }
+  #screen-map.m3 .v3-pill b { font-size: 11px; }
+  html #screen-map.cc.m3 .map-head .coin-pill.energy-pill { padding-left: 23px; padding-right: 2px; }
+  html #screen-map.cc.m3 .map-head .coin-pill.energy-pill img { left: 5px; width: 17px; height: 17px; }
+  html #screen-map.cc.m3 .map-head .coin-pill.energy-pill small { margin-left: 2px; font-size: 8px; }
+}
 #screen-map.m3 .v3-gear { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
 #screen-map.m3 .v3-gear img { width: 100%; height: 100%; object-fit: contain; }
 #screen-map.m3 .map-settings .map-missions-ic { object-fit: contain; }
@@ -71,6 +79,85 @@ html #screen-map.cc.m3 .map-head .coin-pill.energy-pill img { left: 6px; width: 
 .gfx-lite #screen-map.m3 .m3-pin .m3-spark, .gfx-lite #screen-map.m3 .m3-pin .m3-aura { animation: none !important; }
 .gfx-lite #screen-map.m3 .m3-pin .m3-spark { display: none; }
 .gfx-lite #screen-map.m3 .cc-pin .cc-pin-body.m3-pin, .reduce-motion #screen-map.m3 .cc-pin .cc-pin-body.m3-pin { animation: none !important; }
+
+/* HUD dourado revisado: arte do Moa nos botões existentes; os valores continuam no DOM e atualizados pelo jogo. */
+#screen-map.cc.m3 { --cc-dock: 108px; }
+#screen-map.cc.m3 .map-head {
+  gap: 4px; padding-left: 6px; padding-right: 6px;
+  background: linear-gradient(180deg, rgba(16, 62, 46, .96), rgba(7, 31, 25, .95));
+  border-bottom: 1px solid rgba(255, 221, 129, .62); box-shadow: 0 3px 10px rgba(0, 0, 0, .36);
+}
+#screen-map.m3 .v3-avatar {
+  position: relative; flex: 0 0 40px; width: 40px; height: 40px; box-sizing: border-box; overflow: visible;
+}
+#screen-map.m3 .v3-avatar.v3-avatar-reference { background: url('assets/ui-lr/hud-refresh/avatar.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .58)); }
+#screen-map.m3 .v3-avatar-face { display: block; width: 100%; height: 100%; overflow: hidden; box-sizing: border-box; border: 2px solid #f4ce70; border-radius: 50%; background: radial-gradient(circle at 45% 28%, #1a6755, #0a2d27 78%); box-shadow: 0 2px 0 #704314, 0 3px 6px rgba(0, 0, 0, .62); }
+#screen-map.m3 .v3-avatar-reference .v3-avatar-face { display: none; }
+#screen-map.m3 .v3-avatar-face .cc-face { position: static; display: block; width: 100%; height: 100%; margin: 0; transform: none; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
+#screen-map.m3 .v3-avatar-face .cc-face.gem { object-fit: contain; padding: 1px; box-sizing: border-box; }
+#screen-map.m3 .v3-avatar-level {
+  position: absolute; right: -1px; bottom: -1px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 2px;
+  box-sizing: border-box; border: 2px solid #f0c85c; border-radius: 12px; background: linear-gradient(180deg, #1fb84c, #08772d);
+  color: #fff; font: 900 8px/1 var(--f-display); text-shadow: 0 1px 2px #06330e; box-shadow: 0 2px 3px rgba(0, 0, 0, .65);
+}
+#screen-map.cc.m3 .map-head > #btnMapBack { flex: 0 0 36px; width: 36px; height: 36px; }
+html #screen-map.cc.m3 .map-head .v3-pill { position: relative; flex: 1 1 0; min-width: 0; width: auto; height: clamp(38px, 12.4vw, 48px); padding: 0; border: 0; background-color: transparent; background-position: center; background-repeat: no-repeat; background-size: 100% 100%; }
+#screen-map.m3 #v3Coins { background-image: url('assets/ui-lr/hud-refresh/coin-pill.webp'); }
+#screen-map.m3 #v3Gems { background-image: url('assets/ui-lr/hud-refresh/gem-pill.webp'); }
+#screen-map.m3 .v3-pill img { display: none; }
+#screen-map.m3 .v3-pill b { position: absolute; top: 50%; z-index: 1; min-width: 0; overflow: hidden; white-space: nowrap; transform: translateY(-50%) scaleX(.88); transform-origin: center; text-align: center; font: 900 clamp(7px, 2.3vw, 9px)/1 var(--f-display); letter-spacing: -.05em; color: #fff; text-shadow: 0 1px 2px #000; }
+#screen-map.m3 #v3Coins b { left: 36.8%; right: 30.9%; }
+#screen-map.m3 #v3Gems b { left: 35.5%; right: 27.7%; }
+#screen-map.m3 .v3-gear { flex: 0 0 40px; width: 40px; height: 40px; background: url('assets/ui-lr/hud-refresh/gear.webp') center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .7)); }
+#screen-map.m3 .v3-gear img { visibility: hidden; }
+
+#mapDock.cc-dock {
+  height: var(--cc-dock); padding: 0; overflow: hidden; border: 0; box-shadow: none;
+  background: #06201b url('assets/ui-lr/hud-refresh/nav-bar.webp') center / 110% auto no-repeat;
+}
+#mapDock .cc-dock-in {
+  position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
+  width: 100%; max-width: none; height: 100%; margin: 0; align-items: stretch; justify-content: stretch;
+}
+html #screen-map.cc.m3 #mapDock .cc-dock-in > #btnShop,
+html #screen-map.cc.m3 #mapDock .cc-dock-in > #btnMapMissions,
+html #screen-map.cc.m3 #mapDock .cc-dock-in > #mapTemple,
+html #screen-map.cc.m3 #mapDock .cc-dock-in > #mapChal {
+  position: relative; inset: auto; grid-row: 1; flex: none; width: auto; max-width: none; min-width: 0; height: 100%; min-height: 0;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  display: block; cursor: pointer; overflow: visible; -webkit-tap-highlight-color: transparent;
+}
+#mapDock .cc-dock-in > #btnShop { grid-column: 1; }
+#mapDock .cc-dock-in > #btnMapMissions { grid-column: 2; }
+#mapDock .cc-dock-in > #mapTemple { grid-column: 3; }
+#mapDock .cc-dock-in > #mapChal { grid-column: 4; }
+#mapDock .cc-dock-in > #btnShop .shop-merchant,
+#mapDock .cc-dock-in > .map-missions .map-missions-ic,
+#mapDock .cc-dock-in > .map-extra .dock-art { display: none !important; }
+#mapDock .cc-dock-in > #btnShop .map-shop-plaque,
+#mapDock .cc-dock-in > .map-missions .map-missions-plaque {
+  position: absolute; left: 1px; bottom: 1px; width: 1px; height: 1px; margin: 0; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: none;
+}
+#mapDock .cc-dock-in > #btnShop .map-shop-wallet { display: none; }
+#mapDock .cc-dock-in > .map-extra.dock-locked::before {
+  content: ''; position: absolute; inset: 7px 7px 22px; z-index: 1; border-radius: 17px;
+  background: rgba(4, 14, 18, .32); pointer-events: none;
+}
+#mapDock .cc-dock-in > .map-extra.dock-locked::after {
+  content: ''; position: absolute; left: 50%; top: 28%; z-index: 2; width: 24px; height: 28px; transform: translateX(-50%);
+  background: url('assets/ui-lr/cadeado.webp') center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .8)); pointer-events: none;
+}
+#mapDock .cc-dock-in > #btnMapMissions:focus-visible,
+#mapDock .cc-dock-in > #btnShop:focus-visible,
+#mapDock .cc-dock-in > #mapTemple:focus-visible,
+#mapDock .cc-dock-in > #mapChal:focus-visible { outline: 3px solid #fff0a4; outline-offset: -8px; border-radius: 20px; }
+#mapDock .cc-dock-in > #btnMapMissions:active,
+#mapDock .cc-dock-in > #btnShop:active,
+#mapDock .cc-dock-in > #mapTemple:active,
+#mapDock .cc-dock-in > #mapChal:active { transform: scale(.96); }
+#mapDock .cc-dock-in #mapMissionsBadge,
+#mapDock .cc-dock-in #mapChalBadge { z-index: 3; }
 #screen-map.m3 .cc-pin-body.m3-pin { width: 60px; }
 #screen-map.m3 .m3-pin .m3-av { position: absolute; right: -8px; bottom: 16px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; border: 2px solid #ffe08a; background: #123b37; box-shadow: 0 2px 3px rgba(0,0,0,.5); }
 #screen-map.m3 .m3-pin .m3-av .cc-face { position: static; display: block; width: 100%; height: 100%; transform: none; padding: 1px; box-sizing: border-box; object-fit: contain; }

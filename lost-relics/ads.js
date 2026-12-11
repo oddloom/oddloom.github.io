@@ -10,8 +10,10 @@
 // Onde aparece (Lost Relics): nunca durante a fase.
 //  - recompensado: +5 movimentos ao perder (campanha/corrida), +1 energia, 2x moedas na vitória normal e no baú 12h
 //  - recompensado na loja (29/11): moedas, até 3 por dia
-//  - intersticial: a partir da fase 4, em transições naturais (vitória, derrota, corrida), com cooldown de 90s e folga de 45s após premiado;
-//    nunca no 1º dia de um jogador novo nem para quem já fez uma compra (29/11)
+//  - intersticial e banner: DESLIGADOS em todas as plataformas (Etapa 1, Moa). Só ficam os recompensados, opcionais.
+//    O código continua aqui; para religar, o build passa ADS_CONFIG.interstitials / ADS_CONFIG.banners = true.
+//    (Regra antiga do intersticial: a partir da fase 4, em transições naturais, cooldown 90s, folga 45s após premiado,
+//    nunca no 1º dia de um jogador novo nem para quem já fez uma compra.)
 (function (root) {
   const cfg = root.ADS_CONFIG || {};
   const provider = cfg.provider || (cfg.client ? 'adsense' : 'mock');
@@ -19,6 +21,11 @@
   let mockCount = 0;
   const AD_STATE_KEY = 'lostrelics.ads.v1';
   const MIN_INTERSTITIAL_LEVEL = 4; // fases 1–3 livres como onboarding
+  // Etapa 1 (12/2026, Moa): sem intersticial e sem banner em nenhuma plataforma (app, CrazyGames, site); só os recompensados
+  // (+5 movimentos, +1 energia...). CrazyGames: midgame não é obrigatório (docs.crazygames.com/requirements/ads/).
+  // cfg.interstitials / cfg.banners (true) do build religam.
+  const INTERSTITIALS_ON = cfg.interstitials === true;
+  const BANNERS_ON = cfg.banners === true;
   const INTERSTITIAL_COOLDOWN_MS = 90 * 1000; // 90s entre intersticiais
   const REWARD_GRACE_MS = 45 * 1000; // evita empilhar intersticial logo após um premiado
   let adState = { lastInterstitialAt: 0, lastRewardedAt: 0 };
@@ -326,7 +333,7 @@
       am.addListener('onRewardedVideoAdFailedToShow', () => amEnd('reward'));
       // banner: no app de verdade só com o bloco próprio; em teste, sempre o bloco de teste do Google
       const bannerId = AM.testing ? BANNER_TEST_ID : cfg.bannerId;
-      if (bannerId && root.document && root.MutationObserver) {
+      if (BANNERS_ON && bannerId && root.document && root.MutationObserver) {
         banner = createBanner({
           plugin: am, doc: root.document, win: root, adId: bannerId, testing: AM.testing,
           ready: () => amCanRequest,
@@ -337,9 +344,10 @@
       // consentimento (Europa/LGPD): o próprio AdMob decide se precisa mostrar o formulário
       am.initialize({ initializeForTesting: AM.testing })
         .then(() => am.requestConsentInfo().then(amNotePrivacy).then((i) => (i.isConsentFormAvailable && i.status === 'REQUIRED' ? am.showConsentForm().then(amNotePrivacy) : null)).catch(() => {}))
-        .then(() => { amLoad('inter'); amLoad('reward'); if (banner) banner.sync(); }, () => {});
+        .then(() => { if (INTERSTITIALS_ON) amLoad('inter'); amLoad('reward'); if (banner) banner.sync(); }, () => {});
     },
     interstitial(cb) {
+      if (!INTERSTITIALS_ON) { cb(false); return; }
       if (!am || !amInter) { if (am && !amInter) amLoad('inter'); cb(false); return; }
       amInter = false; amDone = (ok) => cb(ok !== false); hooks.pause();
       am.showInterstitial().catch(() => amEnd('inter', false));
@@ -379,7 +387,7 @@
 
   root.Ads = {
     provider,
-    config: { minInterstitialLevel: MIN_INTERSTITIAL_LEVEL, interstitialCooldownMs: INTERSTITIAL_COOLDOWN_MS, rewardGraceMs: REWARD_GRACE_MS },
+    config: { interstitials: INTERSTITIALS_ON, banners: BANNERS_ON, minInterstitialLevel: MIN_INTERSTITIAL_LEVEL, interstitialCooldownMs: INTERSTITIAL_COOLDOWN_MS, rewardGraceMs: REWARD_GRACE_MS },
     // o jogo informa como pausar/voltar o som durante o anúncio
     setHooks(h) { hooks = Object.assign(hooks, h); },
     // Entre partidas. cb() roda depois do anúncio (ou na hora, se não houver).
@@ -387,7 +395,7 @@
       const level = Math.floor(+((meta && meta.level) || 0)), placement = (meta && meta.placement) || 'transition', now = Date.now();
       // Protege onboarding (fases 1–3), respeita cooldown de 90s e evita empilhar logo após premiado.
       if (
-        provider === 'none' ||
+        provider === 'none' || !INTERSTITIALS_ON ||
         (level > 0 && level < MIN_INTERSTITIAL_LEVEL) ||
         (hooks.quiet && hooks.quiet()) || // 1º dia de jogador novo e quem já comprou
         now - adState.lastInterstitialAt < INTERSTITIAL_COOLDOWN_MS ||

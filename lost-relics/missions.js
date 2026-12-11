@@ -6,7 +6,7 @@
   'use strict';
   const DEFS = {
     // do dia: só moedas (02/12: sem itens)
-    win2: { goal: 2, reward: { coins: 40 } },
+    win2: { goal: 2, reward: { coins: 40, infiniteMinutes: 15 } },
     stars5: { goal: 5, reward: { coins: 60 } },
     special8: { goal: 8, reward: { coins: 100 } },
     // da semana
