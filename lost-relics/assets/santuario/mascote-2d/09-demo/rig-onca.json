@@ -1,0 +1,107 @@
+﻿{
+  "_sobre": "Rig 2D da onça. Unidade = pixels da célula 832x832 da folha g11 (chão em y=786, centro x=416). Cada pose: imagem do corpo sem cabeça, escala, 'pes' (centro x e base y dos pés, em pixels da imagem do corpo) e 'toco' (centro do topo do toco do pescoço, em pixels da imagem do corpo). O código calcula daí a cabeça (sprites 512, escala 0.924, pescoço em 256,380) e o colar (topo = toco + 13). Cauda: 'em' em pixels da imagem do corpo; poses sem 'cauda' já têm a cauda desenhada no corpo (folha g19, de frente: em-pe-frente, deitado-frente e os quadros-ponte levantando, abaixando, impulso, pouso). em-pe e deitado (3/4) ficam só como reserva.",
+  "chao": { "x": 416, "y": 786 },
+  "cabeca": { "escala": 0.924, "pescoco": [256, 380], "acimaDoToco": 106 },
+  "poses": {
+    "sentado": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-sentado.webp", "escala": 1,
+      "pes": [416, 786], "toco": [416.5, 334], "colarLargura": 250, "inclinar": 0,
+      "cauda": { "arquivo": "direita", "em": [540, 660], "escala": 0.5, "giro": -14 }
+    },
+    "agachado": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-agachado.webp", "escala": 1,
+      "pes": [388, 671], "toco": [288.5, 300], "colarLargura": 240, "inclinar": -6,
+      "cauda": { "arquivo": "cima", "em": [672, 445], "escala": 0.42, "giro": 0 }
+    },
+    "em-pe": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-em-pe.webp", "escala": 0.8,
+      "pes": [550, 904], "toco": [395, 262], "colarLargura": 240, "inclinar": -4,
+      "cauda": { "arquivo": "direita", "em": [840, 430], "escala": 0.5, "giro": -30 }
+    },
+    "deitado": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-deitado.webp", "escala": 0.95,
+      "pes": [480, 908], "toco": [399, 440], "colarLargura": 240, "inclinar": 0,
+      "cauda": { "arquivo": "direita", "em": [850, 700], "escala": 0.5, "giro": 10 }
+    },
+    "pata": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-pata.webp", "escala": 0.76,
+      "pes": [585, 884], "toco": [540, 250], "colarLargura": 240, "inclinar": 5,
+      "cauda": { "arquivo": "direita", "em": [760, 800], "escala": 0.45, "giro": -10 }
+    },
+    "pulo": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-pulo.webp", "escala": 0.78,
+      "pes": [450, 857], "toco": [450, 135], "colarLargura": 240, "inclinar": 0,
+      "cauda": { "arquivo": "direita", "em": [640, 760], "escala": 0.45, "giro": 20 }
+    },
+    "em-pe-frente": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-em-pe-frente.webp", "escala": 0.92,
+      "pes": [343, 896], "toco": [343, 304], "colarLargura": 240, "inclinar": 0
+    },
+    "deitado-frente": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-deitado-frente.webp", "escala": 0.92,
+      "pes": [421, 906], "toco": [421, 471], "colarLargura": 236, "inclinar": 0
+    },
+    "levantando": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-levantando.webp", "escala": 0.92,
+      "pes": [348, 892], "toco": [348, 289], "colarLargura": 236, "inclinar": -2
+    },
+    "abaixando": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-abaixando.webp", "escala": 0.92,
+      "pes": [423, 901], "toco": [423, 379], "colarLargura": 236, "inclinar": 0
+    },
+    "impulso": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-impulso.webp", "escala": 0.92,
+      "pes": [376, 929], "toco": [376, 464], "colarLargura": 232, "inclinar": 0
+    },
+    "pouso": {
+      "corpo": "../07-rig-onca/corpo/rig-corpo-pouso.webp", "escala": 0.92,
+      "pes": [420, 901], "toco": [420, 328], "colarLargura": 236, "inclinar": 0
+    }
+  },
+  "pontes": {
+    "_sobre": "Quadro-ponte desenhado que entra no meio da troca origem>destino.",
+    "sentado>deitado-frente": "abaixando",
+    "deitado-frente>sentado": "abaixando",
+    "deitado-frente>em-pe-frente": "levantando",
+    "sentado>em-pe-frente": "levantando",
+    "em-pe-frente>sentado": "levantando",
+    "agachado>pulo": "impulso",
+    "pulo>pata": "pouso",
+    "pata>sentado": "pouso"
+  },
+  "caudas": {
+    "direita": { "arquivo": "../07-rig-onca/corpo/rig-cauda-direita.webp", "base": [228, 320] },
+    "cima": { "arquivo": "../07-rig-onca/corpo/rig-cauda-cima.webp", "base": [270, 625] },
+    "esquerda": { "arquivo": "../07-rig-onca/corpo/rig-cauda-esquerda.webp", "base": [575, 330] }
+  },
+  "cabecas": ["neutra", "meio-fechada", "fechada", "olha-esq", "olha-dir", "olha-cima", "olha-baixo", "riso", "animada", "surpresa", "triste", "eca", "nojinho", "incomodada", "cheirando", "chorando", "espirro", "desanimada", "pre-espirro", "espirro-atchim", "pos-espirro", "fungando"],
+  "sequenciaEspirro": [["pre-espirro", 0.9], ["espirro-atchim", 0.45], ["pos-espirro", 0.55], ["fungando", 0.5]],
+  "expressoesPorSujeira": {
+    "0": ["neutra"],
+    "1": ["neutra", "nojinho", "incomodada", "cheirando", "eca"],
+    "2": ["triste", "desanimada", "chorando", "triste", "espirro"]
+  },
+  "acessoriosCabeca": {
+    "nenhum": null,
+    "chapeu-explorador": { "cx": 256, "base": 135, "largura": 310, "giro": 0 },
+    "coroa-flores": { "cx": 256, "base": 120, "largura": 400, "giro": 0 },
+    "laco": { "cx": 120, "base": 120, "largura": 150, "giro": -18 },
+    "oculos": { "cx": 256, "base": 150, "largura": 330, "giro": 0 }
+  },
+  "sujeira": {
+    "1": [
+      { "img": "lama-gotas", "onde": "corpo", "cx": 330, "cy": 650, "largura": 120 },
+      { "img": "capim-gravetos", "onde": "corpo", "cx": 300, "cy": 760, "largura": 140 },
+      { "img": "folha-graveto", "onde": "cabeca", "cx": 360, "cy": 70, "largura": 130, "giro": 20 }
+    ],
+    "2": [
+      { "img": "lama-gotas", "onde": "corpo", "cx": 330, "cy": 650, "largura": 120 },
+      { "img": "capim-gravetos", "onde": "corpo", "cx": 300, "cy": 760, "largura": 140 },
+      { "img": "folha-graveto", "onde": "cabeca", "cx": 360, "cy": 70, "largura": 130, "giro": 20 },
+      { "img": "lama-grande", "onde": "corpo", "cx": 490, "cy": 580, "largura": 150 },
+      { "img": "lama-gotas", "onde": "corpo", "cx": 420, "cy": 500, "largura": 100 },
+      { "img": "lama-grande", "onde": "cabeca", "cx": 140, "cy": 300, "largura": 90 },
+      { "img": "lama-gotas", "onde": "cabeca", "cx": 380, "cy": 200, "largura": 80 }
+    ]
+  }
+}

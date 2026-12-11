@@ -644,6 +644,10 @@
   }
   function petActorHtml(pv, mode) {
     const evoStage = pv.evo ? pv.evo.stage : 1;
+    if (pv.id === 'onca' && evoStage === 1) {
+      const sujeira = pv.needs.c < 35 ? 2 : pv.needs.c < 80 ? 1 : 0;
+      return '<div class="st-rig-actor' + (mode === 'bath' ? ' st-bath-f1' : '') + '" data-sujeira="' + sujeira + '"><canvas class="st-rig-canvas" width="540" height="960" aria-label="Onça"></canvas></div>';
+    }
     const viva = oncaVivaPack(pv.id, pv.stage);
     const media = clean3dPack(pv.id, evoStage);
     const fb = media && media.fallback ? media.fallback : null;
@@ -753,6 +757,12 @@
   // Liga os rostos animados que estiverem na tela; devolve a função que desliga.
   function wireOncaPlayers(rootEl) {
     if (!rootEl) return () => {};
+    const rigs = root.LRSantuarioRig ? [...rootEl.querySelectorAll('.st-rig-canvas')].map((canvas) => {
+      const actor = canvas.closest('.st-rig-actor');
+      const rig = root.LRSantuarioRig.mount(canvas, { sujeira: Number(actor.dataset.sujeira) || 0, modo: actor.dataset.modo || 'idle', bolaExterna: actor.dataset.modo === 'brincar' });
+      canvas._rig = rig;
+      return rig;
+    }) : [];
     rootEl.querySelectorAll('.st-cartoon-dirt').forEach((canvas) => {
       const mask = canvas.parentElement.querySelector('img'), c = canvas.getContext('2d');
       const draw = () => {
@@ -771,9 +781,10 @@
         dirtAlpha: actor ? () => (actor.dataset.dirt === 'medium' ? .92 : 1) : null,
       });
     });
-    return () => players.forEach((p) => { if (p) p.stop(); });
+    return () => { rigs.forEach((r) => r.stop()); players.forEach((p) => { if (p) p.stop(); }); };
   }
   function playFaceHtml(petId, stage, evoStage) {
+    if (petId === 'onca' && evoStage === 1) return '<div class="st-play-mascot" id="stPlayMascot"><div class="st-rig-actor st-rig-play" data-modo="brincar"><canvas class="st-rig-canvas" width="540" height="960" aria-label="Onça brincando"></canvas></div></div>';
     const media = clean3dPack(petId, evoStage || 1);
     if (media && media.anim && root.LROncaPlayer) {
       // cabeça encosta exatamente no topo e na base da faixa: --t/--b = onde ela começa e acaba no quadro
@@ -848,6 +859,8 @@
   }
   function setPetExpr(wrap, expr, ms) {
     if (!wrap) return;
+    const rigCanvas = wrap.querySelector('.st-rig-canvas');
+    if (rigCanvas && rigCanvas._rig) rigCanvas._rig.reagir(expr === 'eat' ? 'fechada' : 'riso', ms);
     wrap.dataset.expr = expr;
     clearTimeout(wrap._exprT);
     if (ms) wrap._exprT = setTimeout(() => { if (wrap.isConnected) wrap.dataset.expr = wrap.dataset.baseExpr || 'idle'; }, ms);
@@ -1133,6 +1146,8 @@
       if (bar) bar.style.width = pct + '%';
       if (pctEl) pctEl.textContent = pct + '%';
       if (f1Face) f1Face.dataset.dirt = f1BathDirtState(ui.bath.p);
+      const canvas = f1Face && f1Face.querySelector('.st-rig-canvas');
+      if (canvas && canvas._rig) { canvas._rig.sujeira(ui.bath.p < .35 ? 2 : ui.bath.p < .8 ? 1 : 0); canvas._rig.banho(ui.bath.p); }
     };
     const add = (d) => {
       if (done) return;
@@ -1180,7 +1195,7 @@
   function startStageMotion(pv) {
     const stage = body.querySelector('#stStage'), wrap = stage && stage.querySelector('#stPetWrap'); if (!wrap) return;
     const spr = wrap.querySelector('.st-spr'), viva = wrap.querySelector('.st-actor-viva'), bodyActor = wrap.querySelector('.st-actor-body');
-    if (viva || bodyActor) {
+    if (viva || bodyActor || wrap.querySelector('.st-rig-actor')) {
       wrap.style.left = '50%';
       if (!viva) { limparPassadas = () => {}; return; }
       let blinkT = 0, unblinkT = 0;
@@ -1279,6 +1294,7 @@
   function chew(f, xp, from) {
     const st = body && body.querySelector('#stStage'), wrap = st && st.querySelector('#stPetWrap'); if (!st || !wrap) return;
     st.classList.add('chew'); setPetExpr(wrap, 'eat', 1100); setTimeout(() => st.classList.remove('chew'), 1100);
+    const rig = wrap.querySelector('.st-rig-canvas'); if (rig && rig._rig) rig._rig.comer();
     xpFx(st, '+' + xp + ' XP', f.art); burst(st, 'heart', 2, wrap);
     if (from && !reduce()) {
       const g = document.createElement('img'); g.src = f.art; g.className = 'st-ghost'; g.alt = ''; document.body.appendChild(g);
@@ -1366,7 +1382,7 @@
         '<button type="button" class="st-pill-cta big" id="stPlayFinish"><span>' + esc(T('again')) + '</span><i>→</i></button>' +
       '</div>';
     wireOptionalMedia(body);
-    wireOncaPlayers(body);
+    limparBanhoF1 = wireOncaPlayers(body);
     const arena = body.querySelector('.st-arena'), bar = body.querySelector('.st-timebar i'), num = body.querySelector('#stPlayStat b');
     const mascot = body.querySelector('#stPlayMascot'), fb = body.querySelector('#stPlayFb'), finishBtn = body.querySelector('#stPlayFinish');
     body.querySelector('#stPlayClose').onclick = () => { sfx('click'); stopGame(); render(); };
@@ -1397,6 +1413,8 @@
       bar.style.width = (100 - k * 100) + '%';
       if (frame) frame(dt);
       if (gaze) gaze(dt);
+      const ball = arena.querySelector('.st-ball, .st-fruit'), rigCanvas = mascot && mascot.querySelector('.st-rig-canvas');
+      if (ball && rigCanvas && rigCanvas._rig) { const b = ball.getBoundingClientRect(), a = arena.getBoundingClientRect(); rigCanvas._rig.bola((b.left + b.width / 2 - a.left) / a.width, (b.top + b.height / 2 - a.top) / a.height); }
       if (k >= 1) { endGame(g, Math.min(1, g.score / target)); return; }
       g.raf = requestAnimationFrame(loop);
     };

@@ -1930,3 +1930,14 @@ div.st-pick.locked b { color: #b9cfc4; }
   .st-bath-f1 { transform: none; }
   .st-hero-stage.mode-bath .st-hero-caption { bottom: 6px; }
 }
+/* Personagem em camadas, sem vídeo; o cenário é uma imagem estática. */
+.st-hab.clean3d .st-hero-stage[data-pet="onca"][data-evo="1"] {
+  background: #183f2c url('assets/santuario/mascote-2d/10-ambientes-verticais/amb-casa-arvore-sem-bola-9x16.webp') center 55% / cover no-repeat;
+}
+.st-hab.clean3d .st-hero-stage[data-pet="onca"][data-evo="1"]::after { opacity: .35; pointer-events: none; }
+.st-rig-actor { position: relative; height: 100%; aspect-ratio: 540 / 960; max-width: 100%; overflow: hidden; }
+.st-rig-canvas { width: 100%; height: 100%; display: block; }
+.st-rig-play { margin: auto; }
+.st-rig-actor.st-bath-f1 { width: auto; height: 100%; aspect-ratio: 540 / 960; }
+.st-rig-play { width: 160px; max-width: 100%; height: 100%; overflow: hidden; }
+.st-rig-play .st-rig-canvas { position: absolute; width: 160px; height: 284px; bottom: -18px; left: 50%; transform: translateX(-50%); }
