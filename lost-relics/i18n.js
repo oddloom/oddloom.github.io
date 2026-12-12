@@ -715,6 +715,19 @@
     hi: { 'lose.almost': 'बस थोड़ा और! बाकी:', 'lose.coins': '+5 चालें', 'lose.coins.aria': '{n} सिक्कों में +5 चालें' },
   };
   for (const l in CONT_COINS) if (STRINGS[l]) Object.assign(STRINGS[l], CONT_COINS[l]);
+  // Escaravelho Dourado: joia especial do quadrado 2x2 (nome, cartão da 1ª vez e objetivo "crie N")
+  const BEETLE = {
+    pt: { 'beetle.name': 'Escaravelho Solar', 'beetle.ok': 'Entendi', 'goal.make.beetle': 'Crie {n} Escaravelho(s) Solar(es)', 'tut.beetle': 'Quatro joias iguais em QUADRADO (2x2) viram o ESCARAVELHO SOLAR.|Ao estourar, limpa a cruz em volta e voa até um alvo do objetivo.|Troque ele com outro especial: o escaravelho leva o poder junto!' },
+    en: { 'beetle.name': 'Solar Scarab', 'beetle.ok': 'Got it', 'goal.make.beetle': 'Create {n} Solar Scarab(s)', 'tut.beetle': 'Four matching jewels in a SQUARE (2x2) make the SOLAR SCARAB.|When it pops, it clears the cross around it and flies to a goal target.|Swap it with another special: the scarab carries that power along!' },
+    es: { 'beetle.name': 'Escarabajo Solar', 'beetle.ok': 'Entendido', 'goal.make.beetle': 'Crea {n} Escarabajo(s) Solar(es)', 'tut.beetle': 'Cuatro joyas iguales en CUADRADO (2x2) forman el ESCARABAJO SOLAR.|Al estallar, limpia la cruz a su alrededor y vuela hasta un objetivo.|Cámbialo con otro especial: ¡el escarabajo se lleva ese poder!' },
+    fr: { 'beetle.name': 'Scarabée Solaire', 'beetle.ok': 'Compris', 'goal.make.beetle': 'Crée {n} Scarabée(s) Solaire(s)', 'tut.beetle': 'Quatre joyaux identiques en CARRÉ (2x2) forment le SCARABÉE SOLAIRE.|Quand il éclate, il nettoie la croix autour de lui puis vole vers une cible de l’objectif.|Échange-le avec un autre spécial : le scarabée emporte ce pouvoir !' },
+    de: { 'beetle.name': 'Solar-Skarabäus', 'beetle.ok': 'Verstanden', 'goal.make.beetle': 'Erschaffe {n} Solar-Skarabäus', 'tut.beetle': 'Vier gleiche Juwelen im QUADRAT (2x2) ergeben den SOLAR-SKARABÄUS.|Beim Platzen räumt er das Kreuz um sich frei und fliegt zu einem Zielfeld.|Tausche ihn mit einem anderen Spezialjuwel: Der Skarabäus nimmt dessen Kraft mit!' },
+    it: { 'beetle.name': 'Scarabeo Solare', 'beetle.ok': 'Capito', 'goal.make.beetle': 'Crea {n} Scarabeo/i Solare/i', 'tut.beetle': 'Quattro gemme uguali a QUADRATO (2x2) creano lo SCARABEO SOLARE.|Quando scoppia, libera la croce intorno e vola verso un bersaglio dell’obiettivo.|Scambialo con un altro speciale: lo scarabeo porta con sé quel potere!' },
+    id: { 'beetle.name': 'Kumbang Surya', 'beetle.ok': 'Mengerti', 'goal.make.beetle': 'Buat {n} Kumbang Surya', 'tut.beetle': 'Empat permata sama dalam KOTAK (2x2) menjadi KUMBANG SURYA.|Saat meledak, ia membersihkan tanda silang di sekitarnya lalu terbang ke sasaran misi.|Tukar dengan permata spesial lain: kumbang membawa kekuatannya!' },
+    ja: { 'beetle.name': '太陽のスカラベ', 'beetle.ok': 'わかった', 'goal.make.beetle': '太陽のスカラベを{n}個作ろう', 'tut.beetle': '同じ宝石を正方形（2x2）にそろえると太陽のスカラベになる。|はじけると周りの十字を消し、目標のマスへ飛んでいく。|ほかの特殊宝石と入れ替えると、その力を運んでいく！' },
+    hi: { 'beetle.name': 'सूर्य स्कारब', 'beetle.ok': 'समझ गया', 'goal.make.beetle': '{n} सूर्य स्कारब बनाएँ', 'tut.beetle': 'चार एक जैसे रत्न वर्ग (2x2) में मिलाएँ: सूर्य स्कारब बनता है।|फटने पर यह आसपास का क्रॉस साफ करता है और लक्ष्य की ओर उड़ता है।|इसे दूसरे खास रत्न से बदलें: स्कारब उसकी ताकत साथ ले जाता है!' },
+  };
+  for (const l in BEETLE) if (STRINGS[l]) Object.assign(STRINGS[l], BEETLE[l]);
   function detectLang(loc) {
     const s = String(loc || '').toLowerCase();
     if (s.startsWith('pt')) return 'pt';

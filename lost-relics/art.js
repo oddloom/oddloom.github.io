@@ -673,7 +673,45 @@
     ctx.strokeStyle = '#e8c06a'; ctx.lineWidth = S * 0.045; ctx.beginPath(); ctx.arc(0, 0, S * 0.3, 0, Math.PI * 2); ctx.stroke();
     ctx.save(); ctx.scale(0.62, 0.62); paintGem(ctx, GEMS[color], S * 0.4, 0); ctx.restore();
   }
+  // ---------- Escaravelho Dourado (especial do quadrado 2x2) ----------
+  // arte do Design (assets/escaravelho): corpo de ouro com engaste vazio; a joia da cor (com a skin em uso) é pintada por cima
+  const BEETLE = { piece: null, a: null, b: null, glow: null, trail: null, started: false };
+  const BEETLE_SRC = { piece: 'pecas/escaravelho-vazio', a: 'voo/escaravelho-voo-a-vazio', b: 'voo/escaravelho-voo-b-vazio', glow: 'fx/brilho-dourado', trail: 'fx/rastro-dourado' };
+  const BEETLE_K = 1.13; // peça de 384 a 1,13 casa (joias: 1,2): o corpo (maior joia x 1,06) ocupa a casa sem cortar
+  const BEETLE_R = 0.194; // R do paintGem (casa = 1): joia com 4,4 x o raio do engaste (36,7 px na peça de 384)
+  function loadBeetle() {
+    if (BEETLE.started || typeof Image === 'undefined') return;
+    BEETLE.started = true;
+    for (const k in BEETLE_SRC) { const im = new Image(); im.onload = () => { BEETLE[k] = im; }; im.src = 'assets/escaravelho/' + BEETLE_SRC[k] + '.webp'; }
+  }
+  // frame: null = parado | 'a'/'b' = asas para cima/baixo (quadro de 512 com o mesmo corpo e o mesmo centro)
+  function drawBeetle(ctx, S, color, frame) {
+    loadBeetle();
+    const im = (frame && BEETLE[frame]) || BEETLE.piece;
+    if (im) { const s = S * BEETLE_K * (im === BEETLE.piece ? 1 : 512 / 384); ctx.drawImage(im, -s / 2, -s / 2, s, s); }
+    else { // sem a arte ainda: casco de ouro desenhado
+      const g = ctx.createRadialGradient(0, -S * 0.1, S * 0.04, 0, 0, S * 0.46);
+      g.addColorStop(0, '#fff1b0'); g.addColorStop(0.55, '#e0a83a'); g.addColorStop(1, '#6e4510');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, S * 0.34, S * 0.43, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#2fb5a3'; ctx.lineWidth = S * 0.03; ctx.stroke();
+    }
+    if (color != null && GEMS[color]) { ctx.save(); ctx.translate(0, S * BEETLE_K * 0.0035); paintGem(ctx, GEMS[color], S * BEETLE_R, 0); ctx.restore(); }
+  }
+  // quadro de voo já pintado (canvas maior que a casa: n = S x 1,13 x 512/384)
+  const beetleFly = new Map();
+  function beetleFrame(color, frame, S) {
+    const k = color + frame + S + (SKIN.gem || '') + (BEETLE[frame] ? 'i' : 'f');
+    let c = beetleFly.get(k);
+    if (!c) {
+      const n = Math.ceil(S * BEETLE_K * 512 / 384);
+      c = mkCanvas(n, n); const x = c.getContext('2d'); x.translate(n / 2, n / 2); drawBeetle(x, S, color, frame);
+      if (beetleFly.size > 48) beetleFly.clear();
+      beetleFly.set(k, c);
+    }
+    return c;
+  }
   function pieceSprite(p, S, f) {
+    if (p.special === 'beetle' && p.color != null) return sprite('be' + p.color + (BEETLE.piece ? 'i' : 'f'), S, (ctx) => drawBeetle(ctx, S, p.color, null));
     if (p.special === 'nova' && p.color != null) return sprite('nova' + p.color, S, (ctx) => drawNova(ctx, S, p.color));
     if (AI.pieces.chest) {
       if (p.kind === 'rock') return sprite('ar' + p.hp, S, (ctx) => drawAIPiece(ctx, 'rock' + Math.min(3, Math.max(1, p.hp)), S, 1.08));
@@ -849,5 +887,5 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     return c;
   }
-  root.ART = { playProgress: () => (AI.playReady ? 1 : AI.playFrac || 0), loadAI, loadExtra, setSkins, fx: (k) => (SKIN.fx && AI.fx[k + '@' + SKIN.fx]) || AI.fx[k] || null, uiImages: () => AI.ui, uiUrls: () => AI.uiUrls, nodeImg, skinGem, loadSkinGems, whenReady, pieceImage: (k) => AI.pieces[k] || null, get board() { return AI.board; }, get hasAI() { for (const k in AI.gems) return true; return false; }, clearCache() { cache = new Map(); cacheSize = 0; for (const k in iconCache) delete iconCache[k]; }, GEMS, pieceSprite, gemSprite, vineSprite, sandSprite, icon, drawBackdrop, fusePoint, hsl, roundRect, sparkle };
+  root.ART = { playProgress: () => (AI.playReady ? 1 : AI.playFrac || 0), loadAI, loadExtra, setSkins, fx: (k) => (SKIN.fx && AI.fx[k + '@' + SKIN.fx]) || AI.fx[k] || null, uiImages: () => AI.ui, uiUrls: () => AI.uiUrls, nodeImg, skinGem, loadSkinGems, whenReady, pieceImage: (k) => AI.pieces[k] || null, get board() { return AI.board; }, get hasAI() { for (const k in AI.gems) return true; return false; }, clearCache() { cache = new Map(); cacheSize = 0; for (const k in iconCache) delete iconCache[k]; }, GEMS, pieceSprite, gemSprite, vineSprite, sandSprite, icon, drawBackdrop, fusePoint, hsl, roundRect, sparkle, beetle: { load: loadBeetle, draw: drawBeetle, frame: beetleFrame, img: BEETLE, K: BEETLE_K } };
 })(window);

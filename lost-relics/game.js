@@ -154,6 +154,7 @@
     if (!hard) return normalLevel(base);
     const L = cloneLevel(base), week = Records.week();
     L.hard = true; L.week = week; L.seed = hardSeed(week, id);
+    L.noSquare = true; // o servidor refaz a partida com o motor antigo: sem 2x2 no Difícil até o Worker ganhar o novo
     return L;
   }
 
@@ -1190,6 +1191,7 @@
     const Ld = id === 'resgate' ? LR.rescueLevel() : id === 'oncinha' ? { ...campaignLevel(TEMPLE_AT, false), id, oncinha: true } : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : campaignLevel(id, hardAllowed);
     if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river) && !EXTRA.done) await withSpin(extraReady(), extraProgress);
     level = Ld;
+    if (ART.beetle && !Ld.noSquare) ART.beetle.load(); // Escaravelho Dourado: arte só baixa quando a fase pode criar o quadrado 2x2
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
     weeklyReplay = level.weekly || level.hard ? [] : weeklyReplay;
     state = level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : LR.createState(level, level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
@@ -1490,7 +1492,30 @@
     renderHUD();
     if (start.combo) comboFx(start);
     await play(LR.resolve(state, start));
+    await beetleIntro();
     await afterMove();
+  }
+
+  // Escaravelho Dourado (quadrado 2x2): na 1ª vez que um nasce no tabuleiro, um cartão curto explica (como os outros especiais).
+  // Fecha pelo botão; se outra janela tomar o lugar (pausa, voltar do Android), o jogo segue do mesmo jeito.
+  const BEETLE_PAGE = 'assets/escaravelho/tutorial/p-escaravelho.webp', BEETLE_ICON = 'assets/escaravelho/tutorial/icone-escaravelho.webp';
+  function beetleIntro() {
+    if (save.beetleTut || !state || !level || level.hook || level.rescue || state.cursed || state.moves <= 0 || LR.isWon(state)) return Promise.resolve();
+    let on = false;
+    for (const row of state.grid) for (const p of row) if (p && p.special === 'beetle') on = true;
+    if (!on) return Promise.resolve();
+    save.beetleTut = 1; persist();
+    return new Promise((done) => {
+      const card = openModal('<h2 class="metal">' + T('beetle.name') + '</h2><div class="orn"><i></i></div>' +
+        '<img class="bt-img" alt="" src="' + BEETLE_PAGE + '">' +
+        '<ul class="tut-list">' + T('tut.beetle').split('|').map((t) => '<li>' + t + '</li>').join('') + '</ul>' +
+        '<div class="btns"><button class="btn" id="mBeetleOk" type="button">' + T('beetle.ok') + '</button></div>');
+      card.classList.add('beetle-tut');
+      let iv = 0;
+      const end = () => { clearInterval(iv); done(); };
+      card.querySelector('#mBeetleOk').onclick = () => { Sound.play('click'); closeModal(); end(); };
+      iv = setInterval(() => { if ($('modal').hidden || !card.querySelector('#mBeetleOk')) end(); }, 250);
+    });
   }
 
   async function play(gen) { for (const ev of gen) await handle(ev); }
@@ -1553,7 +1578,7 @@
     for (const c of ev.created) {
       const v = V(c.piece, c.x, c.y);
       v.s = 0;
-      later(ev.waves * WAVE + 0.05, () => { tween(v, { s: 1 }, 0.32, 'back'); ring(c.x, c.y, 'rgba(255,220,120,0.9)', 1.1); Sound.play('create'); });
+      later(ev.waves * WAVE + 0.05, () => { tween(v, { s: 1 }, 0.32, 'back'); ring(c.x, c.y, 'rgba(255,220,120,0.9)', 1.1); Sound.play('create'); if (c.piece.special === 'beetle') beetleGlow(c.x, c.y, 0.7); });
     }
     if (ev.score > 0 && ev.removed.length && !level.rescue) {
       let sx = 0, sy = 0; const colorCount = {};
@@ -2239,6 +2264,11 @@
     } else if (start.combo === 'barrel+barrel') {
       Sound.play('barrel');
       ring(ax, ay, 'rgba(255,140,40,0.9)', 2.8); fire(ax, ay, 40); addShake(0.6); praise(2);
+    } else if (start.combo.startsWith('beetle')) {
+      // escaravelho trocado: sozinho só acende; com flecha/selo leva o poder no voo; com outro escaravelho saem 3
+      Sound.play('create'); beetleGlow(ax, ay, 0.5);
+      ring(ax, ay, 'rgba(255,215,110,0.95)', start.combo === 'beetle' ? 1.2 : 2.2);
+      if (start.combo !== 'beetle') { sparks(ax, ay, 16, '#ffd36a'); addShake(0.25); praise(start.combo === 'beetle+beetle' ? 2 : 1); }
     }
   }
 
@@ -2261,7 +2291,25 @@
       if (ART.fx('sunbeam')) { b.area.forEach(([x, y], k) => parts.push({ type: 'fxsprite', key: 'sunbeam', x: cellX(x), y: cellY(y) - cs * 1.4, s0: 1, s1: 1, tall: true, life: -k * 0.02, max: 0.6 })); parts.push({ type: 'fxsprite', key: 'flare2', x: cellX(b.x), y: cellY(b.y), s0: 1, s1: 2.6, life: 0, max: 0.5 }); }
       else for (const [x, y] of b.area) parts.push({ type: 'bolt', x1: cellX(b.x), y1: cellY(b.y), x2: cellX(x), y2: cellY(y), life: 0, max: 0.4 });
       addShake(0.25);
+    } else if (b.special === 'beetle') {
+      // Escaravelho Dourado: estoura a cruz e levanta voo; o pouso (e o golpe no alvo) acontece LR.BEETLE_FLY ondas depois
+      Sound.play('create'); addShake(0.15);
+      ring(b.x, b.y, 'rgba(255,215,110,0.95)', 1.5); sparks(b.x, b.y, 10, '#ffd36a'); beetleGlow(b.x, b.y, 0.5);
+      for (const [x, y] of b.area) if (x !== b.x || y !== b.y) sparks(x, y, 3, '#ffe39a');
+      for (const f of b.fly || []) {
+        const dur = LR.BEETLE_FLY * WAVE, delay = Math.max(0, (f.wave - b.wave) * WAVE - dur);
+        parts.push({ type: 'beetle', x0: b.x, y0: b.y, x1: f.x, y1: f.y, color: b.color, carry: f.carry, life: -delay, max: dur });
+        later(delay + dur, () => { ring(f.x, f.y, 'rgba(255,215,110,0.95)', 1.3); sparks(f.x, f.y, 12, '#ffd36a'); beetleGlow(f.x, f.y, 0.45); Sound.play('glass', 1); addShake(0.12); });
+      }
     }
+  }
+  function beetleGlow(x, y, dur) { parts.push({ type: 'bglow', x: cellX(x), y: cellY(y), life: 0, max: dur }); }
+  // escaravelho em voo: arco suave para cima, acelera no meio; devolve [x, y, ângulo do movimento, altura 0..1]
+  function beetlePos(p, q) {
+    const e = EASE.inout(q), x0 = cellX(p.x0), y0 = cellY(p.y0), x1 = cellX(p.x1), y1 = cellY(p.y1);
+    const d = Math.hypot(x1 - x0, y1 - y0), lift = Math.min(cs * 1.1, d * 0.3), h = Math.sin(Math.PI * e);
+    const dx = x1 - x0, dy = y1 - y0 - lift * Math.PI * Math.cos(Math.PI * e);
+    return [x0 + (x1 - x0) * e, y0 + (y1 - y0) * e - lift * h, Math.atan2(dy, dx || 1e-6), h];
   }
 
   // ---------- Resgate da Oncinha (01/12) ----------
@@ -2548,7 +2596,8 @@
   // entre as joias: cada combinação encostada solta pedrinhas, o poço baixa e a porta abre. Tutorial passo a passo, sem derrota.
   const F1_BASE = 'assets/fase1/agua/', F1_AGUA = [0, 3, 5, 7]; // altura da água na cena em cada estágio (3 = afogou)
   // semente fixa: as duas jogadas guiadas saem sempre iguais. 3 jogadas sem descer pedra = a água sobe um estágio; no 3º, perdeu
-  const F1_NIVEL = { moves: 25, colors: 5, fixedSeed: 153, pebbles: { stock: 14, min: 0, max: 9, hold: 11, water: { every: 3, max: 2 } },
+  // noSquare: a abertura guiada continua igual (sem quadrado 2x2 / Escaravelho Dourado nela)
+  const F1_NIVEL = { moves: 25, colors: 5, fixedSeed: 153, noSquare: true, pebbles: { stock: 14, min: 0, max: 9, hold: 11, water: { every: 3, max: 2 } },
     layout: ['ooo.....', 'ooo.....', 'ooo.....', 'oo......', 'oo......', 'o.......', '........', '........'] };
   const F1_SFX = { quebra: ['rock', 0.35], pedras: ['sand', 0.5], abre: ['idol', 0], pulo: ['create', 0], premio: ['chest', 0] };
   let f1 = null, gravel = [], pedraImg = null;
@@ -3514,6 +3563,14 @@
       g.addColorStop(0, 'rgba(255,90,40,' + (0.5 + 0.3 * Math.sin(now * 20)) + ')'); g.addColorStop(1, 'rgba(255,90,40,0)');
       ctx.fillStyle = g; ctx.fillRect(cx - cs * 0.6, cy - cs * 0.6, cs * 1.2, cs * 1.2);
     }
+    // Escaravelho Dourado: halo dourado que respira atrás; a cada ~3,4 s bate as asas por um instante
+    let flap = null;
+    if (p.special === 'beetle' && p.color != null && ART.beetle) {
+      const gl = ART.beetle.img.glow, pulse = 0.5 + 0.5 * Math.sin(now * 2.4 + p.id), r = cs * s * (0.78 + 0.06 * pulse);
+      if (gl) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.3 + 0.25 * pulse) * v.a; ctx.drawImage(gl, cx - r, cy - r, r * 2, r * 2); ctx.restore(); ctx.globalAlpha = v.a; }
+      const ft = (now + p.id * 0.83) % 3.4;
+      if (ft < 0.42 && !REDUCED && !LITE) flap = { im: ART.beetle.frame(p.color, Math.floor(now / 0.07) % 2 ? 'a' : 'b', S), up: Math.sin(Math.PI * ft / 0.42) };
+    }
     // cintilar: cada joia alterna entre os quadros 3D no seu próprio ritmo (vai e volta)
     let fr = 0;
     const NF = !ART.hasAI && window.GEM3D && GEM3D.ready ? GEM3D.FRAMES : 1;
@@ -3529,6 +3586,9 @@
       if (isSel) { const k = Math.sin(now * 4); ctx.transform(Math.cos(k * 0.35), 0.03 * k, 0, 1, 0, 0); }   // selecionada: inclina e respira
       ctx.drawImage(im, -w / 2, -h / 2, w, h);
       ctx.restore()
+    } else if (flap) {
+      const k = flap.im.width / S;
+      ctx.drawImage(flap.im, cx - w * k / 2, cy - h * k / 2 - cs * s * 0.05 * flap.up, w * k, h * k);
     } else {
       ctx.drawImage(spr, cx - w / 2, cy - h / 2 + (cs * v.sq) / 2, w, h);
     }
@@ -3710,12 +3770,36 @@
           const peak = { sunbeam: 0.42, flare2: 0.6, shock: 0.8 }[p.key] || 0.8;
           ctx.globalAlpha = peak * (1 - q) * (q < 0.15 ? q / 0.15 : 1); ctx.drawImage(im, p.x - w0 / 2, p.y - h0 / 2, w0, h0);
         }
+      } else if (p.type === 'bglow' && p.life >= 0) {
+        const im = ART.beetle && ART.beetle.img.glow, sz = cs * (1.3 + 0.9 * EASE.out(q));
+        ctx.globalAlpha = 0.85 * (1 - q) * (q < 0.12 ? q / 0.12 : 1);
+        if (im) ctx.drawImage(im, p.x - sz / 2, p.y - sz / 2, sz, sz);
+        else { const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz / 2); g.addColorStop(0, 'rgba(255,225,140,0.9)'); g.addColorStop(1, 'rgba(255,180,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, sz / 2, 0, Math.PI * 2); ctx.fill(); }
+      } else if (p.type === 'beetle' && p.life >= 0) {
+        // rastro dourado atrás do escaravelho (a cabeça da arte fica à direita: gira para o sentido do voo)
+        const [x, y, ang] = beetlePos(p, q), im = ART.beetle && ART.beetle.img.trail;
+        if (im) { const L = cs * 2, Hh = L * im.height / im.width; ctx.save(); ctx.globalAlpha = 0.9 * Math.min(1, q * 5); ctx.translate(x, y); ctx.rotate(ang); ctx.drawImage(im, -L * 0.9, -Hh / 2, L, Hh); ctx.restore(); }
+        else { ctx.globalAlpha = 0.6; ctx.strokeStyle = 'rgba(255,215,110,0.9)'; ctx.lineWidth = cs * 0.12; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(ang) * cs, y - Math.sin(ang) * cs); ctx.stroke(); }
       } else if (p.type === 'flash') {
         ctx.globalAlpha = 0.5 * (1 - q); ctx.fillStyle = '#fff4cc';
         ctx.fillRect(ox - cs, oy - cs, cs * (state.W + 2), cs * (state.H + 2));
       }
     }
     ctx.restore();
+    // Escaravelho Dourado em voo: asas batendo (quadros a/b a cada 70 ms), virado para onde vai, sombra no tabuleiro
+    for (const p of parts) {
+      if (p.type !== 'beetle' || p.life < 0 || !ART.beetle) continue;
+      const q = p.life / p.max, [x, y, ang, h] = beetlePos(p, q), e = EASE.inout(q);
+      const gx = cellX(p.x0) + (cellX(p.x1) - cellX(p.x0)) * e, gy = cellY(p.y0) + (cellY(p.y1) - cellY(p.y0)) * e;
+      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,' + (0.28 * (1 - h * 0.4)) + ')'; ctx.beginPath(); ctx.ellipse(gx, gy + cs * 0.3, cs * 0.34 * (1 - h * 0.25), cs * 0.12, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      let rot = ang + Math.PI / 2; rot = Math.atan2(Math.sin(rot), Math.cos(rot)); rot *= Math.min(1, q / 0.2);
+      const im = ART.beetle.frame(p.color, Math.floor(now / 0.07) % 2 ? 'a' : 'b', S), sz = cs * (im.width / S) * (1 + 0.18 * h);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -sz / 2, -sz / 2, sz, sz); ctx.restore();
+      // levando a flecha ou o selo: a marca do poder vai junto, por cima do escaravelho
+      const mk = p.carry === 'barrel' ? ART.fx('runering') : p.carry ? ART.fx('arrowmark') : null;
+      if (mk) { const k = cs * (p.carry === 'barrel' ? 1.25 : 1) / mk.width; ctx.save(); ctx.translate(x, y); ctx.rotate(p.carry === 'barrel' ? now * 3 : p.carry === 'lineV' ? Math.PI / 2 : 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95; ctx.drawImage(mk, -mk.width * k / 2, -mk.height * k / 2, mk.width * k, mk.height * k); ctx.restore(); }
+      else if (p.carry) { ctx.save(); ctx.strokeStyle = 'rgba(255,240,200,0.95)'; ctx.lineWidth = cs * 0.08; ctx.beginPath(); if (p.carry === 'barrel') ctx.arc(x, y, cs * 0.5, 0, Math.PI * 2); else if (p.carry === 'lineV') { ctx.moveTo(x, y - cs * 0.5); ctx.lineTo(x, y + cs * 0.5); } else { ctx.moveTo(x - cs * 0.5, y); ctx.lineTo(x + cs * 0.5, y); } ctx.stroke(); ctx.restore(); }
+    }
   }
 
   function drawFloats() {
@@ -3772,7 +3856,7 @@
   // musgo e Pedido do Sacerdote usam a arte pintada (bloco de musgo, ícones da loja)
   const MAKE_ART = { line: 'ixarrow', barrel: 'ixseal', idol: 'ixorb', nova: 'ixorb' };
   const goalIcon = (g, size, L) => (g.type === 'boss' && ART.nodeImg(BOSS_SPR[bossKindOf(L || level)].idle)) ||
-    (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
+    (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && g.special === 'beetle' && BEETLE_ICON) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
   const goalIconKey = (g) => (g.type === 'score' ? 'star' : g.type === 'collect' ? 'gem' + g.color : g.type === 'sand' ? 'sand' : g.type === 'rock' ? 'rock' : g.type === 'vine' ? 'vine' : g.type === 'ritual' ? 'gem' + g.order[0] : g.type === 'plate' ? 'sand' : g.type === 'light' ? 'idol' : 'chest');
   function goalLeft(g) {
     if (g.f1) return f1Left(); // fase 1: quanto falta da coluna, em %
@@ -3984,7 +4068,7 @@
     // 25/10 (pedido dele: "tudo clean, info só se clicar"): o card mostra só fase, modo, objetivo, movimentos e
     // itens/ranking. Explicação, regras do Difícil e Trilha ficam atrás do botão "i".
     const lockSvg = '<svg class="lk" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8V6a4 4 0 1 1 8 0v2h1v10H5V8zm2 0h4V6a2 2 0 1 0-4 0z"/></svg>';
-    const tutImg = ((L.boss || L.tut === 'boa' || L.tut === 'monkey' || L.tut === 'frog' || L.tut === 'spider') && L.tut && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || (TUT_ART[L.tut] && ART.nodeImg(TUT_ART[L.tut])) || ART.icon(TUT_ICON[L.tut] || 'barrel', 108);
+    const tutImg = (L.tut === 'beetle' && BEETLE_ICON) || ((L.boss || L.tut === 'boa' || L.tut === 'monkey' || L.tut === 'frog' || L.tut === 'spider') && L.tut && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || (TUT_ART[L.tut] && ART.nodeImg(TUT_ART[L.tut])) || ART.icon(TUT_ICON[L.tut] || 'barrel', 108);
     const infoHTML =
       (tutKey || L.weak ? '<div class="tut open"><img alt="" src="' + tutImg + '"><ul class="tut-list">' + tutBullets(tutKey, L) + '</ul></div>' : '') +
       '<p class="info-line">' + T(hardMode ? 'mode.hard.rules' : hardOpen ? 'info.hardOpen' : 'info.locked') + '</p>' +
@@ -4933,7 +5017,7 @@
     const week = Records.week();
     if (weeklyCache.week === week) return weeklyCache.L;
     const L = {
-      id: 'weekly', weekly: true, week, seed: weeklySeed('lost-relics:' + week), moves: 20, colors: 6,
+      id: 'weekly', weekly: true, noSquare: true, week, seed: weeklySeed('lost-relics:' + week), moves: 20, colors: 6, // noSquare: servidor ainda usa o motor antigo
       goals: [{ type: 'score', target: 999999999 }], layout: Array(8).fill('........'), stars: [8000, 16000, 24000],
     };
     weeklyCache.week = week; weeklyCache.L = L;

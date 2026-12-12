@@ -3,11 +3,13 @@
 //
 // Peças: gem (joia, pode ter especial), rock (rocha, não cai), artifact (baú que desce até a saída).
 // Célula: mask (existe no tabuleiro), sand (0-2 camadas embaixo da peça).
-// Especiais: lineH / lineV (dinamite), barrel (barril, explode 2x), idol (ídolo dourado).
+// Especiais: lineH / lineV (dinamite), barrel (barril, explode 2x), idol (ídolo dourado), nova (Sol Ardente),
+// beetle (Escaravelho Dourado: quadrado 2x2; limpa a cruz e voa até um alvo útil).
 (function (root) {
   'use strict';
 
-  const SCORE = { gem: 30, line: 120, barrel: 200, idol: 300, nova: 400, rock: 40, sand: 60, vine: 40, artifact: 1000, treasure: 250, boss: 500 };
+  const SCORE = { gem: 30, line: 120, beetle: 160, barrel: 200, idol: 300, nova: 400, rock: 40, sand: 60, vine: 40, artifact: 1000, treasure: 250, boss: 500 };
+  const BEETLE_FLY = 5; // ondas de voo do Escaravelho Dourado até o alvo (5 x 0,085 s no jogo = ~0,4 s)
   const GEM_NAMES = ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'];
 
   // ---------- sorteio com semente (estado copiável) ----------
@@ -257,6 +259,7 @@
       const c = randInt(s, s.colors);
       if (x >= 2 && colorAt(s, x - 1, y) === c && colorAt(s, x - 2, y) === c) continue;
       if (y >= 2 && colorAt(s, x, y - 1) === c && colorAt(s, x, y - 2) === c) continue;
+      if (squaresOn(s) && x >= 1 && y >= 1 && colorAt(s, x - 1, y) === c && colorAt(s, x, y - 1) === c && colorAt(s, x - 1, y - 1) === c) continue; // quadrado 2x2
       return c;
     }
     return randInt(s, s.colors);
@@ -276,6 +279,8 @@
   }
 
   // ---------- consultas ----------
+  // quadrado 2x2 vale combinação (Escaravelho Dourado), menos onde a fase pede level.noSquare (abertura guiada de semente fixa)
+  const squaresOn = (s) => !(s.level && s.level.noSquare);
   const inside = (s, x, y) => x >= 0 && y >= 0 && x < s.W && y < s.H && s.mask[y][x];
   function colorAt(s, x, y) {
     if (!inside(s, x, y)) return -1;
@@ -324,6 +329,12 @@
         y = e;
       }
     }
+    // Escaravelho Dourado: quadrado 2x2 da mesma cor. Se encostar numa linha/L/T, entra no mesmo grupo (vale o especial mais forte).
+    if (squaresOn(s)) for (let y = 0; y + 1 < s.H; y++) for (let x = 0; x + 1 < s.W; x++) {
+      const c = colorAt(s, x, y);
+      if (c < 0 || colorAt(s, x + 1, y) !== c || colorAt(s, x, y + 1) !== c || colorAt(s, x + 1, y + 1) !== c) continue;
+      runs.push({ dir: 'sq', cells: [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]], color: c });
+    }
     if (!runs.length) return [];
     // junta sequências que dividem uma casa (L e T)
     const parent = runs.map((_, i) => i);
@@ -336,15 +347,17 @@
     const byRoot = new Map();
     runs.forEach((r, i) => {
       const k = find(i);
-      if (!byRoot.has(k)) byRoot.set(k, { runs: [], cells: [], keys: new Set(), color: r.color });
+      if (!byRoot.has(k)) byRoot.set(k, { runs: [], squares: [], cells: [], keys: new Set(), color: r.color });
       const g = byRoot.get(k);
-      g.runs.push(r);
+      (r.dir === 'sq' ? g.squares : g.runs).push(r);
       for (const [x, y] of r.cells) { const ck = y * s.W + x; if (!g.keys.has(ck)) { g.keys.add(ck); g.cells.push([x, y]); } }
     });
     return [...byRoot.values()];
   }
 
   function groupSpecial(g) {
+    const sq = !!(g.squares && g.squares.length);
+    if (!g.runs.length) return sq ? { type: 'beetle' } : null;
     let longest = g.runs[0], h = false, v = false;
     for (const r of g.runs) {
       if (r.cells.length > longest.cells.length) longest = r;
@@ -355,6 +368,7 @@
     if (n >= 5) return { type: 'idol', run: longest };
     if (h && v) return { type: 'barrel' };
     if (n === 4) return { type: longest.dir === 'h' ? 'lineV' : 'lineH', run: longest };
+    if (sq) return { type: 'beetle' };
     return null;
   }
 
@@ -369,6 +383,10 @@
       for (const r of g.runs) if (r.dir === 'h') r.cells.forEach(([x, y]) => hk.add(y * s.W + x));
       for (const r of g.runs) if (r.dir === 'v') r.cells.forEach((c) => { if (hk.has(c[1] * s.W + c[0])) both.push(c); });
       const c = both.find(ok); if (c) return c;
+    } else if (sp.type === 'beetle') {
+      const sqCells = [].concat(...(g.squares || []).map((q) => q.cells)).filter(ok);
+      sqCells.sort((p, q) => q[1] - p[1] || p[0] - q[0]);
+      if (sqCells.length) return sqCells[0];
     } else if (sp.run) {
       const c = sp.run.cells[Math.floor(sp.run.cells.length / 2)];
       if (ok(c)) return c;
@@ -382,6 +400,7 @@
     if (p.special === 'lineH') for (let i = 0; i < s.W; i++) out.push([i, y]);
     else if (p.special === 'lineV') for (let i = 0; i < s.H; i++) out.push([x, i]);
     else if (p.special === 'barrel') for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) out.push([x + dx, y + dy]);
+    else if (p.special === 'beetle') for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) out.push([x + dx, y + dy]);
     else if (p.special === 'nova') { // Sol Ardente: 3x3 + linha + coluna
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) out.push([x + dx, y + dy]);
       for (let i = 0; i < s.W; i++) out.push([i, y]);
@@ -405,7 +424,7 @@
     for (const g of s.goals) {
       if (g.type !== type) continue;
       if (type === 'collect' && g.color !== color) continue;
-      if (type === 'make' && g.special !== color) continue; // Pedido do Sacerdote: 'line' | 'barrel' | 'idol'
+      if (type === 'make' && g.special !== color) continue; // Pedido do Sacerdote: 'line' | 'barrel' | 'idol' | 'nova' | 'beetle'
       g.count++;
     }
   }
@@ -416,7 +435,7 @@
   // `every` jogadas (previsível); chegou ao último nível sem abrir as três, perdeu. Não usa nada do save.
   // calibrado com tools/simular-resgate.js (01/12, 800 partidas por jogador): vitória 24% no palpite, 68% casual, 80% atento
   const RESCUE = { parts: [65, 85, 110], every: 4, levels: 5, colors: 6, help: 2 };
-  const RESCUE_MADE = { lineH: 8, lineV: 8, barrel: 10, idol: 16, nova: 22 }, RESCUE_BLAST = 6;
+  const RESCUE_MADE = { lineH: 8, lineV: 8, beetle: 9, barrel: 10, idol: 16, nova: 22 }, RESCUE_BLAST = 6;
   function rescuePower(res, cascade) {
     let p = res.removed.length + RESCUE_BLAST * res.blasts.length;
     for (const c of res.created) p += RESCUE_MADE[c.piece && c.piece.special] || 0;
@@ -461,8 +480,29 @@
     const bpos = aliveBosses(s).map((b) => [b, bossCells(s, b)]); // onde cada chefe estava antes deste acerto
     const blasted = new Set(); // ídolos atingidos por explosão de especial nesta chamada
     let cur = hits, wave = 0;
-    while (cur.length) {
+    const flights = [], claimed = new Set(); // Escaravelho Dourado: voos que pousam algumas ondas depois; alvos já escolhidos
+    while (cur.length || flights.length) {
       const next = [];
+      const landing = flights.filter((f) => f.wave <= wave);
+      if (landing.length) {
+        cur = cur.slice();
+        const pending = new Set(cur.map((h) => h.y * s.W + h.x));
+        for (const f of landing) {
+          flights.splice(flights.indexOf(f), 1);
+          const t = beetleTarget(s, (k) => done.has(k) || claimed.has(k) || pending.has(k), res);
+          if (!t) continue;
+          const [tx, ty] = t;
+          claimed.add(ty * s.W + tx);
+          f.blast.fly.push({ x: tx, y: ty, wave, carry: f.carry || null });
+          cur.push({ x: tx, y: ty, src: 'blast' });
+          if (f.carry) { // leva a linha / o barril até o alvo e dispara lá
+            const area = specialArea(s, { special: f.carry, color: f.color }, tx, ty);
+            res.blasts.push({ x: tx, y: ty, special: f.carry, color: f.color, wave, area, carried: true });
+            res.score += SCORE[f.carry === 'lineH' || f.carry === 'lineV' ? 'line' : f.carry];
+            for (const [ax, ay] of area) cur.push({ x: ax, y: ay, src: 'blast' });
+          }
+        }
+      }
       for (const h of cur) {
         const { x, y } = h;
         if (h.src === 'blast') s.bosses.forEach((b, i) => { if (b.kind === 'statue') blasted.add(i); });
@@ -501,9 +541,14 @@
         if (!p) continue;
         if (p.special) {
           const area = specialArea(s, p, x, y);
-          res.blasts.push({ x, y, special: p.special, color: p.color, wave, area, second: p.armed });
+          const bl = { x, y, special: p.special, color: p.color, wave, area, second: p.armed };
+          res.blasts.push(bl);
           res.score += SCORE[p.special === 'lineH' || p.special === 'lineV' ? 'line' : p.special];
           for (const [ax, ay] of area) next.push({ x: ax, y: ay, src: 'blast' });
+          if (p.special === 'beetle') { // depois da cruz, voa (1 ou 3 com o combo de dois escaravelhos)
+            bl.fly = []; bl.carry = p.carry || null; bl.swarm = p.swarm || 1;
+            for (let i = 0; i < bl.swarm; i++) flights.push({ wave: wave + BEETLE_FLY + i, blast: bl, carry: p.carry || null, color: p.color });
+          }
           if (p.special === 'barrel' && !p.armed) { p.armed = true; continue; } // fica e explode de novo depois
         }
         if (h.src === 'match') {
@@ -566,6 +611,73 @@
     res.waves = wave;
     s.score += res.score;
     return res;
+  }
+
+  // ---------- Escaravelho Dourado: onde pousar ----------
+  // Ordem: Ídolo Amaldiçoado quase zerando > peças da meta que ainda falta > outros perigos (ídolo amaldiçoado, casulo) >
+  // fileira alagada > joia comum qualquer. Nunca a Joia Maldita (quebrar custa 1 movimento). skip(k) = casa já usada.
+  function beetleTarget(s, skip, res) {
+    const cells = (fn) => {
+      const out = [];
+      for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) {
+        if (!inside(s, x, y) || skip(y * s.W + x)) continue;
+        const p = s.grid[y][x];
+        if (p && p.skull) continue;
+        if (fn(p, x, y)) out.push([x, y]);
+      }
+      return out;
+    };
+    const pick = (list) => (list.length ? list[randInt(s, list.length)] : null);
+    const gem = (p) => !!p && p.kind === 'gem';
+    return pick(cells((p) => gem(p) && p.bomb && p.bomb <= 3))
+      || pick(beetleGoalCells(s, cells, res))
+      || pick(cells((p) => (gem(p) && p.bomb) || (!!p && !!p.cocoon)))
+      || (s.flood > 0 ? pick(cells((p, x, y) => gem(p) && flooded(s, y))) : null)
+      || pick(cells((p) => gem(p) && !p.special && !p.vine))
+      || pick(cells((p) => gem(p)));
+  }
+  function beetleGoalCells(s, cells, res) {
+    const out = [], seen = new Set();
+    const add = (list) => { for (const c of list) { const k = c[1] * s.W + c[0]; if (!seen.has(k)) { seen.add(k); out.push(c); } } };
+    const gem = (p) => !!p && p.kind === 'gem';
+    const breakable = (p) => !!p && (p.kind === 'gem' || p.kind === 'rock' || p.kind === 'moss' || p.kind === 'pebble' || p.kind === 'keg');
+    for (const g of s.goals) {
+      if (goalDone(s, g)) continue;
+      if (g.type === 'rock') add(cells((p) => !!p && p.kind === 'rock'));
+      else if (g.type === 'moss') add(cells((p) => !!p && p.kind === 'moss'));
+      else if (g.type === 'vine') add(cells((p) => gem(p) && p.vine));
+      else if (g.type === 'sand') add(cells((p, x, y) => s.sand[y][x] > 0 && (!p || (gem(p) && !p.vine))));
+      else if (g.type === 'collect') add(cells((p) => gem(p) && p.color === g.color && !p.special));
+      else if (g.type === 'pebble') add(cells((p) => !!p && p.kind === 'pebble'));
+      else if (g.type === 'artifact') { // quebra o que está embaixo do baú para ele descer
+        const below = new Set();
+        for (let y = 0; y < s.H - 1; y++) for (let x = 0; x < s.W; x++) { const p = s.grid[y][x]; if (p && p.kind === 'artifact') below.add((y + 1) * s.W + x); }
+        add(cells((p, x, y) => below.has(y * s.W + x) && breakable(p)));
+      } else if (g.type === 'plate') {
+        const open = new Set(s.plates.filter((q) => !q.on).map((q) => q.y * s.W + q.x));
+        add(cells((p, x, y) => gem(p) && open.has(y * s.W + x)));
+      } else if (g.type === 'light') add(cells((p, x, y) => gem(p) && s.lit && !s.lit[y][x]));
+      else if (g.type === 'cart' && s.level.cart && s.cartI < s.level.cart.path.length - 1) {
+        const [cx, cy] = s.level.cart.path[s.cartI];
+        add(cells((p, x, y) => gem(p) && Math.abs(x - cx) + Math.abs(y - cy) <= 1));
+      } else if (g.type === 'ritual' && g.order) {
+        const c = g.order[s.ritualI % g.order.length];
+        add(cells((p) => gem(p) && p.color === c && !p.special));
+      } else if (g.type === 'boss') {
+        for (const b of aliveBosses(s)) {
+          if (b.kind === 'statue' || b.hitThisMove) continue; // o ídolo de pedra já apanha de qualquer explosão
+          const bc = bossCells(s, b);
+          if (!bc.length) continue;
+          const reach = s.level.scarabReach != null ? s.level.scarabReach : b.kind === 'serpent' ? 0 : 1;
+          const near = (x, y) => bc.some((c) => Math.abs(x - c[0]) + Math.abs(y - c[1]) <= reach);
+          const okColor = (p) => b.weak == null || (!!p && p.color === b.weak);
+          if (res && res.removed.some((r) => near(r.x, r.y) && okColor(r.piece))) continue; // já levou golpe nesta onda de quebra
+          const host = cells((p, x, y) => gem(p) && bc.some((c) => c[0] === x && c[1] === y) && okColor(p));
+          add(host.length ? host : cells((p, x, y) => gem(p) && near(x, y) && okColor(p)));
+        }
+      }
+    }
+    return out;
   }
 
   // o que depende do que acabou de quebrar: placas, luz, água, ritual, vagoneta e a virada do chefe
@@ -812,9 +924,27 @@
         if (kind === 'lineH' || kind === 'lineV') { q.special = rand(s) < 0.5 ? 'lineH' : 'lineV'; }
         else if (kind === 'barrel') { q.special = 'barrel'; q.armed = false; }
         else if (kind === 'nova') { q.special = 'nova'; }
+        else if (kind === 'beetle') { q.special = 'beetle'; q.carry = null; q.swarm = 1; } // todos viram escaravelhos e voam
         cells.push([x, y]);
       }
-      return { hits: [{ x: idolCell[0], y: idolCell[1], src: 'blast' }].concat(at(cells)), combo: 'idol+' + (kind ? (kind === 'barrel' ? 'barrel' : kind === 'nova' ? 'nova' : 'line') : 'gem'), at: idolCell, color: c, converted: kind ? cells : null };
+      return { hits: [{ x: idolCell[0], y: idolCell[1], src: 'blast' }].concat(at(cells)), combo: 'idol+' + (kind ? (kind === 'barrel' ? 'barrel' : kind === 'nova' ? 'nova' : kind === 'beetle' ? 'beetle' : 'line') : 'gem'), at: idolCell, color: c, converted: kind ? cells : null };
+    }
+    // Escaravelho Dourado trocado: com joia comum só dispara; com linha/barril leva o especial até o alvo; com outro escaravelho, 3 voam.
+    // Com o Sol Ardente vale a regra do Sol (abaixo).
+    const ea = pa.special === 'beetle', eb = pb.special === 'beetle';
+    if ((ea || eb) && pa.special !== 'nova' && pb.special !== 'nova') {
+      const bee = ea ? pa : pb, other = ea ? pb : pa;
+      const beeCell = ea ? b : a, otherCell = ea ? a : b;
+      let combo = 'beetle';
+      bee.carry = null; bee.swarm = 1;
+      if (other.special === 'beetle') { combo = 'beetle+beetle'; bee.swarm = 3; other.special = null; }
+      else if (other.special) {
+        combo = other.special === 'barrel' ? 'beetle+barrel' : 'beetle+line';
+        bee.carry = other.special; other.special = null; other.armed = false;
+      }
+      const out = [{ x: beeCell[0], y: beeCell[1], src: 'blast' }];
+      if (combo !== 'beetle') out.push({ x: otherCell[0], y: otherCell[1], src: 'blast' });
+      return { hits: out, combo, at: beeCell };
     }
     if (!pa.special || !pb.special) return null;
     const lines = (p) => p.special === 'lineH' || p.special === 'lineV';
@@ -1296,13 +1426,19 @@
     n = 1;
     for (let i = y - 1; colorAt(s, x, i) === c; i--) n++;
     for (let i = y + 1; colorAt(s, x, i) === c; i++) n++;
-    return n >= 3;
+    if (n >= 3) return true;
+    if (squaresOn(s)) for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) { // quadrado 2x2 (Escaravelho Dourado)
+      const x0 = x + dx, y0 = y + dy;
+      if (colorAt(s, x0, y0) === c && colorAt(s, x0 + 1, y0) === c && colorAt(s, x0, y0 + 1) === c && colorAt(s, x0 + 1, y0 + 1) === c) return true;
+    }
+    return false;
   }
   function swapIsValid(s, a, b) {
     const pa = s.grid[a[1]][a[0]], pb = s.grid[b[1]][b[0]];
     if (!swappable(pa) || !swappable(pb) || flooded(s, a[1]) || flooded(s, b[1])) return false;
     if (pa.kind === 'gem' && pb.kind === 'gem') {
       if (pa.special === 'idol' || pb.special === 'idol') return true;
+      if (pa.special === 'beetle' || pb.special === 'beetle') return true; // escaravelho dispara trocado com qualquer joia
       if (pa.special && pb.special) return true;
     }
     if (isPush(pa, pb, a, b)) return true;
@@ -1530,7 +1666,7 @@
     const out = Object.assign({}, older, newer);
     const maxMap = (k) => { const m = Object.assign({}, older[k]); for (const i in newer[k] || {}) m[i] = Math.max(+m[i] || 0, +newer[k][i] || 0); out[k] = m; };
     ['stars', 'best', 'hardBest', 'seals', 'relicsPaid', 'chalBought'].forEach((k) => { if (older[k] || newer[k]) maxMap(k); });
-    ['unlocked', 'wins', 'altarPaid', 'expBest', 'rushBest', 'fogShown', 'tutorialDone', 'feedbackRewarded'].forEach((k) => { if (older[k] != null || newer[k] != null) out[k] = Math.max(+older[k] || 0, +newer[k] || 0); });
+    ['unlocked', 'wins', 'altarPaid', 'expBest', 'rushBest', 'fogShown', 'tutorialDone', 'feedbackRewarded', 'beetleTut'].forEach((k) => { if (older[k] != null || newer[k] != null) out[k] = Math.max(+older[k] || 0, +newer[k] || 0); });
     out.owned = [...new Set([...(older.owned || []), ...(newer.owned || [])])];
     if (older.skins || newer.skins) out.skins = Object.assign({}, older.skins, newer.skins);
     if (older.iapDone || newer.iapDone) out.iapDone = Object.assign({}, older.iapDone, newer.iapDone);
@@ -1725,6 +1861,7 @@
     mergeSaves, loginMerge, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, collectPebbles, doSwap, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isExit, bossPos, bossCells, countKind, countCocoons,
+    specialArea, matchThrough, beetleTarget, BEETLE_FLY,
   };
   root.LR = api;
   if (typeof module !== 'undefined') module.exports = api;
