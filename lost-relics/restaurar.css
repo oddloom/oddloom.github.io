@@ -1,0 +1,87 @@
+/* Restaurar o templo (restaurar.js). Medidas da placa, barra e pontinhos = teste.html aprovado; fonte = a do jogo. */
+.lrr { position: fixed; inset: 0; z-index: 58; overflow: hidden; background: #08110d; color: #f6e7bd; font-family: var(--f-body, 'Switzer'), system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; animation: lrrIn .22s ease-out both; touch-action: manipulation; }
+.lrr.out { opacity: 0; transition: opacity .2s; pointer-events: none; }
+@keyframes lrrIn { from { opacity: 0; } to { opacity: 1; } }
+
+.lrr-head { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: grid; grid-template-columns: 52px minmax(0, 1fr) 96px; align-items: center; gap: 4px; padding: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 6px) 8px 4px; }
+.lrr-head::before { content: ''; position: absolute; inset: 0 0 -36px; z-index: -1; pointer-events: none; background: linear-gradient(#05160fc2, #05160f66 57%, transparent); }
+.lrr-head .lrr-back { position: relative; justify-self: start; }
+.lrr-title { display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px; align-items: center; justify-self: center; width: 100%; max-width: 308px; min-width: 0; }
+.lrr-title h2 { margin: 0; min-width: 0; height: 52px; display: grid; place-items: center; align-content: center; padding: 1px 25px 3px; box-sizing: border-box; background: url('assets/ui-lr/placa-titulo.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 4px 5px rgba(0,0,0,.55)); }
+@media (min-width: 530px) {
+  .lrr-head { grid-template-columns: 96px minmax(0, 1fr) 96px; }
+  .lrr-title h2 { height: 64px; }
+}
+.lrr-title h2 span { display: block; box-sizing: border-box; max-width: 100%; padding: 0 3px; overflow: hidden; white-space: nowrap; text-overflow: clip; font: 400 19px/1.05 var(--f-display, 'Uncial Antiqua'), serif; color: #3b2a12; text-shadow: 0 1px 0 rgba(255,245,220,.6); text-align: center; }
+.lrr-title h2 small { display: block; margin-top: 1px; font: 800 10px/1 var(--f-body, 'Switzer'), sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #5a3a12; opacity: .85; }
+.lrr-title h2 small:empty { display: none; }
+.lrr-nav { width: 30px; height: 40px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; filter: drop-shadow(0 2px 3px rgba(0,0,0,.8)); }
+.lrr-nav svg { width: 22px; height: 22px; fill: #f7e2a1; }
+.lrr-nav:disabled { opacity: .25; cursor: default; }
+.lrr-nav:not(:disabled):active { transform: scale(.88); }
+.lrr-purse { justify-self: end; display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 34px; box-sizing: border-box; padding: 0 2px 0 0; border-style: solid; border-color: transparent; border-width: 5px 13px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 6px 16px stretch; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+.lrr-purse img { width: 24px; height: 24px; object-fit: contain; flex: none; }
+.lrr-purse b { font: 400 18px/1.2 var(--f-amount, 'Anton', sans-serif); min-width: 1em; text-align: center; letter-spacing: .025em; color: #e1fbff; text-shadow: 0 2px 0 #0a1e31, 0 0 3px #061323; }
+
+.lrr-area, .lrr-stage { position: absolute; inset: 0; }
+.lrr-stage { overflow: hidden; contain: layout paint; }
+.lrr-cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform .7s cubic-bezier(.45,0,.25,1); will-change: transform; }
+.lrr-shake { position: absolute; inset: 0; }
+.lrr-ui { --lrr-bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--ad-banner-h, 0px)); position: absolute; inset: 0 0 var(--lrr-bottom); pointer-events: none; z-index: 5; }
+.lrr-ui::before { content: ''; position: absolute; inset: auto 0 calc(0px - var(--lrr-bottom)); height: calc(var(--lrr-bar-h) + var(--lrr-bottom) + 22px); background: linear-gradient(transparent, #05160f52 48%, #05160fb3); }
+.lrr-dots { position: absolute; z-index: 19; transform: translateX(-50%); display: flex; opacity: 0; transition: opacity .4s; pointer-events: none; }
+
+/* placa Restaurar (arte do pacote; texto e custo do jogo) */
+.lrr-plaque-wrap { position: absolute; z-index: 20; width: 0; height: 0; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.lrr-plaque-wrap.on { opacity: 1; }
+.lrr-plaque-wrap.on .lrr-plaque { pointer-events: auto; }
+.lrr-plaque { position: absolute; left: 0; top: 0; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; pointer-events: none; transform: translate(-50%, -100%); filter: drop-shadow(0 6px 8px rgba(0,0,0,.45)); animation: lrrBob 1.2s ease-in-out infinite; }
+@keyframes lrrBob { 0%, 100% { transform: translate(-50%, -100%); } 50% { transform: translate(-50%, -108%); } }
+.lrr-plaque:active .lrr-plaque-bg { filter: brightness(.88); }
+.lrr-plaque-bg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+.lrr-go { position: absolute; left: 12%; right: 12%; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font-family: var(--f-display, 'Uncial Antiqua'), serif; font-weight: 400; line-height: 1; color: #5a3a12; text-shadow: 0 1px 0 rgba(255,246,220,.7); }
+.lrr-cost { position: absolute; display: flex; align-items: center; justify-content: center; }
+.lrr-cost img { max-width: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.lrr-cost b { font-family: var(--f-body, 'Switzer'), sans-serif; font-weight: 900; line-height: 1; font-variant-numeric: lining-nums; color: #fff; text-shadow: 0 2px 0 #0b5a26, 0 0 4px #0b5a26, 0 0 2px #0b5a26; }
+.lrr-falta { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 2px); display: none; align-items: center; gap: 3px; padding: 0 1px; white-space: nowrap; border-style: solid; border-color: transparent; border-width: 4px 10px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 5px 12px stretch; font: 900 12px/1.15 var(--f-body, 'Switzer'), sans-serif; color: #ffd2c4; text-shadow: 0 1px 2px #000; }
+.lrr-falta img { width: 14px; height: 14px; object-fit: contain; }
+.lrr-falta i { font-style: normal; }
+.lrr-plaque.short .lrr-falta { display: inline-flex; }
+.lrr-plaque.short .lrr-cost b { color: #ffd9d0; text-shadow: 0 2px 0 #6b1a10, 0 0 4px #6b1a10, 0 0 2px #6b1a10; }
+
+/* barra de pedra + ícone de missão (0/5 desenhado pelo jogo) */
+.lrr-bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; height: var(--lrr-bar-h); pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+.lrr-bar img { pointer-events: none; }
+.lrr-fill { height: 100%; width: 0; background: linear-gradient(#8ff5a0, #2fbf5c 55%, #1a8f42); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2), inset 0 3px 0 rgba(255,255,255,.35); border-radius: 999px; }
+.lrr-txt { position: absolute; display: flex; align-items: center; justify-content: center; font-family: var(--f-body, 'Switzer'), sans-serif; font-weight: 900; line-height: 1; font-variant-numeric: lining-nums tabular-nums; color: #fff; text-shadow: 0 2px 0 #3b2412, 0 0 3px #3b2412; }
+.lrr-chest { position: absolute; right: 0; transform: translateY(-50%); }
+.lrr-chest img { width: 100%; height: 100%; max-width: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+
+.lrr-done, .lrr-toast { position: absolute; left: 50%; z-index: 21; max-width: 88%; box-sizing: border-box; padding: 1px 4px; border-style: solid; border-color: transparent; border-width: 7px 16px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 9px 18px stretch; text-align: center; color: #fff2cd; text-shadow: 0 1px 2px #000; filter: drop-shadow(0 4px 5px rgba(0,0,0,.6)); opacity: 0; transform: translate(-50%, 8px); transition: opacity .35s, transform .35s; pointer-events: none; }
+.lrr-done { font: 400 18px/1.15 var(--f-display, 'Uncial Antiqua'), serif; color: #ffe9a6; }
+.lrr-toast { font: 800 13px/1.25 var(--f-body, 'Switzer'), sans-serif; z-index: 22; }
+.lrr-done.on, .lrr-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* bloqueado (mundo ainda não alcançado) e "em breve" */
+.lrr-full { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; filter: saturate(.75); }
+.lrr-dim { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, rgba(10,8,2,.25), rgba(3,8,6,.72) 75%); }
+.lrr-panel { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: 88%; max-width: 340px; box-sizing: border-box; display: grid; justify-items: center; gap: 4px; padding: 4px 0 6px; text-align: center; border-style: solid; border-color: transparent; border-width: 16px 34px; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 16px 40px stretch; filter: drop-shadow(0 8px 12px rgba(0,0,0,.7)) drop-shadow(0 0 18px rgba(255,185,70,.3)); pointer-events: auto; }
+.lrr-panel img { width: 58px; height: 58px; object-fit: contain; margin-top: -52px; filter: drop-shadow(0 4px 5px rgba(0,0,0,.6)); }
+.lrr-panel b { font: 400 22px/1.15 var(--f-display, 'Uncial Antiqua'), serif; color: #ffe9a6; text-shadow: 0 2px 0 #000, 0 0 8px rgba(255,190,80,.35); }
+.lrr-panel p { margin: 0; font: 700 13px/1.3 var(--f-body, 'Switzer'), sans-serif; color: #f1e4c2; text-shadow: 0 1px 2px #000; }
+.lrr-panel.lock { top: 50%; }
+.lrr-stage:has(.lrr-panel.lock) .lrr-shake { filter: grayscale(.45) brightness(.62); }
+
+/* ganho de diamante azul: mesmo visual do ganho de diamante do jogo, em azul */
+.gain-fly.blue { filter: drop-shadow(0 3px 4px rgba(0,0,0,.65)) drop-shadow(0 0 7px rgba(80,150,255,.9)); }
+.gain-pill.blue b, .gain-pop.blue b, .gain-delta.blue b { color: #b9d8ff; -webkit-text-stroke-color: #071a3c; }
+.gain-delta.blue.minus b { color: #ffd9d0; -webkit-text-stroke-color: #3c0d07; }
+
+html:lang(ja) .lrr-title h2 span, html:lang(ja) .lrr-go, html:lang(ja) .lrr-done, html:lang(ja) .lrr-panel b { font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Noto Serif CJK JP', serif; font-weight: 700; }
+html[lang="hi"] .lrr-title h2 span, html[lang="hi"] .lrr-go, html[lang="hi"] .lrr-done, html[lang="hi"] .lrr-panel b { font-family: var(--f-body, 'Switzer'), sans-serif; font-weight: 900; }
+/* devanágari desenha mais baixo na linha: sobe o bloco para o subtítulo não encostar na borda da placa */
+html[lang="hi"] .lrr-title h2 { padding-bottom: 8px; }
+html[lang="hi"] .lrr-title h2 span { line-height: 1.25; overflow: visible; }
+html[lang="hi"] .lrr-title h2 small { margin-top: 0; font-size: 9px; letter-spacing: 0; }
+@media (max-width: 359px) { .lrr-head { grid-template-columns: 46px minmax(0, 1fr) 84px; } .lrr-title { grid-template-columns: 24px minmax(0, 1fr) 24px; } }
+@media (prefers-reduced-motion: reduce) { .lrr-plaque { animation: none; } .lrr-cam { transition-duration: .2s; } }

@@ -226,10 +226,16 @@
       if (D.board) playItems.push(['board', D.board, (im) => { AI.board = im; }]);
       for (const k in D.pieces || {}) playItems.push(['p', D.pieces[k], (im) => { AI.pieces[k] = im; cache = new Map(); cacheSize = 0; }]);
       for (const k in D.fx || {}) playItems.push(['f', D.fx[k], (im) => { AI.fx[k] = im; cache = new Map(); cacheSize = 0; }]);
+      // Sem a espera na Home (pular vídeo ou retomar), o primeiro HUD já precisa dos dez dígitos.
+      const bootSet = new Set(BOOT_NODES);
+      for (const [key, src] of Object.entries(D.nodes || {})) {
+        if (!/^n[0-9]$|^vstar0?$/.test(key)) continue;
+        bootSet.add(key);
+        playItems.push(['hud', src, (im) => { AI.nodeCanvas[key] = im; }]);
+      }
       let pLeft = playItems.length;
       const pDone = () => { --pLeft; AI.playFrac = 1 - Math.max(0, pLeft) / playItems.length; if (pLeft <= 0) markPlayReady(); };
       if (!pLeft) markPlayReady();
-      const bootSet = new Set(BOOT_NODES);
       const nodeEntries = Object.entries(D.nodes || {}).filter(([k]) => !bootSet.has(k));
       let pi = 0, ni = 0;
       const stepBg = () => {

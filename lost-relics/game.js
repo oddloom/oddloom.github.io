@@ -56,18 +56,40 @@
   // v29: marca uma única vez quem já tinha comprado antes de existir "remover anúncios" (continua sem tela cheia)
   if (!save.adsRule) { save.adsLegacy = LR.legacyBuyer(save); save.adsRule = 2; }
   save.diamonds = Math.max(0, Math.floor(+save.diamonds || 0));
+  // 12/2026: os diamantes saíram do jogo. O saldo vira moedas (20 por diamante); a animação até o saldo roda na tela inicial
+  { const c = LR.convertDiamonds(save); if (c && !save.dconvMsg) save.dconvShow = c; }
+  save.blue = Math.max(0, Math.floor(+save.blue || 0));
+  // diamante azul das fases vencidas antes desta versão: decisão do Moa. Desligado = só vitórias novas contam
+  const BLUE_RETRO = false;
+  if (!save.v5) {
+    if (BLUE_RETRO) for (let i = 1; i < (save.unlocked || 1); i++) LR.blueWin(save, i);
+    save.v5 = 1;
+    try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+  }
+  // 12/12 (Moa): progresso volta para a fase 1 (ver engine.resetProgress); a partida pausada de fase antiga sai junto
+  if (LR.resetProgress(save)) {
+    try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); LRStorage.removeItem('lr.resumeAt'); } catch (e) {}
+  }
   save.skins = Object.assign({ gem: null, word: null, trail: null, board: null }, save.skins);
-  // O modo normal abre a jornada; vencer uma fase libera a versão difícil competitiva dela.
+  // Manter recordes antigos disponíveis para consulta.
   save.hardBest = save.hardBest || {};
   save.hardWeekly = save.hardWeekly || { week: '', scores: {} };
   // Trilha do Explorador (16/10, adaptado do "win streak" do Candy): vitórias seguidas (0-3) viram vantagem grátis na fase seguinte
   save.streak = save.streak || 0;
   // link de teste (tools/montar-link.js): todas as fases abertas, pra testar qualquer uma em qualquer aparelho
   if (window.LR_TESTE) save.unlocked = Math.max(save.unlocked, LEVELS.length);
+  // até onde a pessoa já chegou (contando antes do reset de 12/12): o que já estava aberto continua aberto
+  const reached = () => Math.max(save.unlocked || 1, save.peak || 0);
+  // 12/12 (Moa): o jogo só anda pra frente. Próxima fase = a primeira aberta ainda sem vitória (0 = não há outra por enquanto)
+  const nextLevel = () => {
+    let id = Math.min(save.unlocked || 1, LEVELS.length);
+    while (id < LEVELS.length && save.stars[id]) id++;
+    return save.stars[id] ? 0 : id;
+  };
   // moedas da fase = pontos / 100 (+10 por estrela na vitória)
   const coinsOf = (score) => Math.floor(score / 100);
   // art = ícone pintado (loja do Códice); icon = vetor de reserva
-  const COIN_IMG = 'assets/ui-lr/moeda.webp', DIAMOND_IMG = 'assets/ui-lr/diamante.webp';
+  const COIN_IMG = 'assets/ui-lr/moeda.webp', BLUE_IMG = 'assets/inicio/diamante-azul.webp';
   const SHOP = [
     { id: 'moves', price: 150, icon: 'hourglass', art: 'ixmoves' },
     { id: 'dyn', price: 200, icon: 'dynamite', art: 'ixarrow' },
@@ -75,8 +97,6 @@
     { id: 'hammer', price: 250, icon: 'hammer', art: 'hham' },
     { id: 'orb', price: 400, icon: 'idol', art: 'ixorb' },
   ];
-  // 05/12 (Moa): combos pagos só com moedas do jogo; 'was' = soma dos itens avulsos
-  const SHOP_KITS = [{ id: 'trilha', price: 300, items: ['moves', 'dyn'] }, { id: 'templo', price: 750, items: ['seal', 'hammer', 'orb'] }];
   const itemImg = (it, size) => ART.nodeImg(it.art) || ART.icon(it.icon, size);
   // aplica as skins em uso (joia e rastro trocam a arte no art.js; palavra troca as imagens do anúncio e dos elogios)
   const FILE_GEM_SKINS = ['solar', 'ticket1', 'ticket2', 'resgate']; // ticket1/2: só saem no Ticket Aventura
@@ -296,12 +316,19 @@
   // ---------- compras com dinheiro real (03/11, só no app, pela Play) ----------
   // O preço vem sempre da loja. Sem produto criado no Console ou fora do app, nenhum botão aparece.
   // Ordem segura: entrega, grava e só então consome. Se o app fechar no meio, iapRecover entrega ao abrir de novo.
-  const IAP_DIAMONDS_ENABLED = true; // ligada em 29/11 a pedido do Moa. Sem PLAY_SERVICE_ACCOUNT no Worker a compra é entregue sem conferência no servidor
-  const IAP_ENERGY = { energy_5: 5, energy_15: 15 }, IAP_DIAMONDS = { diamonds_50: 50, diamonds_120: 120, diamonds_300: 300 }, IAP_COINS = { coins_4000: 4000 }, IAP_SKINS = {
+  const IAP_DIAMONDS_ENABLED = false; // 12/2026: diamantes saíram. Os ids ficam só para entregar (em moedas) compra antiga que ficou pendente
+  const IAP_ENERGY = { energy_5: 5, energy_15: 15 }, IAP_DIAMONDS = { diamonds_50: 50, diamonds_120: 120, diamonds_300: 300 }, IAP_SKINS = {
+    skin_obsidian: { id: 'gem.obsidian', slot: 'gem', value: 'obsidian' },
+    skin_solar: { id: 'gem.solar', slot: 'gem', value: 'solar' },
+    trail_golden: { id: 'trail.fire', slot: 'trail', value: 'fire' },
+    board_jaguar: { id: 'board.forest', slot: 'board', value: 'forest' },
     skin_temple: { id: 'gem.temple', slot: 'gem', value: 'temple' },
     skin_gold: { id: 'gem.gold', slot: 'gem', value: 'gold' },
     skin_word_rare: { id: 'word.rare', slot: 'word', value: 'rare' },
   };
+  // loja nova (loja.js): Starter Pack (compra única) e pacotes/moedas (consumíveis)
+  const IAP_PACKS = [LRShop.OFFERS.starter, ...LRShop.OFFERS.packs, ...LRShop.OFFERS.coins].map((o) => o.sku);
+  const consumablePack = (sku) => { const p = LRShop.product(sku); return !!p && !p.once; };
   const IAP_NO_ADS = 'remove_ads';
   const IapPlugin = () => (window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.NativePurchases) || null;
   let iapProducts = {};
@@ -350,21 +377,34 @@
     // diamantes guardam a quantidade: a junção de saves usa isso pra compra paga nunca sumir
     save.iapDone[iapKey(token)] = IAP_DIAMONDS[sku] ? { d: IAP_DIAMONDS[sku] } : 1;
     if (IAP_ENERGY[sku]) { energyNow(); save.energy.n += IAP_ENERGY[sku]; }
-    if (IAP_DIAMONDS[sku]) { save.diamonds = (save.diamonds || 0) + IAP_DIAMONDS[sku]; }
-    if (IAP_COINS[sku]) { save.coins = (save.coins || 0) + IAP_COINS[sku]; }
+    let fromDiamonds = 0;
+    if (IAP_DIAMONDS[sku]) { save.diamonds = (save.diamonds || 0) + IAP_DIAMONDS[sku]; fromDiamonds = LR.convertDiamonds(save); }
+    const pack = LRShop.product(sku);
+    const gotCoins = pack ? LRShop.grantPack(save, sku) : 0;
     const sk = IAP_SKINS[sku];
     if (sk && !save.owned.includes(sk.id)) { save.owned.push(sk.id); save.skins[sk.slot] = sk.value; applySkins(); }
     persist(); paintWallet(); paintEnergy(); scheduleNotes();
-    if (IAP_DIAMONDS[sku]) { cloudPush(true); if (typeof gainFx === 'function') setTimeout(() => gainFx('diamonds', IAP_DIAMONDS[sku], null, 0), 60); }
-    if (IAP_COINS[sku]) { cloudPush(true); if (typeof gainFx === 'function') setTimeout(() => gainFx('coins', IAP_COINS[sku], null, 0), 60); }
-    track(IAP_DIAMONDS[sku] ? 'diamonds_buy' : IAP_COINS[sku] ? 'coins_buy' : 'energy_buy', { via: 'iap', result: sku });
+    if (fromDiamonds) { cloudPush(true); if (typeof gainFx === 'function') setTimeout(() => gainFx('coins', fromDiamonds, null, 0), 60); }
+    if (pack) { cloudPush(true); if (pack.once && shopOpen()) setTimeout(() => LRShop.refresh?.(), 0); }
+    if (gotCoins) {
+      const source = pack.once && document.querySelector('.lj-starter');
+      const coinFrom = source ? rectOf(source.querySelector('.lj-chest')) : null;
+      const items = Object.entries(pack.items || {}).filter(([, n]) => n > 0);
+      const icons = source && source.querySelectorAll('.lj-boosts img');
+      const origins = items.map((_, i) => icons ? rectOf(icons[i]) : null);
+      setTimeout(() => {
+        gainFx('coins', gotCoins, coinFrom, 0);
+        items.forEach(([key, n], i) => gainFx(key, n, origins[i], 440 + i * 230));
+      }, 60);
+    }
+    track(IAP_DIAMONDS[sku] ? 'diamonds_buy' : pack ? 'coins_buy' : sk ? 'skin_buy' : 'energy_buy', { via: 'iap', result: sku });
     return true;
   }
-  async function iapFinish(pl, sku, token) { if ((IAP_ENERGY[sku] || IAP_DIAMONDS[sku] || IAP_COINS[sku]) && token) await pl.consumePurchase({ purchaseToken: token }); else if (token) await pl.acknowledgePurchase({ purchaseToken: token }); }
+  async function iapFinish(pl, sku, token) { if ((IAP_ENERGY[sku] || IAP_DIAMONDS[sku] || consumablePack(sku)) && token) await pl.consumePurchase({ purchaseToken: token }); else if (token) await pl.acknowledgePurchase({ purchaseToken: token }); }
   // Diamantes: o servidor confere o comprovante com o Google antes da entrega (barra compra falsa, cancelada ou já usada).
   // Sem resposta, não entrega nem consome: a compra volta na próxima abertura. Compra nunca confirmada é estornada pela Play.
   async function iapVerify(sku, token) {
-    if ((!IAP_DIAMONDS[sku] && !IAP_COINS[sku] && sku !== IAP_NO_ADS) || !window.LR_RECORDS_API) return 'ok';
+    if ((!IAP_DIAMONDS[sku] && !IAP_PACKS.includes(sku) && sku !== IAP_NO_ADS) || !window.LR_RECORDS_API) return 'ok';
     try {
       const r = await fetch(window.LR_RECORDS_API + '/iap/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sku, token, session: (typeof cloud !== 'undefined' && cloud && cloud.session) || undefined }) });
       if (r.status === 404) return 'ok'; // servidor sem essa conferência ainda
@@ -376,7 +416,8 @@
   const iapNotice = (v) => showPraise(T(v === 'invalid' ? 'iap.fail' : v === 'pending' ? 'iap.pending' : 'iap.later'), 'info');
   async function iapBuy(sku) {
     const pl = IapPlugin();
-    if (!pl) return false;
+    const offer = LRShop.product(sku);
+    if (!pl || (offer && (!APP || !iapPrice(sku) || !LRShop.defined(offer) || (offer.once && save.owned.includes(offer.once))))) return false;
     try {
       const r = await pl.purchaseProduct({ productIdentifier: sku, productType: 'inapp', quantity: 1, isConsumable: false, autoAcknowledgePurchases: false });
       if (r && r.purchaseState && String(r.purchaseState) !== '1') { showPraise(T('iap.pending'), 'info'); return false; } // Pix ou boleto ainda sem confirmar: entrega quando abrir depois de pago
@@ -400,8 +441,9 @@
     const { purchases } = await pl.getPurchases({ productType: 'inapp' });
     for (const p of purchases || []) {
       const sku = p.productIdentifier, token = p.purchaseToken;
-      if (String(p.purchaseState) !== '1' || (!IAP_ENERGY[sku] && !IAP_SKINS[sku] && !IAP_DIAMONDS[sku] && !IAP_COINS[sku] && sku !== IAP_NO_ADS)) continue;
-      if (!token) continue;
+      if (String(p.purchaseState) !== '1' || (!IAP_ENERGY[sku] && !IAP_SKINS[sku] && !IAP_DIAMONDS[sku] && !IAP_PACKS.includes(sku) && sku !== IAP_NO_ADS)) continue;
+      const offer = LRShop.product(sku);
+      if (!token || (offer && !LRShop.defined(offer))) continue;
       if (sku === IAP_NO_ADS) {
         if (!(save.noAds && save.noAds[iapKey(token)] != null)) {
           if ((await iapVerify(sku, token)) !== 'ok') continue;
@@ -414,7 +456,7 @@
         if ((await iapVerify(sku, token)) !== 'ok') continue; // fica na Play e é conferida de novo depois
         if (iapGrant(sku, token) && modalOpen()) showPraise(T('iap.recovered'), 'info');
       }
-      if (IAP_ENERGY[sku] || IAP_DIAMONDS[sku] || IAP_COINS[sku] || p.isAcknowledged === false) await iapFinish(pl, sku, token).catch(() => {});
+      if (IAP_ENERGY[sku] || IAP_DIAMONDS[sku] || consumablePack(sku) || p.isAcknowledged === false) await iapFinish(pl, sku, token).catch(() => {});
     }
   }
   async function iapInit() {
@@ -423,9 +465,10 @@
     try {
       const { isBillingSupported } = await pl.isBillingSupported();
       if (!isBillingSupported) return;
-      const skus = [...Object.keys(IAP_ENERGY), ...Object.keys(IAP_SKINS), ...(IAP_DIAMONDS_ENABLED ? Object.keys(IAP_DIAMONDS) : []), ...Object.keys(IAP_COINS), IAP_NO_ADS];
+      const skus = [...Object.keys(IAP_ENERGY), ...Object.keys(IAP_SKINS), ...Object.keys(IAP_DIAMONDS), ...IAP_PACKS, IAP_NO_ADS];
       const { products } = await pl.getProducts({ productIdentifiers: skus, productType: 'inapp' });
       for (const p of products || []) iapProducts[p.identifier] = p;
+      LRShop.refresh?.();
       await iapRecover(pl);
       iapCheckRevoked();
       // pagamento pendente (Pix, boleto) confirmado com o app em segundo plano: entrega ao voltar
@@ -443,7 +486,7 @@
       '<button class="btn stack" id="mEnAd" type="button" hidden>' + T('energy.ad') + '<span class="sub">' + T('energy.adSub') + '</span></button>' +
       '<button class="btn stone stack" id="mEnCoins" type="button"' + (save.coins < E_COINS || !buysLeft() ? ' disabled' : '') + '>' + T('energy.coins') + '<span class="sub">' + T(buysLeft() ? 'energy.coinsSub' : 'energy.coinsDone', { n: E_COINS, r: buysLeft() }) + '</span></button>' +
       Object.keys(IAP_ENERGY).filter(iapPrice).map((sku) => '<button class="btn stack" type="button" data-iap="' + sku + '">' + T('energy.pack', { n: IAP_ENERGY[sku] }) + '<span class="sub">' + iapPrice(sku) + '</span></button>').join('') +
-      '<button class="btn dark small" id="mEnBack" type="button">' + T('map') + '</button></div>');
+      '<button class="btn dark small" id="mEnBack" type="button">' + T('menu.back') + '</button></div>');
     card.classList.add('energy-card');
     if (card.querySelector('[data-iap]')) card.classList.add('has-iap'); // com os pacotes são 4 botões: compacta pra caber na moldura
     const paint = () => {
@@ -459,7 +502,7 @@
     const grant = () => { save.energy.n = Math.max(save.energy.n, 0); addEnergy(1); paint(); };
     card.querySelectorAll('[data-iap]').forEach((b) => { b.onclick = async () => { Sound.play('click'); b.disabled = true; await iapBuy(b.dataset.iap); b.disabled = false; paint(); }; });
     card.querySelector('#mEnCoins').onclick = () => { if (save.coins < E_COINS || !buysLeft()) return; Sound.play('click'); save.coins -= E_COINS; save.energyBuy = { day: new Date().toDateString(), n: energyBoughtToday() + 1 }; paintWallet(); track('energy_buy', { via: 'coins' }); grant(); };
-    card.querySelector('#mEnBack').onclick = () => { Sound.play('click'); clearInterval(iv); closeModal(); if (back) back(); else if (scene !== 'map') wipe(openMap); };
+    card.querySelector('#mEnBack').onclick = () => { Sound.play('click'); clearInterval(iv); closeModal(); if (back) back(); else if (scene !== 'menu') wipe(openMenu); };
     Ads.offerReward({
       level: 0,
       placement: 'energy_refill',
@@ -472,15 +515,16 @@
   // Só visual: o saldo já foi creditado e gravado antes. Sincronização/login da conta não passam por aqui.
   // O número mostrado é sempre "saldo real menos o que ainda está voando", então gastar no meio não desencontra.
   const GAIN_SEL = {
-    coins: ['#modalCard .sp-wallet .sp-coins b', '#modalCard .sp-wallet > .exp-purse b', '#modalCard .best .wallet-row .digits', '#v3CoinsN', '#mapCoins'],
-    diamonds: ['#modalCard .sp-wallet .sp-gems b', '#mGems b', '#v3GemsN'],
+    coins: ['#modalCard .sp-wallet .sp-coins b', '#modalCard .sp-wallet > .exp-purse b', '#hmCoinsN'],
+    blue: ['#hmBlueN'],
   };
+  const GAIN_IMG = { coins: COIN_IMG, blue: BLUE_IMG };
   const gains = {};
-  const gainBal = (kind) => (kind === 'coins' ? save.coins : save.diamonds || 0);
+  const gainBal = (kind) => kind === 'coins' ? save.coins : kind === 'blue' ? save.blue || 0 : save.items[kind] || 0;
   const rectOf = (el) => { if (!el || !el.isConnected) return null; const r = el.getBoundingClientRect(); return r.width && r.height ? r : null; };
   const calm = () => REDUCED || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function gainTarget(kind) {
-    for (const q of GAIN_SEL[kind]) {
+    for (const q of GAIN_SEL[kind] || []) {
       const el = document.querySelector(q);
       if (!el || (modalOpen() ? !$('modal').contains(el) : $('modal').contains(el))) continue;
       const r = rectOf(el);
@@ -502,7 +546,7 @@
     if (el) { if (g.pill) { g.pill.remove(); g.pill = null; } return { num: el, icon: (el.parentElement && el.parentElement.querySelector('img')) || el, box: el.closest('button, .exp-purse, .wallet-row, .map-shop-wallet') || el }; }
     if (!g.pill) {
       g.pill = document.createElement('span'); g.pill.className = 'gain-pill ' + kind;
-      g.pill.innerHTML = '<img alt="" src="' + (kind === 'coins' ? COIN_IMG : DIAMOND_IMG) + '"><b></b>';
+      g.pill.innerHTML = '<img alt="" src="' + GAIN_IMG[kind] + '"><b></b>';
       gainLayer().firstChild.appendChild(g.pill);
     }
     return { num: g.pill.lastChild, icon: g.pill.firstChild, box: g.pill };
@@ -510,7 +554,7 @@
   function gainChip(cls, kind, n, x, y) {
     const c = document.createElement('span');
     c.className = cls + ' ' + kind;
-    c.innerHTML = '<img alt="" src="' + (kind === 'coins' ? COIN_IMG : DIAMOND_IMG) + '"><b>+' + n.toLocaleString() + '</b>';
+    c.innerHTML = '<img alt="" src="' + GAIN_IMG[kind] + '"><b>+' + n.toLocaleString() + '</b>';
     c.style.left = Math.max(48, Math.min(window.innerWidth - 48, x)) + 'px'; c.style.top = y + 'px';
     gainLayer().appendChild(c);
     setTimeout(() => c.remove(), 1600);
@@ -521,19 +565,38 @@
     const want = gainBal(kind) - g.hidden, d = want - g.shown;
     g.shown = Math.abs(d) <= 1 ? want : g.shown + Math.sign(d) * Math.max(1, Math.round(Math.abs(d) * 0.28));
     gainPaint(gainSpot(kind, g).num, g.shown);
+    // Na vitória, o destino é o saldo no alto, afastado do prêmio. O cartão acompanha a contagem.
+    if (kind === 'coins' && modalOpen()) {
+      const wallet = document.querySelector('#modalCard .best .wallet-row .digits');
+      if (wallet && wallet.getAttribute('aria-label') !== String(g.shown)) gainPaint(wallet, g.shown);
+    }
     if (g.hidden <= 0 && g.shown === want) {
       if (!g.doneAt) g.doneAt = Date.now();
       if (Date.now() - g.doneAt > 1100) { clearInterval(g.iv); if (g.pill) { const p = g.pill; p.classList.add('out'); setTimeout(() => p.remove(), 260); } delete gains[kind]; }
     } else g.doneAt = 0;
   }
+  // Tempo de tela: um travamento no WebView não pode gastar o voo inteiro entre dois quadros.
+  function gainFrames(duration, paint) {
+    return new Promise(resolve => {
+      let prev, elapsed = 0;
+      function frame(now) {
+        if (prev != null && !document.hidden) elapsed += Math.min(100, Math.max(0, now - prev));
+        prev = document.hidden ? null : now;
+        if (paint) paint(elapsed);
+        if (elapsed >= duration) resolve();
+        else requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+  }
   function gainFx(kind, n, from, wait) {
     n = Math.floor(+n || 0);
     if (n <= 0) return;
+    if (kind !== 'coins' && kind !== 'blue') GAIN_IMG[kind] = LRShop.boostIcon(kind);
     let g = gains[kind];
     if (g) g.hidden += n;
     else { g = gains[kind] = { hidden: n, shown: gainBal(kind) - n, pill: null, doneAt: 0 }; g.iv = setInterval(() => gainTick(kind), 40); }
     gainTick(kind);
-    const src = from && from.width ? from : rectOf(from);
     let left = n;
     const arrive = (part) => {
       const take = Math.min(left, part);
@@ -543,31 +606,47 @@
       if (box.animate && !calm()) box.animate([{ scale: '1' }, { scale: '1.14' }, { scale: '1' }], { duration: 220, easing: 'cubic-bezier(.34,1.35,.64,1)' });
       if (!left) { const r = rectOf(gainSpot(kind, g).box); if (r) gainChip('gain-delta', kind, n, r.left + r.width / 2, r.bottom + 4); }
     };
-    setTimeout(() => {
-      if (calm()) return arrive(n);
+    const icon = new Image();
+    icon.src = GAIN_IMG[kind];
+    const ready = icon.decode ? Promise.race([icon.decode().catch(() => {}), new Promise(ok => setTimeout(ok, 2500))]) : null;
+    return Promise.all([ready, gainFrames(wait || 0)]).then(async () => {
+      const quiet = calm();
+      // Medir depois da entrada do cartão, já na posição final.
+      const src = from && Number.isFinite(from.left) ? from : rectOf(from);
       const sx = src ? src.left + src.width / 2 : window.innerWidth / 2, sy = src ? src.top + src.height / 2 : window.innerHeight * 0.55;
-      gainChip('gain-pop', kind, n, sx, Math.max(40, sy) + (kind === 'diamonds' && gains.coins ? 40 : 0));
-      const k = kind === 'coins' ? Math.max(5, Math.min(9, n)) : Math.max(1, Math.min(6, n)), part = Math.ceil(n / k);
+      if (!quiet) gainChip('gain-pop', kind, n, sx, Math.max(40, sy) + (kind === 'blue' && gains.coins ? 40 : 0));
+      const k = quiet ? 1 : Math.min(kind === 'coins' ? 9 : 6, n);
+      const dst = rectOf(gainSpot(kind, g).icon);
+      const tx = dst ? dst.left + dst.width / 2 : sx, ty = dst ? dst.top + dst.height / 2 : 24;
+      const duration = quiet ? 400 : 900, flights = [];
       for (let i = 0; i < k; i++) {
-        const dst = rectOf(gainSpot(kind, g).icon);
         const f = document.createElement('img');
-        f.className = 'gain-fly ' + kind; f.alt = ''; f.src = kind === 'coins' ? COIN_IMG : DIAMOND_IMG;
+        f.className = 'gain-fly ' + kind; f.alt = ''; f.src = GAIN_IMG[kind];
+        f.style.opacity = '0';
         gainLayer().appendChild(f);
-        const tx = dst ? dst.left + dst.width / 2 : sx, ty = dst ? dst.top + dst.height / 2 : 24;
-        const a = (i / k) * Math.PI * 2 + 0.6, bx = sx + Math.cos(a) * (26 + (i % 3) * 12), by = sy + Math.sin(a) * (18 + (i % 3) * 8);
-        const at = (x, y, s) => 'translate(' + (x - 16).toFixed(1) + 'px,' + (y - 16).toFixed(1) + 'px) scale(' + s + ')';
-        const end = () => { if (!f.isConnected) return; f.remove(); arrive(part); };
-        if (!f.animate) { end(); continue; }
-        const an = f.animate([
-          { transform: at(sx, sy, 0.4), opacity: 0 },
-          { transform: at(bx, by, 1.15), opacity: 1, offset: 0.28 },
-          { transform: at(tx, ty, 0.62), opacity: 1 },
-        ], { duration: 780, delay: i * 75, easing: 'cubic-bezier(.5,.05,.35,1)', fill: 'both' });
-        an.onfinish = end;
-        setTimeout(end, 1100 + i * 75); // app em segundo plano pode não avisar o fim da animação
+        const a = (i / k) * Math.PI * 2 + 0.6;
+        flights.push({ f, dx: Math.cos(a) * (26 + (i % 3) * 12), dy: Math.sin(a) * (18 + (i % 3) * 8) });
       }
-    }, wait || 0);
-    setTimeout(() => arrive(left), (wait || 0) + 2400);
+      await gainFrames(duration + (k - 1) * 75, elapsed => {
+        flights.forEach(({ f, dx, dy }, i) => {
+          const t = (elapsed - i * 75) / duration;
+          if (t < 0 || !f.isConnected) return;
+          if (t >= 1) {
+            f.remove();
+            arrive(Math.floor(n * (i + 1) / k) - Math.floor(n * i / k));
+            return;
+          }
+          const u = quiet ? t : t * t * (3 - 2 * t), arc = quiet ? 0 : Math.sin(Math.PI * t);
+          const x = sx + (tx - sx) * u + dx * arc, y = sy + (ty - sy) * u + dy * arc;
+          f.style.opacity = String(Math.min(1, t * 8));
+          f.style.transform = 'translate3d(' + (x - 16) + 'px,' + (y - 16) + 'px,0) scale(' + (1 - 0.25 * u + 0.25 * arc) + ')';
+        });
+      });
+      arrive(left);
+      if (!g.hidden) g.shown = gainBal(kind);
+      gainTick(kind);
+      await gainFrames(350);
+    });
   }
   // ---------- Ticket Aventura: cartão de 7 carimbos no lugar da recompensa diária ----------
   // Regra e prêmios ficam em engine.js (LR.TICKET_CARDS), a mesma tabela que o servidor usa. A tela é o módulo do Design (ticket-aventura.js).
@@ -575,9 +654,8 @@
   function drShopItem(id) { return SHOP.find((x) => x.id === id); }
   function drRewardLabel(r) {
     const parts = [];
-    const c = r.energy && !ENERGY_ON ? r.coins + 30 : r.coins;
+    const c = (r.energy && !ENERGY_ON ? r.coins + 30 : r.coins || 0) + (r.diamonds || 0) * LR.DIAMOND_RATE;
     if (c) parts.push('+' + c);
-    if (r.diamonds) parts.push('+' + r.diamonds + ' 💎');
     if (r.energy && ENERGY_ON) parts.push('+1 ⚡');
     if (r.infiniteMinutes && ENERGY_ON && INFINITE_ON) parts.push('∞ ' + T('energy.minutes', { n: r.infiniteMinutes }));
     const fmtItem = (id, qty) => { const one = 'item.' + id + '.one', nm = qty === 1 && T(one) !== one ? T(one) : T('item.' + id); return (qty === 1 && nm.startsWith('+')) ? nm : '+' + qty + ' ' + nm; };
@@ -588,7 +666,7 @@
   function drGrant(r, multCoins) {
     const coins = (r.energy && !ENERGY_ON ? (r.coins || 0) + 30 : (r.coins || 0)) * (multCoins || 1);
     if (coins) save.coins += coins;
-    if (r.diamonds) save.diamonds = (save.diamonds || 0) + r.diamonds;
+    if (r.diamonds) save.coins += r.diamonds * LR.DIAMOND_RATE;
     if (r.energy && ENERGY_ON) { energyNow(); save.energy.n += r.energy; }
     if (r.item) save.items[r.item] = (save.items[r.item] || 0) + (r.qty || 1);
     if (r.item2) save.items[r.item2] = (save.items[r.item2] || 0) + (r.qty2 || 1);
@@ -606,12 +684,12 @@
     if (p.egg) {
       const S = sanctuary();
       if (!S || S.canGetEgg(p.egg, 'r')) add('assets/santuario/ovo-' + p.egg + '-r.webp', 1, T('tk.egg'));
-      else add(DIAMOND_IMG, p.eggDiamonds, T('shop.tab.diamonds'));
+      else add(COIN_IMG, p.eggDiamonds * LR.DIAMOND_RATE, T('shop.coins'));
     }
     const hasSet = p.jewelSet && (save.owned || []).includes('gem.' + p.jewelSet);
     if (p.jewelSet && !hasSet) add('assets/skins-lr/' + p.jewelSet + '/topaz.webp', 1, T('codex.gem.' + p.jewelSet));
-    if (p.coins) add(COIN_IMG, p.coins, T('shop.coins'));
-    if (p.diamonds) add(DIAMOND_IMG, hasSet ? p.dupeDiamonds : p.diamonds, T('shop.tab.diamonds'));
+    const coinPrize = (p.coins || 0) + (p.diamonds ? (hasSet ? p.dupeDiamonds : p.diamonds) * LR.DIAMOND_RATE : 0);
+    if (coinPrize) add(COIN_IMG, coinPrize, T('shop.coins'));
     if (p.water) { const w = D.supplies.find((x) => x.id === 'agua'); add((w && w.art) || COIN_IMG, p.water, nm(w)); }
     for (const id in p.food || {}) { const f = D.foods.find((x) => x.id === id); add((f && f.art) || COIN_IMG, p.food[id], nm(f)); }
     for (const id in p.items || {}) { const it = drShopItem(id), one = 'item.' + id + '.one'; add(it ? itemImg(it, 128) : COIN_IMG, p.items[id], p.items[id] === 1 && T(one) !== one ? T(one) : T('item.' + id)); }
@@ -623,18 +701,18 @@
   function ticketGrant(rect) {
     const r = LR.ticketStamp(save, Date.now());
     if (!r) return;
-    const p = r.prize, c0 = r.coinsBefore, d0 = r.diamondsBefore;
+    const p = r.prize, c0 = r.coinsBefore;
     if (p.energy) { if (ENERGY_ON) { energyNow(); save.energy.n += p.energy; } else save.coins += p.energyCoins; }
     const farm = window.LRTemple && LRTemple._engine(), S = sanctuary();
     if (farm && p.water) farm.giveWater(p.water);
     if (farm) for (const id in p.food || {}) farm.giveFood(id, p.food[id]);
-    if (p.egg && !(S && S.grantEgg(p.egg, 'r').ok)) save.diamonds = (save.diamonds || 0) + p.eggDiamonds;
+    if (p.egg && !(S && S.grantEgg(p.egg, 'r').ok)) save.coins += p.eggDiamonds * LR.DIAMOND_RATE;
     if (r.day === 6) premioEnergia('ticket:' + r.card + ':' + r.day, 15);
     persist(); paintWallet(); paintEnergy(); askNotes(); scheduleNotes();
     track('chest_open', { streak: r.day });
     if (p.diamonds || p.egg || p.jewelSet) cloudPush(true);
     if (p.jewelSet && !p.dupe) ticketNewSet = p.jewelSet;
-    gainFx('coins', save.coins - c0, rect, 120); gainFx('diamonds', (save.diamonds || 0) - d0, rect, 300);
+    gainFx('coins', save.coins - c0, rect, 120);
   }
   let ticketShownDay = 0, ticketShowTimer = 0, ticketSyncPending = false;
   let ticketNewSet = ''; // conjunto de joias que acabou de sair: oferece usar quando o ticket fecha
@@ -668,16 +746,17 @@
       aoRasgar: () => Sound.play('rock'),
       aoCarimbar: st.due ? ticketGrant : null,
       aoFechar: () => {
-        const set = ticketNewSet, next = () => { if (scene === 'menu') paintMenu(); if (back) back(); };
+        const set = ticketNewSet, next = () => { if (scene === 'menu') paintMenu(); if (back) back(); else showHomeLesson(); };
         ticketNewSet = '';
         if (set) offerNewSet(set, next); else next();
       },
     });
     return true;
   }
-  const ticketAutoDue = () => !isNewPlayer() && !!window.TicketAventura && ticketShownDay !== drDayKey(new Date()) && (save.unlocked > 1 || !!cloud);
-  const ticketCanOpen = () => (scene === 'map' || (scene === 'menu' && !welcomeHold)) &&
-    !ticketSyncPending && !document.hidden && !modalOpen() && !ticketOpen() && !(window.LRTemple && LRTemple.isOpen()) && ticketAutoDue();
+  const ticketAutoDue = () => !isNewPlayer() && !!window.TicketAventura && ticketShownDay !== drDayKey(new Date()) && (reached() > 1 || !!cloud);
+  const ticketCanOpen = () => scene === 'menu' && !welcomeHold &&
+    !ticketSyncPending && !document.hidden && !modalOpen() && !ticketOpen() && !(window.LRTemple && LRTemple.isOpen()) &&
+    !(window.LRRestaurar && LRRestaurar.isOpen()) && ticketAutoDue();
   function queueTicket() {
     if (ticketShowTimer || !ticketCanOpen()) return;
     ticketShowTimer = setTimeout(() => {
@@ -713,34 +792,11 @@
     x.setAttribute('aria-label', T('mc.hide'));
     img.src = mcSrc(page === 0 ? 'ola' : page === total - 1 ? 'comemorando' : 'apontando');
   }
-  // ---------- mapa: energia (esquerda) ----------
-  let mapTick = null;
-  function paintEnergy() {
-    const b = $('btnEnergy'), ch = $('btnChest'), ms = $('btnMapMissions');
-    if (ms) { // atalho de Missões no mapa, abaixo da Loja; o "!" é prêmio de missão esperando
-      ms.hidden = !window.LRMissions;
-      $('mapMissionsName').textContent = T('ms.tab');
-      $('mapMissionsBadge').hidden = !missionsReady();
-    }
-    if (b) {
-      b.hidden = !ENERGY_ON;
-      if (ENERGY_ON) {
-        if (!$('mapEnergyIc').getAttribute('src')) $('mapEnergyIc').src = ART.icon('sun', 64);
-        const n = energyNow(), left = energyNextIn(), infinito = INFINITE_ON ? energiaInfinita.restante(save) : 0;
-        const aguardando = INFINITE_ON && infinito === null && (!!save.energiaInfinitaAte || Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate));
-        $('mapEnergy').textContent = infinito > 0 || aguardando ? '∞' : n + '/' + maxEnergy();
-        $('mapEnergyT').textContent = infinito > 0 ? clock(infinito) : aguardando ? '…' : left ? clock(left) : '';
-        for (const el of [$('v3CoinsN'), $('v3GemsN')]) if (el && el.clientWidth) { el.style.fontSize = ''; fitText(el, 7); }
-      }
-    }
-    if (ch) ch.hidden = true; // 04/12: o Ticket Aventura abre sozinho, sem ícone
-    paintChalBadge();
-  }
+  // ---------- energia e saldos da tela inicial ----------
+  const paintEnergy = () => { if (window.LRHome) LRHome.paint(); };
   // Desafios abrem depois de passar esta fase (o Templo usa TEMPLE_AT); o '!' é relíquia esperando resgate
   const CHAL_DOCK_AT = 10;
-  const chalUnlocked = () => (save.unlocked || 1) > CHAL_DOCK_AT;
-  function paintChalBadge() { const b = $('mapChalBadge'); if (b) b.hidden = !(chalUnlocked() && relicPending().coins); }
-  function startMapTick() { clearInterval(mapTick); paintEnergy(); mapTick = setInterval(() => { if (scene === 'map') paintEnergy(); else clearInterval(mapTick); }, 1000); }
+  const chalUnlocked = () => reached() > CHAL_DOCK_AT;
 
   // ---------- conta Google opcional + progresso na nuvem (30/10, só no app) ----------
   // Na 1ª abertura pergunta: Entrar com Google ou Jogar sem login. Logado, o progresso sobe pro servidor
@@ -771,7 +827,6 @@
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
     { icon: UPD_ICONS.diamante, text: T('upd.n1') },
-    { icon: UPD_ICONS.trofeu, text: T('upd.n2') },
     { icon: UPD_ICONS.bussola, text: T('upd.n3') },
   ].filter((it) => it.text && !/^upd\.n[0-9]$/.test(it.text)); // 02/12: item vazio em i18n cairia na chave; só mostra os que têm texto
   function updateNews(news) {
@@ -818,7 +873,7 @@
     let free = 0;
     const look = () => {
       const dailyPending = ticketAutoDue() || ticketOpen();
-      free = !isNewPlayer() && !welcomeHold && !dailyPending && scene === 'menu' && !$('screen-menu').hidden && !modalOpen() ? free + 1 : 0;
+      free = !isNewPlayer() && !homeLesson() && !welcomeHold && !dailyPending && scene === 'menu' && !$('screen-menu').hidden && !modalOpen() ? free + 1 : 0;
       if (free >= 2) return show();
       setTimeout(look, 400);
     };
@@ -865,6 +920,7 @@
   let cloudTimer = null, socialReady = null;
   const progressOf = (s) => (s.unlocked || 0) * 1000 + Object.values(s.stars || {}).reduce((a, b) => a + (+b || 0), 0);
   async function cloudCall(route, body) {
+    body = Object.assign({ era: LR.ERA }, body); // o servidor sabe que este cliente já fez o reset
     const r = await fetch(CLOUD_API + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || 'http_' + r.status), { status: r.status });
@@ -879,15 +935,19 @@
   // a resposta do servidor já vem juntada com o outro aparelho: entra aqui sem recarregar a página
   function applyCloud(data, join) {
     if (!data || typeof data !== 'object') return;
-    const merged = (join || LR.mergeSaves)(save, data), before = progressOf(save), coins = save.coins, diamonds = save.diamonds || 0;
+    const merged = (join || LR.mergeSaves)(save, data), before = progressOf(save), coins = save.coins, blue = save.blue || 0;
+    const hadStarter = LRShop.hasStarter(save);
     Object.assign(save, merged);
-    save.diamonds = Math.max(0, Math.floor(+save.diamonds || 0));
+    if (hadStarter !== LRShop.hasStarter(save)) { paintWallet(); if (shopOpen()) LRShop.refresh?.(); }
+    // saldo de diamantes que veio da nuvem (ou de um app antigo) entra como moedas; o prêmio semanal tem aviso próprio
+    { const c = LR.convertDiamonds(save) - LR.prizePending(save).diamonds * LR.DIAMOND_RATE; if (c > 0 && !save.dconvMsg) save.dconvShow = c; }
     try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
     if (window.LRTemple) LRTemple.syncFromSave();
+    if (window.LRRestaurar) { LRRestaurar.sync(save); LRRestaurar.refresh(); }
     queuePrizeNotice();
-    if (progressOf(save) === before && save.coins === coins && save.diamonds === diamonds) return;
+    if (progressOf(save) === before && save.coins === coins && (save.blue || 0) === blue) return;
     if (modalOpen()) return;
-    if (scene === 'menu') paintMenu(); else if (scene === 'map') openMap();
+    if (scene === 'menu') { paintMenu(); showConversion(); }
   }
   // de que conta é o save deste aparelho: um resumo do identificador que já vem no login do Google; fica só no aparelho
   const OWNER_KEY = 'lr.cloudOwner';
@@ -1095,7 +1155,6 @@
     const safeV = safeInset('top') + safeInset('bottom');
     document.documentElement.classList.toggle('lr-short', safeV > 0 && H - safeV < 570);
     document.documentElement.classList.toggle('lr-snug', safeV > 0 && H - safeV < 800);
-    fitMenuAd();
     if (state) fitBoard();
     initFlies();
   }
@@ -1143,16 +1202,12 @@
   let runStartedAt = 0, runEnded = false, tutorialMove = null;
   let vis = new Map(), dying = [], parts = [], floats = [], glints = [];
   let shake = 0, hint = null, idle = 0, selected = null, drag = null, usedExtra = false, praiseLevel = 0, glintClock = 0;
-  const modalOpen = () => !$('modal').hidden || !!document.querySelector('.tk-ovl');
-  function syncMapAttention() {
-    $('screen-map').classList.toggle('map-attention-active', scene === 'map' && !modalOpen() && !document.hidden);
-  }
+  const modalOpen = () => !$('modal').hidden || !!document.querySelector('.tk-ovl, #lr-ranking');
   const runMode = () => level && (level.rescue ? 'rescue' : level.weekly ? 'weekly' : level.hard ? 'hard' : 'normal');
   function finishRun(result, extra) {
     if (runEnded || !level || !state) return;
     runEnded = true;
     if (!level.rescue && !level.oncinha) save.matches = (save.matches || 0) + 1; // grava junto com o resultado da partida
-    if (window.LRRetention && Number.isInteger(level.id) && !level.puzzle && !level.run) LRRetention.recTick(save);
     track('level_end', Object.assign({
       level: Number.isInteger(level.id) ? level.id : 0,
       mode: runMode(), result, score: Math.max(0, Math.floor(state.score || 0)),
@@ -1186,7 +1241,12 @@
     if (ART.whenReady) await withSpin(ART.whenReady(), ART.playProgress); // a animação só aparece se a espera passar de 300 ms
     if (FILE_GEM_SKINS.includes(save.skins.gem) || save.skins.board === 'forest') await withSpin(skinsReady());
     runCharged = !!charged;
-    const hardAllowed = Number.isInteger(id) && !!hard && !!save.stars[id];
+    // Desafios, Semanal e Resgate têm IDs próprios. A campanha só aceita a fase em andamento.
+    if (!window.LR_TESTE && Number.isInteger(id) && id !== nextLevel()) {
+      refundEnergy();
+      return openMap();
+    }
+    const hardAllowed = !!window.LR_TESTE && Number.isInteger(id) && !!hard && !!save.stars[id];
     if (id === 'oncinha' && (!templeOpen() || !f1UmaOn())) return;
     const Ld = id === 'resgate' ? LR.rescueLevel() : id === 'oncinha' ? { ...campaignLevel(TEMPLE_AT, false), id, oncinha: true } : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : campaignLevel(id, hardAllowed);
     if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river) && !EXTRA.done) await withSpin(extraReady(), extraProgress);
@@ -1213,8 +1273,7 @@
     }
     hint = null; selected = null; drag = null; usedExtra = false; idle = 0; shake = 0;
     scene = 'play';
-    syncMapAttention();
-    $('screen-map').hidden = true; $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; tutState.open = false; $('hud').hidden = false;
+    $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; tutState.open = false; $('hud').hidden = false;
     buildGoalChips();
     if (level.weekly || level.rescue) { $('goals').innerHTML = ''; chipEls = []; }
     $('hud').classList.toggle('rg', !!level.rescue);
@@ -1371,14 +1430,6 @@
       art.appendChild(c);
     } catch (e) {}
     art.style.visibility = '';
-  }
-  // com banner no menu: aperta o menu só o quanto for preciso (3 degraus) para tudo caber acima do anúncio, sem rolar
-  function fitMenuAd() {
-    const root = document.documentElement, sc = $('screen-menu'), steps = ['lr-ad-1', 'lr-ad-2', 'lr-ad-3'];
-    if (!sc) return;
-    root.classList.remove(...steps);
-    if (sc.hidden || !(parseFloat(getComputedStyle(root).getPropertyValue('--ad-banner-h')) > 0)) return;
-    for (const c of steps) { if (sc.scrollHeight <= sc.clientHeight + 1) break; root.classList.add(c); }
   }
   // FASE N na tela + locutor (estrondo, gongo e a voz grave dizendo a fase)
   function announceLevel(L) {
@@ -2560,7 +2611,7 @@
   function rgLeave() {
     abandonRun('map');
     closeModal();
-    wipe(() => { openMenu(); chalTab = 'chal'; openChallenges(); });
+    wipe(() => { openMenu(); openChallenges(); });
   }
   function rgCard(keys, go, back) {
     document.documentElement.style.setProperty('--rg-top', Math.round($('hud').getBoundingClientRect().bottom) + 'px');
@@ -2841,7 +2892,7 @@
   }
   // Após a fase 10, Desafios permite repetir o resgate sem mexer no progresso.
   function startOncinha() { closeModal(); wipe(() => startLevel('oncinha')); }
-  function oncinhaLeave() { abandonRun('map'); closeModal(); wipe(() => { openMap(); chalTab = 'chal'; openChallenges(); }); }
+  function oncinhaLeave() { abandonRun('map'); closeModal(); wipe(() => { openMap(); openChallenges(); }); }
   function oncinhaWin() {
     const card = openModal('<h2 class="plaque-title">' + T('onca.ch.win') + '</h2><div class="orn"><i></i></div><i class="onca-spr onca-art"></i><p>' + T('onca.ch.wintext') + '</p>' +
       '<div class="btns"><button class="btn" id="mAgain" type="button">' + T('rg.again') + '</button><button class="btn dark small" id="mChal" type="button">' + T('rg.tochal') + '</button></div>');
@@ -2888,7 +2939,7 @@
     Sound.play('lose');
     await wait(1.1); if (f1 !== cur || level !== L || scene !== 'play') return;
     const card = openModal('<div class="eyebrow">' + T('level') + ' 1</div><h2 class="plaque-title">' + T('f1.lose') + '</h2><div class="orn"><i></i></div><p>' + T('f1.lose.say') + '</p>' +
-      '<div class="btns"><button class="btn" id="mRetry" type="button">' + T('f1.retry') + '</button><button class="btn dark small" id="mMap" type="button">' + T('map') + '</button></div>');
+      '<div class="btns"><button class="btn" id="mRetry" type="button">' + T('f1.retry') + '</button><button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
     card.classList.add('f1-lose');
     card.querySelector('#mRetry').onclick = () => { Sound.play('click'); closeModal(); startLevel(1); };
     card.querySelector('#mMap').onclick = () => { Sound.play('click'); closeModal(); wipe(openMap); };
@@ -3308,7 +3359,6 @@
   // ---------- desenho ----------
   function draw() {
     if (f1 && f1.uma && scene === 'play') return; // o tabuleiro do módulo cobre a tela: nada a desenhar por baixo
-    if (scene === 'map' && window.LRMap3 && LRMap3.on) return; // o mapa v3 cobre a tela toda: não redesenhar o fundo escondido
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (backdrop) ctx.drawImage(backdrop, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -3910,7 +3960,11 @@
   // placar v2 pintado: barra com 3 encaixes fixos e números em dígitos Solar
   const paintedBar = () => !!(ART.uiImages().bar && ART.uiImages().barfill && ART.nodeImg('vstar'));
   const SOCK = [12.1, 51.6, 87.7]; // centro dos encaixes na arte da barra (% da largura)
-  const digitsHTML = (n) => String(n).split('').map((d) => '<img alt="" src="' + (ART.nodeImg('s' + d) || ART.nodeImg('n' + d)) + '">').join('');
+  const digitsHTML = (n) => String(n).split('').map((d) => {
+    if (!/^[0-9]$/.test(d)) return '';
+    const src = ART.nodeImg('s' + d) || ART.nodeImg('n' + d);
+    return src ? '<img alt="" src="' + src + '">' : d;
+  }).join('');
   // "Você tem N moedas" (16/10 ele achou texto solto): moeda pintada + dígitos Solar
   const fxURLs = {};
   const fxURL = (k) => { if (fxURLs[k]) return fxURLs[k]; const o = ART.fx(k); if (!o) return ''; return (fxURLs[k] = o.toDataURL ? o.toDataURL('image/png') : o.src); };
@@ -3982,7 +4036,6 @@
     card.className = 'card';
     card.innerHTML = html;
     $('modal').hidden = false;
-    syncMapAttention();
     fitPlaque(card);
     const first = card.querySelector('.btn');
     if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
@@ -4004,7 +4057,7 @@
         setTimeout(() => g.remove(), 400);
       } catch (e) {}
     }
-    m.hidden = true; syncMapAttention();
+    m.hidden = true;
     queueTicket();
   }
   // festa da vitória: gemas coloridas estouram e caem (só transform/opacity, some sozinho em ~2 s)
@@ -4057,39 +4110,34 @@
     setTimeout(() => el.remove(), 3400);
   }
   let preOpen = null; // última janela de fase aberta (pra voltar nela se o Android recarregar o app)
-  function openPre(id, hard) {
-    track('pre_level_open', { level: id, mode: hard ? 'hard' : 'normal' });
-    const hardOpen = !!save.stars[id], hardMode = !!hard && hardOpen;
-    preOpen = { id, hard: hardMode };
-    const L = campaignLevel(id, hardMode);
+  function openPre(id) {
+    if (!window.LR_TESTE) id = nextLevel();
+    if (!id) return showPraise(T('map.soon'), 'info');
+    track('pre_level_open', { level: id, mode: 'normal' });
+    preOpen = { id };
+    const L = campaignLevel(id, false);
     const tutKey = tutKeyOf(L);
     prePuzzle = !!L.puzzle;
     const rows = goalRowsHTML(L);
-    // 25/10 (pedido dele: "tudo clean, info só se clicar"): o card mostra só fase, modo, objetivo, movimentos e
-    // itens/ranking. Explicação, regras do Difícil e Trilha ficam atrás do botão "i".
-    const lockSvg = '<svg class="lk" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8V6a4 4 0 1 1 8 0v2h1v10H5V8zm2 0h4V6a2 2 0 1 0-4 0z"/></svg>';
     const tutImg = (L.tut === 'beetle' && BEETLE_ICON) || ((L.boss || L.tut === 'boa' || L.tut === 'monkey' || L.tut === 'frog' || L.tut === 'spider') && L.tut && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || (TUT_ART[L.tut] && ART.nodeImg(TUT_ART[L.tut])) || ART.icon(TUT_ICON[L.tut] || 'barrel', 108);
     const infoHTML =
       (tutKey || L.weak ? '<div class="tut open"><img alt="" src="' + tutImg + '"><ul class="tut-list">' + tutBullets(tutKey, L) + '</ul></div>' : '') +
-      '<p class="info-line">' + T(hardMode ? 'mode.hard.rules' : hardOpen ? 'info.hardOpen' : 'info.locked') + '</p>' +
-      (!hardMode && ART.nodeImg('ixarrow') ? streakHTML() : '');
+      (ART.nodeImg('ixarrow') ? streakHTML() : '');
     const card = openModal(
-      '<h2 class="pre-title" style="text-align:center">' + id + '</h2>' +
-      '<div class="mode-pick"><button type="button" id="mNormal" class="' + (!hardMode ? 'on' : '') + '">' + T('mode.normal') + '</button>' +
-      '<button type="button" id="mHard" class="' + (hardMode ? 'on' : hardOpen ? '' : 'locked') + '"' + (hardOpen ? '' : ' aria-disabled="true" aria-label="' + lockText('hard', id) + '"') + '>' + (hardOpen ? '' : lockSvg) + T('mode.hard') + '</button>' +
+      '<h2 class="pre-title" style="text-align:center">' + T('level') + ' ' + id + '</h2>' +
+      '<div class="mode-pick">' +
       '<button type="button" id="mInfo" class="info-dot" aria-label="' + T('info.btn') + '" aria-expanded="false">i</button></div>' +
       '<div class="pre-body"><div class="pre-main">' +
         (L.boss ? '<div class="boss-tag">' + T('boss') + '</div>' : '') +
-        (!hardMode && !(L.hook && f1UmaOn()) ? sealLine(L) : '') +
+        (!(L.hook && f1UmaOn()) ? sealLine(L) : '') +
         '<div class="goal-list">' + rows + '</div>' +
         (L.dificil ? oncaPreHTML() : '') +
         (L.hook && f1UmaOn() ? '' : '<div class="pre-moves">' + T('pre.moves', { n: '<b>' + L.moves + '</b>' }) + '</div>' +
-        (hardMode ? '<div class="weekly-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' : boostPicker())) +
+        boostPicker()) +
       '</div><div class="pre-info">' + infoHTML + '</div></div>' +
       '<div class="btns"><button class="btn" id="mPlay" type="button">' + T('play') + '</button>' +
-      '<button class="btn dark small" id="mMap" type="button">' + T('map') + '</button></div>');
+      '<button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
     card.classList.add('pre');
-    if (hardMode) card.classList.add('hard-pre');
     const tl = card.querySelector('.tut-list'), info = card.querySelector('#mInfo');
     info.onclick = () => {
       Sound.play('click');
@@ -4101,24 +4149,16 @@
     const picked = {};
     card.querySelectorAll('.boost').forEach((b) => { b.onclick = () => { const k = b.dataset.k; picked[k] = !picked[k]; b.classList.toggle('on', picked[k]); b.setAttribute('aria-pressed', picked[k]); Sound.play('click'); }; });
     const shopLink = card.querySelector('#mShop'); if (shopLink) shopLink.onclick = () => { Sound.play('click'); openShop(() => openPre(id, false)); };
-    card.querySelector('#mNormal').onclick = () => { if (hardMode) { Sound.play('click'); openPre(id, false); } };
-    card.querySelector('#mHard').onclick = () => {
-      if (!hardOpen) { Sound.play('click'); showPraise(lockText('hard', id), 'info'); return; }
-      if (hardMode) return;
-      Sound.play('click');
-      if (!Records.validName(Records.getName())) return askWeeklyName(() => openPre(id, false), () => openPre(id, true));
-      openPre(id, true);
-    };
     card.querySelector('#mPlay').onclick = () => {
       Sound.init(); Sound.play('click');
-      if (hardMode && !Records.validName(Records.getName())) return askWeeklyName(() => openPre(id, false), () => openPre(id, true));
-      payEnergy(id, hardMode, (c) => {
+      // A nuvem pode avançar a campanha enquanto a janela estiver aberta.
+      if (!window.LR_TESTE && id !== nextLevel()) { closeModal(); return openMap(); }
+      payEnergy(id, false, (c) => {
         for (const k in picked) if (picked[k] && save.items[k] > 0) save.items[k]--; else delete picked[k];
-        persist(); closeModal(); wipe(() => startLevel(id, picked, hardMode, c));
-      }, () => openPre(id, hardMode));
+        persist(); closeModal(); wipe(() => startLevel(id, picked, false, c));
+      }, () => openPre(id));
     };
-    card.querySelector('#mMap').onclick = () => { Sound.play('click'); closeModal(); if (scene !== 'map') openMap(); };
-    if (hardMode) loadLevelBoards(card, id, Records.listLevel(id, L.week), L.week);
+    card.querySelector('#mMap').onclick = () => { Sound.play('click'); closeModal(); if (scene !== 'menu') openMap(); };
   }
 
   // anúncio entre fases: fases 1–3 livres (onboarding), depois elegível a cada 2 vitórias (filtrado pelo cooldown de 90s em ads.js)
@@ -4133,6 +4173,7 @@
     const weeklyBest = hardMode ? hardWeeklyScores() : null;
     const firstClear = !hardMode && !(save.stars[id] > 0); // para os avisos de marco
     const firstWin = id === 1 && firstClear;
+    const firstHome = firstWin && isNewPlayer() && !save.homeLesson;
     const prevBest = hardMode ? (weeklyBest[id] || 0) : (save.best[id] || 0), isNew = state.score > prevBest && prevBest > 0;
     if (hardMode) {
       save.hardBest[id] = Math.max(save.hardBest[id] || 0, state.score);
@@ -4142,8 +4183,8 @@
       save.best[id] = Math.max(prevBest, state.score);
       const prevUnlocked = save.unlocked || 1;
       save.unlocked = Math.max(prevUnlocked, Math.min(LEVELS.length, id + 1));
-      if (worldOf(save.unlocked) > worldOf(prevUnlocked)) { track('map_unlock', { map: worldOf(save.unlocked) + 1 }); mapWorld = worldOf(save.unlocked); mapFocusFirst = true; }
-      else { const wCur = worldOf(id); if (id === WORLDS[wCur].to && wCur + 1 < WORLDS.length && save.unlocked >= WORLDS[wCur + 1].from) { mapWorld = wCur + 1; mapFocusFirst = true; } }
+      const world = LRHome.worldOf(save.unlocked);
+      if (world > LRHome.worldOf(prevUnlocked)) track('map_unlock', { map: world + 1 });
       save.wins = (save.wins || 0) + 1;
       const streakAntes = save.streak || 0;
       save.streak = Math.min(3, streakAntes + 1);
@@ -4157,8 +4198,12 @@
     if (!hardMode) track('win_coins', { level: Number.isInteger(id) ? id : 0, coins: earned, continues: coinConts });
     if (!hardMode) save.coins += earned;
     const rescuedJaguar = !hardMode && id === TEMPLE_AT && level.hook && !!sanctuary()?.claimJaguarRescue(TEMPLE_AT);
-    if (Number.isInteger(id) && !level.puzzle) missionEvent({ type: 'win', stars, hard: hardMode, level: id, specials: runStats.specials });
+    // diamante azul do templo: 1 por fase, só na primeira vitória (o módulo Restaurar pode assumir a regra)
+    const blueGot = firstClear && Number.isInteger(id) && !level.puzzle && !level.run
+      ? (window.LRRestaurar && LRRestaurar.reward ? LRRestaurar.reward(save, id) : LR.blueWin(save, id)) || 0 : 0;
+    if (firstHome) save.homeLesson = blueGot ? 1 : 2;
     persist();
+    if (firstClear && !window.LR_TESTE) syncWorldProgress();
     if (!hardMode && level.boss) { maybeReview(); if (window.LRSantuario) LRSantuario.bossWin(bossKindOf(level)); }
     Sound.play('win'); buzz([30, 60, 30, 60, 90]);
     setTimeout(() => Sound.voice('win', I18N.lang), 350);
@@ -4172,11 +4217,12 @@
         : '<div class="final-score"><img class="coin" alt="" src="' + COIN_IMG + '">+<span id="mScore">0</span></div>') +
       '<div class="best' + (isNew ? ' new' : '') + '">' + (isNew ? T('win.new') + ' · ' : '') + (hardMode ? T('mode.hard.score', { n: state.score.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') }) : walletHTML()) + '</div>' +
       (hardMode ? '<div class="weekly-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' : firstWin ? '' : '<div class="moves-line streak-up">' + T('streak.up', { n: save.streak }) + '</div>') +
+      (blueGot ? '<div class="blue-got" aria-label="' + T('blue.name') + ' +' + blueGot + '"><img alt="" src="' + BLUE_IMG + '"><b>+' + blueGot + '</b></div>' : '') +
       (sealNew ? '<div class="seal-line on">' + T('seal.done', { c: SEAL_COINS }) + '</div>' : '') +
       (last ? '<p>' + T('map.soon') + '</p>' : '') +
       '<div class="btns">' + (!hardMode && earned > 0 ? '<button class="btn stack" id="mDouble" type="button" hidden>' + T('win.double', { n: earned }) + '<span class="sub">' + T('win.doubleAd') + '</span></button>' : '') + (last || hardMode ? '' : '<button class="btn" id="mNext" type="button">' + T('next') + '</button>') +
       (hardMode ? '<button class="btn" id="mShare" type="button">' + T('records.share') + '</button>' : '') +
-      '<button class="btn dark small" id="mMap" type="button">' + T('map') + '</button></div>');
+      '<button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
     if (firstWin) card.classList.add('first-win-card');
     fitText(card.querySelector('.win-plate span'), 10);
     winBurst(hardMode ? 14 : 10 + stars * 6);
@@ -4195,8 +4241,26 @@
     const showScore = (n) => { if (n === shownScore) return; shownScore = n; if (paintedScore) scoreEl.innerHTML = digitsHTML(n); else scoreEl.textContent = n.toLocaleString(); };
     showScore(0);
     const iv = setInterval(() => { showScore(Math.round(sc.v)); if (sc.v >= target) clearInterval(iv); }, 40);
-    if (!hardMode && earned > 0) gainFx('coins', earned, card.querySelector('.final-score'), 1100);
+    const rewards = [];
+    if (!hardMode && earned > 0) rewards.push(gainFx('coins', earned, card.querySelector('.final-score'), 850));
+    if (blueGot) rewards.push(gainFx('blue', blueGot, card.querySelector('.blue-got img'), 1250));
+    // Guardar um toque antecipado, inclusive Voltar do Android, até os dois voos terminarem.
+    let leaving = false;
+    const afterRewards = async (action) => {
+      if (leaving) return;
+      leaving = true;
+      await Promise.all(rewards);
+      if (card.contains(scoreEl) && modalOpen() && scene === 'play') action();
+    };
     const next = card.querySelector('#mNext');
+    // O resultado fica até os prêmios chegarem ao saldo. Não inicia nem cobra a fase seguinte.
+    if (firstWin) next.textContent = T('tk.go');
+    if (firstHome) {
+      card.querySelector('#mMap').hidden = true;
+      setTimeout(() => {
+        if (next.isConnected && modalOpen() && scene === 'play') next.click();
+      }, 3200);
+    }
     let doubled = false;
     if (!hardMode && id > 1 && earned > 0) {
       Ads.offerReward({
@@ -4218,7 +4282,7 @@
           const bestEl = card.querySelector('.best');
           if (bestEl) bestEl.innerHTML = (isNew ? T('win.new') + ' · ' : '') + walletHTML();
           showPraise(T('win.doubled', { n: earned }), 'info');
-          gainFx('coins', earned, from, 150);
+          rewards.push(gainFx('coins', earned, from, 150));
         },
         onSkip() { const b = card.querySelector('#mDouble'); if (b && !doubled) b.disabled = false; },
       });
@@ -4246,19 +4310,13 @@
         return;
       }
       if (adDue(id)) { Ads.interstitial(after, { level: id, placement }); return; } // anúncio como antes; o aviso espera o próximo fim
-      const recId = !hardMode && window.LRRetention && !popHidden('recorde') ? LRRetention.recDue(save, LEVELS, id) : 0;
-      if (recId) openRecordNudge(recId, after); else after();
+      after();
     };
-    if (next) next.onclick = () => {
+    if (next) next.onclick = () => afterRewards(() => {
       Sound.play('click'); closeModal();
-      if (firstWin) {
-        const nextId = id + 1;
-        return payEnergy(nextId, false, (charged) => {
-          persist(); wipe(() => startLevel(nextId, {}, false, charged));
-        }, () => openPre(nextId));
-      }
+      if (firstWin) return wipe(openMap);
       runPostWin(() => (level && level.hook ? wipe(openMap) : openPre(id + 1)), 'win_next');
-    };
+    });
     const share = card.querySelector('#mShare');
     if (share) share.onclick = async () => {
       Sound.play('click');
@@ -4274,10 +4332,10 @@
         track('share_result', { mode: 'hard', level: id, result: r === 'shared' ? 'ok' : r, score: state.score });
       } catch (e) { track('share_result', { mode: 'hard', level: id, result: 'cancel' }); }
     };
-    card.querySelector('#mMap').onclick = () => {
+    card.querySelector('#mMap').onclick = () => afterRewards(() => {
       Sound.play('click'); closeModal();
       runPostWin(() => wipe(openMap), 'win_map');
-    };
+    });
     if (hardMode) {
       // envio ao ranking com aviso do resultado: ✓ no ranking, ou "não enviado" com botão de tentar de novo
       const runWeek = level.week, replay = weeklyReplay.slice(), score = state.score;
@@ -4324,31 +4382,6 @@
     const later = card.querySelector('#mWelcomePlay'); if (later) later.onclick = seguir;
   }
 
-  // convite para o ranking: "jogue no Difícil uma fase que você já venceu". Só em fim de partida; quem fecha vê cada vez menos
-  function openRecordNudge(recId, after) {
-    LRRetention.recShown(save); persist();
-    const card = popOpen('rec-pop',
-      popBanner('recorde') +
-      '<h2 class="metal">' + T('rec.title') + '</h2>' +
-      '<p class="rec-level">' + T('level') + ' ' + recId + ' · ' + T('mode.hard') + '</p>' +
-      '<p class="pop-say rec-text">' + T('rec.body') + '</p>' +
-      (CLOUD_ON ? '<div class="pop-prize"><img alt="" src="' + DIAMOND_IMG + '"><span>' + prizeText(Records.week()) + '</span></div>' : '') +
-      '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T('rec.go') + '</button>' +
-      '<button class="btn dark small" id="mWelcomePlay" type="button">' + T('rec.later') + '</button></div>' + popNoHide());
-    card.querySelector('#mWelcomeTut').onclick = () => {
-      Sound.play('click'); LRRetention.recAnswer(save, true); persist(); closeModal();
-      wipe(() => {
-        openMap();
-        if (!Records.validName(Records.getName())) askWeeklyName(() => openPre(recId, false), () => openPre(recId, true));
-        else openPre(recId, true);
-      });
-    };
-    const no = () => { LRRetention.recAnswer(save, false); persist(); closeModal(); after(); };
-    card.querySelector('#mWelcomePlay').onclick = () => { Sound.play('click'); no(); };
-    card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); no(); };
-    popBindHide(card, 'recorde', no);
-  }
-
   // again = voltou da loja de moedas para a mesma tela (sem tocar o som nem encerrar a tentativa de novo)
   function showLose(again) {
     if (level.run) return runLost();
@@ -4375,7 +4408,7 @@
       '<button class="btn stack" id="mExtra" type="button" hidden>' + T('lose.extra') + '<span class="sub">' + T('lose.extraAd') + '</span></button>' +
       (coinOk ? '<button class="btn stack lose-coins' + ((save.coins || 0) < price ? ' short' : '') + '" id="mCoins" type="button" aria-label="' + T('lose.coins.aria', { n: nf(price) }) + '">' + T('lose.coins') + '<span class="sub"><img class="coin" alt="" src="' + COIN_IMG + '">' + nf(price) + '</span></button>' : '') +
       '<button class="btn' + (id === 1 || usedExtra ? '' : ' stone') + '" id="mRetry" type="button">' + T('retry') + '</button>' +
-      '<button class="btn dark small" id="mMap" type="button">' + T('map') + '</button></div>');
+      '<button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
     card.classList.add('lose-card');
     const coinBtn = card.querySelector('#mCoins');
     if (coinBtn) coinBtn.onclick = () => {
@@ -4434,7 +4467,7 @@
       '<h2 class="plaque-title">' + T('pause') + '</h2><div class="orn"><i></i></div>' +
       '<div class="btns"><button class="btn" id="mResume" type="button">' + T('resume') + '</button>' +
       '<button class="btn dark" id="mRestart" type="button">' + T('restart') + '</button>' +
-      '<button class="btn dark" id="mMap" type="button">' + T('map') + '</button>' +
+      '<button class="btn dark" id="mMap" type="button">' + T('menu.back') + '</button>' +
       '<button class="btn dark small" id="mFb" type="button">' + T('fb.btn') + '</button>' +
       '<button class="btn dark small" id="mGfx" type="button"></button></div>' +
       '<div class="toggle-row icons"><button class="icon-btn toggle" id="mSfx" type="button">' + $('btnSfx').innerHTML + '</button><button class="icon-btn toggle" id="mMusic" type="button">' + $('btnMusic').innerHTML + '</button></div>');
@@ -4470,27 +4503,45 @@
       '<div class="btns"><button class="btn dark small" id="sGfx" type="button"></button>' +
       '<button class="btn dark small" id="sLang" type="button"></button>' +
       '<button class="btn dark small" id="sPriv" type="button" hidden></button>' +
+      '<button class="btn dark small" id="sAcct" type="button" hidden></button>' +
+      '<button class="btn dark small" id="sGuide" type="button">' + T('guide.btn') + '</button>' +
       '<button class="btn dark small" id="sFb" type="button">' + T('fb.btn') + '</button>' +
-      '<button class="btn dark small" id="sMenu" type="button">' + T('menu.back') + '</button>' +
-      '<button class="btn" id="sClose" type="button">' + T('close') + '</button></div>');
+      '<button class="btn dark small" id="sCred" type="button">' + T('credits.btn') + '</button>' +
+      '<button class="btn" id="sClose" type="button">' + T('close') + '</button></div>' +
+      '<div class="set-links"></div>');
+    { const tpl = $('tplLinks'); if (tpl) card.querySelector('.set-links').appendChild(tpl.content.cloneNode(true)); }
+    { const store = card.querySelector('[data-store]'); if (store) store.hidden = APP; }
     const priv = $('adPrivacy');
     const paint = () => {
       for (const [id, on, key] of [['#sSfx', Sound.sfx, 'menu.sound'], ['#sMusic', Sound.music, 'menu.music']]) { const b = card.querySelector(id); b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', T(key) + ': ' + T(on ? 'on' : 'off')); }
       card.querySelector('#sGfx').textContent = T('gfx') + ': ' + T('gfx.' + gfxPref);
       card.querySelector('#sLang').textContent = T('lang');
       const pb = card.querySelector('#sPriv'); pb.hidden = !(priv && !priv.hidden); if (priv) pb.textContent = priv.textContent.trim();
-      card.querySelector('h2').textContent = T('map.settings'); card.querySelector('#sFb').textContent = T('fb.btn'); card.querySelector('#sMenu').textContent = T('menu.back'); card.querySelector('#sClose').textContent = T('close');
+      card.querySelector('h2').textContent = T('map.settings'); card.querySelector('#sFb').textContent = T('fb.btn'); card.querySelector('#sGuide').textContent = T('guide.btn'); card.querySelector('#sClose').textContent = T('close'); card.querySelector('#sCred').textContent = T('credits.btn');
+      const acct = $('btnAccount'), sa = card.querySelector('#sAcct'); sa.hidden = !(acct && !acct.hidden); if (acct) sa.textContent = acct.textContent.trim();
     };
     paint();
-    let gfxChanged = false, langChanged = false;
+    card.querySelector('#sAcct').onclick = () => { Sound.play('click'); closeModal(); openAccount(); };
+    card.querySelector('#sGuide').onclick = () => { Sound.play('click'); closeModal(); openTutorial(); };
     card.querySelector('#sSfx').onclick = () => { Sound.setSfx(!Sound.sfx); paint(); Sound.play('click'); };
     card.querySelector('#sMusic').onclick = () => { Sound.setMusic(!Sound.music); paint(); };
-    card.querySelector('#sGfx').onclick = () => { Sound.play('click'); gfxPref = { auto: 'full', full: 'lite', lite: 'auto' }[gfxPref] || 'auto'; lsSet(GFX_KEY, gfxPref); applyGfx(); gfxChanged = true; paint(); };
-    card.querySelector('#sLang').onclick = () => { Sound.play('click'); I18N.toggle(); paintMenu(); langChanged = true; paint(); };
+    card.querySelector('#sGfx').onclick = () => { Sound.play('click'); gfxPref = { auto: 'full', full: 'lite', lite: 'auto' }[gfxPref] || 'auto'; lsSet(GFX_KEY, gfxPref); applyGfx(); paint(); };
+    card.querySelector('#sLang').onclick = () => { Sound.play('click'); I18N.toggle(); paintMenu(); paint(); };
     card.querySelector('#sPriv').onclick = () => { Sound.play('click'); Ads.showPrivacy(); };
     card.querySelector('#sFb').onclick = () => { Sound.play('click'); openFeedback(openSettings); };
-    card.querySelector('#sMenu').onclick = () => { closeModal(); const back = $('btnMapBack'); if (back) back.click(); };
-    card.querySelector('#sClose').onclick = () => { Sound.play('click'); closeModal(); if ((gfxChanged || langChanged) && scene === 'map') buildMap(); };
+    card.querySelector('#sCred').onclick = () => { Sound.play('click'); closeModal(); openCredits(); };
+    card.querySelector('#sClose').onclick = () => { Sound.play('click'); closeModal(); };
+  }
+  // faixa usada na abertura (assets/abertura/abertura.mp4): trocou a música, trocar o nome aqui
+  const MUSIC_TRACK = 'Chee Zee Jungle';
+  function openCredits() {
+    if (modalOpen()) return;
+    const url = 'https://creativecommons.org/licenses/by/4.0/';
+    const card = openModal('<h2 class="plaque-title">' + T('credits.btn') + '</h2><div class="orn"><i></i></div>' +
+      '<p class="credits">' + MUSIC_TRACK + ' Kevin MacLeod (incompetech.com)<br>Licensed under Creative Commons: By Attribution 4.0<br>' +
+      '<a href="' + url + '" target="_blank" rel="noopener">' + url + '</a></p>' +
+      '<div class="btns"><button class="btn" id="mBack" type="button">' + T('close') + '</button></div>');
+    card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); openSettings(); };
   }
   $('modal').addEventListener('pointerdown', (e) => { e.stopPropagation(); });
 
@@ -4505,254 +4556,25 @@
       owned.map((it) => '<button class="boost" type="button" aria-pressed="false" aria-label="' + T('item.' + it.id) + '" title="' + T('item.' + it.id) + '" data-k="' + it.id + '"><img alt="" src="' + itemImg(it, 80) + '"><b>×' + save.items[it.id] + '</b></button>').join('') +
       '</div></div>';
   }
-  // Códice do Templo (16/10): a loja é a página do livro pintado; as medalhas penduradas são as abas
-  // (Itens · Skins de joia · Skins de palavra · Rastro de combo) e a medalha de baixo, do lado, volta.
-  // 6 cartas por página; tocar numa carta mostra o detalhe e o botão de comprar embaixo do livro.
-  // Skins: a de fábrica (value null) vem de graça; as outras se compram uma vez e depois é só tocar em USAR.
-  const CODEX_TABS = [
-    { id: 'items', icon: 'assets/loja-reliquias/itens.webp' },
-    { id: 'gems', icon: 'assets/loja-reliquias/joias.webp', slot: 'gem', skins: [
-      { id: 'gem.classic', art: 'skclassic', value: null },
-      { id: 'gem.resgate', art: 'assets/skins-lr/resgate/emerald.webp', value: 'resgate', free: true },
-      { id: 'gem.obsidian', art: 'skobsidian', value: 'obsidian', price: 800 },
-      { id: 'gem.gold', art: 'skgold', value: 'gold', gems: 100 },
-      // gems = preço em diamantes. Quem já é dono (moedas ou compra antiga na Play) continua dono
-      { id: 'gem.temple', art: 'sktemple', value: 'temple', gems: 150 },
-      { id: 'gem.solar', art: 'assets/skins-lr/solar/topaz.webp', value: 'solar', gems: 150 },
-      // conjuntos do Ticket Aventura: sem preço; aparecem na lista só para quem ganhou
-      { id: 'gem.ticket1', art: 'assets/skins-lr/ticket1/topaz.webp', value: 'ticket1', ticket: true },
-      { id: 'gem.ticket2', art: 'assets/skins-lr/ticket2/topaz.webp', value: 'ticket2', ticket: true }] },
-    { id: 'words', icon: 'assets/loja-reliquias/palavras.webp', slot: 'word', skins: [
-      { id: 'word.solar', art: 'p3', value: null },
-      { id: 'word.rare', art: 'wr_p3', value: 'rare', gems: 100 },
-      { id: 'word.goldgem', soon: true }] },
-    { id: 'trail', icon: 'assets/loja-reliquias/rastros.webp', slot: 'trail', skins: [
-      { id: 'trail.gold', art: 'ixarrow', value: null },
-      { id: 'trail.jade', art: 'skjade', value: 'jade', price: 400 },
-      { id: 'trail.fire', art: 'skfire', value: 'fire', price: 400 }] },
-    { id: 'board', icon: 'assets/loja-reliquias/tabuleiro.webp', slot: 'board', skins: [
-      { id: 'board.classic', art: 'assets/skins-lr/mini-padrao.webp', value: null },
-      { id: 'board.forest', art: 'assets/skins-lr/mini-floresta.webp', value: 'forest', gems: 120 }] },
-  ];
-  // Loja em página inteira (28/11, pedido do Moa): abas com nome, uma frase explicando cada aba e todos os produtos
-  // numa lista com a descrição sempre visível, separados por faixa de preço (itens) ou forma de compra (skins).
-  const SHOP_CHEAP_MAX = 200;
-  // moedas compradas com diamantes. O menor custa 20: é a sobra de quem compra um item de 100 no pacote de 120
-  const COIN_PACKS = [{ coins: 400, gems: 20 }, { coins: 1500, gems: 60 }, { coins: 4000, sku: 'coins_4000' }]; // 06/12 (Moa): o de 4.000 é por dinheiro real (Play Billing)
-  const GEM_PACKS = [50, 120, 300]; // quantidades provisórias; a venda só liga quando os produtos existirem na Play
+  // ---------- loja nova (12/12): duas abas, desenhada em loja.js ----------
+  // startTab antigo: 'coins' = moedas (aba Ofertas); 'gems'/'words'/'trail' = aba Visual
   function openShop(back, startTab, need) {
-    if (!ART.nodeImg('cxcard')) return openShopList(back);
     Sound.play('click');
-    let tab = startTab || 'items', ret = null, short = need > 0 ? need : null; // ret = aba de onde veio quando faltou saldo; need = quanto falta (continuar com moedas)
-    const coin = (sz) => '<img class="coin" alt="" src="' + COIN_IMG + '">';
-    const gemIc = () => '<img class="coin gem-ic" alt="" src="' + DIAMOND_IMG + '">';
-    const render = () => {
-      const old = $('modalCard').querySelector('.sp-list');
-      const keep = old && old.dataset.tab === tab ? old.scrollTop : 0;
-      const T0 = CODEX_TABS.find((t) => t.id === tab);
-      const diamonds = save.diamonds || 0;
-      const owns = (s) => s.free || s.value == null || save.owned.includes(s.id);
-      const inUse = (s) => (save.skins[T0.slot] || null) === s.value;
-      // arte de skin vem no pacote extra: enquanto não chega, usa a do item (nunca imagem quebrada)
-      const art = (k) => (k && (k.startsWith('assets/') ? k : ART.nodeImg(k))) || ART.nodeImg('ixseal') || ART.icon('chest', 128);
-      const coinOffers = (tab === 'items' || tab === 'coins') ? COIN_PACKS.map((pack) => ({
-        key: 'coins' + pack.coins, img: COIN_IMG, name: pack.coins.toLocaleString(I18N.lang),
-        desc: T('shop.coins'), btn: pack.sku ? 'money' : 'buy', sku: pack.sku, price: pack.gems, gems: true, pack,
-      })) : [];
-      const offers = tab === 'coins' ? [] : tab === 'diamonds'
-        // venda desligada: nenhum pacote aparece, para a loja não prometer uma compra que não existe
-        ? (IAP_DIAMONDS_ENABLED ? GEM_PACKS : []).map((n) => ({ key: 'pack' + n, sku: 'diamonds_' + n, img: DIAMOND_IMG, name: n.toLocaleString(), desc: T('shop.gems.unit'), note: '', btn: 'pack', sec: '' }))
-        : tab === 'items'
-        ? SHOP.map((it) => ({ key: it.id, img: itemImg(it, 128), name: T('item.' + it.id), desc: T('item.' + it.id + '.d'),
-          note: T('shop.have', { n: save.items[it.id] || 0 }), btn: 'buy', price: it.price, it,
-          sec: it.price <= SHOP_CHEAP_MAX ? 'shop.sec.cheap' : 'shop.sec.top' }))
-        : T0.skins.filter((sk) => !sk.ticket || owns(sk)).map((sk) => ({ key: sk.id, img: art(sk.art), sk, strip: FILE_GEM_SKINS.includes(sk.value) ? sk.value : '',
-          name: T('codex.' + sk.id), desc: sk.soon ? T('codex.soon.d') : '',
-          note: !sk.soon && !inUse(sk) && owns(sk) ? T('codex.owned') : '',
-          btn: sk.soon ? 'soon' : inUse(sk) ? 'inuse' : owns(sk) ? 'use' : 'buy', price: sk.gems || sk.price, gems: !!sk.gems,
-          sec: sk.soon ? 'codex.soon' : '' }));
-      const order = ['shop.sec.cheap', 'shop.sec.top', '', 'codex.soon'];
-      const action = (o) => {
-        // só o ícone da moeda ou do diamante + o valor (28/11, pedido do Moa)
-        if (o.btn === 'buy') {
-          const miss = o.price - (o.gems ? diamonds : save.coins), ic = o.gems ? gemIc(48) : coin(48);
-          return '<button type="button" class="sp-buy' + (o.gems ? ' gems' : '') + '" data-k="' + o.key + '" aria-label="' + T('shop.buy') + ' ' + o.name + (o.pack ? ' ' + o.desc : '') + ' ' + o.price + ' ' + T(o.gems ? 'shop.tab.diamonds' : 'shop.coins') + '"' + (miss > 0 ? ' data-short="1"' : '') + '>' +
-            '<b>' + ic + o.price + '</b></button>';
-        }
-        if (o.btn === 'money') {
-          // sem Play Billing (site, iPhone) não há pagamento: fica travado, sem inventar outro jeito
-          const pr = APP ? iapPrice(o.sku) : '';
-          return pr ? '<button type="button" class="sp-buy money" data-pack="' + o.sku + '" aria-label="' + T('shop.buy') + ' ' + o.name + ' ' + o.desc + ' ' + pr + '"><b>' + pr + '</b></button>'
-            : '<small class="sp-miss sp-money-off">' + T(APP ? 'codex.paid.soon' : 'shop.coins.web') + '</small>';
-        }
-        if (o.btn === 'pack') {
-          const pr = IAP_DIAMONDS_ENABLED && o.sku ? iapPrice(o.sku) : '';
-          return pr ? '<button type="button" class="sp-buy gems" data-pack="' + o.sku + '"><b>' + pr + '</b></button>' : '<small class="sp-miss">' + T('codex.paid.soon') + '</small>';
-        }
-        if (o.btn === 'use') return '<button type="button" class="sp-use" data-k="' + o.key + '">' + T('codex.use') + '</button>';
-        if (o.btn === 'inuse') return '<strong class="sp-state">✓ ' + T('codex.inuse') + '</strong>';
-        return '';
-      };
-      // joias padrão: qualquer uma vira o ícone de perfil, de graça (linha própria, com área de toque de dedo)
-      const row = (o) => '<li class="sp-item' + (o.key === 'gem.resgate' ? ' sp-featured' : '') + (o.key === 'gem.classic' ? ' sp-classic' : '') + (o.btn === 'soon' ? ' soon' : '') + (o.btn === 'inuse' ? ' on' : '') + '">' +
-        (o.key === 'hammer' ? '<span class="sp-ribbon-tag jade">' + T('shop.tag.used') + '</span>' : '') +
-        '<div class="sp-art"><img alt="" src="' + o.img + '"></div>' +
-        '<div class="sp-text"><b>' + o.name + '</b>' + (o.desc ? '<span>' + o.desc + '</span>' : '') +
-        (o.strip ? '<span class="sp-strip">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" src="assets/skins-lr/' + o.strip + '/' + k + '.webp">').join('') + '</span>' : '') + (o.note ? '<small>' + o.note + '</small>' : '') +'</div>' +
-        '<div class="sp-act">' + action(o) + '</div></li>';
-      const packSection = () => {
-        if (!coinOffers.length) return '';
-        const ordered = coinOffers.slice().sort((a, b) => b.pack.coins - a.pack.coins);
-        const baseRate = 20; // 400 moedas / 20 diamantes
-        return '<section class="sp-packs" aria-labelledby="spPacksTitle">' +
-          '<h3 id="spPacksTitle" class="sp-sec">' + T('shop.packs.coins') + '</h3><ul class="sp-pack-grid">' +
-          ordered.map((o, i) => {
-            const feature = i === 0;
-            const bonus = !feature && o.price ? Math.round(((o.pack.coins / o.price) / baseRate - 1) * 100) : 0;
-            const badge = feature ? '<span class="sp-ribbon-tag gold">' + T('shop.tag.best') + '</span>' : (bonus > 0 ? '<span class="sp-ribbon-tag jade">' + T('shop.tag.popular') + '</span><span class="sp-badge-pct">+' + bonus + '%</span>' : '');
-            return '<li class="sp-item sp-pack' + (feature ? ' sp-pack-hero' : '') + '">' + badge +
-              '<div class="sp-pack-art" aria-hidden="true"><img alt="" src="assets/loja-reliquias/moedas-' + o.pack.coins + '.webp"></div>' +
-              '<div class="sp-pack-value"><strong>' + o.name + '</strong><span>' + o.desc + '</span></div>' +
-              '<div class="sp-act">' + action(o) + '</div></li>';
-          }).join('') + '</ul></section>';
-      };
-      const kitSection = () => (tab !== 'items' ? '' : '<section class="sp-kits" aria-labelledby="spKitsTitle"><h3 id="spKitsTitle" class="sp-sec">' + T('shop.kits') + '</h3><ul>' + SHOP_KITS.map((k, idx) => {
-        const its = k.items.map(drShopItem), was = its.reduce((n, it) => n + it.price, 0), miss = k.price - save.coins, name = T('shop.kit.' + k.id);
-        const pct = was > k.price ? Math.round((1 - k.price / was) * 100) : 0;
-        return '<li class="sp-item sp-kit' + (idx === 0 ? ' sp-kit-hero' : '') + '" data-kit="' + k.id + '">' +
-          (idx === 0 ? '<span class="sp-ribbon-tag red">' + T('shop.tag.offer') + '</span>' : '') +
-          (pct > 0 ? '<span class="sp-badge-pct">-' + pct + '%</span>' : '') +
-          '<b class="sp-kit-name">' + name + '</b><div class="sp-kit-row">' + its.map((it) => '<figure data-it="' + it.id + '"><span><img alt="" src="' + itemImg(it, 128) + '"><i>1×</i></span><figcaption>' + T('item.' + it.id) + '</figcaption><small>' + T('shop.have', { n: save.items[it.id] || 0 }) + '</small></figure>').join('<em aria-hidden="true">+</em>') + '</div>' +
-          '<div class="sp-kit-foot"><span class="sp-kit-was">' + T('shop.kit.was') + ' ' + coin(32) + '<s>' + was + '</s></span><div class="sp-act"><button type="button" class="sp-buy" data-buykit="' + k.id + '" aria-label="' + T('shop.buy') + ' ' + name + ' ' + k.price + ' ' + T('shop.coins') + '"' + (miss > 0 ? ' data-short="1"' : '') + '><b>' + coin(48) + k.price + '</b></button></div></div></li>';
-      }).join('') + '</ul></section>');
-      const list = order.map((sec) => {
-        const group = offers.filter((o) => o.sec === sec);
-        return group.length ? (sec ? '<h3 class="sp-sec">' + T(sec) + '</h3>' : '') + '<ul class="sp-catalog">' + group.map(row).join('') + '</ul>' : '';
-      }).join('');
-      const webSale = tab === 'diamonds' && IAP_DIAMONDS_ENABLED && !APP;
-      const webPay = () => !!(window.LRPay && LRPay.enabled()); // compra pela web: arquivo que só existe no site
-      const webPacks = () => '<ul class="sp-webpacks">' + GEM_PACKS.map((n) => '<li><img alt="" src="' + DIAMOND_IMG + '"><b>' + n + '</b><small>' + T('shop.gems.unit') + '</small></li>').join('') + '</ul>' +
-        '<p class="sp-earn sp-web">' + T('shop.gems.web') + '</p>' +
-        '<a class="btn small sp-playbtn" href="https://play.google.com/store/apps/details?id=io.github.oddloom.lostrelics" target="_blank" rel="noopener">' + T('shop.gems.openplay') + '</a>';
-      const card = openModal(
-        '<header class="sp-head">' +
-          '<button type="button" class="sp-back" id="mBack" aria-label="' + T('close') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
-          '<h2 style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span' + (tab === 'diamonds' ? ' class="long"' : '') + '>' + T(tab === 'diamonds' ? 'shop.tab.diamonds' : 'shop.title') + '</span></h2>' +
-          '<div class="sp-wallet"><button type="button" class="sp-coins" aria-label="' + T('shop.tab.coins') + ': ' + save.coins + '">' + coin(64) + '<b>' + save.coins.toLocaleString() + '</b></button>' +
-            '<button type="button" class="sp-gems" aria-label="' + T('shop.tab.diamonds') + ': ' + diamonds + '">' + gemIc(64) + '<b>' + diamonds.toLocaleString() + '</b></button></div></header>' +
-        // a página de diamantes não tem aba: abre pelo saldo no topo (aqui e em Desafios) ou quando falta saldo
-        (tab === 'diamonds' ? '' : '<nav class="sp-tabs" aria-label="' + T('shop.title') + '">' + CODEX_TABS.map((t) => '<button type="button" data-tab="' + t.id + '"' + (t.id === tab ? ' class="on"' : '') + ' aria-pressed="' + (t.id === tab) + '"><img alt="" src="' + art(t.icon) + '"><span>' + T('shop.tab.' + t.id) + '</span></button>').join('') + '</nav>') +
-        (!short && tab === 'items' && !mcOff().shop ? '' : '<p class="sp-help' + (short ? ' short' : '') + '">' + (short ? T('shop.short.' + (tab === 'coins' ? 'coins' : 'gems'), { n: short }) : T('shop.help.' + tab)) + '</p>') +
-        '<div class="sp-list" data-tab="' + tab + '">' +
-        (tab === 'items' ? (!short ? mcHero('shop', 'bau', T('shop.help.items')) : '') + kitSection() + adCoinsHTML() + list + packSection()
-          : packSection() + ((tab === 'coins') ? adCoinsHTML() : '') + (webSale ? (webPay() ? LRPay.html(DIAMOND_IMG) : webPacks()) : list)) +
-        (tab === 'diamonds' ? '<p class="sp-earn sp-free">' + gemIc() + '<span>' + T('shop.gems.free') + '</span></p>' + noAdsHTML()
-          : tab === 'coins' ? '' : '<p class="sp-earn">' + coin(48) + T('shop.earn') + '</p>') + '</div>');
-      const openBank = (to, missing) => { if (tab === to) return; if (!ret) ret = tab; tab = to; short = missing || null; render(); };
-      offerAdCoins(card, () => { if (shopOpen()) render(); });
-      mcBind(card, 'shop', (hero) => { card.querySelector('.sp-list').insertAdjacentHTML('beforebegin', '<p class="sp-help">' + T('shop.help.items') + '</p>'); hero.remove(); });
-      card.querySelector('.sp-gems').onclick = () => { Sound.play('click'); openBank('diamonds'); };
-      card.querySelector('.sp-coins').onclick = () => { Sound.play('click'); openBank('coins'); };
-      card.classList.add('shop-page', 'shop-vault');
-      if (webSale && webPay()) LRPay.bind(card);
-      card.querySelector('.sp-list').scrollTop = keep;
-      card.querySelectorAll('.sp-tabs button').forEach((b) => { b.onclick = () => { if (tab === b.dataset.tab) return; Sound.play('click'); tab = b.dataset.tab; ret = short = null; render(); }; });
-      const find = (k) => offers.find((o) => o.key === k) || coinOffers.find((o) => o.key === k);
-      card.querySelectorAll('.sp-buy[data-k]').forEach((b) => { b.onclick = () => {
-        const o = find(b.dataset.k); if (!o) return;
-        const missing = o.price - (o.gems ? save.diamonds || 0 : save.coins);
-        if (missing > 0) { Sound.play('click'); openBank(o.gems ? 'diamonds' : 'coins', missing); return; }
-        const from = o.pack ? rectOf(b) : null;
-        if (o.gems) save.diamonds -= o.price; else save.coins -= o.price;
-        if (o.pack) save.coins += o.pack.coins;
-        else if (o.it) save.items[o.it.id] = (save.items[o.it.id] || 0) + 1;
-        else { save.owned.push(o.sk.id); save.skins[T0.slot] = o.sk.value; applySkins(); }
-        persist(); Sound.play('chest'); render(); paintWallet();
-        if (o.pack) gainFx('coins', o.pack.coins, from, 80);
-      }; });
-      card.querySelectorAll('[data-buykit]').forEach((b) => { b.onclick = () => {
-        const k = SHOP_KITS.find((x) => x.id === b.dataset.buykit); if (!k) return;
-        const missing = k.price - save.coins;
-        if (missing > 0) { Sound.play('click'); openBank('coins', missing); return; }
-        const before = save.coins, from = rectOf(b);
-        save.coins -= k.price; for (const id of k.items) save.items[id] = (save.items[id] || 0) + 1;
-        persist(); Sound.play('chest'); render(); paintWallet(); kitFx(k.id, before, from);
-      }; });
-      card.querySelectorAll('.sp-buy[data-pack]').forEach((b) => { b.onclick = async () => {
-        if (!IAP_DIAMONDS_ENABLED) return;
-        const sku = b.dataset.pack; if (!IAP_DIAMONDS[sku] && !IAP_COINS[sku]) return;
-        b.disabled = true; Sound.play('click');
-        const ok = await iapBuy(sku);
-        if (shopOpen()) render();
-        if (ok) paintWallet();
-      }; });
-      card.querySelectorAll('[data-noads]').forEach((b) => { b.onclick = async () => { b.disabled = true; Sound.play('click'); await iapBuy(IAP_NO_ADS); if (shopOpen()) render(); }; });
-      card.querySelectorAll('[data-restore]').forEach((b) => { b.onclick = async () => { b.disabled = true; Sound.play('click'); await iapRestore(); if (shopOpen()) render(); }; });
-      card.querySelectorAll('.sp-use').forEach((b) => { b.onclick = () => {
-        const o = find(b.dataset.k); if (!o) return;
-        save.skins[T0.slot] = o.sk.value; persist(); applySkins(); Sound.play('create'); render();
-      }; });
-      // voltar: se veio por falta de saldo, volta pra aba onde estava
-      card.querySelector('#mBack').onclick = () => { Sound.play('click'); if (ret) { tab = ret; ret = short = null; render(); return; } closeModal(); if (back) back(); };
+    const fromHome = !back && scene === 'menu';
+    const ctx = {
+      T, lang: I18N.lang, save: () => save, app: APP, price: iapPrice, openModal,
+      buy: async (sku) => { const ok = await iapBuy(sku); if (ok) paintWallet(); return ok; },
+      equip: (slot, value) => { save.skins[slot] = value; persist(); applySkins(); Sound.play('create'); },
+      sound: () => Sound.play('click'),
+      art: (k) => ART.nodeImg(k) || ART.icon('chest', 128),
+      close: () => { closeModal(); if (back) back(); },
+      isOpen: () => shopOpen() && $('modalCard').classList.contains('loja'),
+      canRestore, navLabel: (k) => T(k),
+      nav: fromHome ? (dest) => { closeModal(); HOME_OPEN[dest](); } : null,
     };
-    render();
+    LRShop.open(ctx, ['gems', 'words', 'trail'].includes(startTab) ? 'visual' : 'offers', { need: need > 0 ? need : 0, toCoins: startTab === 'coins', starter: startTab === 'starter' });
     // prévias das skins vêm no pacote extra: se a loja abriu antes dele chegar, redesenha quando chegar
-    if (!EXTRA.done) extraReady().then(() => { if (shopOpen()) render(); });
-  }
-  // compra de combo: o saldo desce, as moedas vão do saldo ao botão e cada item salta para o contador dele
-  function kitFx(id, before, from) {
-    const card = $('modalCard'), li = card.querySelector('[data-kit="' + id + '"]');
-    if (!li || calm()) return;
-    const bal = card.querySelector('.sp-coins b'), src = rectOf(card.querySelector('.sp-coins img')), dst = rectOf(li.querySelector('[data-buykit]')) || from;
-    if (bal) { const t0 = performance.now(), end = save.coins; const step = (t) => { if (!bal.isConnected) return; const p = Math.min(1, (t - t0) / 700); bal.textContent = Math.round(before + (end - before) * p).toLocaleString(); if (p < 1) requestAnimationFrame(step); }; bal.textContent = before.toLocaleString(); requestAnimationFrame(step); }
-    const mid = (r) => [r.left + r.width / 2 - 16, r.top + r.height / 2 - 16];
-    if (src && dst) for (let i = 0; i < 6; i++) {
-      const f = document.createElement('img'); f.className = 'gain-fly coins'; f.alt = ''; f.src = COIN_IMG; gainLayer().appendChild(f);
-      if (!f.animate) { f.remove(); continue; }
-      const [ax, ay] = mid(src), [bx, by] = mid(dst);
-      f.animate([{ transform: 'translate(' + ax + 'px,' + ay + 'px) scale(.8)', opacity: 1 }, { transform: 'translate(' + bx + 'px,' + by + 'px) scale(.45)', opacity: .2 }], { duration: 560, delay: i * 60, easing: 'cubic-bezier(.5,.05,.35,1)', fill: 'both' });
-      setTimeout(() => f.remove(), 600 + i * 60);
-    }
-    li.querySelectorAll('figure').forEach((fig, i) => {
-      const img = fig.querySelector('img'), n = fig.querySelector('small');
-      if (img.animate) img.animate([{ transform: 'scale(1)' }, { transform: 'translateY(-14px) scale(1.28)', offset: .4 }, { transform: 'scale(1)' }], { duration: 620, delay: 380 + i * 140, easing: 'cubic-bezier(.34,1.35,.64,1)' });
-      const plus = document.createElement('b'); plus.className = 'sp-kit-plus'; plus.textContent = '+1'; fig.appendChild(plus);
-      plus.style.animationDelay = (380 + i * 140) + 'ms'; setTimeout(() => plus.remove(), 1900 + i * 140);
-      if (n.animate) n.animate([{ scale: '1' }, { scale: '1.25' }, { scale: '1' }], { duration: 300, delay: 620 + i * 140 });
-    });
-  }
-  // Etapa 1 (Moa): sem intersticial e sem banner em lugar nenhum, então a oferta "Remover anúncios" saiu da loja.
-  // O produto (IAP_NO_ADS) e o registro de quem comprou (save.noAds) continuam; a restauração segue automática (iapRecover).
-  // Quem já comprou só vê a confirmação.
-  function noAdsHTML() {
-    if (!APP || !LR.hasNoAds(save)) return '';
-    return '<div class="sp-noads on"><b>✓ ' + T('noads.owned') + '</b><span>' + T('noads.rewarded') + '</span></div>';
-  }
-  const AD_COINS = 40, AD_COINS_PER_DAY = 3;
-  const adCoinsLeft = () => AD_COINS_PER_DAY - (save.adCoins && String(save.adCoins.day) === String(drDayKey(new Date())) ? +save.adCoins.n || 0 : 0);
-  const adCoinsHTML = () => (adCoinsLeft() > 0 ? '<button type="button" class="sp-adcoins" id="mAdCoins" hidden><img alt="" src="' + COIN_IMG + '"><span><b>' + T('shop.adcoins', { n: AD_COINS }) +
-    '</b><small>' + T('shop.adcoins.sub', { left: adCoinsLeft() }) + '</small></span><i aria-hidden="true">▶</i></button>' : '');
-  // o botão só aparece quando há anúncio carregado; no site não há anúncio, então ele nunca aparece
-  function offerAdCoins(card, redraw) {
-    const b = card.querySelector('#mAdCoins');
-    if (!b) return;
-    Ads.offerReward({
-      level: 0,
-      placement: 'shop_coins',
-      anchor: b,
-      onAvailable(show) { if (!b.isConnected) return; b.hidden = false; b.onclick = () => { Sound.play('click'); b.disabled = true; show(); }; },
-      onReward() {
-        if (adCoinsLeft() <= 0) return;
-        const day = drDayKey(new Date()), used = AD_COINS_PER_DAY - adCoinsLeft();
-        save.adCoins = { day, n: used + 1 };
-        save.coins += AD_COINS;
-        const from = rectOf(b);
-        persist(); paintWallet(); Sound.play('chest'); redraw();
-        showPraise(T('shop.adcoins.got', { n: AD_COINS }), 'info');
-        gainFx('coins', AD_COINS, from, 120);
-      },
-      onSkip() { b.disabled = false; },
-    });
+    if (!EXTRA.done) extraReady().then(() => { if (ctx.isOpen()) LRShop.render(ctx); });
   }
   const shopOpen = () => modalOpen() && $('modalCard').classList.contains('shop-page') && !$('modalCard').classList.contains('champ-page') && !$('modalCard').classList.contains('exp-page');
   const pageOpen = () => modalOpen() && $('modalCard').classList.contains('shop-page'); // loja ou campeões: voltar do Android
@@ -4762,6 +4584,9 @@
   const BACK_CLOSERS = ['mBack', 'mDrX', 'mWelcomeX', 'rgBack', 'mResume', 'mFbBack', 'mEnBack', 'mFbnLater', 'mAcSkip', 'mUpdLater', 'mDrClose', 'mPrizeOk', 'mMap'];
   function androidBack() {
     if (document.hidden || document.getElementById('loading')) return 'ignorado';
+    if (introDone) { introDone('back'); return 'abertura'; }
+    if (window.LRRanking?.handleBack()) return 'ranking';
+    if (window.LRRestaurar && LRRestaurar.handleBack()) return 'restaurar';
     if (ticketOpen()) { const b = document.querySelector('.tk-btn'); if (b && !b.disabled) b.click(); return 'ticket'; }
     if (tutState.open) { closeTutorial(false); return 'tutorial'; }
     if (modalOpen()) {
@@ -4778,40 +4603,10 @@
       return 'janela';
     }
     if (scene === 'play') { openPause(); return 'pausa'; }
-    if (scene === 'map') { const b = $('btnMapBack'); if (b) b.click(); return 'mapa'; }
     return scene === 'menu' ? 'menu' : 'ignorado';
   }
   window.__lrBack = androidBack; // teste no navegador/emulador: o mesmo caminho do botão
-  // loja antiga em lista (reserva se a arte do Códice não carregar)
-  function openShopList(back) {
-    Sound.play('click');
-    const render = () => {
-      const card = openModal(
-        '<div class="eyebrow">' + T('shop.eyebrow') + '</div>' +
-        '<h2 class="metal">' + T('shop.title') + '</h2><div class="orn"><i></i></div>' +
-        '<div class="wallet"><img class="coin" alt="" src="' + COIN_IMG + '"><b>' + save.coins.toLocaleString() + '</b></div>' +
-        '<div class="shop-list">' + SHOP.map((it) =>
-          '<div class="shop-item"><img alt="" src="' + itemImg(it, 96) + '"><div><b>' + T('item.' + it.id) + '</b><span>' + T('item.' + it.id + '.d') + '</span><small>' + T('shop.have', { n: save.items[it.id] }) + '</small></div>' +
-          '<button class="btn small buy" type="button" data-id="' + it.id + '"' + (save.coins < it.price ? ' disabled' : '') + '><img class="coin" alt="" src="' + COIN_IMG + '">' + it.price + '</button></div>').join('') + '</div>' +
-        '<p class="shop-note">' + T('shop.note') + '</p>' +
-        '<div class="btns"><button class="btn dark small" id="mBack" type="button">' + T('close') + '</button></div>');
-      card.querySelectorAll('.buy').forEach((b) => { b.onclick = () => {
-        const it = SHOP.find((x) => x.id === b.dataset.id);
-        if (!it || save.coins < it.price) return;
-        save.coins -= it.price; save.items[it.id]++; persist();
-        Sound.play('chest'); render(); paintWallet();
-      }; });
-      card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); if (back) back(); };
-    };
-    render();
-  }
-  function paintWallet() {
-    if ($('v3CoinsN')) { $('v3CoinsN').textContent = save.coins.toLocaleString(); $('v3GemsN').textContent = (save.diamonds || 0).toLocaleString(); }
-    const el = $('mapCoins');
-    if (el) el.textContent = save.coins.toLocaleString();
-    $('mapShopName').textContent = T('shop.title');
-    $('btnShop').setAttribute('aria-label', T('map.shop.label', { n: save.coins.toLocaleString() }));
-  }
+  function paintWallet() { if (window.LRHome) LRHome.paint(); }
 
   // martelo: o próximo toque quebra a joia escolhida (não gasta movimento)
   let hammerMode = false, hammerFx = null;
@@ -4849,14 +4644,14 @@
   // ele é o 1º a liberar (fase 3) e os martelos guardados antes disso (presente de lançamento, ticket, loja) só aparecem nessa hora.
   const BOOST_AT = { hammer: 3, moves: 5, dyn: 8, seal: 12, orb: 16 };
   const BAR_ORDER = ['moves', 'dyn', 'hammer', 'seal', 'orb'];
-  const boostReached = (k) => (save.unlocked || 1) >= BOOST_AT[k];
+  const boostReached = (k) => reached() >= BOOST_AT[k];
   // saves antigos: quem já tinha passado da fase de um item não recebe o aviso de "reforço novo" dele (marca uma vez só)
   function boostGifts() {
     if (!save.boostGift) {
       save.boostGift = {};
-      const veteran = (save.unlocked || 1) > 1 || (save.wins || 0) > 0;
+      const veteran = reached() > 1 || (save.wins || 0) > 0;
       // martelo: quem já passou da fase 3 continua com ele liberado, sem popup retroativo
-      for (const k in BOOST_AT) if (veteran && (k === 'hammer' ? (save.unlocked || 1) > BOOST_AT.hammer : boostReached(k))) save.boostGift[k] = 1;
+      for (const k in BOOST_AT) if (veteran && (k === 'hammer' ? reached() > BOOST_AT.hammer : boostReached(k))) save.boostGift[k] = 1;
       persist();
     }
     return save.boostGift;
@@ -4904,8 +4699,8 @@
   function useBoostSlot(k) {
     if (scene !== 'play' || !state || boostBarOff()) return;
     if (!boostOpen(k)) { Sound.play('click'); showPraise(T('boost.at', { n: BOOST_AT[k] }), 'info'); return; }
-    if (!(save.items[k] > 0)) { Sound.play('click'); showPraise(T('boost.none'), 'info'); return; }
     if (busy || LR.isWon(state) || state.moves <= 0) return;
+    if (!(save.items[k] > 0)) { Sound.play('click'); openBoostBuy(k); return; }
     Sound.play('click');
     if (k === 'hammer') { hammerMode = !hammerMode; updateHammerBtn(); return; }
     hammerMode = false;
@@ -4919,6 +4714,31 @@
     }
     Sound.play('create');
     renderHUD();
+  }
+  // loja nova: reforço avulso só se compra aqui, com moedas, durante a fase
+  function openBoostBuy(k) {
+    const it = SHOP.find((x) => x.id === k);
+    if (!it || modalOpen()) return;
+    hammerMode = false; updateHammerBtn();
+    const card = openModal(
+      '<h2 class="plaque-title">' + LRShop.t(I18N.lang, 'buy') + '</h2><div class="orn"><i></i></div>' +
+      '<div class="bb-buy-art"><img alt="" src="' + itemImg(it, 128) + '"><b>×1</b></div>' +
+      '<div class="moves-line">' + T('item.' + k) + '</div>' +
+      '<div class="wallet"><img class="coin" alt="" src="' + COIN_IMG + '"><b>' + nf(save.coins) + '</b></div>' +
+      '<div class="btns"><button class="btn stack" id="mBuyBoost" type="button" aria-label="' + T('shop.buy') + ' ' + it.price + ' ' + T('shop.coins') + '">' + T('shop.buy') +
+      '<span class="sub"><img class="coin" alt="" src="' + COIN_IMG + '">' + nf(it.price) + '</span></button>' +
+      '<button class="btn dark small" id="mBack" type="button">' + LRShop.t(I18N.lang, 'cancel') + '</button></div>');
+    card.classList.add('boost-buy');
+    card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); };
+    card.querySelector('#mBuyBoost').onclick = () => {
+      const miss = it.price - save.coins;
+      if (miss > 0) { closeModal(); openShop(() => openBoostBuy(k), 'coins', miss); return; }
+      save.coins -= it.price; giftFlying.add(k); save.items[k] = (save.items[k] || 0) + 1; persist();
+      track('boost_buy', { item: k, level: Number.isInteger(level && level.id) ? level.id : 0 });
+      const src = rectOf(card.querySelector('.bb-buy-art img'));
+      closeModal(); Sound.play('chest'); renderHUD();
+      flyToSlot(k, itemImg(it, 80), src, 1, () => { giftFlying.delete(k); if (k === 'hammer') updateHammerBtn(); else paintBoostBar(); Sound.play('star'); });
+    };
   }
   // ---------- Etapa 1 (B): "Novo reforço desbloqueado!" ----------
   // Na 1ª fase em que o item libera: raios girando, painel de ouro com o item grande, nome e x3. Tocar resgata
@@ -5053,11 +4873,17 @@
     promise.then(paint).catch(() => paint([]));
   }
   // ao abrir ou entrar na conta: usa a entrada desta conta no ranking e envia o ícone escolhido que ainda não subiu
+  function syncWorldProgress() {
+    if (cloud) cloudPush(true);
+    else Records.worldRanking(save, { progressOnly: true }).catch(() => {});
+  }
   async function syncRanking() {
     try {
       if (cloud) { await cloudPush(true); await Records.identity(); }
       await Records.syncAvatar(save.avatar);
       if (Records.syncPf) await Records.syncPf(PF_AVS.includes(+pfData().av) ? +pfData().av : 7);
+      // A conta pode ter sido vinculada por identity() depois do primeiro envio do save.
+      if (!window.LR_TESTE) Records.worldRanking(save, { progressOnly: true }).catch(() => {});
     } catch (e) {}
   }
   // fase Difícil: duas abas, Semanal (reseta toda segunda) e Total (recordista de todos os tempos)
@@ -5120,9 +4946,8 @@
   const popMap = () => { try { return JSON.parse(lsGet(POP_KEY)) || {}; } catch (e) { return {}; } };
   const popHidden = (id) => popMap()[id] === localDay();
   const popHide = (id) => { const m = popMap(); m[id] = localDay(); lsSet(POP_KEY, JSON.stringify(m)); };
-  const isNewPlayer = () => (save.unlocked || 1) <= 1 && !(save.stars || {})[1];
+  const isNewPlayer = () => reached() <= 1 && !(save.stars || {})[1];
   const festaDue = () => LR.welcomeDue(save, localDay()) || (localDay() <= LR.WELCOME.until && !popHidden('festa'));
-  const missionsPopDue = () => !!window.LRMissions && !isNewPlayer() && !popHidden('missoes') && LRMissions.list(save, missionDay(), Records.week()).some((m) => !m.claimed);
   const popFree = () => scene === 'menu' && !$('screen-menu').hidden && !modalOpen();
   const popX = '<button type="button" class="w-x" id="mWelcomeX" aria-label="{x}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 3 10 8.4 15.4 3 17 4.6 11.6 10 17 15.4 15.4 17 10 11.6 4.6 17 3 15.4 8.4 10 3 4.6z"/></svg></button>';
   const popBanner = (art, ribbon) => '<div class="pop-banner pop-' + art + '"><img alt="" src="assets/ui-lr/pop-' + art + '.webp">' + (ribbon ? '<span class="pop-ribbon">' + ribbon + '</span>' : '') + '</div>';
@@ -5143,8 +4968,8 @@
     if (LR.welcomeDue(save, localDay())) await Promise.race([Promise.resolve(welcomeSync).catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]);
     let tries = 0;
     const tryShow = () => {
-      if (!festaDue() && !missionsPopDue()) return popQueueEnd();
-      if (popFree()) return festaDue() ? openWelcome() : openMissionsPop();
+      if (!festaDue()) return popQueueEnd();
+      if (popFree()) return openWelcome();
       if (++tries < 40) setTimeout(tryShow, 700); else welcomeHold = false; // está jogando: fica para a próxima abertura
     };
     setTimeout(tryShow, 500);
@@ -5180,8 +5005,7 @@
     };
     const next = (how) => {
       leave(how);
-      if (!missionsPopDue()) return popQueueEnd();
-      setTimeout(() => { if (popFree()) openMissionsPop(); else welcomeHold = false; }, gift ? 1700 : 330);
+      popQueueEnd();
     };
     card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); next('close'); };
     const jogar = () => { leave('play'); welcomeHold = false; $('btnPlay').click(); };
@@ -5192,26 +5016,6 @@
       jogar();
     };
     card.querySelector('#mWelcomePlay').onclick = () => { Sound.init(); if (novo) { Sound.play('click'); return guia(); } jogar(); };
-  }
-  function openMissionsPop() {
-    if (!missionsPopDue()) return popQueueEnd();
-    welcomeHold = true;
-    popHide('missoes'); // visto hoje
-    const list = LRMissions.list(save, missionDay(), Records.week()), ready = list.some((m) => m.ready);
-    const card = popOpen('pop-ms',
-      popBanner('missoes') +
-      '<h2 class="metal">' + T('pop.ms.title') + '</h2>' +
-      '<p class="pop-say">' + T(ready ? 'pop.ms.ready' : 'pop.ms.say') + '</p>' +
-      '<ul class="pop-mslist">' + list.map((m) => '<li class="' + (m.ready ? 'ready' : m.claimed ? 'done' : '') + '"><span>' + T('ms.' + m.id) + '</span><em>' + (m.claimed ? '✓' : m.n + '/' + m.goal) + '</em><b>' + missionPrize(m.reward) + '</b></li>').join('') + '</ul>' +
-      '<div class="btns"><button class="btn mc-cta" id="mWelcomeTut" type="button">' + T(ready ? 'pop.ms.claim' : 'pop.ms.go') + '</button>' +
-      '<button class="btn dark small" id="mWelcomePlay" type="button">' + T('rec.later') + '</button></div>');
-    const close = () => { closeModal(); paintMenu(); popQueueEnd(); };
-    card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); close(); };
-    card.querySelector('#mWelcomePlay').onclick = () => { Sound.play('click'); close(); };
-    card.querySelector('#mWelcomeTut').onclick = () => {
-      Sound.init(); Sound.play('click'); closeModal(); welcomeHold = false;
-      chalTab = 'missions'; openChallenges();
-    };
   }
   // quem pulou o tutorial recebe um único lembrete de onde deixar recado, depois de umas 3 partidas e fora da fase
   function openFeedbackNudge(after) {
@@ -5227,7 +5031,7 @@
   // só no menu e sem outra janela aberta; só vira "visto" quando o jogador toca no botão
   function queuePrizeNotice() {
     clearTimeout(prizeTimer);
-    if (welcomeHold) return; // não empilha com as boas-vindas
+    if (welcomeHold || homeLesson()) return; // não empilha com as boas-vindas ou o guia
     if (!LR.prizePending(save).diamonds) return;
     prizeTimer = setTimeout(() => {
       if (scene !== 'menu' || $('screen-menu').hidden) return;
@@ -5241,10 +5045,10 @@
     const one = p.diamonds === 1;
     const card = openModal('<h2 class="metal">' + T('prize.title') + '</h2><div class="orn"><i></i></div>' +
       '<p class="save-summary">' + T(one ? 'prize.msg.one' : 'prize.msg', { n: p.diamonds }) + '</p>' +
-      '<p class="prize-got">' + T(one ? 'prize.got.one' : 'prize.got', { n: p.diamonds }) + '</p>' +
+      '<p class="prize-got">' + T(one ? 'prize.got.one' : 'prize.got', { n: p.diamonds * LR.DIAMOND_RATE }) + '</p>' +
       '<div class="btns"><button class="btn" id="mPrizeOk" type="button">' + T('prize.ok') + '</button></div>');
     card.classList.add('energy-card', 'prize-card');
-    card.querySelector('#mPrizeOk').onclick = () => { Sound.play('click'); save.prizeSeen = p.week; persist(); const from = rectOf(card.querySelector('.prize-got')); closeModal(); gainFx('diamonds', p.diamonds, from, 120); };
+    card.querySelector('#mPrizeOk').onclick = () => { Sound.play('click'); save.prizeSeen = p.week; persist(); const from = rectOf(card.querySelector('.prize-got')); closeModal(); gainFx('coins', p.diamonds * LR.DIAMOND_RATE, from, 120); };
   }
   function askWeeklyName(back, next) {
     const card = openModal(
@@ -5274,7 +5078,7 @@
       sending = false;
       if (!card.isConnected || !input.isConnected) return;
       card.querySelector('#mSaveName').disabled = false;
-      if (r.ok) return done();
+      if (r.ok) { if (!window.LR_TESTE) syncWorldProgress(); return done(); }
       if (r.error === 'name_locked') { input.value = r.name || Records.getName(); input.readOnly = true; say(T('name.locked', { d: nameDate(r.nextChangeAt) })); }
       else { say(T(r.error === 'name_taken' ? 'name.taken' : r.error === 'invalid_name' ? 'rank.nameRule' : 'name.offline')); input.focus(); }
     };
@@ -5351,7 +5155,7 @@
       sending = false;
       if (!card.isConnected || !input.isConnected) return;
       card.querySelector('#pfSave').disabled = false;
-      if (r.ok) { Sound.play('create'); track('profile_name_set', {}); return finish(); }
+      if (r.ok) { if (!window.LR_TESTE) syncWorldProgress(); Sound.play('create'); track('profile_name_set', {}); return finish(); }
       if (r.error === 'name_locked') { input.value = r.name || Records.getName(); input.readOnly = true; say(T('name.locked', { d: nameDate(r.nextChangeAt) })); }
       else { say(T(r.error === 'name_taken' ? 'name.taken' : r.error === 'invalid_name' ? 'rank.nameRule' : 'name.offline')); input.focus(); }
     };
@@ -5368,7 +5172,8 @@
       '<button type="button" class="pf-rename" id="pfRename">' + T('pf.rename') + '</button></div></div>' +
       '<h3 class="sp-sec">' + T('pf.avatar') + '</h3><div class="pf-grid">' +
       PF_AVS.map((n) => '<button type="button" class="pf-pick' + (n === pf.av ? ' on' : '') + '" data-av="' + n + '" aria-pressed="' + (n === pf.av) + '" aria-label="' + T('pf.av', { n }) + '">' + pfFace(n) + '</button>').join('') + '</div>' +
-      '<div class="btns"><button class="btn dark small" id="pfClose" type="button">' + T('close') + '</button></div>');
+      '<div class="btns"><button class="btn small" id="pfChampions" type="button">' + T('champ.title') + '</button>' +
+      '<button class="btn dark small" id="pfClose" type="button">' + T('close') + '</button></div>');
     card.classList.add('pf-card');
     // 11/12 (Moa): joias e iniciais como foto saíram do perfil; a foto é só o avatar novo (pf.av). Compras de joias seguem na Loja (visual do tabuleiro).
     card.querySelectorAll('.pf-pick').forEach((b) => {
@@ -5377,10 +5182,11 @@
         pf.av = n; persist(); Sound.play('create'); track('profile_avatar', { av: n }); if (Records.setPf) Records.setPf(n);
         card.querySelectorAll('.pf-pick').forEach((o) => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); });
         card.querySelector('.pf-head .pf-pic').src = pfSrc(n, true);
-        document.querySelectorAll('#screen-map.m3 .cc-face.exp').forEach((img) => { img.src = pfSrc(n, false); }); showPraise(T('pf.av.set'), 'info');
+        if (window.LRHome) LRHome.paint(); showPraise(T('pf.av.set'), 'info');
       };
     });
     card.querySelector('#pfRename').onclick = () => { Sound.play('click'); closeModal(); askProfileName(openProfile); };
+    card.querySelector('#pfChampions').onclick = () => { Sound.play('click'); closeModal(); openChampions(); };
     card.querySelector('#pfClose').onclick = () => { Sound.play('click'); closeModal(); };
   }
   // ---------- Campeões (28/11, no lugar de Recordes) ----------
@@ -5398,7 +5204,7 @@
     return '<div class="pf-flag"><span>' + String.fromCodePoint(...[...cc].map((ch) => 127397 + ch.charCodeAt(0))) + '</span> ' + esc(nm) + '</div>';
   };
   const posHTML = (i) => (i < 3 ? medalHTML(i + 1) : '<i class="rk-pos">' + (i + 1) + '</i>');
-  function openChampions(start) {
+  function openChampions() {
     track('leaderboard_open', { mode: 'champions' });
     let view = { k: 'top' };
     let period = 'all'; // 02/12: Total vem primeiro; sub-abas dos recordes de fase: 'week' (semana atual) ou 'all' (total)
@@ -5413,8 +5219,7 @@
         (view.k === 'level' ? '<nav class="ch-sub">' + ['all', 'week'].map((p) => '<button type="button" data-p="' + p + '"' + (period === p ? ' class="on"' : '') + ' aria-pressed="' + (period === p) + '">' + T(p === 'week' ? 'records.tabWeek' : 'records.tabAll') + '</button>').join('') + '</nav>' : '') +
         (view.k === 'top' ? '<p class="sp-help">' + T('champ.help') + '</p>' +
           '<div class="ch-legend">' + [1, 2, 3, 4, 5].map((n) => '<span>' + medalHTML(n) + champPoints(n) + ' ' + T('champ.pt') + '</span>').join('') + '</div>' : '') +
-        '<div class="sp-list ch-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' +
-        '');
+        '<div class="sp-list ch-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>');
       card.classList.add('shop-page', 'champ-page');
       card.querySelector('#mBack').onclick = () => { Sound.play('click'); if (stack.length) { view = stack.pop(); render(); return; } closeModal(); };
       const box = card.querySelector('.ch-list'), mine = view;
@@ -5435,7 +5240,7 @@
           if (!list.length) return empty('champ.empty');
           box.innerHTML = '<ol>' + list.map((p, i) => '<li><button type="button" class="ch-row av' + (i < 3 ? ' t' + (i + 1) : '') + (p.me ? ' me' : '') + '" data-i="' + i + '">' + posHTML(i) +
             avatarHTML(p.me, 'ch-av', p.pf) + '<span class="ch-name"><b>' + esc(p.name) + '</b>' + (p.me ? '<em class="rk-you">' + T('rank.you') + '</em>' : '') + '</span>' +
-            '<span class="ch-n"><strong>' + nf(p.points) + '</strong><small>' + T('champ.unit') + '</small></span></button></li>').join('') + '</ol>' + rankOpenHTML(list.length);
+            '<span class="ch-n"><strong>' + nf(p.points) + '</strong><small>' + T('champ.unit') + '</small></span></button></li>').join('') + '</ol>';
           box.querySelectorAll('.ch-row[data-i]').forEach((b) => { b.onclick = () => { const i = +b.dataset.i; forward({ k: 'profile', p: list[i], i }); }; });
         });
       } else if (view.k === 'level') {
@@ -5447,11 +5252,7 @@
           const me = Records.getName().toLocaleLowerCase();
           if (!rows || !rows.length) empty(asked === 'week' ? 'weekly.empty' : 'records.allEmpty');
           else box.innerHTML = '<ol>' + rows.slice(0, 10).map((p, i) => '<li><div class="ch-row av' + (i < 3 ? ' t' + (i + 1) : '') + (isMeRow(p, me) ? ' me' : '') + '">' + posHTML(i) +
-            avatarHTML(isMeRow(p, me), 'ch-av', p.pf) + '<span class="ch-name"><b>' + esc(p.name) + '</b></span><span class="ch-n"><strong>' + nf(p.score) + '</strong></span></div></li>').join('') + '</ol>' + rankOpenHTML(rows.length);
-          if (save.stars[mine.id]) {
-            box.insertAdjacentHTML('beforeend', '<button type="button" class="btn small ch-play">' + T('champ.play') + '</button>');
-            box.querySelector('.ch-play').onclick = () => { Sound.play('click'); closeModal(); wipe(() => { openMap(); openPre(mine.id, true); }); };
-          }
+            avatarHTML(isMeRow(p, me), 'ch-av', p.pf) + '<span class="ch-name"><b>' + esc(p.name) + '</b></span><span class="ch-n"><strong>' + nf(p.score) + '</strong></span></div></li>').join('') + '</ol>';
           });
         };
         onPeriod();
@@ -5495,86 +5296,31 @@
   // ---------- menu ----------
   // 04/12: o Templo (Reino, Colheita, Mascotes) só abre depois da fase TEMPLE_AT. Cadeado do Design (f1-cadeado.js)
   const TEMPLE_AT = 10;
-  const templeOpen = () => (save.unlocked || 1) > TEMPLE_AT;
+  const templeOpen = () => reached() > TEMPLE_AT;
   // Etapa 1 (F): recurso travado aparece com cadeado e "Alcance a Fase X para desbloquear ___!".
   // X = a fase seguinte à que libera (o recurso abre quando o jogador chega nela)
   const reachAt = (at) => at + 1;
   const lockText = (k, at) => T('lock.' + k, { n: reachAt(at) });
   // Relíquias (Códice): abrem depois do primeiro chefe que guarda relíquia
   const relicsAt = () => Math.min(...relicLevels().map((L) => L.id));
-  const relicsOpen = () => (save.unlocked || 1) > relicsAt();
-  function paintLockedBtn(btn, nameKey, k, at) {
-    btn.classList.add('menu-locked'); btn.classList.remove('prize-ready');
-    btn.setAttribute('aria-disabled', 'true');
-    btn.innerHTML = '<img class="ml-lock" alt="" src="assets/ui-lr/cadeado.webp"><span class="tp-name">' + T(nameKey) + '</span><small class="tp-msg">' + lockText(k, at) + '</small>';
-  }
-  function unlockBtn(btn) { btn.classList.remove('menu-locked'); btn.removeAttribute('aria-disabled'); }
-  let tpLock = null, tpFreeing = false, tpRetry = 0, tpCalm = 0;
-  function paintTempleBtn() {
-    const tpBtn = $('btnTemple'); if (!tpBtn || tpFreeing) return;
-    const open = templeOpen();
-    // quem viu o cadeado e acabou de passar da fase: mostra fechado mais uma vez e abre com animação
-    const pending = open && save.templeLockSeen && !save.templeFreed && !!window.F1Cadeado;
-    if (open && !pending) {
-      if (!save.templeFreed) { save.templeFreed = true; persist(); }
-      tpLock = null; tpBtn.classList.remove('tp-locked');
-      const tpReady = !!(window.LRTemple && LRTemple.hasAttention());
-      tpBtn.textContent = T('menu.temple') + (tpReady ? ' !' : '');
-      tpBtn.classList.toggle('prize-ready', tpReady);
-      tpBtn.removeAttribute('aria-disabled');
-      return;
-    }
-    tpBtn.classList.add('tp-locked'); tpBtn.classList.remove('prize-ready');
-    tpBtn.setAttribute('aria-disabled', 'true');
-    tpBtn.innerHTML = '<span class="tp-name">' + T('menu.temple') + '</span><small class="tp-msg">' + lockText('temple', TEMPLE_AT) + '</small>';
-    tpLock = window.F1Cadeado ? F1Cadeado.mount(tpBtn, { base: 'assets/fase1/', lado: 'topo', sombra: false, fechado: 'assets/ui-lr/cadeado.webp', aberto: 'assets/ui-lr/cadeado.webp', reduced: !!REDUCED || document.documentElement.classList.contains('reduce-motion') }) : null;
-    if (!open) { if (!save.templeLockSeen) { save.templeLockSeen = true; persist(); } return; }
-    tpCalm = 0; clearTimeout(tpRetry); tpRetry = setTimeout(tryFreeTemple, 700);
-  }
-  // abre o cadeado só com o menu na tela e ~2 s sem janela (boas-vindas, missões...), pra animação ser vista
-  function tryFreeTemple() {
-    if (tpFreeing || !tpLock || save.templeFreed || !templeOpen()) return;
-    if (scene !== 'menu' || $('screen-menu').hidden) return;   // a próxima ida ao menu repinta e tenta de novo
-    if (modalOpen()) { tpCalm = 0; tpRetry = setTimeout(tryFreeTemple, 700); return; }
-    if (++tpCalm < 3) { tpRetry = setTimeout(tryFreeTemple, 700); return; }
-    tpFreeing = true;
-    Sound.play('create');
-    Promise.resolve(tpLock.liberar()).then(() => {
-      tpFreeing = false; save.templeFreed = true; persist();
-      paintTempleBtn(); showPraise(T('temple.unlocked'), 'info');
-    });
-  }
+  const relicsOpen = () => reached() > relicsAt();
   function paintMenu() {
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T(el.dataset.t); });
     const adPrivacy = $('adPrivacy');
-    if (adPrivacy) { adPrivacy.hidden = !Ads.privacyRequired(); adPrivacy.onclick = () => { Sound.play('click'); Ads.showPrivacy(); }; }
-    const going = save.unlocked > 1; // botão principal: maior, com seta e, para quem já começou, a fase em que parou
-    $('screen-menu').classList.toggle('first-session-menu', isNewPlayer());
-    // Etapa 1 (G): o botão principal mostra a fase em que o jogador parou ("FASE 6"); quem nunca jogou vê JOGAR
-    $('btnPlay').innerHTML = '<span class="play-main">' + (going ? T('level') + ' ' + Math.min(save.unlocked, LEVELS.length) : T('menu.play')) + '</span>';
-    $('btnPlay').classList.toggle('play-level', going);
-    paintHomeMissions();
-    const drBtn = $('btnDailyReward');
-    if (drBtn) drBtn.hidden = true;
-    $('btnWeekly').textContent = T('weekly.btn');
+    if (adPrivacy) adPrivacy.hidden = !Ads.privacyRequired();
     for (const [id, on, key] of [['btnSfx', Sound.sfx, 'menu.sound'], ['btnMusic', Sound.music, 'menu.music']]) {
       const b = $(id); b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', T(key) + ': ' + T(on ? 'on' : 'off')); b.title = T(key);
     }
-    $('btnLang').textContent = T('lang');
     $('btnPause').setAttribute('aria-label', T('pause'));
     $('btnHammer').setAttribute('aria-label', T('item.hammer'));
     paintAccount();
-    const chBtn = $('btnChallenges');
-    if (!chalUnlocked()) paintLockedBtn(chBtn, 'chal.btn', 'chal', CHAL_DOCK_AT);
-    else { unlockBtn(chBtn); chBtn.textContent = T('chal.btn') + (relicPending().coins ? ' !' : ''); chBtn.classList.remove('prize-ready'); }
-    paintTempleBtn();
-    $('btnFeedback').textContent = T('fb.btn');
-    if ($('btnTutorial')) $('btnTutorial').textContent = T('guide.btn');
-    const storeBtn = $('btnPlayStore');
-    if (storeBtn) {
-      storeBtn.hidden = APP;
-      if (!APP) storeBtn.setAttribute('aria-label', T('playstore.label'));
+    // o Templo abre ao passar da fase dele; quem viu o cadeado recebe o aviso uma vez
+    if (!templeOpen()) { if (!save.templeLockSeen) { save.templeLockSeen = true; persist(); } }
+    else if (!save.templeFreed) {
+      const seen = save.templeLockSeen; save.templeFreed = true; persist();
+      if (seen && scene === 'menu') showPraise(T('temple.unlocked'), 'info');
     }
+    if (window.LRHome) LRHome.paint();
   }
   // ---------- coleção de relíquias + altar de estrelas (02/11) ----------
   // Motivo pra seguir fora das fases: cada chefe vencido no Normal guarda uma relíquia; juntar estrelas enche o altar.
@@ -5653,87 +5399,49 @@
 
   // ---------- aba Desafios (02/11): libera ao chegar na fase ou comprando com moedas ----------
   const CHAL = { curse: { fase: 15, cost: 600 }, exp: { fase: 22, cost: 1500 }, rush: { fase: 27, cost: 1000 } };
-  const chalOpen = (k) => save.unlocked >= CHAL[k].fase || !!(save.chalBought || {})[k];
-  const chalRecord = (k) => (k === 'exp' ? T('chal.best.exp', { n: save.expBest || 0 }) : k === 'rush' ? T('chal.best.rush', { n: Math.min(save.rushBest || 0, rushLevels().length), m: rushLevels().length }) : T(curseDoneThisWeek() ? 'chal.best.curseDone' : 'chal.best.curse', { c: CURSE_COINS }) + (curseDoneThisWeek() ? '' : ' · +' + CURSE_DIAMONDS + ' 💎'));
+  const chalOpen = (k) => reached() >= CHAL[k].fase || !!(save.chalBought || {})[k];
+  const chalRecord = (k) => (k === 'exp' ? T('chal.best.exp', { n: save.expBest || 0 }) : k === 'rush' ? T('chal.best.rush', { n: Math.min(save.rushBest || 0, rushLevels().length), m: rushLevels().length }) : T(curseDoneThisWeek() ? 'chal.best.curseDone' : 'chal.best.curse', { c: CURSE_COINS + CURSE_DIAMONDS * LR.DIAMOND_RATE }));
   // missões do dia (data do aparelho, como a recompensa diária) e da semana (mesma semana dos rankings)
   const missionDay = () => String(drDayKey(new Date()));
-  const missionEvent = (ev) => { if (window.LRMissions) LRMissions.record(save, ev, missionDay(), Records.week()); };
-  const missionsReady = () => (window.LRMissions ? LRMissions.pending(save, missionDay(), Records.week()) : 0);
-  let chalTab = 'chal'; // 05/12 (Moa): Missões e Desafios são telas separadas; quem abre escolhe qual
+  // 12/12 (Moa): as missões viraram a reforma do templo. Não conta mais progresso; o que já estava pronto
+  // para resgatar é pago sozinho (LRMissions.claim só devolve uma vez)
+  function settleMissions() {
+    if (!window.LRMissions || scene !== 'menu') return;
+    const day = missionDay(), week = Records.week(), c0 = save.coins;
+    let paid = 0;
+    for (const m of LRMissions.list(save, day, week)) {
+      const r = m.ready && LRMissions.claim(save, m.id, day, week);
+      if (!r) continue;
+      drGrant(r, 1); paid++;
+      if (m.id === 'win2') premioEnergia('missao:' + day + ':' + m.id, 15);
+    }
+    if (!paid) return;
+    persist(); paintWallet(); track('mission_claim', { result: 'auto' });
+    const won = save.coins - c0;
+    if (won > 0) setTimeout(() => { gainFx('coins', won, null, 0); showPraise('+' + won + ' ' + T('shop.coins'), 'info'); }, 400);
+  }
+  // o botão Missões abre a reforma do templo; a bolinha avisa que dá para restaurar uma peça
+  function availableTemple() {
+    const R = window.LRRestaurar;
+    if (!R) return 0;
+    for (let w = 1, current = R.world(save.unlocked || 1); w <= current; w++) {
+      const s = R.status(save, w);
+      if (!s.soon && !s.locked && s.next >= 0 && s.falta === 0) return w;
+    }
+    return 0;
+  }
+  const canRestore = () => !!availableTemple();
   // arte da tela Desafios ("diário de expedição", 28/11): assets/ui-lr/dz-*.webp
   const dz = (n) => 'assets/ui-lr/dz-' + n + '.webp';
-  function missionPrize(r) {
-    const part = (img, text, name) => '<span class="ms-got"><img alt="' + (name || '') + '" src="' + img + '">' + text + '</span>';
-    const out = [];
-    if (r.coins) out.push(part(COIN_IMG, '+' + r.coins, T('shop.coins')));
-    if (r.diamonds) out.push(part(DIAMOND_IMG, '+' + r.diamonds, T('shop.tab.diamonds')));
-    if (r.infiniteMinutes && ENERGY_ON && INFINITE_ON) out.push(part(TK_BOLT, '∞ ' + T('energy.minutes', { n: r.infiniteMinutes }), T('energy.infinite')));
-    if (r.item) { const it = drShopItem(r.item); out.push(part(it ? itemImg(it, 64) : COIN_IMG, drRewardLabel({ item: r.item, qty: r.qty }))); }
-    return out.join('');
-  }
-  // progresso em contas de pedra: cada passo cumprido acende uma joia de jade
-  function missionBeads(m) {
-    let h = '';
-    for (let i = 0; i < m.goal; i++) h += '<i' + (i < m.n ? ' class="lit"' : '') + '></i>';
-    return '<span class="ms-beads" style="--n:' + m.goal + '" role="progressbar" aria-valuemin="0" aria-valuemax="' + m.goal + '" aria-valuenow="' + m.n + '" aria-label="' + m.n + '/' + m.goal + '">' + h + '</span>';
-  }
-  function missionsHTML() {
-    const all = LRMissions.list(save, missionDay(), Records.week());
-    const row = (m) => '<li class="ms-row' + (m.ready ? ' ready' : '') + (m.claimed ? ' done' : '') + (m.hardest ? ' top' : '') + '">' +
-      (m.hardest ? '<em class="ms-flag">' + T('ms.hardest') + '</em>' : '') +
-      '<div class="ms-txt"><b>' + T('ms.' + m.id) + '</b>' + missionBeads(m) +
-      '<small><span class="ms-count">' + m.n + '/' + m.goal + '</span><span class="ms-prize">' + missionPrize(m.reward) + '</span></small></div>' +
-      '<div class="ms-chest" aria-hidden="true"><img alt="" src="' + dz(m.claimed ? 'bau-aberto' : 'bau') + '"></div>' +
-      (m.ready ? '<button class="ms-claim" type="button" data-ms="' + m.id + '">' + T('ms.claim') + '</button>' : '') +
-      (m.claimed ? '<strong class="ms-ok"><img alt="" src="' + dz('selo') + '"><span>' + T('ms.claimed') + '</span></strong>' : '') + '</li>';
-    return ['day', 'week'].map((p) => '<h3 class="ms-sec"><img alt="" src="' + dz('bussola') + '"><span>' + T('ms.' + p) + '</span></h3><ul class="ms-list">' + all.filter((m) => m.period === p).map(row).join('') + '</ul>').join('') +
-      '<p class="ms-note">' + T('ms.note') + '</p>';
-  }
-  function claimMission(id, fromEl) {
-    const r = LRMissions.claim(save, id, missionDay(), Records.week()); // só devolve a recompensa uma vez
-    if (!r) return;
-    const from = rectOf(fromEl || document.querySelector('[data-ms="' + id + '"]')), c0 = save.coins, dem0 = save.diamonds || 0;
-    drGrant(r, 1);
-    if (id === 'win2') premioEnergia('missao:' + missionDay() + ':' + id, 15);
-    // a tela é redesenhada logo depois: o voo começa já com o saldo novo na tela
-    setTimeout(() => { gainFx('coins', save.coins - c0, from, 60); gainFx('diamonds', (save.diamonds || 0) - dem0, from, 260); }, 0);
-    persist(); paintWallet(); if (r.diamonds) cloudPush(true);
-    track('mission_claim', { result: id });
-    Sound.play('chest'); showPraise(drRewardLabel(r), 'info');
-  }
-  // Etapa 1 (G): missões na tela inicial, logo abaixo do botão da fase. Barra de progresso com "3/5" e prêmio;
-  // missão cumprida ganha RESGATAR ali mesmo (moedas/diamantes voam até o saldo). Tocar no painel abre a tela Missões.
-  // Mostra até 3: primeiro as prontas, depois as em andamento; as resgatadas saem da lista.
-  function paintHomeMissions() {
-    let box = $('homeMissions');
-    if (!box) {
-      box = document.createElement('div'); box.id = 'homeMissions'; box.className = 'home-ms';
-      $('btnPlay').insertAdjacentElement('afterend', box);
-      box.onclick = (e) => {
-        const b = e.target.closest('[data-hm]');
-        Sound.init(); Sound.play('click');
-        if (b) { b.disabled = true; claimMission(b.dataset.hm, b); return paintMenu(); }
-        chalTab = 'missions'; openChallenges();
-      };
-    }
-    const list = window.LRMissions && !isNewPlayer() ? LRMissions.list(save, missionDay(), Records.week()).filter((m) => !m.claimed) : [];
-    box.hidden = !list.length;
-    if (!list.length) return;
-    list.sort((a, b) => (b.ready - a.ready) || (b.n / b.goal - a.n / a.goal));
-    box.innerHTML = '<h3 class="hm-head"><img alt="" src="' + dz('bussola') + '"><span>' + T('ms.tab') + '</span><i aria-hidden="true">›</i></h3>' +
-      list.slice(0, 3).map((m) => '<div class="hm-row' + (m.ready ? ' ready' : '') + '"><div class="hm-txt"><b>' + T('ms.' + m.id) + '</b>' +
-        '<span class="hm-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + m.goal + '" aria-valuenow="' + m.n + '"><i style="width:' + Math.round(100 * m.n / m.goal) + '%"></i><em>' + m.n + '/' + m.goal + '</em></span></div>' +
-        (m.ready ? '<button type="button" class="hm-claim" data-hm="' + m.id + '">' + T('ms.claim') + '</button>' : '<span class="hm-prize">' + missionPrize(m.reward) + '</span>') + '</div>').join('');
-  }
   const CHAL_ART = { curse: 'faixa-maldicao', exp: 'faixa-expedicao', rush: 'faixa-chefes' };
   // 05/12 (Moa): o desafio da lava saiu da lista; o que o jogador ganhou nele continua no save
   function openChallenges() {
-    const pend = relicPending(), tab = window.LRMissions ? chalTab : 'chal';
-    const old = $('modalCard').querySelector('.sp-list[data-chtab="' + tab + '"]'), keep = old && !$('modal').hidden ? old.scrollTop : 0;
+    const pend = relicPending();
+    const old = $('modalCard').querySelector('.sp-list[data-chtab="chal"]'), keep = old && !$('modal').hidden ? old.scrollTop : 0;
     const rows = () => Object.keys(CHAL).map((k) => {
       const c = CHAL[k], open = chalOpen(k);
       const desc = k === 'curse' ? T('chal.curse.now', { c: T('curse.' + weekCurse().k) }) : T('chal.' + k + '.desc');
-      const record = open ? chalRecord(k).replace('💎', '<img class="gem-ic" alt="' + T('shop.tab.diamonds') + '" src="' + DIAMOND_IMG + '">') : T('chal.unlock', { n: c.fase });
+      const record = open ? chalRecord(k) : T('chal.unlock', { n: c.fase });
       return '<li class="chal chal-' + k + (open ? '' : ' locked') + '"><div class="chal-scene" style="background-image:url(' + dz(CHAL_ART[k]) + ')"></div>' +
         (open ? '' : '<img class="chal-lock" alt="" src="assets/ui-lr/cadeado.webp">') +
         '<div class="chal-txt"><b>' + T('chal.' + k) + '</b><span>' + desc + '</span></div>' +
@@ -5743,12 +5451,11 @@
     }).join('');
     const purse = (img, n, name) => '<span class="exp-purse"><img class="coin" alt="' + name + '" src="' + img + '"><b>' + n.toLocaleString() + '</b></span>';
     const card = openModal('<header class="sp-head"><button type="button" class="sp-back" id="mBack" aria-label="' + T('menu.back') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
-      '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span class="fit">' + T(tab === 'missions' ? 'ms.tab' : 'chal.title') + '</span></h2>' +
-      '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '<button type="button" class="exp-gems" id="mGems" aria-label="' + T('shop.tab.diamonds') + ': ' + (save.diamonds || 0) + '">' + purse(DIAMOND_IMG, save.diamonds || 0, T('shop.tab.diamonds')) + '</button></div></header>' +
-      '<div class="sp-list" data-chtab="' + tab + '">' + (tab === 'missions' ? mcHero('missions', 'missoes', T('mc.missions')) + missionsHTML()
-        : '<ul class="chal-list">' + oncinhaCardHTML() + rows() + '</ul>' + (relicsOpen() ? '<button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>'
-          : '<button class="exp-relics locked" id="mRelics" type="button" aria-disabled="true"><img alt="" src="assets/ui-lr/cadeado.webp"><span>' + T('relic.btn') + '<small>' + lockText('relics', relicsAt()) + '</small></span></button>')) + '</div>');
-    card.classList.add('shop-page', 'exp-page', tab === 'missions' ? 'exp-missions' : 'exp-chal');
+      '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span class="fit">' + T('chal.title') + '</span></h2>' +
+      '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '</div></header>' +
+      '<div class="sp-list" data-chtab="chal"><ul class="chal-list">' + oncinhaCardHTML() + rows() + '</ul>' + (relicsOpen() ? '<button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>'
+          : '<button class="exp-relics locked" id="mRelics" type="button" aria-disabled="true"><img alt="" src="assets/ui-lr/cadeado.webp"><span>' + T('relic.btn') + '<small>' + lockText('relics', relicsAt()) + '</small></span></button>') + '</div>');
+    card.classList.add('shop-page', 'exp-page', 'exp-chal');
     // textos longos (alemão, francês) encolhem até caber na placa
     const fit = () => card.querySelectorAll('.fit').forEach((el) => {
       el.style.fontSize = ''; el.classList.toggle('long', el.parentElement.tagName === 'H2' && el.textContent.length > 12);
@@ -5758,17 +5465,8 @@
     fit(); if (document.fonts) document.fonts.ready.then(fit);
     if (!EXTRA.done) extraReady().then(() => { if (card.querySelector('[data-chtab]') && card.classList.contains('exp-page') && !$('modal').hidden) openChallenges(); });
     if (keep) card.querySelector('.sp-list').scrollTop = keep;
-    mcBind(card, 'missions');
     const onGo = card.querySelector('[data-oncinha]');
     if (onGo) onGo.onclick = () => { Sound.init(); Sound.play('click'); startOncinha(); };
-    card.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => {
-      b.disabled = true; claimMission(b.dataset.ms); paintMenu();
-      // a recompensa já foi gravada; aqui é só o baú abrindo antes de redesenhar a tela
-      const li = b.closest('.ms-row'), still = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || REDUCED;
-      if (still) return openChallenges();
-      li.classList.add('opening'); li.querySelector('.ms-chest img').src = dz('bau-aberto');
-      setTimeout(() => { if (li.isConnected && !$('modal').hidden) openChallenges(); }, 750);
-    }; });
     card.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => { Sound.play('click'); closeModal(); startRun(b.dataset.play); }; });
     card.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = () => {
       const k = b.dataset.buy, cost = CHAL[k].cost;
@@ -5777,7 +5475,6 @@
       Sound.play('create'); paintMenu(); openChallenges();
     }; });
     const relics = card.querySelector('#mRelics'); if (relics) relics.onclick = () => { Sound.play('click'); if (!relicsOpen()) return showPraise(lockText('relics', relicsAt()), 'info'); openRelics(); };
-    const gems = card.querySelector('#mGems'); if (gems) gems.onclick = () => openShop(() => openChallenges(), 'diamonds');
     card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); };
   }
 
@@ -5838,7 +5535,7 @@
   function runStageWon() {
     Ads.gameplay(false); finishRun('win'); Sound.play('win'); buzz([30, 60, 30]);
     if (run.type === 'curse') {
-      if (!curseDoneThisWeek()) { save.curseWeek = Records.week(); run.coins += CURSE_COINS; run.diamonds += CURSE_DIAMONDS; }
+      if (!curseDoneThisWeek()) { save.curseWeek = Records.week(); run.coins += CURSE_COINS + CURSE_DIAMONDS * LR.DIAMOND_RATE; }
       return runFinish(true);
     }
     if (run.type === 'rush') {
@@ -5886,20 +5583,20 @@
   }
   function runFinish(won) {
     save.coins += run.coins;
-    if (run.diamonds) save.diamonds = (save.diamonds || 0) + run.diamonds;
     persist();
-    const type = run.type, stage = won ? run.stage : run.stage - 1, coins = run.coins, dems = run.diamonds || 0;
+    const type = run.type, stage = won ? run.stage : run.stage - 1, coins = run.coins;
     const card = openModal('<h2 class="plaque-title">' + T('chal.short.' + type) + '</h2><div class="orn"><i></i></div>' +
-      '<p class="save-summary">' + (type === 'curse' ? T(won ? 'run.curse.won' : 'run.curse.lost') : T('run.result', { n: Math.max(0, stage) })) + (coins ? ' ' + T('run.coins', { c: coins }) : '') + (dems ? ' · +' + dems + ' 💎' : '') + '</p>' +
+      '<p class="save-summary">' + (type === 'curse' ? T(won ? 'run.curse.won' : 'run.curse.lost') : T('run.result', { n: Math.max(0, stage) })) + (coins ? ' ' + T('run.coins', { c: coins }) : '') + '</p>' +
       '<div class="btns"><button class="btn" id="mAgain" type="button">' + T('retry') + '</button><button class="btn dark small" id="mBack" type="button">' + T('chal.btn') + '</button></div>');
-    gainFx('coins', coins, card.querySelector('.save-summary'), 600); gainFx('diamonds', dems, card.querySelector('.save-summary'), 850);
+    gainFx('coins', coins, card.querySelector('.save-summary'), 600);
     card.querySelector('#mAgain').onclick = () => { Sound.play('click'); closeModal(); Ads.interstitial(() => startRun(type), { level: 0, placement: 'run_again' }); };
-    card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); run = null; Ads.interstitial(() => wipe(() => { openMenu(); chalTab = 'chal'; openChallenges(); }), { level: 0, placement: 'run_back' }); };
+    card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); run = null; Ads.interstitial(() => wipe(() => { openMenu(); openChallenges(); }), { level: 0, placement: 'run_back' }); };
   }
   let menuReadySent = false;
   // 06/12 (Analista Oddloom, aprovado pelo Moa): quem vem do "Fazer o tutorial" da boas-vindas vê só as 3 páginas essenciais (3 joias, topo da tela, joia seta) e vai jogar;
-  // o guia completo (16 páginas) continua no botão TUTORIAL do menu.
-  const TUT_FULL = 16, TUT_SHORT = 3, TUT_OPTIONAL = 14, TUT_SKIP = 7;
+  // Pular a antiga página 14, que ensinava a jogar fases vencidas no Difícil.
+  const TUT_FULL = 15, TUT_SHORT = 3, TUT_OPTIONAL = 14, TUT_SKIP = 7;
+  const tutSource = (idx) => idx >= 13 ? idx + 1 : idx;
   let tutShort = false;
   const tutN = () => (tutShort ? TUT_SHORT : TUT_FULL); // TUT_SKIP: fim do essencial // da página 14 em diante é opcional (modos, ranking e conta)
   // rótulos por cima das figuras: [x%, y%, chave, largura%]. As imagens não têm texto, servem pros 8 idiomas
@@ -5917,12 +5614,11 @@
     [[12.8,41.5,'item.moves',23],[37.6,41.5,'item.dyn',23],[62.4,41.5,'item.seal',23],[87.2,41.5,'item.orb',23],[20.1,78.6,'item.hammer',30],[68.6,78.6,'tgl.tapgem',40]],
     [[50,38.5,'tgl.emax',60],[50,78.8,'tgl.eregen',70]],
     [[22.5,48.2,'tgl.coins',41],[77.5,48.2,'tgl.chest12',41],[50,84.2,'tgl.trail',90]],
-    [[21.5,89.2,'mode.normal',30],[78.5,89.2,'mode.hard',30]],
     [[50.2,86.3,'tgl.records',88]],
     [[50,96.2,'tgl.cloud',80]],
   ];
   const tutState = { open: false, page: 0, completed: false, pushed: false, uiBound: false, preloaded: false, swipeX: 0, swipeY: 0, swiping: false };
-  const tutImgSrc = (i) => 'assets/tutorial/p' + (i + 1 < 10 ? '0' : '') + (i + 1) + '.webp';
+  const tutImgSrc = (i) => 'assets/tutorial/p' + String(tutSource(i) + 1).padStart(2, '0') + '.webp';
   function markTutDone() {
     if (!tutState.completed) { tutState.completed = true; track('tutorial_complete', { mode: 'guide' }); }
   }
@@ -5993,11 +5689,12 @@
     $('tutScreenTitle').textContent = T(tutShort ? 'guide.title' : n === TUT_FULL ? 'guide.save' : n >= TUT_OPTIONAL ? 'guide.optional' : 'guide.title');
     $('tutScreenTitle').classList.toggle('mc-save', !tutShort && n === TUT_FULL);
     $('tutLabels').innerHTML = TUT_LABELS[p].map(([x, y, k, w]) => '<span style="left:' + x + '%;top:' + y + '%;width:' + (w || 20) + '%">' + T(k) + '</span>').join('');
-    $('tutPageTitle').textContent = T('tg.' + n + '.t');
-    $('tutPageBody').textContent = T('tg.' + n + '.d');
+    const sourcePage = tutSource(p) + 1;
+    $('tutPageTitle').textContent = T('tg.' + sourcePage + '.t');
+    $('tutPageBody').textContent = T('tg.' + sourcePage + '.d');
     mcTutorial(p, tutN());
     const imgEl = $('tutImg');
-    imgEl.alt = T('tg.' + n + '.t');
+    imgEl.alt = T('tg.' + sourcePage + '.t');
     imgEl.src = tutImgSrc(p);
     $('btnTutPrev').disabled = p === 0;
     const last = p === tutN() - 1;
@@ -6035,8 +5732,9 @@
     }
     const scr = $('screen-tutorial');
     if (scr) scr.hidden = true;
-    const go = toGame ? (isNewPlayer() ? playFirst : openMap) : openMenu;
-    if (fromPop || REDUCED) go(); else wipe(go);
+    const go = toGame && isNewPlayer() ? playFirst : openMenu;
+    const run = () => { if (fromPop || REDUCED) go(); else wipe(go); };
+    if (go === playFirst && !fromPop) playIntro(run); else run();
   }
   function openTutorial(startPage = 0, immediate = false, short = false) {
     tutShort = !!short;
@@ -6051,10 +5749,9 @@
     const enter = () => {
       tutState.open = true;
       scene = 'tutorial'; state = null; updateHammerBtn();
-      $('hud').hidden = true; $('screen-menu').hidden = true; $('screen-map').hidden = true;
+      $('hud').hidden = true; $('screen-menu').hidden = true;
       $('screen-tutorial').hidden = false;
-      syncMapAttention();
-      if (!tutState.pushed && history.pushState) {
+        if (!tutState.pushed && history.pushState) {
         try { history.pushState({ lrTutorial: true }, ''); tutState.pushed = true; } catch (e) {}
       }
       renderTutPage(startPage, 0);
@@ -6064,17 +5761,34 @@
   function openMenu() {
     tutState.open = false;
     scene = 'menu'; state = null; updateHammerBtn();
-    $('hud').hidden = true; $('screen-map').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; $('screen-menu').hidden = false;
+    $('hud').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; $('screen-menu').hidden = false;
     paintMenu();
-    fitMenuAd();
-    setTimeout(fitMenuAd, 700);
-    syncMapAttention();
+    if (window.LRHome) LRHome.show();
+    showConversion();
+    settleMissions();
     if (!menuReadySent) { menuReadySent = true; track('menu_ready'); }
     menuPops();
   }
+  // diamantes antigos viraram moedas: aviso e voo até o saldo, uma única vez
+  function showConversion() {
+    const c = save.dconvShow;
+    if (!c || scene !== 'menu') return;
+    delete save.dconvShow; save.dconvMsg = 1; persist();
+    setTimeout(() => { gainFx('coins', c, null, 0); showPraise(T('dconv.msg', { d: Math.round(c / LR.DIAMOND_RATE), c }), 'info'); }, 400);
+  }
+  function openResetNotice() {
+    save.resetSeen = 1; persist();
+    const card = openModal('<h2 class="plaque-title">' + T('reset.title') + '</h2><div class="orn"><i></i></div><p class="save-summary">' + T('reset.msg') + '</p>' +
+      '<div class="btns"><button class="btn" id="mResetOk" type="button">' + T('reset.ok') + '</button></div>');
+    card.querySelector('#mResetOk').onclick = () => { Sound.init(); Sound.play('click'); closeModal(); menuPops(); };
+  }
   function menuPops() {
+    if (save.resetNotice && !save.resetSeen) { if (!modalOpen()) openResetNotice(); return; }
     if (isNewPlayer() || welcomeHold) return;
-    if (festaDue() || missionsPopDue()) {
+    // Na primeira volta, carimbar o Ticket e orientar uma ação por vez.
+    // As boas-vindas continuam disponíveis na próxima visita livre à Home.
+    if (homeLesson()) { queueTicket(); showHomeLesson(); return; }
+    if (festaDue()) {
       welcomeHold = true;
       maybeWelcome();
       return;
@@ -6093,22 +5807,108 @@
   });
   // Até a primeira vitória, Jogar volta direto à fase 1.
   let firstStarting = false;
+  // Etapas persistentes: 1 = conhecer o templo, 2 = próxima fase, 3 = concluído.
+  function homeLesson() {
+    return save.stars[1] && nextLevel() === 2 && (save.homeLesson === 1 || save.homeLesson === 2) ? save.homeLesson : 0;
+  }
+  function advanceLesson(step) {
+    if (!homeLesson() || step <= save.homeLesson) return;
+    save.homeLesson = step;
+    persist();
+    LRHome.guide(null);
+  }
+  function showHomeLesson() {
+    if (!homeLesson() || !popFree() || ticketAutoDue() || ticketOpen() || window.LRRestaurar?.isOpen()) return;
+    if (homeLesson() === 1 && (!window.LRRestaurar || !save.blue)) advanceLesson(2);
+    const temple = homeLesson() === 1;
+    LRHome.guide(temple ? 'btnRestore' : 'btnPlay', T(temple ? 'lesson.temple' : 'lesson.play'), T('close'), () => {
+      advanceLesson(temple ? 2 : 3);
+      showHomeLesson();
+    });
+  }
+  // vídeo de abertura: só antes da primeira fase 1; se não der para tocar, a fase começa direto
+  let introDone = null;
+  function playIntro(then) {
+    if (introDone) return;
+    const box = $('intro'), v = $('introVideo'), skip = $('introSkip'), audio = $('introAudio');
+    const native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); // no app o arquivo vai junto
+    if (save.introSeen) return then();
+    const seen = () => { if (!save.introSeen) { save.introSeen = 1; persist(); } };
+    if (!box || !v || !v.canPlayType || !v.canPlayType('video/mp4') || (!native && navigator.onLine === false)) { seen(); return then(); }
+    let timer = 0;
+    // Android: o primeiro quadro pode demorar enquanto o WebView inicializa o decodificador.
+    // O prazo só corre em primeiro plano e volta ao início se a mídia avançar.
+    let lastTime = -1;
+    const arm = () => {
+      clearTimeout(timer);
+      if (!document.hidden) timer = setTimeout(() => end('timeout'), native ? 20000 : 6000);
+    };
+    const end = (how) => {
+      if (introDone !== end) return;
+      introDone = null; clearTimeout(timer);
+      seen();
+      v.onplaying = v.onended = v.onerror = v.onwaiting = v.ontimeupdate = v.onloadeddata = v.onloadedmetadata = v.onclick = skip.onclick = audio.onclick = null;
+      document.removeEventListener('visibilitychange', visibility);
+      v.pause(); v.removeAttribute('src'); v.load();
+      box.hidden = true; delete box.dataset.preparing; Sound.resume();
+      track('intro_end', { how });
+      then();
+    };
+    introDone = end;
+    scene = 'intro';
+    skip.textContent = T('intro.skip'); skip.onclick = () => { end('skip'); Sound.play('click'); };
+    // O WebView mostra seu próprio ícone de reprodução antes de decodificar o vídeo.
+    box.dataset.preparing = '1';
+    box.hidden = false; Sound.pause();
+    v.muted = !Sound.sfx && !Sound.music;
+    audio.hidden = true;
+    v.onplaying = () => { delete box.dataset.preparing; arm(); seen(); };
+    v.onloadedmetadata = v.onloadeddata = arm;
+    v.ontimeupdate = () => { if (v.currentTime > lastTime) { lastTime = v.currentTime; arm(); } };
+    v.onended = () => end('ended');
+    v.onerror = () => end('error');
+    v.src = 'assets/abertura/abertura.mp4';
+    // Sem gesto inicial, alguns navegadores permitem apenas vídeo silencioso.
+    const play = async () => {
+      arm();
+      try { await v.play(); } catch (e) {
+        if (introDone !== end || document.hidden) return;
+        if (e?.name !== 'NotAllowedError' || v.muted) return end('blocked');
+        v.muted = true;
+        audio.textContent = T('intro.audio');
+        audio.hidden = false;
+        audio.onclick = v.onclick = () => { v.muted = false; audio.hidden = true; if (v.paused) play(); };
+        play();
+      }
+    };
+    function visibility() {
+      if (document.hidden) { clearTimeout(timer); v.pause(); }
+      else play();
+    }
+    document.addEventListener('visibilitychange', visibility);
+    visibility();
+  }
   function playFirst() {
     if (firstStarting) return;
     payEnergy(1, false, (charged) => {
       persist(); firstStarting = true;
       Promise.resolve(startLevel(1, {}, false, charged)).finally(() => { firstStarting = false; });
-    }, () => { openMap(); openPre(1); });
+    }, () => { openMenu(); openPre(1); });
   }
   $('btnPlay').onclick = () => {
     Sound.init(); Sound.play('click');
     if (firstStarting) return;
     track('play_tap', { level: save.unlocked || 1 });
-    wipe(() => { if (isNewPlayer()) return playFirst(); openMap(); });
+    if (isNewPlayer()) return playIntro(() => wipe(playFirst));
+    if (homeLesson()) {
+      advanceLesson(3);
+      if (ticketCanOpen() && openTicket(() => openPre(nextLevel()))) return;
+    }
+    // quem voltou para a fase 1 no reset vê a abertura uma vez (playIntro segue direto se já viu)
+    if (save.unlocked <= 1 && !(save.stars || {})[1]) return playIntro(() => { scene = 'menu'; openPre(1); });
+    openPre(nextLevel());
   };
-  $('btnWeekly').onclick = () => { Sound.init(); Sound.play('click'); openChampions(); };
   $('btnAccount').onclick = () => { Sound.init(); Sound.play('click'); openAccount(); };
-  $('btnChallenges').onclick = () => { Sound.init(); Sound.play('click'); if (!chalUnlocked()) return showPraise(lockText('chal', CHAL_DOCK_AT), 'info'); chalTab = 'chal'; openChallenges(); };
   if (window.LRTemple) {
     LRTemple.init({
       pushNow: () => cloudPush(true), // envia já (despedida do Santuário)
@@ -6127,32 +5927,77 @@
       track,
     });
   }
-  if ($('btnTemple')) $('btnTemple').onclick = () => {
-    Sound.init();
-    if (!templeOpen() || tpFreeing) { if (tpFreeing) return; Sound.play('click'); if (tpLock) tpLock.negar(); showPraise(lockText('temple', TEMPLE_AT), 'info'); return; }
-    Sound.play('click'); if (window.LRTemple) LRTemple.open();
+  { const p = $('adPrivacy'); if (p) p.onclick = () => { Sound.play('click'); Ads.showPrivacy(); }; }
+  // ---------- tela inicial (12/2026): ela substitui o menu antigo e o mapa ----------
+  function sanctuaryOpen(tab) {
+    if (!templeOpen()) return showPraise(lockText('temple', TEMPLE_AT), 'info');
+    if (window.LRTemple) LRTemple.open(tab);
+  }
+  const HOME_OPEN = {
+    profile: () => openProfile(),
+    energy: () => openEnergy(() => {}, () => {}),
+    coins: () => openShop(null, 'coins'),
+    restore: (world) => {
+      if (!window.LRRestaurar) return showPraise(T('home.soon'), 'info');
+      LRRestaurar.open({ world, getSave: () => save, persist, T, sound: Sound, close: () => {
+        paintMenu(); queueTicket(); showHomeLesson();
+      } });
+      if (LRRestaurar.isOpen()) advanceLesson(2);
+    },
+    settings: () => openSettings(),
+    harvest: () => sanctuaryOpen('harvest'),
+    sanctuary: () => sanctuaryOpen('santuario'),
+    ticket: () => openTicket(null),
+    starter: () => { if (!LRShop.hasStarter(save)) openShop(null, 'starter'); },
+    shop: () => openShop(),
+    missions: () => HOME_OPEN.restore(availableTemple()),
+    champions: () => {
+      track('leaderboard_open', { mode: 'world' });
+      LRRanking.open({
+        state: homeState, T, sound: Sound, name: Records.getName, avatar: myAv,
+        fetchBoard: (opts) => Records.worldRanking(save, opts),
+        navigate: (key) => HOME_OPEN[key](),
+        close: () => { paintMenu(); queueTicket(); showHomeLesson(); },
+      });
+    },
+    challenges: () => { if (!chalUnlocked()) return showPraise(lockText('chal', CHAL_DOCK_AT), 'info'); openChallenges(); },
   };
-  if ($('btnTutorial')) $('btnTutorial').onclick = () => { Sound.init(); Sound.play('click'); openTutorial(); };
-  $('btnFeedback').onclick = () => { Sound.init(); Sound.play('click'); openFeedback(); };
+  function homeState() {
+    const level = Math.min(save.unlocked || 1, LEVELS.length), open = templeOpen();
+    const T2 = (keys) => Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, T(v)]));
+    return {
+      level, coins: save.coins, blue: save.blue || 0, showStarter: !LRShop.hasStarter(save),
+      avatar: pfSrc(pfData().av, false),
+      play: isNewPlayer() ? T('menu.play') : nextLevel() ? T('level') + ' ' + nextLevel() : T('home.soon'),
+      labels: T2({ profile: 'home.profile', coins: 'shop.coins', blue: 'blue.name', energy: 'home.energy', settings: 'map.settings', pet: 'home.pet',
+        harvest: 'home.harvest', sanctuary: 'home.sanctuary', ticket: 'home.ticket', starter: 'starter.title', shop: 'home.shop',
+        missions: 'home.missions', restore: 'home.restore', champions: 'home.champions', challenges: 'home.challenges' }),
+      badges: { temple: open && !!(window.LRTemple && LRTemple.hasAttention()), missions: canRestore(), chal: chalUnlocked() && relicPending().coins > 0 },
+      locks: { temple: open ? '' : lockText('temple', TEMPLE_AT) },
+    };
+  }
+  function homeEnergy() {
+    if (!ENERGY_ON) return null;
+    const n = energyNow(), left = energyNextIn(), inf = INFINITE_ON ? energiaInfinita.restante(save) : 0;
+    const waiting = INFINITE_ON && inf === null && (!!save.energiaInfinitaAte || Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate));
+    return { n: inf > 0 || waiting ? '∞' : n + '/' + maxEnergy(), t: inf > 0 ? clock(inf) : waiting ? '…' : left ? clock(left) : '' };
+  }
+  if (window.LRHome) LRHome.init({
+    open: (name) => { Sound.init(); Sound.play('click'); if (HOME_OPEN[name]) HOME_OPEN[name](); },
+    state: homeState,
+    energy: homeEnergy,
+    pets: () => Object.entries((save.santuario && save.santuario.pets) || {}).map(([id, p]) => ({ id, adult: !!p && p.evo > 1 })),
+    homePet: () => save.homePet,
+    setHomePet: (id) => { save.homePet = id; persist(); },
+  });
   $('btnSfx').onclick = () => { Sound.init(); Sound.setSfx(!Sound.sfx); paintMenu(); Sound.play('click'); };
   $('btnMusic').onclick = () => { Sound.init(); Sound.setMusic(!Sound.music); paintMenu(); };
-  $('btnLang').onclick = () => { I18N.toggle(); paintMenu(); Sound.play('click'); };
-  $('btnMapBack').onclick = () => { Sound.play('click'); wipe(openMenu); };
 
-  // ---------- mapa ----------
-  // as setas do mapa só aparecem na tela do mapa
-  const hideMapNav = () => { const n = $('mapNav'); if (n) n.hidden = true; };
+  // ---------- o mapa saiu (12/2026): quem "voltava pro mapa" cai na tela inicial ----------
   function openMap() {
     Ads.gameplay(false);
-    track('map_open', { level: save.unlocked || 1 });
-    tutState.open = false;
     f1Close();
-    scene = 'map'; state = null; updateHammerBtn();
-    $('hud').hidden = true; $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; $('screen-map').hidden = false;
-    paintMenu();
-    buildMap();
-    startMapTick();
-    syncMapAttention();
+    openMenu();
     queueTicket();
   }
   // ---------- pacote extra (15/10) ----------
@@ -6182,8 +6027,6 @@
     const go = () => {
       const E = window.ART_EXTRA, D = window.ART_DATA;
       if (!E || !D) return finish();
-      D.map3 = E.map3; D.mapDepth = E.mapDepth; D.map3b = E.map3b; D.mapDepthB = E.mapDepthB; D.map3c = E.map3c; D.mapDepthC = E.mapDepthC; D.map3a = E.map3a; D.mapDepthA = E.mapDepthA;
-      if (scene === 'map' && !MAP3.gl) buildMap();
       EXTRA.p = Math.max(EXTRA.p, 0.7);
       ART.loadExtra(E, finish, (f) => { EXTRA.p = Math.max(EXTRA.p, 0.7 + 0.3 * f); });
     };
@@ -6195,795 +6038,10 @@
     });
   }
 
-  // ---------- mapa 3D falso (15/10) ----------
-  // Maquete pintada (ampliada 4x) + mapa de profundidade: um shader desloca cada ponto conforme a distância,
-  // então ao rolar a cidade ganha relevo. As fases recebem o mesmo deslocamento (amostram a profundidade na CPU).
-  const MAP3 = { gl: null, cv: null, U: null, ready: false, depth: null, raf: 0, cam: null, tilt: [0, 0], lastTop: 0, lastT: 0, nodes: [] };
-  function mapGLInit() {
-    const D = window.ART_DATA || {};
-    if (MAP3.gl || !D.map3 || !D.mapDepth) return !!MAP3.gl;
-    const cv = document.createElement('canvas'); cv.id = 'mapGL';
-    const gl = cv.getContext('webgl', { antialias: false, alpha: false });
-    if (!gl) return false;
-    const vs = 'attribute vec2 p; varying vec2 v; void main(){ v = p * 0.5 + 0.5; v.y = 1.0 - v.y; gl_Position = vec4(p, 0.0, 1.0); }';
-    const fs = 'precision mediump float; varying vec2 v; uniform sampler2D img, dep; uniform vec2 cam; uniform float top, span, left, spanX, k;' +
-      'void main(){ vec2 uv = vec2(left + v.x * spanX, top + v.y * span); vec2 t = uv;' +
-      ' for (int i = 0; i < 2; i++) { float d = texture2D(dep, t).r; t = uv + cam * k * (d - 0.5); }' +
-      ' vec3 c = texture2D(img, t).rgb; float d = texture2D(dep, t).r; c *= 0.86 + 0.22 * d; gl_FragColor = vec4(c, 1.0); }';
-    const sh = (ty, s) => { const o = gl.createShader(ty); gl.shaderSource(o, s); gl.compileShader(o); return o; };
-    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return false;
-    gl.useProgram(pr);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    MAP3.U = {}; for (const u of ['cam', 'top', 'span', 'left', 'spanX', 'k']) MAP3.U[u] = gl.getUniformLocation(pr, u);
-    gl.uniform1i(gl.getUniformLocation(pr, 'img'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'dep'), 1);
-    // texturas do mundo (16/10: cada mundo tem a sua maquete + profundidade; trocar de mundo recarrega as duas)
-    const texs = [gl.createTexture(), gl.createTexture()];
-    let loaded = 0, ticket = 0;
-    const tex = (src, unit, my, onImg) => { const im = new Image(); im.onload = () => {
-      if (my !== ticket) return; // chegou atrasada de outro mundo
-      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, texs[unit]);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
-      for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
-      if (onImg) onImg(im);
-      if (++loaded === 2) MAP3.ready = true;
-    }; im.src = src; };
-    MAP3.setWorld = (W) => {
-      if (MAP3.texWorld === W) return;
-      MAP3.texWorld = W; MAP3.ready = false; loaded = 0; const my = ++ticket;
-      tex(D[W.map], 0, my);
-      tex(D[W.depth], 1, my, (im) => { const c = document.createElement('canvas'); c.width = 572; c.height = 1024; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 572, 1024); MAP3.depth = x.getImageData(0, 0, 572, 1024).data; });
-    };
-    MAP3.gl = gl; MAP3.cv = cv;
-    $('screen-map').insertBefore(cv, $('mapScroll'));
-    return true;
-  }
-  const mapDepthAt = (x, y) => MAP3.depth ? MAP3.depth[(Math.max(0, Math.min(1023, y | 0)) * 572 + Math.max(0, Math.min(571, x | 0))) * 4] / 255 : 0.5;
-  function mapGLFrame(t) {
-    MAP3.raf = 0;
-    if (scene !== 'map' || !MAP3.cam) return;
-    const { gl, U, cam } = MAP3, V = MAP3.view;
-    const dt = Math.min(0.05, MAP3.lastT ? (t - MAP3.lastT) / 1000 : 0.016); MAP3.lastT = t;
-    // inclinação: velocidade da rolagem + balanço lento (a maquete "respira" mesmo parada)
-    // rolagem do próprio jogo (arrasto + inércia + deslize até um alvo), no mesmo quadro do desenho: sem descompasso
-    // rolagem nativa (16/10): o dedo rola o próprio celular; aqui só lemos a posição e desenhamos tudo no mesmo quadro
-    if (V && V.native) V.top = V.el.scrollTop;
-    else if (V && !V.drag) {
-      if (V.target != null) { V.top += (V.target - V.top) * Math.min(1, dt * 6); if (Math.abs(V.target - V.top) < 0.5) { V.top = V.target; V.target = null; } }
-      else if (Math.abs(V.vel) > 8) { V.top += V.vel * dt; V.vel *= Math.pow(0.06, dt); } else V.vel = 0;
-    }
-    if (V) { V.top = Math.max(0, Math.min(V.max, V.top)); if (V.top === 0 || V.top === V.max) V.vel = 0; V.frame(); }
-    const top = V ? V.top : 0, vy = (top - MAP3.lastTop) / Math.max(0.001, dt); MAP3.lastTop = top;
-    const tgt = [Math.sin(t / 2300) * 0.2, Math.max(-1, Math.min(1, vy / 1400)) + Math.cos(t / 3100) * 0.14];
-    MAP3.tilt[0] += (tgt[0] - MAP3.tilt[0]) * Math.min(1, dt * 5); MAP3.tilt[1] += (tgt[1] - MAP3.tilt[1]) * Math.min(1, dt * 5);
-    const K = REDUCED ? 0 : 0.026, tx = MAP3.tilt[0], ty = MAP3.tilt[1] * (572 / 1024);
-    if (MAP3.ready) {
-      gl.uniform2f(U.cam, tx, ty); gl.uniform1f(U.k, K);
-      gl.uniform1f(U.top, top / cam.mapH); gl.uniform1f(U.span, cam.h / cam.mapH);
-      gl.uniform1f(U.left, -cam.O / cam.mapW); gl.uniform1f(U.spanX, cam.w / cam.mapW);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
-    // fases: o mesmo deslocamento do relevo no ponto onde cada uma está
-    const px = K * 572 * cam.s;
-    for (const nd of MAP3.nodes) { const d = mapDepthAt(nd.x, nd.y) - 0.5; nd.el.style.translate = (-tx * px * d).toFixed(1) + 'px ' + (-MAP3.tilt[1] * px * d).toFixed(1) + 'px'; }
-    MAP3.raf = requestAnimationFrame(mapGLFrame);
-  }
-  // arrasto com inércia e roda do mouse; um arrasto não vira clique numa fase
-  const MAP_DRAG = false;
-  function mapView(scroll, inner, max) {
-    const old = MAP3.view;
-    if (old && old.off) old.off();
-    scroll.scrollTop = 0; scroll.style.overflowY = 'hidden'; scroll.style.touchAction = 'none'; inner.style.willChange = 'transform';
-    const V = { top: old ? Math.min(old.top, max) : 0, target: null, vel: 0, max, drag: null, moved: false, frame: () => {} };
-    const down = (e) => { V.drag = { y: e.clientY, top: V.top, lastY: e.clientY, lastT: performance.now() }; V.target = null; V.vel = 0; V.moved = false; };
-    const move = (e) => {
-      const d = V.drag; if (!d) return;
-      const tm = performance.now(), dy = e.clientY - d.y;
-      if (Math.abs(dy) > 6) V.moved = true;
-      V.top = Math.max(0, Math.min(V.max, d.top - dy));
-      const dts = (tm - d.lastT) / 1000; if (dts > 0) V.vel = V.vel * 0.3 + (-(e.clientY - d.lastY) / dts) * 0.7;
-      d.lastY = e.clientY; d.lastT = tm;
-    };
-    const up = () => {
-      if (!V.drag) return;
-      if (performance.now() - V.drag.lastT > 90) V.vel = 0;
-      const moved = V.moved; V.drag = null;
-      // em vez de parar solto, plana até a fase mais perto de onde a inércia levaria
-      if (moved && V.snapAt) { const proj = V.top + V.vel / 2.8; V.vel = 0; V.snapAt(Math.max(0, Math.min(V.max, proj))); }
-    };
-    const wheel = (e) => { e.preventDefault(); V.target = Math.max(0, Math.min(V.max, (V.target == null ? V.top : V.target) + e.deltaY)); };
-    const click = (e) => { if (V.moved) { e.stopPropagation(); e.preventDefault(); V.moved = false; } };
-    // 16/10, pedido dele: sem deslizar nem roda do mouse; o mapa só anda pelas setas (arrasto/roda ficam aqui se quiser voltar)
-    if (MAP_DRAG) {
-      scroll.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
-      scroll.addEventListener('wheel', wheel, { passive: false }); scroll.addEventListener('click', click, true);
-    }
-    V.off = () => { scroll.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); scroll.removeEventListener('wheel', wheel); scroll.removeEventListener('click', click, true); };
-    MAP3.view = V;
-    return V;
-  }
-  function mapGLResize(fullW, w, h) {
-    const cv = MAP3.cv, dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    cv.style.left = Math.round((fullW - w) / 2) + 'px'; cv.style.width = w + 'px'; cv.style.height = h + 'px';
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); MAP3.gl.viewport(0, 0, cv.width, cv.height);
-  }
-
-  // ---------- mundos (16/10) ----------
-  // Cada mundo tem a sua maquete 3D, a sua profundidade e o seu caminho (px da pintura 572x1024, de baixo pra cima).
-  // Mundo 2 = Cenote Sagrado (maquete do Gemini, 16/10); caminho conferido com tools\previa-caminho.ps1.
-  // 18/10: Mundo 1 = Amazônia (maquete do Gemini, trilha de troncos em S); os outros andaram +15.
-  const WORLDS = [
-    { from: 1, to: 21, longMap: 'assets/mapa/mundo1-comprido.jpg', map: 'map3a', depth: 'mapDepthA', path: [[290, 918], [260, 885], [245, 850], [254, 816], [273, 783], [305, 758], [322, 730], [321, 696], [291, 654], [248, 624], [218, 588], [230, 555], [285, 520], [325, 494], [350, 462], [351, 430], [332, 402], [299, 378], [279, 350], [282, 319], [293, 290]],
-      // nodes = centro de cada tronco: 21 troncos, 21 fases
-      nodes: [[290, 918], [260, 885], [245, 850], [254, 816], [273, 783], [305, 758], [322, 730], [321, 696], [291, 654], [248, 624], [218, 588], [230, 555], [285, 520], [325, 494], [350, 462], [351, 430], [332, 402], [299, 378], [279, 350], [282, 319], [293, 290]] },
-    { from: 22, to: 42, longMap: 'assets/mapa/mundo2-comprido.jpg', map: 'map3', depth: 'mapDepth', pathKey: 'mapPath3', nodes: [[301, 984], [316, 935], [357, 885], [358, 850], [364, 794], [364, 736], [335, 695], [290, 660], [224, 614], [202, 582], [210, 525], [230, 480], [235, 450], [245, 410], [247, 376], [258, 336], [269, 298], [270, 264], [270, 230], [271, 194], [279, 160]] },
-    { from: 43, to: 57, longMap: 'assets/mapa/mundo3-comprido.jpg', map: 'map3b', depth: 'mapDepthB', path: [[300, 1005], [320, 935], [300, 870], [240, 835], [235, 770], [265, 715], [190, 680], [110, 610], [85, 530], [130, 455], [215, 420], [300, 400], [385, 410], [455, 440], [470, 380], [400, 330], [395, 250]], nodes: [[300, 980], [316, 935], [337, 868], [259, 830], [229, 768], [235, 710], [105, 590], [92, 505], [150, 455], [217, 420], [291, 420], [364, 426], [433, 448], [367, 332], [400, 270]] },
-    // Mundo 3 = Vale das Pirâmides (maquete do Gemini, 18/10); caminho conferido com tools\previa-caminho.ps1
-    { from: 58, to: 86, longMap: 'assets/mapa/mundo4-comprido.jpg', map: 'map3c', depth: 'mapDepthC', path: [[257, 880], [290, 856], [320, 836], [338, 808], [350, 776], [324, 751], [298, 730], [267, 712], [229, 698], [193, 684], [162, 665], [139, 640], [120, 614], [110, 585], [125, 551], [156, 525], [190, 502], [227, 487], [275, 470], [318, 462], [352, 441], [362, 413], [345, 388], [303, 372], [271, 352], [262, 322], [277, 294], [298, 270], [318, 236]],
-      // 29 discos de areia = 29 fases
-      nodes: [[257, 880], [290, 856], [320, 836], [338, 808], [350, 776], [324, 751], [298, 730], [267, 712], [229, 698], [193, 684], [162, 665], [139, 640], [120, 614], [110, 585], [125, 551], [156, 525], [190, 502], [227, 487], [275, 470], [318, 462], [352, 441], [362, 413], [345, 388], [303, 372], [271, 352], [262, 322], [277, 294], [298, 270], [318, 236]] },
-  ];
-  const worldOf = (id) => Math.max(0, WORLDS.findIndex((w) => id >= w.from && id <= w.to));
-  let mapWorld = null; // mundo aberto no mapa (null = o da fase atual)
-  let mapFocusFirst = false; // foca no 1o estagio da proxima fase ao clicar Seguir ou concluir o ultimo estagio
-  // Uncial Antiqua tem algarismos "old-style": 3/4/5/7/9 descem da linha e 6/8 sobem.
-  // Altura da tinta de cada algarismo (subida/descida em % da fonte, medida no canvas) pra centralizar no anel.
-  const DIGIT_INK = { 0: [56, 3], 1: [55, 2], 2: [57, 13], 3: [56, 21], 4: [55, 22], 5: [55, 21], 6: [74, 3], 7: [55, 20], 8: [74, 3], 9: [56, 21] };
-  const numShift = (id) => {
-    let up = 0, down = 0;
-    for (const d of String(id)) { up = Math.max(up, DIGIT_INK[d][0]); down = Math.max(down, DIGIT_INK[d][1]); }
-    // com line-height 1 a linha de base fica a .83em do topo; desloca o centro da tinta pro meio
-    return ((up - down) / 200 - 0.33).toFixed(3);
-  };
-  // Família pintada no próprio projeto: normal, atual, difícil concluída e bloqueada.
-  const nodeFace = (id, state) => {
-    const src = 'assets/mapa/botoes-v2/' + state + '.png';
-    // d2/d3: número com 2/3 algarismos fica menor pra caber dentro do furo do anel
-    const dg = String(id).length;
-    return '<img class="btn-img" alt="" src="' + src + '"><span class="num map-phase-num' + (dg > 1 ? ' d' + dg : '') + '" style="transform: translateY(' + numShift(id) + 'em)" aria-label="' + id + '">' + id + '</span>';
-  };
-  // 03/12 (Moa): mapa estilo Candy Crush — mundo pintado sem fim num "planeta" que rola, estrada de pedra com trilha
-  // de runas ligando as fases, cenários por zona que se misturam, bichos místicos em pedestais, pino do jogador que
-  // anda até a próxima fase e barras de HUD por cima (nenhuma arte do mundo fica embaixo dos botões).
-  const CC = {
-    dir: 'assets/mapa/cc/',
-    tiles: ['floresta', 'cristais', 'aguas', 'ruinas', 'ceu'],
-    props: [['p-arvore', 'p-cogumelos'], ['p-cristal', 'p-geodo'], ['p-lotus', 'p-cascata'], ['p-arco', 'p-piramide'], ['p-arvore', 'p-lotus', 'p-cristal']],
-    beasts: [['b-cervo', 'b-raposa'], ['b-gato', 'b-dragao'], ['b-lontra', 'b-raposa'], ['b-coruja', 'b-dragao'], ['b-gato', 'b-cervo', 'b-coruja']],
-    sets: ['t-ponte', 't-escada', 't-rio'],
-    ZL: 24,          // fases por zona no território sem fim (depois da última fase real)
-    CHUNK: 30,       // quantas fases futuras entram de cada vez quando a câmera chega perto do topo
-  };
-  // 03/12: qual marco fica ao lado de cada fase (só nas que trazem algo marcante: chefes e o que aparece pela 1ª vez)
-  const CC_MARK = { boss: { boa: 'jiboia', frog: 'sapo', spider: 'aranha', statue: 'estatua', serpent: 'serpente', bat: 'morcego', mummy: 'mumia' },
-    tut: { sand: 'areia', barrel: 'barril', artifact: 'bau', vine: 'cipo', rock: 'rocha', idol: 'idolo', diamond: 'diamante', moss: 'musgo', portal: 'portal', bomb: 'bomba',
-      cavein: 'desabamento', clock: 'ampulheta', puzzle: 'quebracabeca', ritual: 'altar', gate: 'placa', flood: 'onda', storm: 'tempestade', dark: 'lanterna', skull: 'caveira',
-      keg: 'barril', mirror: 'espelho', cart: 'carrinho', spin: 'roda', thief: 'ladrao', statue: 'estatua', serpent: 'serpente', bat: 'morcego', mummy: 'mumia', boa: 'jiboia', frog: 'sapo', spider: 'aranha' } };
-  const markerOf = (L) => {
-    if (!L) return null;
-    if (L.thief) return 'ladrao';
-    if (L.bossKind && CC_MARK.boss[L.bossKind]) return CC_MARK.boss[L.bossKind];
-    if (L.scarab && L.boss) return 'escaravelho';
-    return (L.tut && CC_MARK.tut[L.tut]) || null;
-  };
-  function ccHud() {
-    // Uma vez só: monta a barra de baixo (Missões · Configurações · Loja · Baú) acima do banner e tira os botões do topo
-    const mapa = $('screen-map');
-    if ($('mapDock')) return;
-    const dock = document.createElement('nav');
-    dock.id = 'mapDock';
-    dock.className = 'cc-dock';
-    dock.innerHTML = '<div class="cc-dock-in"></div>';
-    mapa.appendChild(dock);
-    const din = dock.firstChild;
-    const sky = document.createElement('div');
-    sky.className = 'cc-sky'; sky.setAttribute('aria-hidden', 'true');
-    sky.innerHTML = '<i class="cc-limb"></i>';
-    mapa.insertBefore(sky, $('mapScroll').nextSibling);
-    [$('btnMapMissions'), $('btnShop'), $('btnChest')].forEach((b) => b && din.appendChild(b));
-    // 03/12 (Moa): o baú usa a mesma placa dos outros ícones, com o tempo dentro da placa
-    const ch = $('btnChest');
-    if (ch && !ch.querySelector('.chest-plaque')) {
-      ch.innerHTML = '<img id="mapChestIc" alt=""><span class="map-missions-plaque chest-plaque"><strong id="mapChestName"></strong><small id="mapChestT"></small></span>';
-    }
-    mapa.classList.add('cc');
-  }
-  function mapSettingsButton() {
-    let wx = $('mapSettings');
-    if (!wx) {
-      const old = $('mapWorlds'); if (old) old.remove();
-      const nx = $('mapNext'); if (nx) nx.remove();
-      wx = document.createElement('button'); wx.type = 'button'; wx.id = 'mapSettings'; wx.className = 'map-missions map-settings';
-      wx.innerHTML = '<img class="map-missions-ic" alt="" src="assets/ui-lr/mapa-config.webp"><span class="map-missions-plaque"><strong></strong></span>';
-      const din = $('mapDock').firstChild; din.insertBefore(wx, din.children[1] || null);
-    }
-    wx.querySelector('strong').textContent = T('map.settings');
-    wx.setAttribute('aria-label', T('map.settings'));
-    fitText(wx.querySelector('strong'), 9);
-    wx.onclick = () => { Sound.init(); Sound.play('click'); openSettings(); };
-  }
-  // 05/12 (Moa): Desafios e Templo na barra de baixo, travados até a fase que libera. Ordem: Missões · Desafios · Templo · Loja
-  // (Ajustes saiu da barra: a engrenagem do topo abre a mesma tela)
-  function mapDockExtras() {
-    const din = $('mapDock').firstChild;
-    const make = (id, art, before, name, lk, at, go) => {
-      let b = $(id);
-      if (!b) {
-        b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'map-missions map-extra';
-        b.innerHTML = '<span class="dock-art"><img class="map-missions-ic" alt="" src="' + art + '"><img class="dock-lock" alt="" src="assets/ui-lr/cadeado.webp"><small class="dock-at"></small></span><span class="map-missions-plaque"><strong></strong></span>';
-        din.insertBefore(b, before());
-      }
-      const open = (save.unlocked || 1) > at, label = b.querySelector('strong'), msg = lockText(lk, at);
-      b.classList.toggle('dock-locked', !open);
-      b.setAttribute('data-unlock-level', String(reachAt(at)));
-      label.textContent = T(name); fitText(label, 8);
-      b.querySelector('.dock-at').textContent = T('dock.at', { n: reachAt(at) });
-      b.setAttribute('aria-label', T(name) + (open ? '' : ': ' + msg));
-      b.onclick = () => { Sound.init(); Sound.play('click'); if (!((save.unlocked || 1) > at)) return showPraise(msg, 'info'); go(); };
-    };
-    make('mapChal', 'assets/ui-lr/dz-bussola.webp', () => $('btnShop'), 'dock.chal', 'chal', CHAL_DOCK_AT, () => { chalTab = 'chal'; openChallenges(); });
-    make('mapTemple', 'assets/templo/casa-onca.webp', () => $('btnShop'), 'dock.temple', 'temple', TEMPLE_AT, () => { if (window.LRTemple) LRTemple.open(); });
-    if (!$('mapChalBadge')) $('mapChal').insertAdjacentHTML('beforeend', '<i id="mapChalBadge" class="map-missions-badge" hidden>!</i>');
-    paintChalBadge();
-  }
-  function mapChestIcon() {
-    const mc = $('mapChestIc');
-    mc.onerror = () => { mc.onerror = null; mc.src = ART.icon('chest', 128); };
-    mc.src = 'assets/diaria/bau-dia7.webp';
-  }
-  // mapa v3 (map3.js): padrão desde 04/12; ?mapa=v2 volta ao antigo
-  function buildMap3() {
-    ccHud(); if ($('mapSettings')) $('mapSettings').remove(); mapDockExtras(); mapChestIcon();
-    const mapa = $('screen-map'), html = document.documentElement.classList;
-    save.orbAt = Math.min(Math.max(1, save.unlocked || 1), LEVELS.length) - 1;
-    LRMap3.build({
-      screen: mapa, scroll: $('mapScroll'), inner: $('mapInner'), save, persist, LEVELS, WORLDS, T, Sound, nodeFace,
-      avatarHtml: '<img class="cc-face exp" alt="" src="' + pfSrc(PF_AVS.includes(+pfData().av) ? +pfData().av : 7, false) + '">',
-      coinImg: COIN_IMG, diamondImg: DIAMOND_IMG,
-      lite: html.contains('gfx-lite'), calm: !!REDUCED || html.contains('reduce-motion'),
-      modalOpen, isMap: () => scene === 'map',
-      openLevel: (id) => { Sound.init(); Sound.play('click'); openPre(id); },
-      openShop: (back, tab) => { Sound.init(); Sound.play('click'); openShop(back, tab); },
-      openProfile: () => { Sound.init(); Sound.play('click'); openProfile(); },
-      openSettings: () => { Sound.init(); Sound.play('click'); openSettings(); },
-    });
-    paintWallet();
-    const w = $('mapScroll').clientWidth;
-    mapa.style.setProperty('--map-controls-width', w + 'px');
-    mapa.style.setProperty('--map-head-height', Math.ceil(mapa.querySelector('.map-head').getBoundingClientRect().height) + 'px');
-    if ($('mapNav')) $('mapNav').hidden = true;
-    if ($('mapBack')) $('mapBack').classList.remove('on');
-    $('mapInner').onclick = null; $('mapScroll').onclick = null;
-  }
-  function buildMap() {
-    if (window.LRMap3 && LRMap3.on) { buildMap3(); return; }
-    const inner = $('mapInner'), scroll = $('mapScroll'), mapa = $('screen-map');
-    if (MAP3.cv) MAP3.cv.hidden = true;
-    if (MAP3.view && MAP3.view.off) MAP3.view.off();
-    MAP3.view = null;
-    ccHud();
-
-    const lite = document.documentElement.classList.contains('gfx-lite');
-    const still = lite || REDUCED || document.documentElement.classList.contains('reduce-motion');
-    const totalLevels = LEVELS.length;
-    const lastId = Math.min(Math.max(1, save.unlocked || 1), totalLevels);
-    const curIdx = lastId - 1;
-    save.orbAt = curIdx;
-
-    mapa.classList.toggle('sphere', !still);
-    const fullW = scroll.clientWidth || W, h = scroll.clientHeight || H;
-    const w = Math.min(fullW, Math.round(h * 0.72));          // coluna jogável (nós e estrada)
-    const tilt = still ? 0 : 1;                                // 1 = mundo em esfera (LEVE e menos movimento: plano)
-    const WW = Math.round(still ? Math.max(fullW, w) : Math.max(fullW, w) * 2.2); // sobra lateral: perto do horizonte o globo mostra mais largura
-    const ox = (WW - w) / 2;
-    const stepY = Math.round(Math.max(104, Math.min(124, w * 0.28)));
-    const GZ = Math.round(stepY * 1.15);                       // vão extra na divisa de zonas (ponte, escada, rio)
-    const botPad = 120;
-    const nsPx = Math.max(54, Math.min(70, w * 0.17));
-    const RW = Math.round(nsPx * 0.92);                        // largura da estrada
-
-    const nW = WORLDS.length;
-    const zoneOf = (i) => (i < totalLevels ? worldOf(i + 1) : nW + Math.floor((i - totalLevels) / CC.ZL));
-    const themeOf = (z) => (z < nW ? z : [4, 0, 1, 2, 3][(z - nW) % 5]);
-    const zoneFrom = (z) => (z < nW ? WORLDS[z].from - 1 : totalLevels + (z - nW) * CC.ZL);
-    const zoneTo = (z) => (z < nW ? WORLDS[z].to - 1 : zoneFrom(z) + CC.ZL - 1);
-    const ptX = (i) => ox + w * (0.5 + 0.2 * Math.sin(i * 0.63 + 0.35) + 0.05 * Math.sin(i * 1.7 + 1.1));
-    const ptY = (i) => { const z = zoneOf(Math.max(0, i)); return botPad + i * stepY + z * GZ + (z >= nW ? GZ * 0.8 : 0); }; // y de baixo pra cima (portão ganha vão maior)
-    const P = (i) => (i < 0 ? [ptX(0), ptY(0) + i * stepY] : [ptX(i), ptY(i)]);
-    // Catmull-Rom -> Bézier: a mesma curva desenha a estrada e guia o pino
-    const seg = (i) => {
-      const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
-      return [p1, [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6], p2];
-    };
-    const bez = (s, t) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * s[0][k] + 3 * u * u * t * s[1][k] + 3 * u * t * t * s[2][k] + t * t * t * s[3][k]); };
-    const roadAt = (f) => { const i = Math.floor(f); return bez(seg(i), f - i); };
-
-    let NL = Math.max(totalLevels + CC.CHUNK, curIdx + CC.CHUNK); // fases desenhadas (reais + futuras)
-    const MAXL = totalLevels + 60 * CC.ZL;
-    let mapH = ptY(NL - 1) + stepY * 3;
-    const yTop = (yb) => mapH - yb;                            // de baixo (yb) para topo (scrollTop)
-
-    inner.className = 'cc-map' + (still ? ' still' : '');
-    inner.style.cssText = '';
-    inner.style.setProperty('--ns', nsPx.toFixed(1) + 'px');
-    inner.style.setProperty('--rw', RW + 'px');
-    inner.style.width = WW + 'px';
-    inner.style.marginLeft = Math.round((fullW - WW) / 2) + 'px';
-    inner.style.height = mapH + 'px';
-    mapa.style.backgroundImage = 'none';
-    mapa.style.background = '#0e1d1a';
-    scroll.style.overflowY = 'auto';
-    scroll.style.overflowX = 'hidden';
-    scroll.style.touchAction = 'pan-y';
-    scroll.style.overscrollBehavior = 'contain';
-    scroll.style.perspective = '';
-    inner.style.transform = '';
-
-    const lock = '<svg class="lock" viewBox="0 0 20 20"><path d="M6 8V6a4 4 0 1 1 8 0v2h1v10H5V8zm2 0h4V6a2 2 0 1 0-4 0z"/></svg>';
-    const img = (name, cls, style) => '<img class="' + cls + '" src="' + CC.dir + name + '.webp" alt="" decoding="async" loading="lazy" style="' + style + '">';
-    const at = (x, yb, inner2, cls, z) => '<div class="cc-at' + (cls ? ' ' + cls : '') + '" data-x="' + x.toFixed(1) + '" data-y="' + yb.toFixed(1) + '"' + (z != null ? ' data-k="' + z + '"' : '') +
-      ' style="left:' + x.toFixed(1) + 'px;bottom:' + yb.toFixed(1) + 'px' + (z != null ? ';z-index:' + z : '') + '">' + inner2 + '</div>';
-    const zoneMid = (z) => (ptY(zoneFrom(z)) + ptY(zoneFrom(z) - 1)) / 2;  // meio do vão entre duas zonas
-    const dPath = (a, b, y0, H) => { // trecho a..b em coordenadas locais do svg (topo = y0 + H)
-      const L = (p) => p[0].toFixed(1) + ' ' + (y0 + H - p[1]).toFixed(1);
-      let d = 'M ' + L(P(a));
-      for (let i = a; i < b; i++) { const s = seg(i); d += ' C ' + L(s[1]) + ' ' + L(s[2]) + ' ' + L(s[3]); }
-      return d;
-    };
-
-    // ---- uma zona (chão pintado + estrada + cenário + fases) ----
-    const zoneHtml = (z) => {
-      const th = themeOf(z), a = zoneFrom(z), b = Math.min(zoneTo(z), NL - 1);
-      if (a > b) return { ground: '', road: '', deco: '', nodes: '' };
-      const g0 = z === 0 ? 0 : zoneMid(z) - 150, g1 = (b + 1 < NL ? zoneMid(z + 1) + 150 : mapH);
-      const tile = CC.dir + 'chao-' + CC.tiles[th] + (lite ? '-leve' : '') + '.webp';
-      const ground = '<div class="cc-ground t-' + CC.tiles[th] + (z ? ' blend' : '') + (z >= nW ? ' future' : '') + '" style="bottom:' + g0.toFixed(0) + 'px;height:' + (g1 - g0).toFixed(0) + 'px;z-index:' + (z + 1) + ';background-image:url(' + tile + ')"></div>';
-
-      // estrada: do 1º nó da zona até o 1º da seguinte (sem sobrepor trechos)
-      const ra = z === 0 ? -1 : a, rb = Math.min(b + 1, NL - 1);
-      const y0 = (z === 0 ? P(-1)[1] : ptY(a)) - RW, H = ptY(rb) + RW - y0;
-      const pid = 'ccr' + z;
-      const dAll = dPath(ra, rb, y0, H);
-      const doneTo = Math.min(curIdx, rb), dDone = doneTo > ra ? dPath(ra, doneTo, y0, H) : '';
-      const road = '<svg class="cc-road" style="bottom:' + y0.toFixed(0) + 'px;height:' + H.toFixed(0) + 'px;width:' + WW + 'px" viewBox="0 0 ' + WW + ' ' + H.toFixed(0) + '" aria-hidden="true">' +
-        '<path class="r-dsh" d="' + dAll + '"/><path class="r-dot" d="' + dAll + '"/>' +
-        (dDone ? '<path class="r-dsh done" d="' + dDone + '"/><path class="r-dot done" d="' + dDone + '"/>' : '') +
-      '</svg>';
-
-      // marcos das fases: ao lado do estágio, algo que representa a novidade daquela fase (chefe, bicho, mecânica)
-      const mk = new Map();
-      for (let i = a; i <= b && i < totalLevels; i++) { const m = markerOf(LEVELS[i]); if (m) mk.set(i, m); }
-      // cenário: no lado livre de cada trecho, alternando objetos e bichos nos pedestais
-      let deco = '';
-      const every = lite ? 2 : 1;
-      for (let i = a; i < b; i += every) {
-        if (i === a || i === b - 1) continue; // perto das divisas ficam a placa e a travessia
-        if (mk.has(i) || mk.has(i + 1)) continue; // o marco da fase ocupa esse lado
-        const m = roadAt(i + 0.5), cx = m[0] - ox;
-        const left = cx > w * 0.5, free = left ? cx - RW / 2 - 10 : w - cx - RW / 2 - 10;
-        const k = i - a, beast = k % 5 === 2;
-        const list = beast ? CC.beasts[th] : CC.props[th];
-        const name = list[Math.floor(k / (beast ? 5 : 1)) % list.length];
-        if (free < 64) continue;
-        const sz = Math.min(beast ? 100 : 128, free * 1.02, w * 0.34);
-        const x = left ? ox + Math.max(sz * 0.5 - 8, free - sz * 0.62) : ox + w - Math.max(sz * 0.5 - 8, free - sz * 0.62);
-        const flip = !beast && (k % 4 === 3) ? ' flip' : '';
-        deco += at(x, m[1] - sz * 0.32, img(name, 'cc-prop' + flip + (beast ? ' beast' : ''), 'width:' + sz.toFixed(0) + 'px'), 'deco', 2);
-        if (!lite && !beast && k % 3 === 1) { // segundo objeto menor do outro lado, para encher como no Candy Crush
-          const m2 = roadAt(i + 0.15), c2 = m2[0] - ox, l2 = c2 > w * 0.5, f2 = l2 ? c2 - RW / 2 - 8 : w - c2 - RW / 2 - 8;
-          if (f2 > 70) {
-            const s2 = Math.min(84, f2 * 0.8), x2 = l2 ? ox - s2 * 0.15 + s2 * 0.5 : ox + w + s2 * 0.15 - s2 * 0.5;
-            deco += at(x2, m2[1] - s2 * 0.3, img(CC.props[th][(k + 1) % CC.props[th].length], 'cc-prop small' + (k % 2 ? ' flip' : ''), 'width:' + s2.toFixed(0) + 'px'), 'deco', 1);
-          }
-        }
-      }
-      for (const [i, name] of mk) {
-        const p = P(i), q0 = P(i - 1), q1 = P(Math.min(i + 1, NL - 1));
-        let nx = -(q1[1] - q0[1]), ny = q1[0] - q0[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
-        if ((nx > 0) !== (p[0] - ox < w * 0.5)) { nx = -nx; ny = -ny; } // para o lado com mais espaço
-        ny *= 0.35; { const l2 = Math.hypot(nx, ny); nx /= l2; ny /= l2; }
-        const sz = Math.min(76, w * 0.19), dd = nsPx * 0.62 + sz * 0.5;
-        deco += at(p[0] + nx * dd, p[1] + ny * dd - sz * 0.42, img('m-' + name, 'cc-prop mark', 'width:' + sz.toFixed(0) + 'px'), 'deco mark', 3);
-      }
-      // objetos grandes na sobra lateral (aparecem com a curvatura do planeta)
-      if (!still) for (let i = a + 1; i < b; i += 3) {
-        const m = roadAt(i + 0.3), s = Math.min(170, ox * 0.95);
-        if (s < 60) break;
-        deco += at(ox * 0.45, m[1], img(CC.props[th][i % CC.props[th].length], 'cc-prop side', 'width:' + s.toFixed(0) + 'px'), 'deco', 1);
-        deco += at(WW - ox * 0.45, m[1] + stepY * 1.4, img(CC.props[th][(i + 1) % CC.props[th].length], 'cc-prop side flip', 'width:' + s.toFixed(0) + 'px'), 'deco', 1);
-      }
-      // divisa: travessia (ponte, escada, rio) ou o portão "Em breve" depois da última fase real
-      if (z > 0 && a < NL) {
-        const mid = roadAt(a - 0.5), sw = Math.min(w * 0.7, 300);
-        if (z === nW) {
-          const gw = Math.min(140, w * 0.34);
-          deco += at(mid[0], mid[1] - gw * 0.75, img('i-portao', 'cc-gate', 'width:' + gw.toFixed(0) + 'px'), 'gate', 6);
-          deco += at(ox + w / 2, mid[1] + gw * 0.42, '<div class="cc-soon"><strong>' + T('map.cc.soon') + '</strong><small>' + T('map.theme' + (th + 1)) + ' · ' + T('map.soon.sub') + '</small></div>', 'soon', 34);
-        } else {
-          deco += at(mid[0], mid[1] - sw * 0.27, img(CC.sets[(z - 1) % CC.sets.length], 'cc-set', 'width:' + sw.toFixed(0) + 'px'), 'set', 5);
-        }
-        // placa da zona no lado livre do 1º estágio (no portão o nome já vai na placa Em breve)
-        if (z !== nW) {
-        const p = P(a), cx = p[0] - ox, left = cx > w * 0.5, free = (left ? cx : w - cx) - nsPx * 0.7 - 6;
-        const pw = Math.max(118, Math.min(170, free));
-        const sx = left ? ox + Math.max(pw / 2 + 4, cx - nsPx * 0.7 - 6 - pw / 2) : ox + Math.min(w - pw / 2 - 4, cx + nsPx * 0.7 + 6 + pw / 2);
-        deco += at(sx, p[1] - 22, '<div class="cc-sign" style="width:' + pw.toFixed(0) + 'px"><span data-t="level">' + T('level') + ' ' + (z + 1) + '</span><strong>' + T('map.theme' + (th + 1)) + '</strong></div>', 'sign', 33);
-        }
-      }
-      // fases
-      let nodes = '';
-      for (let i = a; i <= b; i++) {
-        const id = i + 1, real = i < totalLevels, L = real ? LEVELS[i] : null, st = real ? save.stars[id] || 0 : 0;
-        const locked = !real || id > save.unlocked, current = real && id === save.unlocked && !st;
-        const stateName = locked ? 'bloqueada' : current ? 'atual' : (save.hardBest[id] || (L.boss && st > 0)) ? 'dificil' : 'normal';
-        const cls = 'node simple art-v2 state-' + stateName + (st ? ' done' : '') + (L && L.boss ? ' boss' : '') + (locked ? ' locked' : '') + (current ? ' current' : '') + (real ? '' : ' future');
-        const starsHtml = st > 0 ? '<span class="node-stars" aria-hidden="true">' + [1, 2, 3].map((k) => '<i class="' + (k <= st ? 'on' : '') + '">★</i>').join('') + '</span>' : '';
-        const badge = L && L.boss ? img(st === 3 ? 'i-coroa' : 'i-caveira', 'cc-badge ' + (st === 3 ? 'crown' : 'skull'), '') : (st === 3 && save.hardBest[id] ? img('i-coroa', 'cc-badge crown', '') : '');
-        const p = P(i);
-        nodes += at(p[0], p[1], '<button type="button" class="' + cls + '" data-id="' + id + '"' + (locked ? ' disabled' : '') +
-          ' aria-label="' + T('level') + ' ' + id + (locked ? ' (' + T('map.locked') + ')' : '') + '">' + nodeFace(id, stateName) + starsHtml + badge + (locked && real ? lock : '') + '</button>', 'n', current ? 40 : 20);
-      }
-      return { ground, road, deco, nodes };
-    };
-
-    const tagZ = (s, z) => s.replace(/<(div|svg) class="(cc-ground|cc-road|cc-at)/g, '<$1 data-z="' + z + '" class="$2');
-    let zMax = zoneOf(NL - 1);
-    const parts = { ground: '', road: '', deco: '', nodes: '' };
-    for (let z = 0; z <= zMax; z++) { const r = zoneHtml(z); for (const k in parts) parts[k] += tagZ(r[k], z); }
-    const mist = '<div class="cc-mist" style="bottom:' + zoneMid(nW).toFixed(0) + 'px"></div>';
-    // Chão, estrada e névoa ficam no plano que gira (o "planeta"). Objetos, bichos, placas, fases e o pino ficam de pé
-    // num quadro por cima (dentro da rolagem), reposicionados pela mesma projeção: assim as fases nunca ficam atrás
-    // de um objeto e o toque/arrasto continua rolando o mapa.
-    let board = scroll.querySelector('.cc-board');
-    if (tilt) {
-      if (!board) { board = document.createElement('div'); board.className = 'cc-board'; scroll.insertBefore(board, inner); }
-      board.style.height = h + 'px';
-      board.style.marginBottom = -h + 'px';
-      board.hidden = false;
-      inner.innerHTML = '';
-      board.innerHTML = '<div class="cc-layer decos">' + parts.deco + '</div><div class="map-pan nodes cc-layer">' + parts.nodes + '</div><div class="cc-pin-wrap"></div>';
-    } else {
-      if (board) { board.hidden = true; board.innerHTML = ''; }
-      board = inner;
-      inner.innerHTML = '<div class="cc-layer ground">' + parts.ground + '</div>' + '<div class="cc-layer roads">' + parts.road + '</div>' +
-        '<div class="cc-layer decos">' + parts.deco + '</div>' + mist + '<div class="map-pan nodes cc-layer">' + parts.nodes + '</div><div class="cc-pin-wrap"></div>';
-    }
-
-    // ---- pino do jogador (avatar escolhido na Loja ou o explorador) ----
-    const face = '<img class="cc-face exp" alt="" src="' + pfSrc(myAv(), false) + '">';
-    const pin = document.createElement('div');
-    pin.className = 'cc-at cc-pin';
-    pin.dataset.k = 900;
-    pin.setAttribute('aria-hidden', 'true');
-    pin.innerHTML = '<div class="cc-pin-body"><img class="cc-pin-frame" alt="" src="' + CC.dir + 'i-pino.webp">' + face + '</div>';
-    board.querySelector('.cc-pin-wrap').appendChild(pin);
-
-    // ---- câmera e curvatura ----
-    const camTop = (yb) => Math.max(0, Math.min(mapH - h, yTop(yb) - h * 0.62));
-    const setTop = (y, smooth) => { if (smooth && !still) scroll.scrollTo({ top: y, behavior: 'smooth' }); else scroll.scrollTop = y; };
-    // ---- 03/12 (Moa): o mundo é uma ESFERA que gira com a rolagem ----
-    // Modelo: o chão (zonas + estrada) é enrolado num globo de raio R visto de frente. A linha "âncora" perto do pé
-    // da tela é a frente do globo; subindo, o chão curva para trás até o horizonte, que vai chegando conforme avança.
-    // O chão é pintado em pedaços (chunks) num canvas fora da tela e desenhado em faixas, cada faixa na altura e na
-    // largura que a esfera dá. Objetos, bichos e fases são "papelão": longe ficam deitados (achatados como o chão) e,
-    // ao chegar na frente, levantam e ficam em pé. Tudo 2D (drawImage + transform), leve para Android fraco.
-    const G = { on: !!tilt };
-    const mL = (fullW - WW) / 2;
-    let bbs = [];
-    const collect = () => { bbs = [...board.querySelectorAll('.cc-at')].map((el) => ({ el, x: +el.dataset.x, y: +el.dataset.y, k: +(el.dataset.k || 0), on: true, lie: !el.classList.contains('n') && !el.classList.contains('cc-pin') })); };
-    if (G.on) {
-      G.A = h * 0.86;                                  // linha da frente do globo (tela)
-      G.P = h * 2.6;                                   // distância da câmera
-      G.R = h * 0.92;                                   // raio do globo: mostra ~1,2 tela de mundo até o horizonte
-      G.yOf = (ph) => G.A - G.R * Math.sin(ph) * G.P / (G.P + G.R * (1 - Math.cos(ph)));
-      G.sOf = (ph) => G.P / (G.P + G.R * (1 - Math.cos(ph)));
-      // horizonte = ponto mais alto que a esfera mostra
-      let phH = 0, yH = G.A;
-      for (let ph = 0; ph < 1.6; ph += 0.002) { const y = G.yOf(ph); if (y < yH) { yH = y; phH = ph; } }
-      G.phH = phH; G.yH = yH;
-      let phMin = 0; while (G.yOf(phMin) < h + 6 && phMin > -1) phMin -= 0.002;
-      // faixas de ~3px na tela (mais finas não melhoram nada; mais grossas aparecem degraus)
-      G.bands = [];
-      let a = phMin, ya = G.yOf(a);
-      for (let ph = phMin; ph <= phH; ph += 0.0004) {
-        const y = G.yOf(ph);
-        if (ya - y >= 3 || ph + 0.0004 > phH) { G.bands.push({ d0: a * G.R, d1: ph * G.R, y0: ya, y1: y, s: G.sOf((a + ph) / 2) }); a = ph; ya = y; }
-      }
-      G.Rc = fullW * 0.62;                             // silhueta curva do globo (arco do horizonte)
-      G.dpr = Math.min(window.devicePixelRatio || 1, lite ? 1 : 1.5);
-      G.rs = Math.min(window.devicePixelRatio || 1, 1.25); // resolução dos pedaços do chão
-      G.CH = 1024; G.cache = new Map();
-      board.insertAdjacentHTML('afterbegin', '<canvas class="cc-globe" aria-hidden="true"></canvas>');
-      G.cv = board.querySelector('.cc-globe');
-      G.cv.width = Math.round(fullW * G.dpr); G.cv.height = Math.round(h * G.dpr);
-      G.cv.style.width = fullW + 'px'; G.cv.style.height = h + 'px';
-      G.ctx = G.cv.getContext('2d');
-      // imagens do chão e da estrada (se ainda não carregaram, o pedaço é refeito quando chegarem)
-      G.img = {};
-      const load = (k, src) => { const im = new Image(); im.decoding = 'async'; im.onload = () => { G.cache.clear(); bend(); }; im.src = src; G.img[k] = im; };
-      CC.tiles.forEach((t) => load(t, CC.dir + 'chao-' + t + '.webp'));
-      load('road', CC.dir + 'estrada.webp');
-    }
-    const ready = (im) => im && im.complete && im.naturalWidth > 0;
-    // pinta um pedaço do mundo (yb de k*CH até (k+1)*CH, medido de baixo pra cima)
-    const paintChunk = (k) => {
-      const CH = G.CH, rs = G.rs, c = document.createElement('canvas');
-      c.width = Math.round(WW * rs); c.height = Math.round(CH * rs);
-      const x = c.getContext('2d');
-      x.scale(rs, rs);
-      const y0 = k * CH, y1 = y0 + CH, Y = (yb) => y1 - yb;
-      x.fillStyle = '#24402f'; x.fillRect(0, 0, WW, CH);
-      const tileW = w * 1.45;
-      const drawZone = (z, b0, b1, alpha) => {
-        const im = G.img[CC.tiles[themeOf(z)]]; if (!ready(im)) return;
-        const lo = Math.max(b0, y0), hi = Math.min(b1, y1); if (hi <= lo) return;
-        const tH = tileW * im.naturalHeight / im.naturalWidth;
-        x.save(); x.globalAlpha = alpha; x.beginPath(); x.rect(0, Y(hi), WW, hi - lo); x.clip();
-        const n = Math.ceil((WW / 2) / tileW) + 1;
-        for (let r = Math.floor(lo / tH); r * tH < hi; r++) {
-          for (let j = -n; j <= n; j++) {
-            const tx = WW / 2 - tileW / 2 + j * tileW, ty = Y((r + 1) * tH);
-            if (j & 1) { x.save(); x.translate(tx + tileW, ty); x.scale(-1, 1); x.drawImage(im, 0, 0, tileW, tH + 0.5); x.restore(); }
-            else x.drawImage(im, tx, ty, tileW, tH + 0.5);
-          }
-        }
-        x.restore();
-      };
-      for (let z = 0; z <= zMax; z++) {
-        const a = zoneFrom(z); if (a >= NL) break;
-        const b = Math.min(zoneTo(z), NL - 1);
-        const g0 = z === 0 ? -400 : zoneMid(z) - 150, g1 = b + 1 < NL ? zoneMid(z + 1) + 150 : mapH + 400;
-        if (g1 < y0 || g0 > y1) continue;
-        if (z === 0) { drawZone(z, g0, g1, 1); continue; }
-        const F = 260, n = 13;
-        for (let q = 0; q < n; q++) drawZone(z, g0 + (F * q) / n, g0 + (F * (q + 1)) / n, (q + 0.5) / n);
-        drawZone(z, g0 + F, g1, 1);
-      }
-      // estrada (mesma curva das fases)
-      const iA = Math.max(-1, Math.floor(((y0 - botPad) / stepY)) - 3), iB = Math.min(NL - 1, Math.ceil((y1 - botPad) / stepY) + 2);
-      let i0 = 0; while (i0 < NL - 2 && ptY(i0 + 1) < y0 - RW * 2) i0++;
-      let i1 = i0; while (i1 < NL - 1 && ptY(i1) < y1 + RW * 2) i1++;
-      if (iA > iB) i0 = i1; // nada
-      const L = (p) => [p[0], Y(p[1])];
-      // 03/12 (Moa): pontilhado só ENTRE os estágios — nada abaixo da fase 1 e nada por baixo dos botões/estrelas.
-      // Cada trecho é amostrado e recortado em volta do botão (círculo) e da faixa das 3 estrelas abaixo dele.
-      const nodeClear = (w2, c) => {
-        const r = nsPx * 0.56, dx = w2[0] - c[0], dy = w2[1] - c[1];
-        if (dx * dx + dy * dy < r * r) return true;
-        return dy < 0 && dy > -(nsPx * 0.54 + 26) && Math.abs(dx) < nsPx * 0.46;
-      };
-      const roadRuns = (a2, b2) => {
-        const runs = [];
-        for (let i = a2; i < b2; i++) {
-          const s = seg(i), n0 = P(i), n1 = P(i + 1);
-          let run = [];
-          for (let k = 0; k <= 22; k++) {
-            const p = bez(s, k / 22);
-            const skip = nodeClear(p, n0) || nodeClear(p, n1);
-            if (skip) { if (run.length > 1) runs.push(run); run = []; }
-            else run.push(L(p));
-          }
-          if (run.length > 1) runs.push(run);
-        }
-        return runs;
-      };
-      const strokeRuns = (runs, col, wd, lift) => {
-        x.save(); x.lineCap = 'round'; x.setLineDash([0, 17]); x.lineDashOffset = 0;
-        x.strokeStyle = col; x.lineWidth = wd; if (lift) x.translate(0, lift);
-        for (const run of runs) { x.beginPath(); x.moveTo(run[0][0], run[0][1]); for (let k = 1; k < run.length; k++) x.lineTo(run[k][0], run[k][1]); x.stroke(); }
-        x.restore();
-      };
-      if (i1 > i0) {
-        const all = roadRuns(i0, i1), dTo = Math.min(curIdx, i1);
-        strokeRuns(all, 'rgba(0,0,0,.35)', 10.5, 2.5);
-        strokeRuns(all, 'rgba(255,255,255,.62)', 7.5, 0);
-        if (dTo > i0) {
-          const dn = roadRuns(i0, dTo);
-          strokeRuns(dn, 'rgba(60,35,0,.45)', 11, 2.5);
-          strokeRuns(dn, '#fff6d8', 8.5, 0);
-        }
-      }
-      // névoa do território futuro (depois do portão)
-      const gm = zoneMid(nW);
-      if (gm < y1) { const lo = Math.max(gm, y0); const gr = x.createLinearGradient(0, Y(gm), 0, Y(gm + 260)); gr.addColorStop(0, 'rgba(26,14,48,0)'); gr.addColorStop(1, 'rgba(26,14,48,.42)'); x.fillStyle = gr; x.fillRect(0, 0, WW, Y(lo)); }
-      return c;
-    };
-    const chunk = (k) => {
-      let c = G.cache.get(k);
-      if (!c) { c = paintChunk(k); G.cache.set(k, c); if (G.cache.size > 5) G.cache.delete(G.cache.keys().next().value); }
-      else { G.cache.delete(k); G.cache.set(k, c); }
-      return c;
-    };
-    // desenha o globo para a câmera atual
-    const drawGlobe = (ybA) => {
-      const ctx = G.ctx, dpr = G.dpr, cx = fullW / 2, CH = G.CH, rs = G.rs;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, fullW, h);
-      ctx.save();
-      ctx.beginPath(); ctx.arc(cx, G.yH + G.Rc, G.Rc, 0, Math.PI * 2); ctx.rect(0, G.yH + G.Rc, fullW, h); ctx.clip();
-      for (const b of G.bands) {
-        let lo = ybA + b.d0, hi = ybA + b.d1;
-        const dw = WW * b.s, dx = cx - (WW / 2) * b.s;
-        // a faixa pode cruzar a divisa de dois pedaços
-        while (hi > lo) {
-          const k = Math.floor(lo / CH), top = Math.min(hi, (k + 1) * CH), c = chunk(k);
-          const f0 = (lo - (ybA + b.d0)) / (b.d1 - b.d0 || 1), f1 = (top - (ybA + b.d0)) / (b.d1 - b.d0 || 1);
-          const sy0 = b.y0 + (b.y1 - b.y0) * f0, sy1 = b.y0 + (b.y1 - b.y0) * f1;
-          ctx.drawImage(c, 0, ((k + 1) * CH - top) * rs, WW * rs, (top - lo) * rs, dx, sy1, dw, sy0 - sy1 + 0.6);
-          lo = top;
-        }
-      }
-      // longe = acinzentado + neblina; perto = cor plena
-      const FH = h * 0.5;
-      const gs = ctx.createLinearGradient(0, G.yH, 0, G.yH + FH);
-      gs.addColorStop(0, 'rgba(128,128,128,.9)'); gs.addColorStop(0.55, 'rgba(128,128,128,.35)'); gs.addColorStop(1, 'rgba(128,128,128,0)');
-      ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = gs; ctx.fillRect(0, G.yH, fullW, FH);
-      const gr = ctx.createLinearGradient(0, G.yH, 0, G.yH + FH);
-      gr.addColorStop(0, 'rgba(222,232,246,.82)'); gr.addColorStop(0.3, 'rgba(222,232,246,.42)'); gr.addColorStop(0.7, 'rgba(222,232,246,.1)'); gr.addColorStop(1, 'rgba(222,232,246,0)');
-      ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = gr; ctx.fillRect(0, G.yH, fullW, FH);
-      ctx.restore();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.beginPath(); ctx.arc(cx, G.yH + G.Rc, G.Rc, Math.PI * 1.08, Math.PI * 1.92);
-      ctx.strokeStyle = 'rgba(200,255,240,.35)'; ctx.lineWidth = 6; ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.6; ctx.stroke();
-    };
-    // posição de um ponto do mundo no globo: tela (X, Y), escala e quanto o chão ali está achatado
-    const project = (b, ybA) => {
-      const ph = (b.y - ybA) / G.R;
-      const vis = ph < G.phH - 0.10 && ph > -1;
-      let X = 0, Y = 0, s = 1;
-      if (vis) { s = G.sOf(ph); Y = G.yOf(ph); }
-      const isNode = !b.lie;
-      const isPin = b.el.classList.contains('cc-pin');
-      if (vis && isNode) s = Math.max(s, isPin ? 0.58 : 0.64);
-      if (vis) X = fullW / 2 + (mL + b.x - fullW / 2) * s;
-      const inDisc = vis && (Y > G.yH + G.Rc || (X - fullW / 2) ** 2 + (Y - G.yH - G.Rc) ** 2 < G.Rc * G.Rc) && Y > -200 && Y < h + 220 && X > -260 && X < fullW + 260;
-      if (inDisc !== b.on) { b.on = inDisc; b.el.style.display = inDisc ? '' : 'none'; }
-      if (!inDisc) return null;
-      // papelão: longe fica deitado (achatado como o chão ali), perto levanta e fica em pé
-      const e = 0.002, fl = (G.yOf(ph - e) - G.yOf(ph + e)) / (2 * e * G.R) / G.sOf(ph); // achatamento do chão (1 = de frente)
-      const far = Math.max(0, Math.min(1, (ph - 0.16) / 0.5)), lie = far * far * (3 - 2 * far);
-      const sy = b.lie ? s * (1 + (fl - 1) * lie) : isNode ? s * Math.max(0.72, 1 + (fl - 1) * lie * 0.55) : s;
-      return { b, X, Y, s, sy, isNode, isPin };
-    };
-    const applyP = (p) => {
-      const b = p.b;
-      b.el.style.transform = 'translate(' + p.X.toFixed(1) + 'px,' + p.Y.toFixed(1) + 'px) scale(' + p.s.toFixed(3) + ',' + Math.max(0.04, p.sy).toFixed(3) + ')';
-      b.el.style.zIndex = b.k >= 20 ? 2000 + b.k : Math.round(p.Y + 400);
-      const fq = (p.Y - G.yH) / h, fog = b.el.classList.contains('cc-pin') ? 0 : fq < 0.1 ? 3 : fq < 0.2 ? 2 : fq < 0.32 ? 1 : 0;
-      if (fog !== b.fog) { if (b.fog) b.el.classList.remove('fog' + b.fog); if (fog) b.el.classList.add('fog' + fog); b.fog = fog; }
-    };
-    let bendRaf = 0;
-    const bendNow = () => {
-      bendRaf = 0;
-      if (!G.on) return;
-      const ybA = mapH - (scroll.scrollTop + G.A);
-      drawGlobe(ybA);
-      const recs = [];
-      for (const b of bbs) { const p = project(b, ybA); if (p) recs.push(p); }
-      // near the horizon the sphere squeezes rows more than the button: keep a minimum screen gap
-      const ns = recs.filter((p) => p.isNode && !p.isPin).sort((a, b) => b.Y - a.Y);
-      for (let i = 1; i < ns.length; i++) {
-        const near = ns[i - 1], cur = ns[i];
-        const sc = Math.max(near.s, cur.s), sy = Math.max(near.sy, cur.sy);
-        const gap = nsPx * sy + 15 * sc;
-        if (cur.Y > near.Y - gap) cur.Y = near.Y - gap;
-      }
-      for (const p of recs) {
-        if (p.isNode && p.Y < G.yH + 6) { p.b.on = false; p.b.el.style.display = 'none'; continue; }
-        applyP(p);
-      }
-    };
-    const bend = () => { if (G.on && !bendRaf) bendRaf = requestAnimationFrame(bendNow); };
-    let pinAt = curIdx;
-    const pinB = () => bbs.find((b) => b.el === pin);
-    const placePin = (f) => {
-      const p = roadAt(Math.min(f, NL - 1.001)), yb = p[1] + nsPx * 0.42;
-      pin.dataset.x = p[0].toFixed(1); pin.dataset.y = yb.toFixed(1);
-      if (G.on) { const b = pinB(); if (b) { b.x = p[0]; b.y = yb; } }
-      else { pin.style.left = p[0].toFixed(1) + 'px'; pin.style.bottom = yb.toFixed(1) + 'px'; }
-      return p;
-    };
-    if (G.on) collect();
-
-    // ---- território sem fim: quando a câmera chega perto do topo, entram mais fases (a tela não pula) ----
-    const grow = () => {
-      if (NL >= MAXL || scroll.scrollTop > h * 1.6) return;
-      const oldH = mapH, z0 = zMax;
-      NL = Math.min(MAXL, NL + CC.CHUNK);
-      mapH = ptY(NL - 1) + stepY * 3;
-      zMax = zoneOf(NL - 1);
-      // a última zona aberta é redesenhada inteira (ganhou fases); as novas entram depois
-      const layers = ['ground', 'roads', 'decos', 'nodes'].map((k) => (k === 'ground' || k === 'roads' ? inner : board).querySelector(k === 'nodes' ? '.map-pan.nodes' : '.cc-layer.' + k));
-      inner.querySelectorAll('[data-z="' + z0 + '"]').forEach((e) => e.remove());
-      if (board !== inner) board.querySelectorAll('[data-z="' + z0 + '"]').forEach((e) => e.remove());
-      let add = { ground: '', road: '', deco: '', nodes: '' };
-      for (let z = z0; z <= zMax; z++) { const r = zoneHtml(z); for (const k in add) add[k] += tagZ(r[k], z); }
-      inner.style.height = mapH + 'px';
-      if (!G.on) { layers[0].insertAdjacentHTML('beforeend', add.ground); layers[1].insertAdjacentHTML('beforeend', add.road); } else G.cache.clear();
-      layers[2].insertAdjacentHTML('beforeend', add.deco); layers[3].insertAdjacentHTML('beforeend', add.nodes);
-      scroll.scrollTop += mapH - oldH;
-      if (G.on) { collect(); placePin(pinAt); bend(); }
-    };
-    // ---- cabeçalho (Fase N + estrelas) e Configurações (03/12: o Moa trocou o Seguir pela engrenagem) ----
-    mapSettingsButton();
-    const starsOfWorld = (wi) => { const wd = WORLDS[wi]; if (!wd) return 0; let sum = 0; for (let i = wd.from; i <= wd.to; i++) sum += save.stars[i] || 0; return sum; };
-    let lastVis = -1;
-    const sync = () => {
-      bend();
-      grow();
-      const midYb = mapH - (scroll.scrollTop + h * 0.5);
-      let vi = 0; while (vi + 1 < NL && ptY(vi + 1) < midYb) vi++;
-      const vz = zoneOf(vi);
-      if (vz !== lastVis) {
-        lastVis = vz;
-        const mt = document.querySelector('.map-title'), st = mt && mt.querySelector('strong');
-        // 03/12 (Moa): sem "FASE N" no topo — o nome da região é o título (a contagem de fases nunca aparece)
-        if (mt) { mt.classList.add('only-phase'); if (st) { st.removeAttribute('data-t'); st.textContent = T('map.theme' + (themeOf(vz) + 1)); st.style.fontSize = ''; fitText(st, 9); } }
-        $('mapStars').textContent = vz < nW ? starsOfWorld(vz) : 0;
-      }
-    };
-    scroll.onscroll = sync;
-    if ($('mapNav')) $('mapNav').hidden = true;
-    const back = $('mapBack');
-    if (back) back.classList.remove('on');
-
-    // ---- chegada: o pino anda da fase anterior até a nova (a câmera acompanha) ----
-    let from = save.fogShown == null ? curIdx : Math.min(curIdx, save.fogShown);
-    if (curIdx - from > 3) from = curIdx - 1;
-    pinAt = from;
-    placePin(from);
-    requestAnimationFrame(() => {
-      setTop(camTop(ptY(from)));
-      sync();
-      if (from < curIdx) {
-        const t0 = performance.now() + (still ? 0 : 450), dur = still ? 0 : 950 * (curIdx - from);
-        const expImg = pin.querySelector('.cc-face.exp');
-        pin.classList.add('walk');
-        const walkId = (buildMap.walk = (buildMap.walk || 0) + 1);
-        const step = (now) => {
-          if (walkId !== buildMap.walk || !pin.isConnected) return;
-          const k = dur ? Math.max(0, Math.min(1, (now - t0) / dur)) : 1;
-          const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-          pinAt = from + (curIdx - from) * e;
-          const p = placePin(pinAt);
-          if (!still) { scroll.scrollTop = camTop(p[1]); bendNow(); }
-          if (expImg && !still) expImg.src = 'assets/mapa/explorador/anda' + (1 + (Math.floor(now / 140) % 3)) + '.png';
-          if (k < 1) requestAnimationFrame(step);
-          else {
-            pin.classList.remove('walk');
-            save.fogShown = Math.max(save.fogShown || 0, curIdx); persist(); // só conta como visto quando o pino chega
-            if (expImg) expImg.src = 'assets/mapa/explorador/parado.png';
-            Sound.play('idol');
-            const cur = inner.querySelector('.node[data-id="' + lastId + '"]');
-            if (cur) { cur.classList.add('arrive'); setTimeout(() => cur.classList.remove('arrive'), 900); }
-          }
-        };
-        requestAnimationFrame(step);
-      } else if ((save.fogShown || 0) < curIdx) { save.fogShown = curIdx; persist(); }
-    });
-
-    $('mapStarIc').src = ART.icon('star', 44);
-    $('mapCoinIc').src = COIN_IMG;
-    $('mapEnergyIc').src = ART.icon('sun', 64);
-    mapChestIcon();
-    paintWallet();
-    mapa.style.setProperty('--map-controls-width', Math.min(fullW, Math.max(w, 420)) + 'px');
-    mapa.style.setProperty('--map-head-height', Math.ceil(mapa.querySelector('.map-head').getBoundingClientRect().height) + 'px');
-    inner.onclick = null;
-    scroll.onclick = (ev) => {
-      const b = ev.target.closest('.node');
-      if (!b || b.disabled || b.classList.contains('locked')) return;
-      Sound.init(); Sound.play('click'); openPre(+b.dataset.id);
-    };
-  }
-  $('btnShop').onclick = () => { Sound.init(); openShop(); };
-  $('btnEnergy').onclick = () => { Sound.init(); Sound.play('click'); openEnergy(() => {}, () => {}); };
-  if ($('btnMapMissions')) $('btnMapMissions').onclick = () => { Sound.init(); Sound.play('click'); chalTab = 'missions'; openChallenges(); };
   // ---------- laço principal ----------
   let last = performance.now(), lastDt = 0.016;
   function frame(t) {
+    if (scene === 'intro' && introDone) { last = t; requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (t - last) / 1000);
     last = t; lastDt = dt;
     stepTime(dt);
@@ -6996,7 +6054,7 @@
     requestAnimationFrame(frame);
   }
 
-  window.addEventListener('resize', () => { layout(); if (scene === 'map') buildMap(); });
+  window.addEventListener('resize', () => { layout(); });
   // 23/11 (testador no Android): saiu do app na janela da Fase 4 pra mandar print e voltou no menu. O jogo não muda de tela
   // ao esconder; quem zera é o Android, que encerra o app em segundo plano e ao voltar a página recarrega do zero (boot abre
   // o menu). Agora guarda onde o jogador estava ao sair e o boot volta pro mapa / janela da fase se foi há menos de 30 min.
@@ -7004,8 +6062,8 @@
   function saveResume() {
     let at = null;
     const pre = modalOpen() && $('modalCard').classList.contains('pre') && preOpen;
-    if (pre) at = { pre: preOpen.id, hard: preOpen.hard };
-    else if (scene === 'map') at = {};
+    if (pre) at = { pre: preOpen.id };
+    else if (scene === 'menu') at = {};
     else if (scene === 'play' && level && Number.isInteger(level.id) && !level.run) at = { pre: level.id, hard: !!level.hard };
     if (at) { at.t = Date.now(); lsSet(RESUME_KEY, JSON.stringify(at)); } else lsSet(RESUME_KEY, '');
   }
@@ -7015,10 +6073,10 @@
     lsSet(RESUME_KEY, '');
     if (!at || !(Date.now() - at.t < RESUME_MAX) || (at.pre != null && !(Number.isInteger(at.pre) && at.pre >= 1 && at.pre <= Math.min(save.unlocked, LEVELS.length)))) return false;
     if (at.pre === 1 && isNewPlayer()) return false; // Jogar retoma a primeira fase sem passar pelo mapa.
-    openMap(); if (at.pre != null) openPre(at.pre, at.hard);
+    openMap(); if (at.pre != null) openPre(at.pre);
     return true;
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { saveResume(); Sound.pause(); scheduleNotes(); cloudPush(true); } else { lsSet(RESUME_KEY, ''); cloudPush(true); Sound.resume(); if (scene === 'map') paintEnergy(); } syncMapAttention(); });
+  document.addEventListener('visibilitychange', () => { if (introDone) return; if (document.hidden) { saveResume(); Sound.pause(); scheduleNotes(); cloudPush(true); } else { lsSet(RESUME_KEY, ''); cloudPush(true); Sound.resume(); if (scene === 'menu') paintEnergy(); } });
   document.addEventListener('visibilitychange', () => {
     energiaInfinita.invalidar();
     if (!document.hidden && ENERGY_ON && INFINITE_ON) sincronizarEnergia();
@@ -7039,6 +6097,7 @@
       else if (e.key === 'ArrowLeft') tutStep(-1);
       return;
     }
+    if (e.key === 'Escape' && introDone) { introDone('back'); return; }
     if (e.key === 'Escape') { if (modalOpen() && $('modalCard').querySelector('#mResume')) closeModal(); else openPause(); }
   });
   Ads.setHooks({ pause: () => Sound.pause(), resume: () => Sound.resume(), quiet: () => LR.adsQuiet(save, Date.now()), holdMenu: () => isNewPlayer() || welcomeHold });
@@ -7055,15 +6114,15 @@
     },
     swap(a, b) { if (!busy) trySwap(a, b); },
     get state() { return state; }, get busy() { return busy; }, get scene() { return scene; },
-    get save() { return save; }, get tutorialMove() { return tutorialMove; }, openPre, startLevel, openRelics, openChallenges, openRecordNudge, openAccount, startRun, openChampions, openShop, openTutorial, closeTutorial, showUpdateNotice,
+    get save() { return save; }, get tutorialMove() { return tutorialMove; }, openPre, startLevel, openRelics, openChallenges, openAccount, startRun, openChampions, openShop, openTutorial, closeTutorial, showUpdateNotice, openMenu, openMap,
     findMove() { return state && LR.findMove(state); },
   };
 
   function startWebPay() {
-    if (APP || MESA_ACCOUNT || !window.LRPay) return;
+    if (APP || MESA_ACCOUNT || !window.LRPay || !IAP_DIAMONDS_ENABLED) return; // a compra pela web era só de diamantes
     LRPay.start({
       api: CLOUD_API, lang: () => I18N.lang, session: () => cloud && cloud.session, sync: () => cloudPush(true),
-      notify: (msg) => showPraise(msg, 'info'), login: () => openAccount(() => openShop(null, 'diamonds')), refresh() {},
+      notify: (msg) => showPraise(msg, 'info'), login: () => openAccount(() => openShop(null, 'coins')), refresh() {},
     });
   }
   function boot() {
@@ -7098,58 +6157,61 @@
     ART.clearCache();
     LRCarga.fim(); // 100% só com o jogo montado
     Ads.loading(false);
-    setTimeout(loadExtra, 900);
-    setTimeout(loadWords, 1200);
-    const hardLink = /^#dificil(\d+)$/.exec(location.hash || '');
-    const m = /^#fase(\d+)$/.exec(location.hash || '');
-    if (hardLink && LEVELS[+hardLink[1] - 1]) { openMap(); openPre(+hardLink[1], !!save.stars[+hardLink[1]]); }
+    // Não disputar o decodificador e a memória com as artes de outras fases durante a abertura.
+    function loadAfterIntro() {
+      if (introDone) return setTimeout(loadAfterIntro, 500);
+      loadExtra();
+      setTimeout(loadWords, 300);
+    }
+    setTimeout(loadAfterIntro, 900);
+    // Atalhos de captura não devem iniciar uma fase antiga em uma conta comum.
+    const route = !window.LR_TESTE && /demo|^#(?:evento-|ver|entrada|garra|anuncio|peles)/.test(location.hash) ? '' : location.hash;
+    const hardLink = /^#dificil(\d+)$/.exec(route || '');
+    const m = /^#fase(\d+)$/.exec(route || '');
+    if (hardLink && LEVELS[+hardLink[1] - 1]) { openMap(); openPre(+hardLink[1]); }
     else if (m && LEVELS[+m[1] - 1]) { openMap(); openPre(+m[1]); }
-    else if (/^#jogar\d+$/.test(location.hash)) startLevel(+location.hash.slice(6));
-    else if (location.hash === '#fxdemo') { startLevel(5); setTimeout(() => { state.grid[3][2].special = 'lineH'; state.grid[5][5].special = 'barrel'; state.grid[6][1] = { id: 9997, kind: 'gem', color: null, special: 'idol', armed: false, vine: false }; setInterval(() => { if (Math.random() < 0.34) blastFx({ special: 'lineH', x: 2, y: 3, area: [] }); else if (Math.random() < 0.5) blastFx({ special: 'barrel', x: 5, y: 5, area: [] }); else blastFx({ special: 'idol', x: 1, y: 6, area: [[0, 0], [3, 1], [6, 2], [4, 7]] }); }, 1400); if (0) setInterval(() => { blastFx({ special: 'lineH', x: 2, y: 3, area: [] }); blastFx({ special: 'barrel', x: 5, y: 5, area: [] }); blastFx({ special: 'idol', x: 1, y: 6, area: [[0, 0], [3, 1], [6, 2], [4, 7]] }); }, 900); }, 1500); }
-    else if (/^#evento-/.test(location.hash)) { if (location.hash === '#evento-anton') document.documentElement.classList.add('ev-anton'); startLevel(3); setTimeout(() => { const p3 = I18N.lang === 'pt' && ART.nodeImg('p3'); showPraise(T('praise.3'), p3 ? 'art p3' : '', p3); const b = document.createElement('div'); const ra = I18N.lang === 'pt' && ART.nodeImg('rush'); b.className = 'praise ' + (ra ? 'art rush' : 'banner'); if (ra) b.innerHTML = '<img alt="" src="' + ra + '">'; else b.textContent = T('rush'); b.style.top = '62%'; b.style.animation = 'none'; b.style.transform = 'translate(-50%,-50%)'; document.body.appendChild(b); const a = document.querySelector('.praise:not(.banner)'); if (a) { a.style.animation = 'none'; a.style.transform = 'translate(-50%,-50%)'; a.style.opacity = '1'; a.style.top = '40%'; setTimeout(() => document.body.appendChild(a), 1); } }, 2600); }
-    else if (location.hash === '#mapa') openMap();
-    else if (/^#tutorial(\d*)$/.test(location.hash)) { const pm = /^#tutorial(\d+)$/.exec(location.hash); openTutorial(pm ? Math.max(0, Math.min(TUT_FULL - 1, +pm[1] - 1)) : 0, true); }
+    else if (/^#jogar\d+$/.test(route) && (window.LR_TESTE || +route.slice(6) === nextLevel())) startLevel(+route.slice(6));
+    else if (route === '#fxdemo') { startLevel(5); setTimeout(() => { state.grid[3][2].special = 'lineH'; state.grid[5][5].special = 'barrel'; state.grid[6][1] = { id: 9997, kind: 'gem', color: null, special: 'idol', armed: false, vine: false }; setInterval(() => { if (Math.random() < 0.34) blastFx({ special: 'lineH', x: 2, y: 3, area: [] }); else if (Math.random() < 0.5) blastFx({ special: 'barrel', x: 5, y: 5, area: [] }); else blastFx({ special: 'idol', x: 1, y: 6, area: [[0, 0], [3, 1], [6, 2], [4, 7]] }); }, 1400); if (0) setInterval(() => { blastFx({ special: 'lineH', x: 2, y: 3, area: [] }); blastFx({ special: 'barrel', x: 5, y: 5, area: [] }); blastFx({ special: 'idol', x: 1, y: 6, area: [[0, 0], [3, 1], [6, 2], [4, 7]] }); }, 900); }, 1500); }
+    else if (/^#evento-/.test(route)) { if (route === '#evento-anton') document.documentElement.classList.add('ev-anton'); startLevel(3); setTimeout(() => { const p3 = I18N.lang === 'pt' && ART.nodeImg('p3'); showPraise(T('praise.3'), p3 ? 'art p3' : '', p3); const b = document.createElement('div'); const ra = I18N.lang === 'pt' && ART.nodeImg('rush'); b.className = 'praise ' + (ra ? 'art rush' : 'banner'); if (ra) b.innerHTML = '<img alt="" src="' + ra + '">'; else b.textContent = T('rush'); b.style.top = '62%'; b.style.animation = 'none'; b.style.transform = 'translate(-50%,-50%)'; document.body.appendChild(b); const a = document.querySelector('.praise:not(.banner)'); if (a) { a.style.animation = 'none'; a.style.transform = 'translate(-50%,-50%)'; a.style.opacity = '1'; a.style.top = '40%'; setTimeout(() => document.body.appendChild(a), 1); } }, 2600); }
+    else if (route === '#mapa') openMap();
+    else if (/^#tutorial(\d*)$/.test(route)) { const pm = /^#tutorial(\d+)$/.exec(route); openTutorial(pm ? Math.max(0, Math.min(TUT_FULL - 1, +pm[1] - 1)) : 0, true); }
     // #conta / #progresso: janelas de login e do código de progresso (print da moldura, 30/10)
-    else if (location.hash === '#conta') openAccount();
-    // #maparolaN: mapa com a fase N aberta, rolado meia tela pra baixo (confere a rolagem nativa e o botão de voltar)
-    // #mapavoltaN: abre o mapa na fase N e toca de verdade (elementFromPoint) na seta de mundo; anota o título em body[data-teste]
-    else if (/^#mapavolta\d+$/.test(location.hash)) { const u = +location.hash.slice(10); save.unlocked = u; save.fogShown = u - 1; for (let i = 1; i < u; i++) save.stars[i] = 1; openMap();
-      setTimeout(() => { const wpv = document.querySelector('#mapNext'); if (!wpv) return; const r = wpv.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); document.body.dataset.teste = 'toque em: ' + (el && (el.className || el.id || el.tagName)); el && el.click(); setTimeout(() => { document.body.dataset.teste += ' | titulo: ' + document.querySelector('.map-title strong').textContent; if (/Cenote/.test(document.querySelector('.map-title strong').textContent)) { mapWorld = 0; buildMap(); document.body.dataset.teste += ' | sem cortina: ' + document.querySelector('.map-title strong').textContent + ', fases na tela: ' + document.querySelectorAll('#mapInner .node').length; mapWorld = 1; buildMap(); document.body.dataset.teste += ' | volta ao 2: ' + document.querySelector('.map-title strong').textContent; } }, 2500); }, 4000); }
-    else if (/^#maparola\d*$/.test(location.hash)) { const u = +location.hash.slice(9) || 20; save.unlocked = u; save.fogShown = u - 1; for (let i = 1; i < u; i++) save.stars[i] = (i % 3) + 1; openMap(); setTimeout(() => { $('mapScroll').scrollTop += 700; }, 5000); }
-    else if (/^#mapademo\d*$/.test(location.hash)) { const u = +location.hash.slice(9) || 7; save.unlocked = u; save.fogShown = u - 2; for (let i = 1; i < u; i++) save.stars[i] = (i % 3) + 1; openMap(); }
-    else if (location.hash === '#reliquias') openRelics();
-    else if (location.hash === '#desafios') { chalTab = 'chal'; openChallenges(); }
-    else if (location.hash === '#missoes') { chalTab = 'missions'; openChallenges(); }
-    else if (/^#loja/.test(location.hash)) { const m2 = /^#loja-(\w+)(?:-(\w+))?/.exec(location.hash); if (m2 && m2[2]) { save.skins[{ gems: 'gem', words: 'word', trail: 'trail' }[m2[1]]] = m2[2]; applySkins(); } openMap(); openShop(null, m2 ? m2[1] : null); }
+    else if (route === '#conta') openAccount();
+    // #mapademoN: tela inicial com a fase N liberada (teste)
+    else if (/^#mapademo\d*$/.test(route)) { const u = +route.slice(9) || 7; save.unlocked = u; for (let i = 1; i < u; i++) save.stars[i] = (i % 3) + 1; openMenu(); }
+    else if (route === '#reliquias') openRelics();
+    else if (route === '#desafios') openChallenges();
+    else if (route === '#missoes') HOME_OPEN.restore();
+    else if (/^#loja/.test(route)) { const m2 = /^#loja-(\w+)(?:-(\w+))?/.exec(route); if (m2 && m2[2]) { save.skins[{ gems: 'gem', words: 'word', trail: 'trail' }[m2[1]]] = m2[2]; applySkins(); } openMap(); openShop(null, m2 ? m2[1] : null); }
     // #pelesN: fase N com a skin de joia/rastro dada (#peles3-gold-fire), pra print
-    else if (/^#peles\d+/.test(location.hash)) { const m2 = /^#peles(\d+)-(\w+)-(\w+)/.exec(location.hash); save.skins.gem = m2[2]; save.skins.trail = m2[3]; applySkins(); startLevel(+m2[1]); let n = 0; const iv = setInterval(() => { if (n === 70) blastFx({ special: 'lineH', x: 3, y: 4, area: [] }); stepTime(0.05); update(0.05); draw(); if (++n > 74) clearInterval(iv); }, 50); }
-    else if (/^#anuncio\d+$/.test(location.hash)) { const n = +location.hash.slice(8); startLevel(n); setTimeout(() => { announceLevel(LEVELS[n - 1]); const a = document.querySelector('.announce:last-of-type'); if (a) { a.style.animation = 'none'; a.remove = () => {}; } }, 600); }
-    else if (location.hash === '#placardemo') { startLevel(3); setTimeout(() => { state.score = Math.round((level.stars[1] + level.stars[2]) / 2); renderHUD(); }, 900); }
+    else if (/^#peles\d+/.test(route)) { const m2 = /^#peles(\d+)-(\w+)-(\w+)/.exec(route); save.skins.gem = m2[2]; save.skins.trail = m2[3]; applySkins(); startLevel(+m2[1]); let n = 0; const iv = setInterval(() => { if (n === 70) blastFx({ special: 'lineH', x: 3, y: 4, area: [] }); stepTime(0.05); update(0.05); draw(); if (++n > 74) clearInterval(iv); }, 50); }
+    else if (/^#anuncio\d+$/.test(route)) { const n = +route.slice(8); startLevel(n); setTimeout(() => { announceLevel(LEVELS[n - 1]); const a = document.querySelector('.announce:last-of-type'); if (a) { a.style.animation = 'none'; a.remove = () => {}; } }, 600); }
+    else if (route === '#placardemo') { startLevel(3); setTimeout(() => { state.score = Math.round((level.stars[1] + level.stars[2]) / 2); renderHUD(); }, 900); }
     // #verN: fase N com o laço rodando por timer (pra print no Chrome sem janela)
-    else if (/^#ver\d+$/.test(location.hash)) {
-      startLevel(+location.hash.slice(4));
+    else if (/^#ver\d+$/.test(route)) {
+      startLevel(+route.slice(4));
       let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50);
     }
     // #entradaN: fase N parada no meio da entrada do chefe (rugido); #garraN: onça dando a garrada
-    else if (/^#entrada\d+$/.test(location.hash)) {
-      startLevel(+location.hash.slice(8));
+    else if (/^#entrada\d+$/.test(route)) {
+      startLevel(+route.slice(8));
       const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (intro && now >= intro.t0 + 0.9) clearInterval(iv); }, 50);
     }
-    else if (/^#garra\d+$/.test(location.hash)) {
-      startLevel(+location.hash.slice(6));
+    else if (/^#garra\d+$/.test(route)) {
+      startLevel(+route.slice(6));
       let t1 = null; const iv = setInterval(() => {
         if (t1 == null && state && !intro && !busy) { t1 = now; bossAnims[0] = { type: 'claw', t0: now }; }
         stepTime(0.05); update(0.05); draw(); if (t1 != null && now >= t1 + 0.25) clearInterval(iv);
       }, 50);
     }
     // #novademo: Supernova, gosma e Joia de Tempo no tabuleiro; #sapodemo: fase 18 com o sapo (sprites provisórios)
-    else if (location.hash === '#novademo') { startLevel(3); setTimeout(() => { const g = state.grid; g[3][3].special = 'nova'; g[5][2].vine = true; g[5][2].slime = 2; g[2][5].vine = true; g[2][5].slime = 1; g[6][5].clock = true; g[1][1].clock = true; }, 700); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 50) clearInterval(iv); }, 50); }
-    else if (location.hash === '#aranhademo') { startLevel(20); setTimeout(() => { state.grid[3][2] = { id: 9001, kind: 'rock', hp: 1, cocoon: 3 }; state.grid[5][5] = { id: 9002, kind: 'rock', hp: 1, cocoon: 1 }; }, 800); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
-    else if (location.hash === '#fracodemo') { startLevel(+(location.search.slice(1)) || 21); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
-    else if (location.hash === '#oncademo') { startLevel(TEMPLE_AT); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
-    else if (location.hash === '#sapodemo') { startLevel(13); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
+    else if (route === '#novademo') { startLevel(3); setTimeout(() => { const g = state.grid; g[3][3].special = 'nova'; g[5][2].vine = true; g[5][2].slime = 2; g[2][5].vine = true; g[2][5].slime = 1; g[6][5].clock = true; g[1][1].clock = true; }, 700); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 50) clearInterval(iv); }, 50); }
+    else if (route === '#aranhademo') { startLevel(20); setTimeout(() => { state.grid[3][2] = { id: 9001, kind: 'rock', hp: 1, cocoon: 3 }; state.grid[5][5] = { id: 9002, kind: 'rock', hp: 1, cocoon: 1 }; }, 800); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
+    else if (route === '#fracodemo') { startLevel(+(location.search.slice(1)) || 21); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
+    else if (route === '#oncademo') { startLevel(TEMPLE_AT); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
+    else if (route === '#sapodemo') { startLevel(13); let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50); }
     // #serpdemo: fase 20 com o laço rodando por timer (o Chrome sem janela não roda requestAnimationFrame) e um rastro em curva
-    else if (location.hash === '#serpdemo') {
+    else if (route === '#serpdemo') {
       startLevel(36);
       setTimeout(() => {
         const [h, t] = LR.bossCells(state, state.bosses[0]), dx = h[0] - t[0], dy = h[1] - t[1];
@@ -7158,21 +6220,33 @@
       }, 300);
       let n = 0; const iv = setInterval(() => { stepTime(0.05); update(0.05); draw(); if (++n > 80) clearInterval(iv); }, 50);
     }
-    else if (location.hash === '#chefedemo') { startLevel(20); setTimeout(() => { vis = new Map(); state.bosses[0].hp = 0; state.bosses[1].hp = 1; state.goals[0].count = 1; renderHUD(); }, 1500); }
-    else if (location.hash === '#derrotademo') { startLevel(1); setTimeout(() => { showLose(); const x = document.getElementById('mExtra'); if (x) x.hidden = false; }, 900); }
-    else if (location.hash === '#pontosdemo') { startLevel(1); setTimeout(() => { state.score = 1290; renderHUD(); floats.push({ x: cellX(3), y: cellY(4), text: '+90', num: 90, color: '#ffe08a', t: 0, hold: true }); }, 900); }
-    else if (location.hash === '#vitoriademo') { startLevel(1); setTimeout(() => { state.score = 16900; showWin(); }, 1200); setTimeout(() => document.querySelectorAll('.stars-big img').forEach((im, i) => { if (i < 2) { im.src = ART.nodeImg('vstar') || im.src; im.classList.add('on'); } }), 2600); }
+    else if (route === '#chefedemo') { startLevel(20); setTimeout(() => { vis = new Map(); state.bosses[0].hp = 0; state.bosses[1].hp = 1; state.goals[0].count = 1; renderHUD(); }, 1500); }
+    else if (route === '#derrotademo') { startLevel(1); setTimeout(() => { showLose(); const x = document.getElementById('mExtra'); if (x) x.hidden = false; }, 900); }
+    else if (route === '#pontosdemo') { startLevel(1); setTimeout(() => { state.score = 1290; renderHUD(); floats.push({ x: cellX(3), y: cellY(4), text: '+90', num: 90, color: '#ffe08a', t: 0, hold: true }); }, 900); }
+    else if (route === '#vitoriademo') { startLevel(1); setTimeout(() => { state.score = 16900; showWin(); }, 1200); setTimeout(() => document.querySelectorAll('.stars-big img').forEach((im, i) => { if (i < 2) { im.src = ART.nodeImg('vstar') || im.src; im.classList.add('on'); } }), 2600); }
     else {
       if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data);
       ticketSyncPending = !!cloud;
       const synced = syncRanking();
       welcomeSync = synced;
-      openMenu();
-      takeResume();
+      const waitingForAccount = ticketSyncPending && isNewPlayer();
+      const enter = () => {
+        if (isNewPlayer() && !save.resetNotice) {
+          lsSet(RESUME_KEY, '');
+          // Não montar a Home por baixo do vídeo. Revalidar a conta antes da partida.
+          playIntro(() => isNewPlayer() ? playFirst() : openMenu());
+        } else {
+          openMenu();
+          if (!homeLesson()) takeResume();
+          else lsSet(RESUME_KEY, '');
+        }
+      };
+      if (!waitingForAccount) enter();
       iapInit();
       if (ticketSyncPending) {
         Promise.race([synced, new Promise((ok) => setTimeout(ok, 3000))]).finally(() => {
           ticketSyncPending = false;
+          if (waitingForAccount) enter();
           queueTicket();
         });
       }

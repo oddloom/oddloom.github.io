@@ -1,3 +1,4 @@
+:root { --f-amount: 'Anton', 'Switzer', sans-serif; }
 @font-face { font-family: 'Comico'; src: url('assets/fonts/comico-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Anton'; src: url('assets/fonts/anton-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Switzer'; src: url('assets/fonts/switzer-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }

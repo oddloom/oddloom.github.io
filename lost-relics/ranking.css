@@ -1,0 +1,82 @@
+/* Ranking Mundial. O palco de 941 unidades mantém as proporções do pacote.
+   A altura extra em celulares compridos pertence à lista, não às molduras. */
+.lrw { position: fixed; inset: 0; z-index: 58; display: flex; justify-content: center; overflow: hidden;
+  padding: var(--safe-top,0px) var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px);
+  background: #092019 url(assets/ranking/fundo_ranking.webp) center/cover; color: #fff5d0;
+  font-family: var(--f-body), sans-serif; font-weight: 900; font-variant-numeric: tabular-nums lining-nums;
+  touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent; }
+.lrw-stage { width: min(100%, 60vh, 580px); position: relative; display: flex; flex-direction: column; container-type: inline-size; }
+.lrw button { appearance: none; cursor: pointer; background: none; box-shadow: none; border: 0; margin: 0; padding: 0; font: inherit; color: inherit; }
+.lrw button:active:not(:disabled) { filter: brightness(.85); }
+.lrw button:focus-visible, .lrw-list:focus-visible { outline: 2px solid #ffe68b; outline-offset: -2px; }
+/* A altura do painel acompanha a tela, limitada para preservar espaço para a lista. */
+.lrw-head { --lrw-panel-h: clamp(36.9cqw, 18vh, 39.25cqw); width: 100%; flex: none;
+  height: calc(var(--lrw-panel-h) + 24.9cqw); position: relative; }
+.lrw-coins { position: absolute; left: 4%; top: .65%; width: 27.6%; z-index: 1; aspect-ratio: 443/187; background: url(assets/ranking/contador_moedas.webp) center/contain no-repeat; }
+.lrw-coins b { position: absolute; left: 36%; right: 8%; top: 50%; transform: translateY(-50%); text-align: center; font-size: 3.9cqw; }
+.lrw .lrw-close { position: absolute; right: 3%; top: 1.5%; width: 10.8%; min-width: 44px; aspect-ratio: 1; background: url(assets/ranking/botao_fechar.webp) center/contain no-repeat; }
+.lrw-banner { position: absolute; left: 1%; width: 98%; top: 9.9cqw; height: var(--lrw-panel-h); background: url(assets/ranking/cabecalho_trofeu.webp) center/100% 100% no-repeat; pointer-events: none; }
+.lrw-banner svg { display: block; width: 100%; margin-top: .25cqw; overflow: visible; }
+.lrw-banner text { fill: #fff2be; font-family: var(--f-body), sans-serif; font-weight: 900; font-size: 49px; letter-spacing: 1px;
+  paint-order: stroke; stroke: #643205; stroke-width: 4.5px; filter: drop-shadow(0 2px 1px #452007); }
+.lrw-banner:lang(ja) text { font-size: 42px; letter-spacing: normal; }
+/* Dá espaço aos sinais acima da linha em devanágari. Deslocamento em unidades do SVG. */
+.lrw-banner:lang(hi) text { font-family: "Noto Sans Devanagari", "Nirmala UI", sans-serif; font-size: 39px;
+  letter-spacing: normal; transform: translateY(6px); stroke-width: 3.5px; }
+.lrw-tabs { position: absolute; inset: auto 6.9% 1.2cqw; height: 13.2cqw; display: flex; justify-content: space-between; align-items: center; }
+.lrw-tabs button { width: 49.3%; height: 100%; display: flex; align-items: center; justify-content: center; gap: 2.4%; background: url(assets/ranking/aba_selecionada.webp) center/100% 100% no-repeat; }
+.lrw-tabs button:disabled { cursor: default; width: 47.5%; height: 97%; background-image: url(assets/ranking/aba_normal.webp); opacity: .5; }
+.lrw-tabs i { display: block; height: 72%; aspect-ratio: 1; background: url(assets/ranking/icone_aba_mundial.webp) center/contain no-repeat; }
+.lrw-tabs button:disabled i { background-image: url(assets/ranking/icone_aba_local.webp); }
+.lrw-tabs b, .lrw-coins b, .lrw-level, .lrw-place { text-shadow: 0 .35cqw 0 #45230a, 0 0 .6cqw #391900; font-weight: 900; }
+.lrw-tabs b { font-size: 4.15cqw; }
+.lrw-list, .lrw-mine { width: 91.5%; margin: 0 auto; }
+.lrw-list { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
+.lrw-list::-webkit-scrollbar { display: none; }
+.lrw-lead { display: grid; gap: var(--lrw-gap); padding-bottom: var(--lrw-gap); }
+.lrw-pad { position: relative; }
+.lrw-row { position: relative; width: 100%; background: center/100% 100% no-repeat; text-align: center; line-height: 1; }
+.lrw-ouro { aspect-ratio: 1385/221; background-image: url(assets/ranking/linha_ouro.webp); }
+.lrw-prata { aspect-ratio: 1384/193; background-image: url(assets/ranking/linha_prata.webp); }
+.lrw-bronze { aspect-ratio: 1387/196; background-image: url(assets/ranking/linha_bronze.webp); }
+.lrw-normal { position: absolute; aspect-ratio: 1399/152; background-image: url(assets/ranking/linha_normal.webp); }
+.lrw-mine { flex: none; position: relative; z-index: 1; margin-top: 1.1cqw; filter: drop-shadow(0 -4px 6px #06160ece); }
+.lrw-self { aspect-ratio: 1407/173; background-image: url(assets/ranking/linha_jogador.webp); }
+.lrw-row > * { position: absolute; top: 50%; transform: translate(-50%,-50%); }
+.lrw-place { left: 10%; color: #fff5cf; font-size: 4.15cqw; }
+.lrw-place.lrw-long { font-size: 2.94cqw; }
+.lrw-podium .lrw-place { left: 8.1%; height: 91%; aspect-ratio: 1.075; display: grid; place-items: center; background: center/contain no-repeat; color: #603213; font-size: 5.45cqw; text-shadow: 0 .28cqw .16cqw #fff1ca; }
+.lrw-ouro .lrw-place { background-image: url(assets/ranking/medalha_ouro.webp); padding-top: 1.55cqw; aspect-ratio: 349/344; }
+.lrw-prata .lrw-place { background-image: url(assets/ranking/medalha_prata.webp); color: #373738; }
+.lrw-bronze .lrw-place { background-image: url(assets/ranking/medalha_bronze.webp); }
+.lrw-portrait { display: block; aspect-ratio: 1; position: relative; background: url(assets/ranking/moldura_avatar.webp) center/contain no-repeat; }
+.lrw-portrait img { position: absolute; inset: 7%; height: 86%; width: 86%; object-fit: contain; }
+.lrw-row > .lrw-portrait { position: absolute; left: 19.3%; height: 82%; }
+.lrw-podium > .lrw-portrait { left: 19.4%; height: 71%; }
+.lrw:focus { outline: none; }
+.lrw-name { left: 41%; width: 30%; font-size: 3.65cqw; font-weight: 900; color: #3f210c; text-shadow: 0 .22cqw .1cqw #fff3c477; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.32; }
+.lrw-podium .lrw-name { left: 42.5%; width: 31%; }
+@font-face { font-family: "LR Flags"; src: url(assets/ranking/TwemojiCountryFlags.woff2) format("woff2"); unicode-range: U+1F1E6-1F1FF; font-display: swap; }
+.lrw-flag { left: 65.4%; display: grid; place-items: center; width: 7.1%; height: 52%; font-family: "LR Flags","Apple Color Emoji","Noto Color Emoji",sans-serif; font-size: 5.3cqw; font-weight: normal; }
+.lrw-podium .lrw-flag { left: 65.7%; }
+.lrw-pyramid { left: 77.5%; height: 46%; aspect-ratio: 302/223; background: url(assets/ranking/icone_fase.webp) center/contain no-repeat; }
+.lrw-level { left: 87%; font-size: 4.05cqw; }
+.lrw .lrw-animal { left: 19.3%; width: 12%; height: 100%; }
+.lrw .lrw-profile { left: 43%; width: 35%; height: 100%; }
+.lrw-nav { position: relative; width: 100%; flex: none; aspect-ratio: 941/280; background: url(assets/inicio/interface.webp) center bottom/100% auto no-repeat; margin-top: -1cqw; }
+.lrw-nav button { position: absolute; top: 24%; width: 19%; height: 71%; border-radius: 20%; }
+.lrw-nav .lrw-shop { left: 1.5%; }
+.lrw-nav .lrw-missions { left: 20%; }
+.lrw-nav .lrw-restore { left: 40%; top: 6%; height: 89%; }
+.lrw-nav .lrw-champions { left: 60.7%; box-shadow: inset 0 0 1cqw .9cqw #ffda43, inset 0 0 4cqw 1cqw #ffae008a, 0 0 3cqw #ffc827c9; outline: .46cqw solid #ffef98; outline-offset: -.6cqw; background: #ffc5272b; }
+.lrw-nav .lrw-challenges { left: 79.8%; }
+.lrw-status, .lrw-picker { display: grid; place-content: center; justify-items: center; text-align: center; height: 100%; }
+.lrw-status { gap: 12px; padding: 0 8%; font-size: 4.3cqw; }
+.lrw-loading { width: 32cqw; }
+.lrw-picker { position: absolute; inset: 0; background: #05160dba; z-index: 3; }
+.lrw-pick-card { background: #153326; border: 3px solid #d4a84b; border-radius: 6cqw; box-shadow: inset 0 0 20px #061809,0 6px 22px #030b06; padding: 6cqw 3cqw 4cqw; font-size: 5cqw; }
+.lrw-choices { display: flex; margin: 5cqw 0; gap: 1.5cqw; }
+.lrw-choices .lrw-portrait { width: 15cqw; }
+.lrw-choices button[aria-pressed=true] { filter: drop-shadow(0 0 5px #ffdb4d); }
+.lrw .lrw-small { padding: .65em 1.35em; border-radius: 999px; border: 2px solid #ffd87c; background: #216449; font-size: 4cqw; }
+@media (max-aspect-ratio: 3/5) { .lrw-stage { width: 100%; max-width: 580px; } }

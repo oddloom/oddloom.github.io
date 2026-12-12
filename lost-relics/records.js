@@ -276,5 +276,21 @@
     } else status('local');
     return listLevel(id, w);
   }
-  root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar, setPf, syncPf };
+  // O Mundial não usa os placares do Difícil. Não põe credenciais na URL nem guarda a lista no aparelho.
+  async function worldRanking(save, { progressOnly, animal, signal } = {}) {
+    const session = getSession();
+    if (progressOnly && (!API || (!session && (!data.playerId || !data.token)))) return;
+    const body = { progressOnly, animal };
+    if (session) body.session = session;
+    else if (data.playerId && data.token) {
+      body.playerId = data.playerId;
+      body.token = data.token;
+      body.era = save.era;
+      if (Number.isInteger(save.unlocked) && save.unlocked >= 1 && save.unlocked <= root.LEVELS.length) {
+        body.stars = Array.from({ length: save.unlocked - 1 }, (_, i) => save.stars?.[i + 1] || 0).join('');
+      }
+    }
+    return request('/ranking/world', { method: 'POST', body: JSON.stringify(body), signal });
+  }
+  root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar, setPf, syncPf, worldRanking };
 })(window);

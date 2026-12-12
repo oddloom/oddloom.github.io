@@ -728,6 +728,101 @@
     hi: { 'beetle.name': 'सूर्य स्कारब', 'beetle.ok': 'समझ गया', 'goal.make.beetle': '{n} सूर्य स्कारब बनाएँ', 'tut.beetle': 'चार एक जैसे रत्न वर्ग (2x2) में मिलाएँ: सूर्य स्कारब बनता है।|फटने पर यह आसपास का क्रॉस साफ करता है और लक्ष्य की ओर उड़ता है।|इसे दूसरे खास रत्न से बदलें: स्कारब उसकी ताकत साथ ले जाता है!' },
   };
   for (const l in BEETLE) if (STRINGS[l]) Object.assign(STRINGS[l], BEETLE[l]);
+  // 12/12/2026: tela inicial nova (botões em imagem, texto do jogo), diamantes viraram moedas, combos e Starter Pack
+  const HOME_KEYS = ['home.harvest', 'home.sanctuary', 'home.ticket', 'home.levels', 'home.restore', 'home.shop', 'home.missions', 'home.champions', 'home.challenges',
+    'home.profile', 'home.blue', 'home.energy', 'home.pet', 'home.soon', 'levels.title', 'levels.replay', 'starter.title', 'starter.sub', 'tbd', 'tbd.price', 'tbd.items',
+    'combo.title', 'combo.note', 'combo.jewel3', 'combo.jewelboard', 'dconv.msg', 'shop.help.coins', 'shop.gems.free', 'prize.rule', 'prize.got', 'prize.got.one', 'blue.name'];
+  // aviso do recomeço (12/12): título, texto e botão
+  const FIRST_HOME = {
+    pt: ['Ativar som', 'Você ganhou um diamante azul! Toque no Templo para restaurar a fonte.', 'Vença a fase 2 para ganhar outro diamante azul. Toque para jogar!'],
+    en: ['Sound on', 'You earned a blue diamond! Tap the temple to restore the fountain.', 'Tap Level 2. Each level you beat earns another blue diamond for the temple.'],
+    es: ['Activar sonido', '¡Ganaste un diamante azul! Toca el templo para restaurar la fuente.', 'Toca Nivel 2. Cada nivel superado te da otro diamante azul para el templo.'],
+    fr: ['Activer le son', 'Tu as gagné un diamant bleu ! Touche le temple pour restaurer la fontaine.', 'Touche le niveau 2. Chaque niveau terminé rapporte un diamant bleu pour le temple.'],
+    de: ['Ton an', 'Du hast einen blauen Diamanten gewonnen! Tippe auf den Tempel, um den Brunnen zu reparieren.', 'Tippe auf Level 2. Jedes geschaffte Level bringt dir einen blauen Diamanten für den Tempel.'],
+    it: ['Attiva audio', 'Hai vinto un diamante blu! Tocca il tempio per restaurare la fontana.', 'Tocca Livello 2. Ogni livello superato ti dà un altro diamante blu per il tempio.'],
+    id: ['Nyalakan suara', 'Kamu mendapat berlian biru! Ketuk kuil untuk memperbaiki air mancur.', 'Ketuk Level 2. Setiap level yang selesai memberi satu berlian biru lagi untuk kuil.'],
+    ja: ['音をオン', '青いダイヤを獲得！神殿をタップして噴水を修復しよう。', 'ステージ2をタップ！クリアするたびに神殿用の青いダイヤが1個もらえるよ。'],
+    hi: ['आवाज़ चालू करें', 'आपको एक नीला हीरा मिला! फव्वारा ठीक करने के लिए मंदिर पर टैप करें।', 'लेवल 2 पर टैप करें। हर लेवल जीतने पर मंदिर के लिए एक और नीला हीरा मिलेगा।'],
+  };
+  for (const [l, [audio, temple, play]] of Object.entries(FIRST_HOME)) {
+    Object.assign(STRINGS[l], { 'intro.audio': audio, 'lesson.temple': temple, 'lesson.play': play });
+  }
+  const CHAMPIONS_HELP = {
+    pt: ['Os pontos vêm da posição em cada fase.', 'Toque em um campeão para ver o perfil e os recordes. Escolha uma fase para consultar o ranking semanal ou total.'],
+    en: ['Points come from your rank in each level.', 'Tap a champion to see their profile and records. Select a level to see weekly or all-time rankings.'],
+    es: ['La posición en cada nivel da puntos.', 'Toca a un campeón para ver su perfil y sus récords. Elige un nivel para ver la clasificación semanal o histórica.'],
+    fr: ['Le rang dans chaque niveau rapporte des points.', 'Touche un champion pour voir son profil et ses records. Sélectionne un niveau pour voir le classement hebdomadaire ou général.'],
+    de: ['Die Platzierung je Level zählt für die Punkte.', 'Tippe auf einen Champion für Profil und Rekorde. Wähle ein Level für die Wochen- oder Gesamtrangliste.'],
+    it: ['I punti dipendono dalla posizione in ogni livello.', 'Tocca un campione per vedere il profilo e i record. Scegli un livello per la classifica settimanale o generale.'],
+    id: ['Poin didapat dari peringkat di tiap level.', 'Ketuk juara untuk melihat profil dan rekor. Pilih level untuk melihat peringkat mingguan atau sepanjang masa.'],
+    ja: ['各ステージの順位に応じてポイントを獲得。', 'チャンピオンをタップしてプロフィールと記録を確認。ステージを選ぶと週間と総合のランキングが見られるよ。'],
+    hi: ['हर लेवल में रैंक के हिसाब से अंक मिलते हैं।', 'प्रोफ़ाइल और रिकॉर्ड देखने के लिए चैंपियन पर टैप करें। साप्ताहिक या कुल रैंकिंग के लिए लेवल चुनें।'],
+  };
+  const EMPTY_CHAMPIONS = { pt: 'Ainda não há campeões.', en: 'No champions yet.', es: 'Aún no hay campeones.', fr: 'Aucun champion pour le moment.', de: 'Noch keine Champions.', it: 'Non ci sono ancora campioni.', id: 'Belum ada juara.', ja: 'まだチャンピオンはいません。', hi: 'अभी कोई चैंपियन नहीं है।' };
+  for (const [l, [help, guide]] of Object.entries(CHAMPIONS_HELP)) {
+    Object.assign(STRINGS[l], { 'champ.help': help, 'tg.15.d': guide, 'champ.empty': EMPTY_CHAMPIONS[l] });
+  }
+  const RESET_TEXT = {
+    pt: ['Nova aventura!', 'Seu progresso de fases recomeçou. Moedas e itens comprados continuam com você.', 'Vamos lá'],
+    en: ['New adventure!', 'Your level progress has started over. Your coins and purchased items are still yours.', "Let's go"],
+    es: ['¡Nueva aventura!', 'Tu progreso de niveles volvió a empezar. Tus monedas y objetos comprados siguen contigo.', '¡Vamos!'],
+    fr: ['Nouvelle aventure !', 'Votre progression dans les niveaux repart du début. Vos pièces et objets achetés restent avec vous.', "C'est parti"],
+    de: ['Neues Abenteuer!', 'Dein Level-Fortschritt beginnt von vorn. Deine Münzen und gekauften Gegenstände bleiben dir erhalten.', "Los geht's"],
+    it: ['Nuova avventura!', 'I tuoi progressi nei livelli ripartono da capo. Monete e oggetti acquistati restano con te.', 'Andiamo'],
+    id: ['Petualangan baru!', 'Progres levelmu dimulai lagi dari awal. Koin dan item yang dibeli tetap milikmu.', 'Ayo'],
+    ja: ['新しい冒険！', 'ステージの進行状況は最初からになりました。コインと購入したアイテムはそのまま残ります。', '出発'],
+    hi: ['नया रोमांच!', 'आपकी लेवल प्रगति फिर से शुरू हुई है। आपके सिक्के और खरीदी गई चीज़ें आपके पास ही हैं।', 'चलें'],
+  };
+  for (const l in RESET_TEXT) if (STRINGS[l]) { const [title, msg, ok] = RESET_TEXT[l]; Object.assign(STRINGS[l], { 'reset.title': title, 'reset.msg': msg, 'reset.ok': ok }); }
+  const HOME_TEXT = {
+    pt: ['Colheita', 'Santuário', 'Ticket', 'Fases', 'Templo', 'Loja', 'Missões', 'Campeões', 'Desafios',
+      'Perfil', 'Diamantes azuis', 'Energia', 'Trocar de companheiro', 'Em breve', 'FASES', 'Toque numa fase para jogar de novo', 'PACOTE INICIAL', 'Para começar a expedição', 'a definir', 'Preço a definir', 'Itens a definir',
+      'Combos de visuais', 'Em preparação', '3 visuais de joias', '1 visual de joia + 1 de tabuleiro', 'Seus {d} diamantes viraram {c} moedas!', 'Use moedas em reforços e visuais.', '', 'Feche a semana em 1º nesta fase e ganhe 20 moedas. Vale com 2 ou mais jogadores na fase; até 10 por semana. Fecha {when}.', '+{n} moedas', '+20 moedas', 'diamante azul'],
+    en: ['Harvest', 'Sanctuary', 'Ticket', 'Levels', 'Temple', 'Shop', 'Missions', 'Champions', 'Challenges',
+      'Profile', 'Blue diamonds', 'Energy', 'Switch companion', 'Coming soon', 'LEVELS', 'Tap a level to play it again', 'STARTER PACK', 'To start your expedition', 'to be set', 'Price to be set', 'Items to be set',
+      'Look combos', 'In preparation', '3 jewel looks', '1 jewel look + 1 board look', 'Your {d} diamonds became {c} coins!', 'Spend coins on boosters and looks.', '', 'Finish the week 1st on this level to win 20 coins. Needs 2 or more players on it; up to 10 a week. Closes {when}.', '+{n} coins', '+20 coins', 'blue diamond'],
+    es: ['Cosecha', 'Santuario', 'Ticket', 'Niveles', 'Templo', 'Tienda', 'Misiones', 'Campeones', 'Desafíos',
+      'Perfil', 'Diamantes azules', 'Energía', 'Cambiar de compañero', 'Próximamente', 'NIVELES', 'Toca un nivel para jugarlo otra vez', 'PACK INICIAL', 'Para empezar la expedición', 'por definir', 'Precio por definir', 'Objetos por definir',
+      'Combos de aspectos', 'En preparación', '3 aspectos de joyas', '1 aspecto de joya + 1 de tablero', '¡Tus {d} diamantes se convirtieron en {c} monedas!', 'Usa monedas en potenciadores y aspectos.', '', 'Cierra la semana 1.º en este nivel y gana 20 monedas. Requiere 2 o más jugadores; máximo 10 por semana. Cierra: {when}.', '+{n} monedas', '+20 monedas', 'diamante azul'],
+    fr: ['Récolte', 'Sanctuaire', 'Ticket', 'Niveaux', 'Temple', 'Boutique', 'Missions', 'Champions', 'Défis',
+      'Profil', 'Diamants bleus', 'Énergie', 'Changer de compagnon', 'Bientôt', 'NIVEAUX', 'Touchez un niveau pour le rejouer', 'PACK DE DÉPART', 'Pour commencer l’expédition', 'à définir', 'Prix à définir', 'Objets à définir',
+      'Lots de styles', 'En préparation', '3 styles de joyaux', '1 style de joyau + 1 de plateau', 'Vos {d} diamants sont devenus {c} pièces !', 'Dépensez vos pièces en bonus et styles.', '', 'Finissez la semaine 1er sur ce niveau et gagnez 20 pièces. Il faut au moins 2 joueurs ; 10 maximum par semaine. Clôture : {when}.', '+{n} pièces', '+20 pièces', 'diamant bleu'],
+    de: ['Ernte', 'Refugium', 'Ticket', 'Level', 'Tempel', 'Shop', 'Aufträge', 'Champions', 'Aufgaben',
+      'Profil', 'Blaue Diamanten', 'Energie', 'Begleiter wechseln', 'Bald', 'LEVEL', 'Tippe auf ein Level, um es erneut zu spielen', 'STARTERPAKET', 'Für den Start der Expedition', 'noch offen', 'Preis noch offen', 'Inhalt noch offen',
+      'Skin-Kombis', 'In Vorbereitung', '3 Juwelen-Skins', '1 Juwelen-Skin + 1 Brett-Skin', 'Deine {d} Diamanten sind jetzt {c} Münzen!', 'Nutze Münzen für Booster und Skins.', '', 'Beende die Woche hier auf Platz 1 und gewinne 20 Münzen. Ab 2 Spielern im Level; höchstens 10 pro Woche. Ende: {when}.', '+{n} Münzen', '+20 Münzen', 'blauer Diamant'],
+    it: ['Raccolto', 'Santuario', 'Ticket', 'Livelli', 'Tempio', 'Negozio', 'Missioni', 'Campioni', 'Sfide',
+      'Profilo', 'Diamanti blu', 'Energia', 'Cambia compagno', 'Presto', 'LIVELLI', 'Tocca un livello per rigiocarlo', 'PACCHETTO INIZIALE', 'Per iniziare la spedizione', 'da definire', 'Prezzo da definire', 'Oggetti da definire',
+      'Combo di aspetti', 'In preparazione', '3 aspetti di gemme', '1 aspetto di gemma + 1 di tabellone', 'I tuoi {d} diamanti sono diventati {c} monete!', 'Usa le monete per potenziamenti e aspetti.', '', 'Chiudi la settimana 1º in questo livello e vinci 20 monete. Servono almeno 2 giocatori; massimo 10 a settimana. Chiusura: {when}.', '+{n} monete', '+20 monete', 'diamante blu'],
+    id: ['Panen', 'Suaka', 'Tiket', 'Level', 'Kuil', 'Toko', 'Misi', 'Juara', 'Tantangan',
+      'Profil', 'Berlian biru', 'Energi', 'Ganti teman', 'Segera', 'LEVEL', 'Ketuk level untuk memainkannya lagi', 'PAKET PEMULA', 'Untuk memulai ekspedisi', 'belum ditentukan', 'Harga belum ditentukan', 'Isi belum ditentukan',
+      'Paket tampilan', 'Sedang disiapkan', '3 tampilan permata', '1 tampilan permata + 1 papan', '{d} berlianmu menjadi {c} koin!', 'Pakai koin untuk booster dan tampilan.', '', 'Juara 1 level ini saat minggu ditutup dapat 20 koin. Perlu minimal 2 pemain; maksimal 10 per minggu. Ditutup {when}.', '+{n} koin', '+20 koin', 'berlian biru'],
+    ja: ['収穫', '聖域', 'チケット', 'ステージ', '神殿', 'ショップ', 'ミッション', 'ランキング', '挑戦',
+      'プロフィール', '青いダイヤ', 'エネルギー', '相棒を替える', '近日公開', 'ステージ', 'ステージをタップするともう一度遊べます', 'スターターパック', '冒険のはじまりに', '未定', '価格は未定', '内容は未定',
+      'スキンセット', '準備中', '宝石スキン3種', '宝石スキン1種＋盤面スキン1種', 'ダイヤ{d}個が{c}コインになりました！', 'コインはブースターやスキンに使えます。', '', '週の締め切り時にこのステージで1位なら20コイン。参加者2人以上が対象、週10回まで。締め切り：{when}。', '+{n}コイン', '+20コイン', '青いダイヤ'],
+    hi: ['फ़सल', 'अभयारण्य', 'टिकट', 'लेवल', 'मंदिर', 'शॉप', 'मिशन', 'चैंपियन', 'चुनौतियाँ',
+      'प्रोफ़ाइल', 'नीले हीरे', 'ऊर्जा', 'साथी बदलें', 'जल्द आ रहा है', 'लेवल', 'दोबारा खेलने के लिए किसी लेवल पर टैप करें', 'स्टार्टर पैक', 'अभियान शुरू करने के लिए', 'तय होना बाकी', 'कीमत तय होना बाकी', 'सामान तय होना बाकी',
+      'स्किन कॉम्बो', 'तैयारी में', '3 रत्न स्किन', '1 रत्न स्किन + 1 बोर्ड स्किन', 'आपके {d} हीरे {c} सिक्के बन गए!', 'सिक्कों से बूस्टर और स्किन लें।', '', 'हफ़्ते के अंत में इस लेवल पर पहले रहें और 20 सिक्के जीतें। कम से कम 2 खिलाड़ी चाहिए; हफ़्ते में 10 तक। बंद होगा {when}।', '+{n} सिक्के', '+20 सिक्के', 'नीला हीरा'],
+  };
+  for (const l in HOME_TEXT) if (STRINGS[l]) HOME_KEYS.forEach((k, i) => { STRINGS[l][k] = HOME_TEXT[l][i]; });
+  const RESTORE_LABEL = {"pt":"Restaurar","en":"Restore","es":"Restaurar","fr":"Restaurer","de":"Reparieren","it":"Ripristina","id":"Pulihkan","ja":"修復","hi":"मरम्मत"};
+  for (const l in RESTORE_LABEL) STRINGS[l]['home.missions'] = RESTORE_LABEL[l];
+  // nome de produto: igual em todos os idiomas (Moa 12/12); e o botão da tela Créditos
+  const CREDITS_BTN = { pt: 'Créditos', en: 'Credits', es: 'Créditos', fr: 'Crédits', de: 'Credits', it: 'Crediti', id: 'Kredit', ja: 'クレジット', hi: 'क्रेडिट' };
+  for (const l in CREDITS_BTN) if (STRINGS[l]) { STRINGS[l]['starter.title'] = 'STARTER PACK'; STRINGS[l]['credits.btn'] = CREDITS_BTN[l]; }
+  // nomes dos fundos (lista de fases) e a página do tutorial que falava do mapa
+  const WORLD_KEYS = ['world.1', 'world.2', 'world.3', 'world.4', 'world.5', 'tg.14.t', 'tg.14.d', 'intro.skip'];
+  const WORLD_TEXT = {
+    pt: ['Selva', 'Cenote', 'Templo do Sol', 'Floresta das Nuvens', 'Lagoa da Lua', 'Fases e desafios', 'Em Fases, toque numa fase. Vença no Normal para abrir o Difícil dela.', 'PULAR'],
+    en: ['Jungle', 'Cenote', 'Temple of the Sun', 'Cloud Forest', 'Moon Lagoon', 'Levels and challenges', 'In Levels, tap a level. Win it on Normal to open its Hard version.', 'SKIP'],
+    es: ['Selva', 'Cenote', 'Templo del Sol', 'Bosque de Nubes', 'Laguna de la Luna', 'Niveles y desafíos', 'En Niveles, toca un nivel. Gana en Normal para abrir su Difícil.', 'SALTAR'],
+    fr: ['Jungle', 'Cénote', 'Temple du Soleil', 'Forêt des Nuages', 'Lagune de la Lune', 'Niveaux et défis', 'Dans Niveaux, touchez un niveau. Gagnez en Normal pour ouvrir le Difficile.', 'PASSER'],
+    de: ['Dschungel', 'Cenote', 'Sonnentempel', 'Nebelwald', 'Mondlagune', 'Level und Modi', 'Tippe unter Level auf ein Level. Normal gewinnen öffnet Schwer.', 'ÜBERSPRINGEN'],
+    it: ['Giungla', 'Cenote', 'Tempio del Sole', 'Foresta di Nuvole', 'Laguna della Luna', 'Livelli e sfide', 'In Livelli, tocca un livello. Vinci in Normale per aprire il Difficile.', 'SALTA'],
+    id: ['Rimba', 'Cenote', 'Kuil Matahari', 'Hutan Awan', 'Laguna Bulan', 'Level dan tantangan', 'Di Level, ketuk sebuah level. Menang di Normal untuk membuka Sulit.', 'LEWATI'],
+    ja: ['ジャングル', 'セノーテ', '太陽の神殿', '雲の森', '月の潟', 'レベルとチャレンジ', '「レベル」でレベルをタップ。ノーマルで勝つとハードが開放。', 'スキップ'],
+    hi: ['जंगल', 'सेनोटे', 'सूर्य मंदिर', 'बादलों का वन', 'चाँद की झील', 'लेवल और चुनौतियाँ', 'लेवल में किसी लेवल पर टैप करें। नॉर्मल जीतें तो उसका हार्ड खुलता है।', 'छोड़ें'],
+  };
+  for (const l in WORLD_TEXT) if (STRINGS[l]) WORLD_KEYS.forEach((k, i) => { STRINGS[l][k] = WORLD_TEXT[l][i]; });
   function detectLang(loc) {
     const s = String(loc || '').toLowerCase();
     if (s.startsWith('pt')) return 'pt';

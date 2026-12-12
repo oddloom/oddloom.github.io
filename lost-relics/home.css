@@ -1,0 +1,111 @@
+/* Tela inicial: três faixas da arte (topo, meio, abas) posicionadas pelo home.js em px da arte (941 de largura) */
+html #screen-menu.home { position: fixed; inset: 0; top: 0; bottom: 0; padding: 0; gap: 0; overflow: hidden; touch-action: manipulation; --hm-safe-top: var(--safe-top, 0px); --hm-safe-bottom: var(--safe-bottom, 0px); background: #0f2a1c; }
+html #screen-menu.home:not([hidden]) { display: block; }
+.home .hm-bg { position: absolute; inset: 0; background: center / cover no-repeat; }
+.home .hm-slice { position: absolute; left: 0; top: 0; width: 941px; transform-origin: 0 0; pointer-events: none; background: url(assets/inicio/interface.webp) no-repeat; }
+.home #hmTop { height: 200px; background-position: 0 0; }
+.home #hmMid { height: 1192px; background: none; }
+/* A moldura do antigo cadeado faz parte da imagem. Só o botão da oferta a desenha. */
+.home #hmMid::before { content: ''; position: absolute; inset: 0; background: url(assets/inicio/interface.webp) no-repeat 0 -200px; clip-path: polygon(0 0,100% 0,100% 405px,710px 405px,710px 679px,100% 679px,100% 100%,0 100%); }
+.home #hmBot { height: 280px; background-position: 0 -1392px; }
+
+.home .hm-hit { position: absolute; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.home .hm-hit:disabled { cursor: default; }
+.home .hm-hit:active:not(:disabled) { transform: scale(.95); filter: brightness(1.12); }
+.home .hm-num, .home .hm-plaque, .home .hm-tab, .home .play-main { font-weight: 900; white-space: nowrap; overflow: hidden; display: block; text-align: center; text-shadow: 0 3px 0 #2a1a08, 2px 0 0 #2a1a08, -2px 0 0 #2a1a08, 0 -2px 0 #2a1a08; }
+
+/* barra de cima */
+.home #hmAvatar { left: 46px; top: 39px; width: 122px; height: 122px; border-radius: 50%; }
+.home #hmAvatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.home #hmEnergy { left: 208px; top: 62px; width: 198px; height: 80px; }
+.home #hmEnergy .hm-val { position: absolute; left: 85px; width: 102px; top: 45%; transform: translateY(-50%); }
+.home #hmEnergyN { font: 400 40px/1.2 var(--f-amount); text-shadow: 0 4px 0 #391211, 0 0 6px #1e0706; }
+.home #hmEnergy small { display: block; font-size: 20px; font-weight: 800; text-align: center; line-height: 1; text-shadow: 0 2px 0 #2a1a08; }
+.home #hmCoins { left: 414px; top: 62px; width: 188px; height: 80px; }
+.home #hmBlue { left: 614px; top: 62px; width: 196px; height: 80px; }
+.home #hmCoinsN, .home #hmBlueN { position: absolute; left: 79px; top: 45%; transform: translateY(-50%); width: 101px; font: 400 42px/1.35 var(--f-amount); letter-spacing: .025em; color: #fff7c2; text-shadow: 0 4px 0 #291407, 0 0 6px #120902; }
+.home #hmBlueN { left: 86px; width: 96px; color: #e1fbff; text-shadow: 0 4px 0 #0a1e31, 0 0 6px #061323; }
+.home #hmGear { left: 818px; top: 45px; width: 112px; height: 112px; }
+
+/* laterais (y da arte menos 200) */
+.home .hm-side { width: 180px; height: 236px; }
+.home #hmHarvest { left: 21px; top: 164px; }
+.home #btnTemple { left: 21px; top: 420px; }
+.home #hmTicket { left: 742px; top: 164px; }
+.home #hmStarter { left: 710px; top: 405px; width: 231px; height: 274px; background: url(assets/inicio/interface.webp) no-repeat -710px -605px; }
+.home #hmStarter[hidden] { display: none; }
+.home #hmStarter img { position: absolute; left: 53px; top: 41px; width: 140px; height: 138px; object-fit: contain; border-radius: 50%; background: radial-gradient(closest-side, #563013 60%, #271708 95%, transparent); }
+.home #hmStarter .hm-plaque { left: 56px; top: 188px; width: 132px; line-height: 22px; white-space: normal; }
+.home .hm-plaque { position: absolute; left: 24px; width: 132px; top: 178px; line-height: 44px; font-size: 27px; }
+.home .hm-side .hm-lockic { position: absolute; left: 60px; top: 70px; width: 60px; display: none; filter: drop-shadow(0 3px 4px #000a); }
+.home .hm-side.locked .hm-lockic { display: block; }
+.home .hm-dot { position: absolute; right: 12px; top: 8px; width: 42px; height: 42px; border-radius: 50%; background: #d8321f; border: 3px solid #ffe08a; font: 900 28px/36px inherit; font-style: normal; text-align: center; }
+.home .hm-dot[hidden] { display: none; }
+
+/* bicho no pedestal: os pés ficam no centro do topo do pedestal */
+.home #hmPet { position: absolute; left: 105.5px; top: -423px; width: 729px; height: 1296px; pointer-events: none; }
+.home .hm-shadow { position: absolute; left: 156px; top: 1143px; width: 416px; height: 106px; border-radius: 50%; background: radial-gradient(closest-side, #271508e8 0%, #291404bb 43%, #33190766 70%, transparent); }
+.home .hm-petimg { position: absolute; left: 174px; bottom: 98px; width: 380px; height: 420px; object-fit: contain; object-position: center bottom; }
+/* bichos do Santuário: folha com 3 poses lado a lado; na tela aparece só a primeira */
+.home .hm-petimg.sheet { left: 174px; width: 380px; height: 380px; object-fit: cover; object-position: left bottom; bottom: 90px; }
+/* onça em pé: imagem quadrada com 17px (de 512) vazios embaixo dos pés */
+.home .hm-petimg.onca { left: 154px; width: 420px; height: 420px; bottom: 84px; }
+.home #hmPetHit { left: 300px; top: 430px; width: 340px; height: 350px; }
+
+/* botão verde (fase atual) */
+.home #btnPlay { left: 272px; top: 1020px; width: 396px; height: 128px; min-height: 0; border-radius: 70px; display: flex; align-items: center; justify-content: center; padding: 0; }
+.home #btnPlay .play-main { display: block; width: 100%; text-align: center; font-size: 64px; line-height: 1.15; }
+
+/* abas de baixo (y da arte menos 1392) */
+.home .hm-nav { top: 66px; width: 172px; height: 200px; }
+.home #btnShop { left: 20px; }
+.home #btnMissions { left: 196px; }
+.home #btnRestore { left: 384px; top: 6px; height: 260px; }
+.home #btnWeekly { left: 574px; }
+.home #btnChallenges { left: 750px; }
+.home .hm-tab { position: absolute; left: 4px; right: 4px; bottom: 6px; line-height: 40px; font-size: 26px; }
+
+.set-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; font-size: 13px; }
+.set-links a { color: #ffe08a; }
+.credits { font-size: 14px; line-height: 1.6; text-align: center; overflow-wrap: anywhere; }
+.credits a { color: #ffe08a; }
+
+/* diamante azul na janela de vitória */
+.blue-got { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 8px; font-size: 24px; font-weight: 900; color: #7fd6ff; }
+.blue-got img { width: 44px; height: 44px; object-fit: contain; }
+
+/* loja: destaque do Starter Pack e combos */
+.sp-starter { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0 0 12px; padding: 10px 14px; border-radius: 16px; border: 3px solid #e0a93a; background: linear-gradient(#5a2f86, #2c1747); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.sp-starter img { width: 78px; border-radius: 10px; }
+.sp-starter span { display: grid; gap: 2px; }
+.sp-starter b { font-size: 20px; }
+.sp-starter em { color: #ffd35a; font-style: normal; font-weight: 900; }
+.sp-combo { flex-wrap: wrap; }
+.sp-combo-art { display: flex; gap: 4px; }
+.sp-combo-art img { width: 44px; height: 44px; object-fit: contain; }
+
+/* janela do Starter Pack: a arte do pacote (941 x 1672) com os textos do jogo por cima */
+#modalCard.starter-card { background: none; border: 0; box-shadow: none; padding: 0; width: auto; max-width: none; max-height: none; overflow: visible; }
+#modalCard.starter-card::before, #modalCard.starter-card::after { display: none; }
+.sk-art { position: relative; width: min(94vw, calc(90vh * 941 / 1672)); aspect-ratio: 941 / 1672; container-type: inline-size; background: url(assets/inicio/starter-pack.webp) center / contain no-repeat; color: #fff; text-align: center; font-weight: 900; }
+.sk-art > * { position: absolute; text-shadow: 0 2px 0 #2a1a08, 1px 0 0 #2a1a08, -1px 0 0 #2a1a08; }
+.sk-title { left: 22%; right: 22%; top: 12.6%; font-size: 6.4cqw; line-height: 1.15; }
+.sk-x { left: 85.5%; top: 8.6%; width: 12%; aspect-ratio: 1; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 9cqw; line-height: 1; cursor: pointer; }
+.sk-qty { top: 68.1%; width: 10%; font-size: 4.6cqw; }
+.sk-qty.q0 { left: 11.2%; } .sk-qty.q1 { left: 24.2%; } .sk-qty.q2 { left: 36.8%; } .sk-qty.q3 { left: 49.8%; } .sk-qty.q4 { left: 62.8%; } .sk-qty.q5 { left: 75.7%; }
+.sk-sub { left: 14%; right: 14%; top: 74.6%; font-size: 3.8cqw; }
+.sk-buy { left: 24%; right: 24%; top: 80.5%; height: 6%; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 5.2cqw; }
+.sk-items { left: 24%; right: 24%; top: 89.2%; font-size: 3.6cqw; }
+
+/* vídeo de abertura (antes da primeira fase 1) */
+.intro { position: fixed; inset: 0; z-index: 2000; background: #000; display: flex; align-items: center; justify-content: center; }
+.intro[hidden] { display: none; }
+.intro video { width: 100%; height: 100%; object-fit: contain; }
+.intro[data-preparing] { background: #000 url(assets/ui-lr/carregamento/logo-branco.svg) center / min(60vw, 320px) auto no-repeat; }
+.intro[data-preparing] video { opacity: 0; }
+.intro #introAudio { left: 14px; right: auto; max-width: 52%; padding: 0 12px; }
+.home #hmGuide { position: absolute; left: 50%; transform: translateX(-50%); width: min(88%, 342px); box-sizing: border-box; background: #0b1e18f5; border: 2px solid #e7c675; box-shadow: 0 4px 14px #0008; border-radius: 18px; padding: 12px 42px 12px 16px; color: #fff6dc; font: inherit; font-size: clamp(15px, 4vw, 18px); font-weight: 800; line-height: 1.28; text-align: center; pointer-events: none; }
+.home #hmGuide button { position: absolute; right: 0; top: 0; width: 44px; height: 44px; color: #f7e2a1; font-size: 26px; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+.home .hm-guided { outline: 6px solid #ffea99; outline-offset: 2px; border-radius: 44px; box-shadow: 0 0 28px 10px #ffba32aa; }
+.home .hm-guided::before { content: ''; position: absolute; top: -37px; left: 50%; transform: translateX(-50%); border: 24px solid transparent; border-top: 28px solid #fff2ac; filter: drop-shadow(0 4px 4px #3c2306); }
+.intro button { position: absolute; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); min-height: 44px; padding: 0 20px; font: inherit; font-size: 17px; color: #fff; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.55); border-radius: 22px; cursor: pointer; }

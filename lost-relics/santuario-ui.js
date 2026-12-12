@@ -159,7 +159,6 @@
           '<h2 class="st-plate"><span id="stTitle"></span></h2>' +
           '<div class="st-wallet">' +
             '<span class="st-pill" id="stCoins">' + img(COIN()) + '<b>' + fmtNum(ui.shownCoins) + '</b></span>' +
-            '<span class="st-pill gems" id="stGems">' + img(GEM) + '<b>' + fmtNum(ui.shownGems) + '</b></span>' +
           '</div>' +
         '</header>' +
         '<div class="st-body" id="stBody"></div>' +

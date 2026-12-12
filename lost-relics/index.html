@@ -2,7 +2,7 @@
 <html lang="pt-BR" translate="no" class="notranslate">
 <head>
 <script>window.LR_GOOGLE_ID = "265679649933-hdcm7ub4ng2qi5jlok1t4muiq2ss3gb3.apps.googleusercontent.com";</script>
-<script>window.LR_BUILD = "0be0f364"; window.LR_VER = {"art-extra.js":"e2e351df"};</script>
+<script>window.LR_BUILD = "ac4f8c5a"; window.LR_VER = {"art-extra.js":"e2e351df"};</script>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -12,24 +12,22 @@
 <link rel="apple-touch-icon" href="assets/icon-512.png">
 <meta name="google-play-app" content="app-id=io.github.oddloom.lostrelics">
 <meta name="theme-color" content="#0a0907">
-<link rel="stylesheet" href="fonts.css?v=a4046fbc">
-<link rel="stylesheet" href="style.css?v=74c1a7cf">
+<link rel="stylesheet" href="fonts.css?v=ce118e2a">
+<link rel="stylesheet" href="style.css?v=87fd1a59">
 <link rel="stylesheet" href="f1-uma.css?v=124d4b5d">
 <link rel="stylesheet" href="temple.css?v=f11aab4a">
 <link rel="stylesheet" href="santuario.css?v=5316a02f">
-<link rel="stylesheet" href="map3.css?v=f623e471">
+<link rel="stylesheet" href="home.css?v=7601534c">
 <link rel="stylesheet" href="ticket-aventura.css?v=1e4ca2d8">
+<link rel="stylesheet" href="restaurar.css?v=f781c25e">
+<link rel="stylesheet" href="loja.css?v=04dec0a0">
+<link rel="stylesheet" href="ranking.css?v=bd59de14">
 <meta property="og:title" content="Lost Relics">
 <meta property="og:description" content="Lost Relics: match-3 grátis numa aventura por templos antigos. Mundos misteriosos, desafios semanais e skins. Baixe grátis na Play Store!">
 <meta property="og:image" content="https://oddloomgames.com/img/thumb-lost-relics.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:description" content="Lost Relics: match-3 grátis numa aventura por templos antigos. Mundos misteriosos, desafios semanais e skins. Baixe grátis na Play Store!">
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5319729966048059" crossorigin="anonymous"></script>
-<script>
-  window.ADS_CONFIG = { provider: 'none' }; /* sem anúncio até o AdSense aprovar (22/10: o simulado aparecia pra jogador real) */
-  window.adsbygoogle = window.adsbygoogle || [];
-  window.adBreak = window.adConfig = function (o) { adsbygoogle.push(o); };
-</script>
+<script>window.ADS_CONFIG = { provider: 'none' };</script>
 <link rel="manifest" href="manifest.json">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -50,36 +48,43 @@
 
 <button id="btnHammer" class="tool-btn" type="button" hidden aria-label="Martelo"><img id="hammerIc" alt=""><b id="hammerCount">×0</b></button>
 
-<section id="screen-menu" class="screen" hidden>
-  <h1 class="logo-wrap"><img id="logo" src="assets/logo.png" alt="Lost Relics"></h1>
-  <div class="menu-buttons">
-    <button id="btnPlay" class="btn dark" type="button"></button>
-    <button id="btnWeekly" class="btn dark" type="button"></button>
-    <button id="btnChallenges" class="btn dark" type="button"></button>
-    <button id="btnTemple" class="btn dark" type="button"></button>
-    <button id="btnTutorial" class="btn dark small" type="button"></button>
-    <button id="btnFeedback" class="btn dark small" type="button"></button>
-    <button id="btnAccount" class="btn dark small acct-btn" type="button" hidden></button>
+<section id="screen-menu" class="screen home" hidden>
+  <div id="hmBg" class="hm-bg"></div>
+  <div id="hmTop" class="hm-slice">
+      <button id="hmAvatar" class="hm-hit" type="button"><img alt=""></button>
+      <button id="hmEnergy" class="hm-hit" type="button" hidden><span class="hm-val"><span id="hmEnergyN" class="hm-num"></span><small id="hmEnergyT"></small></span></button>
+      <button id="hmCoins" class="hm-hit" type="button"><span id="hmCoinsN" class="hm-num">0</span></button>
+      <button id="hmBlue" class="hm-hit" type="button"><span id="hmBlueN" class="hm-num" data-lr-blue>0</span></button>
+      <button id="hmGear" class="hm-hit" type="button"></button>
   </div>
-  <div class="menu-toggles">
+  <div id="hmMid" class="hm-slice">
+      <div id="hmPet"></div>
+      <button id="hmPetHit" class="hm-hit" type="button"></button>
+      <button id="hmHarvest" class="hm-hit hm-side" type="button"><img class="hm-lockic" alt="" src="assets/ui-lr/cadeado.webp"><span class="hm-plaque"></span><i class="hm-dot" hidden>!</i></button>
+      <button id="btnTemple" class="hm-hit hm-side" type="button"><img class="hm-lockic" alt="" src="assets/ui-lr/cadeado.webp"><span class="hm-plaque"></span><i class="hm-dot" hidden>!</i></button>
+      <button id="hmTicket" class="hm-hit hm-side" type="button"><img class="hm-lockic" alt="" src="assets/ui-lr/cadeado.webp"><span class="hm-plaque"></span><i class="hm-dot" hidden>!</i></button>
+      <button id="hmStarter" class="hm-hit hm-side" type="button" hidden><img alt="" src="assets/loja-nova/icone_starter_pack.webp"><span class="hm-plaque"></span></button>
+      <button id="btnPlay" class="hm-hit" type="button"></button>
+  </div>
+  <div id="hmBot" class="hm-slice">
+      <button id="btnShop" class="hm-hit hm-nav" type="button"><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
+      <button id="btnMissions" class="hm-hit hm-nav" type="button"><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
+      <button id="btnRestore" class="hm-hit hm-nav" type="button"><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
+      <button id="btnWeekly" class="hm-hit hm-nav" type="button"><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
+      <button id="btnChallenges" class="hm-hit hm-nav" type="button"><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
+  </div>
+  <!-- usados pela janela de Ajustes -->
+  <div hidden>
     <button id="btnSfx" class="icon-btn toggle" type="button" aria-label="Som"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5h3.5L12 5v14l-5.5-4.5H3z" stroke-linejoin="round" stroke-width="1"/><path class="wave" d="M15.5 9.2a4 4 0 0 1 0 5.6" fill="none" stroke-width="2.2" stroke-linecap="round"/><path class="wave" d="M18 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke-width="2.2" stroke-linecap="round"/><path class="slash" d="M3.5 3.5l17 17" fill="none" stroke-width="2.6" stroke-linecap="round"/></svg></button>
     <button id="btnMusic" class="icon-btn toggle" type="button" aria-label="Música"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 17.2V6.6L19 4.6v10.6" fill="none" stroke-width="2.1" stroke-linejoin="round"/><path d="M9.2 7.6L19 5.6" fill="none" stroke-width="3.6"/><ellipse cx="6.6" cy="17.4" rx="2.9" ry="2.3" transform="rotate(-18 6.6 17.4)"/><ellipse cx="16.4" cy="15.4" rx="2.9" ry="2.3" transform="rotate(-18 16.4 15.4)"/><path class="slash" d="M3.5 3.5l17 17" fill="none" stroke-width="2.6" stroke-linecap="round"/></svg></button>
-    <button id="btnLang" class="btn dark small" type="button"></button>
+    <button id="btnAccount" class="btn dark small acct-btn" type="button" hidden></button>
+    <button type="button" class="foot-ads" id="adPrivacy" data-t="ads.privacy" hidden></button>
   </div>
-  <a id="btnPlayStore" class="play-badge" href="https://play.google.com/store/apps/details?id=io.github.oddloom.lostrelics" target="_blank" rel="noopener" hidden>
-    <svg class="play-badge-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#4285F4" d="M3.2 2.6v18.8c0 .7.7 1.1 1.3.8L14 13.2V10.8L4.5 1.8C3.9 1.5 3.2 1.9 3.2 2.6z"/>
-      <path fill="#EA4335" d="M17.2 8.3 14 10.8 4.5 1.8C5 1.5 5.6 1.5 6.1 1.8l11.1 6.5z"/>
-      <path fill="#FBBC04" d="M17.2 15.7 6.1 22.2c-.5.3-1.1.3-1.6 0L14 13.2l3.2 2.5z"/>
-      <path fill="#34A853" d="M20.5 11.1 17.2 8.3 14 10.8v2.4l3.2 2.5 3.3-2.5c.8-.6.8-1.9 0-2.1z"/>
-    </svg>
-    <span class="play-badge-text">
-      <small data-t="playstore.over">Disponível no</small>
-      <strong data-t="playstore.name">Google Play</strong>
-    </span>
-  </a>
-  <div class="menu-foot"><a href="../" style="color:inherit;text-decoration:none">ODDLOOM GAMES</a> · <a href="../privacidade/" target="_blank" rel="noopener">PRIVACY</a></div>
-  <button type="button" class="foot-ads" id="adPrivacy" data-t="ads.privacy" hidden></button>
+</section>
+
+<template id="tplLinks">
+  <a data-store href="https://play.google.com/store/apps/details?id=io.github.oddloom.lostrelics" target="_blank" rel="noopener">Google Play</a>
+  <a href="https://oddloomgames.com/privacidade/" target="_blank" rel="noopener">PRIVACY · ODDLOOM GAMES</a>
   <!--web:redes-->
   <nav class="menu-social" aria-label="Oddloom Games">
     <a href="https://x.com/oddloomgames" target="_blank" rel="noopener me" aria-label="Oddloom Games no X (Twitter)" title="X (Twitter)"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.240H4.298Z"/></svg></a>
@@ -88,23 +93,7 @@
     <a href="https://www.youtube.com/@OfficialOddLoom" target="_blank" rel="noopener me" aria-label="Oddloom Games no YouTube" title="YouTube"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.070 0 12 0 12s0 3.930.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.930 24 12 24 12s0-3.930-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>
   </nav>
   <!--/web:redes-->
-</section>
-
-<section id="screen-map" class="screen" hidden>
-  <header class="map-head">
-    <button id="btnMapBack" class="icon-btn" type="button" aria-label="Menu"><svg viewBox="0 0 20 20"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>
-    <div class="map-title"><small data-t="map.world"></small><strong class="metal" data-t="map.title"></strong><em data-t="map.sub"></em><span class="map-stars"><img id="mapStarIc" alt=""><span id="mapStars">0/60</span></span></div>
-    <button id="btnShop" class="map-shop" type="button">
-      <img class="shop-merchant" src="assets/ui/shop-merchant-v1.webp" alt="">
-      <span class="map-shop-plaque"><strong id="mapShopName" data-t="shop.title">Loja</strong><span class="map-shop-wallet"><img id="mapCoinIc" alt=""><span id="mapCoins">0</span></span></span>
-    </button>
-    <button id="btnMapMissions" class="map-missions" type="button"><img class="map-missions-ic" alt="" src="assets/ui-lr/mapa-missoes.webp"><span class="map-missions-plaque"><strong id="mapMissionsName">Missões</strong></span><i id="mapMissionsBadge" class="map-missions-badge" hidden>!</i></button>
-    <button id="btnEnergy" class="coin-pill energy-pill" type="button" hidden><img id="mapEnergyIc" alt=""><span id="mapEnergy">5/5</span><small id="mapEnergyT"></small></button>
-    <button id="btnChest" class="chest-btn" type="button" hidden><img id="mapChestIc" alt=""><small id="mapChestT"></small></button>
-  </header>
-  <div id="mapScroll"><div id="mapInner"></div></div>
-  <i id="mapGlow" aria-hidden="true"></i>
-</section>
+</template>
 
 <section id="screen-tutorial" class="screen" hidden aria-label="Tutorial">
   <header class="tut-head">
@@ -133,6 +122,7 @@
 </section>
 
 <div id="wipe" aria-hidden="true"></div>
+<div id="intro" class="intro" hidden><video id="introVideo" playsinline preload="none" disablepictureinpicture></video><button id="introAudio" type="button" hidden></button><button id="introSkip" type="button"></button></div>
 <div id="modal" class="modal" hidden><div id="modalCard" class="card" role="dialog" aria-modal="true"></div></div>
 <svg class="lrc-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs><path id="lrcM" fill="none" vector-effect="non-scaling-stroke" d="M115 4L205 4L250 162L70 162Z"/><path id="lrcF" fill-rule="evenodd" vector-effect="non-scaling-stroke" d="M137 40A23 23 0 1 0 183 40A23 23 0 1 0 137 40ZM141.5 40A18.5 18.5 0 1 0 178.5 40A18.5 18.5 0 1 0 141.5 40ZM128 37L137 37L137 43L128 43ZM183 37L192 37L192 43L183 43ZM160 32L169 41L160 50L151 41ZM160 37.5L163.5 41L160 44.5L156.5 41ZM149 27L160 35L171 27L171 30.5L160 38.5L149 30.5ZM146 69L174 69L174 74.5L146 74.5ZM150 77L170 77L170 90L164 90L164 81L156 81L156 90L150 90ZM137 93.5L149.4 93.5L147.82 103.1L130.38 103.1ZM170.6 93.5L183 93.5L189.62 103.1L172.18 103.1ZM127.87 106.72L147.22 106.72L145.63 116.32L121.25 116.32ZM172.78 106.72L192.13 106.72L198.75 116.32L174.37 116.32ZM118.75 119.95L145.04 119.95L143.45 129.55L112.13 129.55ZM174.96 119.95L201.25 119.95L207.87 129.55L176.55 129.55ZM109.62 133.18L142.85 133.18L141.27 142.78L103 142.78ZM177.15 133.18L210.38 133.18L217 142.78L178.73 142.78ZM100.5 146.4L140.67 146.4L139.09 156L93.88 156ZM179.33 146.4L219.5 146.4L226.13 156L180.91 156ZM153 93.5L167 93.5L177.31 156L142.69 156ZM17.1 176L29.1 176L26.7 179L26.7 212.4L36.1 212.4L39.1 207.4L39.1 221L17.1 221L19.1 218L19.1 179ZM51.7 176L63.7 176L71.7 185L71.7 212L63.7 221L51.7 221L43.7 212L43.7 185ZM55.57 184.6L59.83 184.6L63.1 189.3L63.1 207.7L59.83 212.4L55.57 212.4L52.3 207.7L52.3 189.3ZM83.3 176L97.3 176L100.3 187L95.3 187L93.3 184.6L86.3 184.6L84.9 187L84.9 191L87.3 194L94.3 195L100.3 201L100.3 214L93.3 221L79.3 221L76.3 210L81.3 210L83.3 212.4L90.3 212.4L91.7 210L91.7 205L89.3 202L82.3 201L76.3 195L76.3 183ZM104.9 176L131.9 176L131.9 190L128.4 184.6L122.9 184.6L122.9 218L125.9 221L110.9 221L113.9 218L113.9 184.6L108.4 184.6L104.9 190ZM146.9 176L165.9 176L172.9 183L172.9 194L166.9 200L173.9 221L164.9 221L158.9 202L157.5 202L157.5 218L159.9 221L146.9 221L148.9 218L148.9 179ZM157.5 184.6L161.9 184.6L164.4 187L164.4 191L161.9 194L157.5 194ZM178.5 176L200.5 176L200.5 189L196.5 184.6L189.1 184.6L189.1 194.5L196.5 194.5L196.5 202.5L189.1 202.5L189.1 212.4L196.5 212.4L200.5 208L200.5 221L178.5 221L180.5 218L180.5 179ZM205.1 176L217.1 176L214.7 179L214.7 212.4L224.1 212.4L227.1 207.4L227.1 221L205.1 221L207.1 218L207.1 179ZM231.7 176L244.7 176L242.7 179L242.7 218L244.7 221L231.7 221L233.7 218L233.7 179ZM257.3 176L270.3 176L274.3 180L274.3 190L268.3 186L266.3 184.6L261.3 184.6L257.9 189L257.9 208L261.3 212.4L266.3 212.4L268.3 211L274.3 207L274.3 217L270.3 221L257.3 221L249.3 212L249.3 185ZM285.9 176L299.9 176L302.9 187L297.9 187L295.9 184.6L288.9 184.6L287.5 187L287.5 191L289.9 194L296.9 195L302.9 201L302.9 214L295.9 221L281.9 221L278.9 210L283.9 210L285.9 212.4L292.9 212.4L294.3 210L294.3 205L291.9 202L284.9 201L278.9 195L278.9 183Z"/></defs></svg>
 <div id="loading" class="loading" role="status"><div class="lrc" data-progresso="0" aria-label="Lost Relics"><svg class="lrc-vazia" viewBox="-2 -2 324 232"><use href="#lrcM"/><use href="#lrcF"/></svg><div class="lrc-brilho"><div class="lrc-corte"><div class="lrc-dentro"><svg class="lrc-cheia" viewBox="-2 -2 324 232"><use href="#lrcM"/><use href="#lrcF"/></svg></div></div></div><b class="lrc-pct">0%</b></div><span id="loadingTxt" class="ld-txt"></span></div>
@@ -255,23 +245,23 @@
 </script>
 
 <script src="storage.js?v=4ad31ab5"></script>
-<script src="i18n.js?v=ccc62c3a"></script>
+<script src="i18n.js?v=4e36ebd8"></script>
 <script>window.LR_RECORDS_API = 'https://lost-relics-records.officialoddloom.workers.dev';</script>
 <script src="telemetry.js?v=a0e69ba1"></script>
-<script src="records.js?v=7c09fa91"></script>
+<script src="records.js?v=2e8adc2e"></script>
 <script src="energia-infinita.js?v=530e76f4"></script>
-<script src="missions.js?v=684cc852"></script>
+<script src="missions.js?v=cc942f36"></script>
 <script src="retention.js?v=1339e415"></script>
 <script src="pay-web.js?v=5e206fa4"></script>
-<script src="ads.js?v=df83a72f"></script>
+<script src="ads.js?v=7f0d4c76"></script>
 <script src="sound.js?v=9c97102e"></script>
-<script src="engine.js?v=d7f82bc2"></script>
+<script src="engine.js?v=a762653e"></script>
 <script src="levels.js?v=bd60472e"></script>
 <script src="portable-save.js?v=737c6aab"></script>
 <script src="share-card.js?v=29cb2567"></script>
 <script src="textures.js?v=8d50ccfa"></script>
 <script src="gems3d.js?v=392c3408"></script>
-<script>LRCarga.iniciar("art-data.js?v=bc15e874", ["art.js?v=f15a781e", "ui-art.js?v=b066a145", "colheita-data.js?v=1856655f", "colheita-engine.js?v=9390b26a", "temple-ui.js?v=bb8267b0", "santuario-data.js?v=730af84f", "santuario-engine.js?v=eaa488a7", "santuario-passada.js?v=418f58a0", "santuario-onca.js?v=cbeafc76", "santuario-rig.js?v=b81ec44b", "santuario-ui.js?v=c22a3378", "map3.js?v=2dcfb0c8", "f1-cadeado.js?v=91c12b60", "ticket-aventura.js?v=8030d932", "f1-uma.js?v=c38113d3", "game.js?v=0be0f364"]);</script>
+<script>LRCarga.iniciar("art-data.js?v=bc15e874", ["art.js?v=3b59d421", "ui-art.js?v=b066a145", "colheita-data.js?v=1856655f", "colheita-engine.js?v=9390b26a", "temple-ui.js?v=d78daeec", "santuario-data.js?v=79d47cc6", "santuario-engine.js?v=3f4a8051", "santuario-passada.js?v=418f58a0", "santuario-onca.js?v=cbeafc76", "santuario-rig.js?v=b81ec44b", "santuario-ui.js?v=046d4923", "f1-cadeado.js?v=91c12b60", "ticket-aventura.js?v=8030d932", "f1-uma.js?v=c38113d3", "loja.js?v=13b28843", "ranking.js?v=bdeacb9a", "restaurar-data.js?v=c45fad07", "restaurar.js?v=22c261d2", "home.js?v=21533d3e", "game.js?v=ac4f8c5a"]);</script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').then(function(){return navigator.serviceWorker.ready}).then(function(){document.documentElement.dataset.sw='pronto'}).catch(function(){})})}</script>
 </body>
 </html>

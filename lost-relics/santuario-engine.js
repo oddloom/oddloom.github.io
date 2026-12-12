@@ -194,7 +194,7 @@
     const canGetEgg = (sector, rarity) => missing(sector, rarity).length > pending(sector, rarity);
     function eggPrice(sector, rarity) {
       const s = state();
-      return rarity === 'r' ? { diamonds: D.egg.rareDiamonds } : { coins: D.egg.commonBase + D.egg.commonStep * whole(s.bought[sector]) };
+      return { coins: rarity === 'r' ? D.egg.rareCoins : D.egg.commonBase + D.egg.commonStep * whole(s.bought[sector]) };
     }
     function pushEgg(s, sector, rarity, extra) {
       const egg = Object.assign({ uid: 'e' + (++s.seq) + '-' + now().toString(36), sector, rarity }, extra || {});
@@ -205,13 +205,8 @@
       if (!sectorOpen(sector) || (rarity !== 'c' && rarity !== 'r')) return fail('other');
       if (!canGetEgg(sector, rarity)) return fail('soldout');
       const price = eggPrice(sector, rarity);
-      if (price.coins != null) {
-        if (coins() < price.coins) return fail('coins');
-        addCoins(-price.coins, 'egg'); s.bought[sector] = whole(s.bought[sector]) + 1;
-      } else {
-        if (diamonds() < price.diamonds) return fail('diamonds');
-        addDiamonds(-price.diamonds, 'egg');
-      }
+      if (coins() < price.coins) return fail('coins');
+      addCoins(-price.coins, 'egg'); if (rarity === 'c') s.bought[sector] = whole(s.bought[sector]) + 1;
       const egg = pushEgg(s, sector, rarity);
       touch(s); emit({ type: 'egg', egg });
       return { ok: true, egg };
@@ -261,7 +256,7 @@
       if (!pool.length) pool = missing(e.sector, e.rarity);
       s.nest = null;
       if (!pool.length) { // a conta já ganhou o bicho por outro caminho (ex.: migração): devolve o preço do ovo
-        if (e.rarity === 'r') addDiamonds(D.egg.rareDiamonds, 'refund'); else addCoins(D.egg.commonBase, 'refund');
+        addCoins(e.rarity === 'r' ? D.egg.rareCoins : D.egg.commonBase, 'refund');
         touch(s); return fail('soldout');
       }
       const sp = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];

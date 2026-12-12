@@ -12,7 +12,7 @@
     xp: { c: [0, 10, 30, 70, 130], r: [0, 15, 45, 105, 195], l: [0, 25, 75, 175, 325] },
     adultLevel: 3,
     hatchMin: { c: 30, r: 120, l: 480 },
-    egg: { commonBase: 300, commonStep: 100, rareDiamonds: 30 },
+    egg: { commonBase: 300, commonStep: 100, rareCoins: 600 },
     feed: { fav: 3, like: 2, other: 1, max: 5, windowH: 4 },
     play: { xp: 5, coinsMin: 10, coinsMax: 25, cooldownH: 4, seconds: 20, ftueSeconds: 10 },
     gift: { perHour: { c: 6, r: 10, l: 16 }, capH: 8 },
@@ -23,7 +23,7 @@
       maxStage: 2,
       stages: [
         { stage: 1, key: 'f1', nameKey: 'evoStage1', req: null, reward: null },
-        { stage: 2, key: 'f2', nameKey: 'evoStage2', req: { xp: 300, careDays: 10, wins: 25, relics: 1 }, reward: { coins: 400, diamonds: 20 } },
+        { stage: 2, key: 'f2', nameKey: 'evoStage2', req: { xp: 300, careDays: 10, wins: 25, relics: 1 }, reward: { coins: 800 } },
       ],
     },
     // Registro declarativo de criaturas 3D modulares.

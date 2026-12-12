@@ -24,8 +24,10 @@
   // Etapa 1 (12/2026, Moa): sem intersticial e sem banner em nenhuma plataforma (app, CrazyGames, site); só os recompensados
   // (+5 movimentos, +1 energia...). CrazyGames: midgame não é obrigatório (docs.crazygames.com/requirements/ads/).
   // cfg.interstitials / cfg.banners (true) do build religam.
-  const INTERSTITIALS_ON = cfg.interstitials === true;
-  const BANNERS_ON = cfg.banners === true;
+  // 12/2026 (Moa): o jogo não tem mais anúncio nenhum, nem recompensado. cfg.enabled (true) religa (usado nos testes).
+  const ADS_ON = cfg.enabled === true;
+  const INTERSTITIALS_ON = ADS_ON && cfg.interstitials === true;
+  const BANNERS_ON = ADS_ON && cfg.banners === true;
   const INTERSTITIAL_COOLDOWN_MS = 90 * 1000; // 90s entre intersticiais
   const REWARD_GRACE_MS = 45 * 1000; // evita empilhar intersticial logo após um premiado
   let adState = { lastInterstitialAt: 0, lastRewardedAt: 0 };
@@ -379,10 +381,12 @@
   };
   const none = { init() {}, interstitial(cb) { cb(false); }, offerReward() {} };
 
-  const impl = {
+  const chosen = {
     adsense: typeof root.adBreak === 'function' ? adsense : simulated,
     crazygames, gamedistribution, admob, none,
   }[provider] || simulated;
+  // desligado: nada é iniciado nem pedido; a CrazyGames segue só com os avisos de carregamento e de partida
+  const impl = ADS_ON ? chosen : provider === 'crazygames' ? Object.assign({}, chosen, none, { init: chosen.init }) : none;
   impl.init();
 
   root.Ads = {

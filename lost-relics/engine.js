@@ -1542,7 +1542,8 @@
       }
     }
     if (newer.diamonds == null && older.diamonds == null) return;
-    const stale = older.diamonds != null && Object.keys(od).some((k) => !nd[k] && od[k] && od[k].seen);
+    // carteira já convertida em moedas não volta para a antiga: só os lançamentos que ela não conhece entram (e viram moedas)
+    const stale = !newer.dconv && older.diamonds != null && Object.keys(od).some((k) => !nd[k] && od[k] && od[k].seen);
     const base = newer.diamonds == null || stale ? older : newer, other = base === newer ? older : newer;
     const bd = base.iapDone || {}, td = other.iapDone || {};
     let total = Math.max(0, Math.floor(+base.diamonds || 0));
@@ -1627,6 +1628,29 @@
     out.santuario = san;
   }
 
+  // ---------- 12/2026: diamantes saíram do jogo ----------
+  // Quem tem saldo recebe 20 moedas por diamante. Uma carteira nunca fica com os diamantes e as moedas deles ao mesmo tempo,
+  // então chamar de novo não paga de novo. dconvN = quantos diamantes essa carteira já virou (usado no login).
+  const DIAMOND_RATE = 20;
+  function convertDiamonds(save) {
+    const d = Math.max(0, Math.floor(+save.diamonds || 0));
+    save.diamonds = 0;
+    save.dconv = 1;
+    if (!d) return 0;
+    save.coins = Math.max(0, Math.floor(+save.coins || 0)) + d * DIAMOND_RATE;
+    save.dconvN = Math.max(0, Math.floor(+save.dconvN || 0)) + d;
+    return d * DIAMOND_RATE;
+  }
+
+  // ---------- diamante azul (Restaurar o templo): 1 por fase, só na primeira vitória ----------
+  // blueWins é o livro de créditos: ao juntar dois aparelhos, a fase que só o outro venceu entra uma vez.
+  function blueWin(save, id) {
+    if (!Number.isInteger(id) || id < 1 || (save.blueWins || {})[id]) return 0;
+    save.blueWins = Object.assign({}, save.blueWins, { [id]: 1 });
+    save.blue = Math.max(0, Math.floor(+save.blue || 0)) + 1;
+    return 1;
+  }
+
   // Junta dois saves da mesma conta (celular + site): progresso nunca volta; o resto (moedas, itens, skins em uso) fica do mais recente
   // Colheita: vale o lado mais mexido, mas terreno comprado no outro aparelho não se perde (nem o plantio que estiver nele).
   function keepLand(win, lose) {
@@ -1660,17 +1684,64 @@
     return out;
   }
 
+  // Restaurar o templo (restaurar.js): diamante azul. Ganhos = blueWins (uma chave por fase, nunca duas vezes); gastos = restaurar[mundo].g.
+  // Junta os ganhos dos dois lados; em cada templo vale o lado com mais peças prontas (empate: o mais recente). O saldo é sempre recalculado.
+  function mergeBlue(out, older, newer) {
+    const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const int = (v) => Math.max(0, Math.floor(+v || 0));
+    const wins = {};
+    for (const s of [older.blueWins, newer.blueWins]) if (obj(s)) for (const k in s) { const v = int(s[k]); if (v) wins[k] = Math.max(wins[k] || 0, v); }
+    const ready = (t) => (obj(t) && Array.isArray(t.p) ? t.p.filter((v) => +v >= 2).length : 0);
+    const rest = {};
+    const ra = obj(older.restaurar) ? older.restaurar : {}, rb = obj(newer.restaurar) ? newer.restaurar : {};
+    for (const w of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
+      const t = ready(ra[w]) > ready(rb[w]) ? ra[w] : obj(rb[w]) ? rb[w] : ra[w];
+      if (obj(t)) rest[w] = { p: Array.isArray(t.p) ? t.p.slice() : [], g: int(t.g) };
+    }
+    let earned = 0, spent = 0;
+    for (const k in wins) earned += wins[k];
+    for (const w in rest) spent += rest[w].g;
+    out.blueWins = wins; out.restaurar = rest; out.blue = Math.max(0, earned - spent);
+    return out;
+  }
+
+  // 12/12 (Moa): todas as contas voltam para a fase 1, templos 0/5 e zero diamantes azuis, uma única vez (marca `era`).
+  // Moedas, itens, compras, skins e Santuário ficam. `peak` guarda até onde a pessoa já tinha chegado, para não
+  // trancar de novo o que ela já tinha aberto nem tratá-la como jogadora nova.
+  const ERA = 1;
+  function resetProgress(save) {
+    if (!save || typeof save !== 'object' || (+save.era || 0) >= ERA) return false;
+    save.peak = Math.max(1, Math.floor(+save.peak || 0), Math.floor(+save.unlocked || 0));
+    Object.assign(save, { unlocked: 1, stars: {}, best: {}, hardBest: {}, blueWins: {}, restaurar: {}, blue: 0, streak: 0, v5: 1, era: ERA });
+    delete save.fogShown; delete save.orbAt;
+    if (save.peak > 1) save.resetNotice = 1; // quem já tinha avançado vê o aviso do recomeço uma vez
+    return true;
+  }
+  // um lado ainda sem o reset (nuvem ou aparelho antigo) não pode trazer o progresso velho de volta
+  function sameEra(a, b) {
+    const ea = +a.era || 0, eb = +b.era || 0;
+    if (ea === eb) return [a, b];
+    const low = Object.assign({}, ea < eb ? a : b);
+    resetProgress(low);
+    return ea < eb ? [low, b] : [a, low];
+  }
+
   function mergeSaves(a, b) {
     if (!a) return b; if (!b) return a;
+    [a, b] = sameEra(a, b);
     const newer = (b.savedAt || 0) >= (a.savedAt || 0) ? b : a, older = newer === b ? a : b;
     const out = Object.assign({}, older, newer);
+    if (a.homeLesson || b.homeLesson) out.homeLesson = Math.max(+a.homeLesson || 0, +b.homeLesson || 0);
+    if (a.resetSeen || b.resetSeen) out.resetSeen = 1;
+    if (a.resetNotice || b.resetNotice) out.resetNotice = 1;
     const maxMap = (k) => { const m = Object.assign({}, older[k]); for (const i in newer[k] || {}) m[i] = Math.max(+m[i] || 0, +newer[k][i] || 0); out[k] = m; };
     ['stars', 'best', 'hardBest', 'seals', 'relicsPaid', 'chalBought'].forEach((k) => { if (older[k] || newer[k]) maxMap(k); });
-    ['unlocked', 'wins', 'altarPaid', 'expBest', 'rushBest', 'fogShown', 'tutorialDone', 'feedbackRewarded', 'beetleTut'].forEach((k) => { if (older[k] != null || newer[k] != null) out[k] = Math.max(+older[k] || 0, +newer[k] || 0); });
+    ['unlocked', 'peak', 'era', 'wins', 'altarPaid', 'expBest', 'rushBest', 'fogShown', 'tutorialDone', 'feedbackRewarded', 'beetleTut', 'introSeen'].forEach((k) => { if (older[k] != null || newer[k] != null) out[k] = Math.max(+older[k] || 0, +newer[k] || 0); });
     out.owned = [...new Set([...(older.owned || []), ...(newer.owned || [])])];
     if (older.skins || newer.skins) out.skins = Object.assign({}, older.skins, newer.skins);
     if (older.iapDone || newer.iapDone) out.iapDone = Object.assign({}, older.iapDone, newer.iapDone);
     mergeWallet(out, older, newer);
+    if (older.dconv || newer.dconv) out.dconv = 1;
     if (older.missions || newer.missions) out.missions = mergeMissions(older.missions, newer.missions);
     if (older.curseWeek && (!newer.curseWeek || String(older.curseWeek) > String(newer.curseWeek))) out.curseWeek = older.curseWeek;
     if (older.noAds || newer.noAds) { // soma as compras dos dois lados; estorno (0) vale mais que 1
@@ -1739,6 +1810,7 @@
     }
     if (newer.avatar == null && older.avatar != null) out.avatar = older.avatar;
     if (out.avatar != null && out.avatar !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(String(out.avatar))) out.avatar = '';
+    if (older.blueWins || newer.blueWins || older.restaurar || newer.restaurar) mergeBlue(out, older, newer);
     return out;
   }
 
@@ -1758,9 +1830,10 @@
   function loginMerge(device, account, owner, now) {
     if (!account) return device; // conta nova: o progresso do aparelho vai inteiro para ela
     if (!device || owner === 'same') return mergeSaves(device, account);
+    [device, account] = sameEra(device, account);
     const at = Math.max(now || Date.now(), (+account.savedAt || 0) + 1, (+device.savedAt || 0) + 1);
     const guest = owner !== 'other';
-    const real = guest && ((+device.unlocked || 1) >= GUEST_KEEP_UNLOCKED || paidWithMoney(device));
+    const real = guest && (Math.max(+device.unlocked || 1, +device.peak || 0) >= GUEST_KEEP_UNLOCKED || paidWithMoney(device));
     const keepAccount = !guest || (!real && (+account.unlocked || 1) >= (+device.unlocked || 1));
     let side = device;
     const mineRel = (device.santuario && device.santuario.rel) || {}, accRel = (account.santuario && account.santuario.rel) || {};
@@ -1772,7 +1845,7 @@
     const out = mergeSaves(side, Object.assign({}, account, { savedAt: at })); // a conta entra como o save mais recente
 
     // diamantes: o saldo da conta mais o que o aparelho comprou sem conta e não gastou (nunca o saldo de outra conta)
-    const mine = whole(device.diamonds), accIap = account.iapDone || {};
+    const mine = whole(device.diamonds) + whole(device.dconvN), accIap = account.iapDone || {};
     let bought = 0, wasLinked = false;
     for (const [k, e] of Object.entries(device.iapDone || {})) {
       if (serverEntry(k) || (e && e.seen)) {
@@ -1797,7 +1870,7 @@
       for (const k in device.items || {}) items[k] = Math.max(whole(items[k]), whole(device.items[k]));
       out.items = items;
       if (device.energy && (!out.energy || whole(device.energy.n) > whole(out.energy.n))) out.energy = Object.assign({}, device.energy);
-      if (!wasLinked) out.diamonds = Math.max(out.diamonds, mine);
+      if (!wasLinked) out.diamonds = Math.max(out.diamonds, whole(device.diamonds));
       // missão já resgatada em qualquer um dos lados (no mesmo dia ou semana) continua resgatada
       for (const side of ['d', 'w']) {
         const kept = out.missions && out.missions[side];
@@ -1845,7 +1918,8 @@
       if (owned.includes(id)) { prize.dupe = 1; prize.diamonds = prize.dupeDiamonds; } else save.owned = owned.concat(id);
     }
     if (prize.coins) save.coins = coinsBefore + prize.coins;
-    if (prize.diamonds) save.diamonds = diamondsBefore + prize.diamonds;
+    // diamantes viraram moedas (a tabela TICKET_CARDS continua igual por causa do app antigo)
+    if (prize.diamonds) save.coins = (+save.coins || 0) + prize.diamonds * DIAMOND_RATE;
     if (prize.items) { save.items = Object.assign({}, save.items); for (const k in prize.items) save.items[k] = (+save.items[k] || 0) + prize.items[k]; }
     return { day: st.day, card: st.card, prize, coinsBefore, diamondsBefore };
   }
@@ -1857,8 +1931,8 @@
   }
 
   const api = {
-    TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
-    mergeSaves, loginMerge, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
+    DIAMOND_RATE, convertDiamonds, blueWin, ERA, resetProgress, TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
+    mergeSaves, mergeBlue, loginMerge, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, collectPebbles, doSwap, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isExit, bossPos, bossCells, countKind, countCocoons,
     specialArea, matchThrough, beetleTarget, BEETLE_FLY,

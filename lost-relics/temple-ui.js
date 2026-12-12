@@ -228,7 +228,7 @@
       }
     });
     if (root.LRSantuario) {
-      root.LRSantuario.init(H, g, { back: () => open(), harvest: () => { open(); ui.tab = 'harvest'; render(); }, close: () => close(), fmtNum });
+      root.LRSantuario.init(H, g, { back: () => (ui.direct ? close() : open()), harvest: () => { open(); ui.tab = 'harvest'; render(); }, close: () => close(), fmtNum });
     }
     return true;
   }
@@ -250,10 +250,13 @@
     return r;
   }
 
-  function open() {
+  // tab: 'harvest' ou 'santuario' quando a tela inicial abre direto; aí o voltar sai pra tela inicial
+  function open(tab) {
     if (!g || !H || !H.openModal) return;
+    ui.direct = !!tab;
+    if (tab === 'santuario' && root.LRSantuario) { ui.open = false; root.LRSantuario.open(); return; }
     ui.open = true;
-    ui.tab = null; // null = tela inicial do Templo (2 opcoes: Colheita e Mascotes)
+    ui.tab = tab === 'harvest' ? tab : null; // null = tela inicial do Templo (2 opcoes: Colheita e Mascotes)
     ui.edit = false;
     ui.sel = null;
     ui.sheetOpen = false;
@@ -331,7 +334,7 @@
     if (!ui.open) return false;
     if (ui.sheetOpen) { closeSheet(); return true; }
     if (ui.sel) { ui.sel = null; render(); return true; }
-    if (ui.tab) { ui.tab = null; ui.edit = false; render(); return true; }
+    if (ui.tab && !ui.direct) { ui.tab = null; ui.edit = false; render(); return true; }
     close();
     return true;
   }

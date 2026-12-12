@@ -1,5 +1,5 @@
 // Missões diárias e semanais (28/11). Só lógica: sem tela, sem rede, funciona offline.
-// Poucas por vez (2 do dia + 2 da semana) e variando. Só moedas; a missão mais difícil da semana dá moedas + um pouco de diamantes.
+// Poucas por vez (2 do dia + 2 da semana) e variando. Só moedas (12/2026: diamantes saíram; a mais difícil da semana dá mais moedas).
 // Estado em save.missions = { d: período do dia, w: período da semana }, cada um:
 //   { key, p: { id: contagem }, s: { id: { fase: 1 } } (fases diferentes), c: { id: 1 } (resgatadas) }
 (function (root) {
@@ -11,8 +11,8 @@
     special8: { goal: 8, reward: { coins: 100 } },
     // da semana
     wwin10: { goal: 10, reward: { coins: 300 } },
-    wthree5: { goal: 5, reward: { coins: 150, diamonds: 3 }, distinct: true, hardest: true },
-    whard3: { goal: 3, reward: { coins: 150, diamonds: 3 }, distinct: true, hardest: true },
+    wthree5: { goal: 5, reward: { coins: 210 }, distinct: true, hardest: true },
+    whard3: { goal: 3, reward: { coins: 210 }, distinct: true, hardest: true },
   };
   const DAILY_ALWAYS = 'win2';
   const DAILY_ROTATION = ['stars5', 'special8'];

@@ -945,7 +945,7 @@ html.ev-anton .praise, html.ev-anton .announce span { letter-spacing: .04em; tex
 .season-card .season-body { overflow-x: hidden; }
 .pre-title { margin: 0; font-family: var(--f-display); font-weight: 900; font-size: 24px; letter-spacing: .08em; text-align: center; color: var(--gold-hi); }
 .ui-kit .card.pre > .pre-title { position: absolute; left: calc(var(--cw) * .27); right: calc(var(--cw) * .27); width: auto; margin: 0; top: calc(var(--cw) * .118); white-space: nowrap; transform: translateY(-50%); font-size: calc(var(--cw) * .05); line-height: 1; color: #3b2a12; text-shadow: 0 1px 0 rgba(255,245,220,.6); pointer-events: none; z-index: 2; }
-.card.pre .mode-pick { grid-template-columns: 1fr 1fr 34px; gap: 6px; }
+.card.pre .mode-pick { grid-template-columns: 34px; justify-content: end; }
 .card.pre .mode-pick button { min-height: 34px; padding: 0 6px; font-size: 11.5px; display: flex; align-items: center; justify-content: center; gap: 4px; }
 .card.pre .mode-pick .lk { width: 11px; height: 11px; fill: currentColor; flex: none; }
 .card.pre .mode-pick .info-dot { width: 34px; padding: 0; border-radius: 50%; font: italic 700 17px Georgia, serif; color: var(--gold-hi); }
@@ -2525,6 +2525,9 @@ html.lr-snug:not(.lr-short) .card.dr-page.mc-on .dr-foot { gap: 4px; }
 /* ===== 30/11 v130: ganho voando até o saldo, popups da abertura e espaço do banner ===== */
 #gainLayer { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; }
 .gain-pills { position: absolute; left: 0; right: 0; top: calc(var(--safe-top) + 8px); display: flex; justify-content: center; gap: 8px; }
+.gain-pills:has(.gain-pill:is(.dyn,.hammer,.orb,.moves)) { top: calc(var(--safe-top, 0px) + 78px); flex-wrap: wrap; gap: 3px; padding: 0 4px; }
+.gain-pills .gain-pill:is(.dyn,.hammer,.orb,.moves) { min-width: 0; padding: 3px 8px; gap: 3px; font-size: 16px; }
+.gain-pills .gain-pill:is(.dyn,.hammer,.orb,.moves) img { width: 26px; height: 26px; object-fit: contain; }
 .gain-pill { display: inline-flex; align-items: center; gap: 7px; min-width: 96px; justify-content: center; padding: 6px 16px 6px 10px; border: 2px solid #d4a84b; border-radius: 99px; background: linear-gradient(180deg, #1f3a30, #0a120e); box-shadow: inset 0 0 0 2px #0c0a06, 0 8px 20px rgba(0,0,0,.7); animation: gainIn .25s cubic-bezier(.2,.9,.3,1.25) both; }
 .gain-pill img { width: 26px; height: 26px; object-fit: contain; }
 .gain-pill b { font: 900 17px/1 var(--f-body); font-variant-numeric: lining-nums tabular-nums; color: #ffe9a6; text-shadow: 0 2px 0 #000; }
