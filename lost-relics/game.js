@@ -4569,7 +4569,7 @@
       art: (k) => ART.nodeImg(k) || ART.icon('chest', 128),
       close: () => { closeModal(); if (back) back(); },
       isOpen: () => shopOpen() && $('modalCard').classList.contains('loja'),
-      canRestore, navLabel: (k) => T(k),
+      canRestore, navLabel: (k) => k === 'home.champions' ? LRRanking.title() : T(k),
       nav: fromHome ? (dest) => { closeModal(); HOME_OPEN[dest](); } : null,
     };
     LRShop.open(ctx, ['gems', 'words', 'trail'].includes(startTab) ? 'visual' : 'offers', { need: need > 0 ? need : 0, toCoins: startTab === 'coins', starter: startTab === 'starter' });
