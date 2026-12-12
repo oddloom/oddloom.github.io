@@ -92,11 +92,11 @@
     q('.lrw-tabs button b').textContent = s[1];
     q('.lrw-tabs button:disabled b').textContent = s[2];
     q('.lrw-tabs button').onclick = () => { click(); list.scrollTop = 0; };
-    for (const key of ['shop','missions','restore','champions','challenges']) {
+    for (const key of ['shop','missions','challenges','champions','guild']) {
       const trophy = key === 'champions';
       const tab = button('lrw-' + key, trophy ? s[0] : state.labels[key], () => {
         if (trophy) { click(); list.scrollTop = 0; }
-        else exit(key);
+        else if (!api.blocked?.(key)) exit(key);
       });
       if (trophy) tab.setAttribute('aria-current','page');
       q('.lrw-nav').append(tab);

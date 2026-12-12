@@ -5,8 +5,8 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .home .hm-slice { position: absolute; left: 0; top: 0; width: 941px; transform-origin: 0 0; pointer-events: none; background: url(assets/inicio/interface.webp) no-repeat; }
 .home #hmTop { height: 200px; background-position: 0 0; }
 .home #hmMid { height: 1192px; background: none; }
-/* A moldura do antigo cadeado faz parte da imagem. Só o botão da oferta a desenha. */
-.home #hmMid::before { content: ''; position: absolute; inset: 0; background: url(assets/inicio/interface.webp) no-repeat 0 -200px; clip-path: polygon(0 0,100% 0,100% 405px,710px 405px,710px 679px,100% 679px,100% 100%,0 100%); }
+/* Só o fundo perde o presente e o cadeado antigos. As novas artes ficam inteiras. */
+.home #hmMid::before { content: ''; position: absolute; inset: 0; background: url(assets/inicio/interface.webp) no-repeat 0 -200px; clip-path: polygon(0 0,100% 0,100% 125px,710px 125px,710px 679px,100% 679px,100% 100%,0 100%); }
 .home #hmBot { height: 280px; background-position: 0 -1392px; }
 
 .home .hm-hit { position: absolute; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
@@ -31,12 +31,18 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .home .hm-side { width: 180px; height: 236px; }
 .home #hmHarvest { left: 21px; top: 164px; }
 .home #btnTemple { left: 21px; top: 420px; }
-.home #hmTicket { left: 742px; top: 164px; }
-.home #hmStarter { left: 710px; top: 405px; width: 231px; height: 274px; background: url(assets/inicio/interface.webp) no-repeat -710px -605px; }
-.home #hmStarter[hidden] { display: none; }
-.home #hmStarter img { position: absolute; left: 53px; top: 41px; width: 140px; height: 138px; object-fit: contain; border-radius: 50%; background: radial-gradient(closest-side, #563013 60%, #271708 95%, transparent); }
-.home #hmStarter .hm-plaque { left: 56px; top: 188px; width: 132px; line-height: 22px; white-space: normal; }
+.home .hm-offer { overflow: visible; height: auto; border-radius: 0; }
+.home .hm-offer img { display: block; width: 100%; height: auto; pointer-events: none; }
+.home #hmTicket { left: 732px; top: 177px; width: 204px; }
+.home #hmStarter { left: 731px; top: 418px; width: 202px; }
+.home #hmStarter[hidden], .home #hmBuilt[hidden] { display: none; }
 .home .hm-plaque { position: absolute; left: 24px; width: 132px; top: 178px; line-height: 44px; font-size: 27px; }
+.home .hm-offer .hm-plaque { font-family: var(--f-body); overflow: visible; white-space: pre; pointer-events: none; transform: translate(-50%,-50%); }
+.home #hmTicket .hm-plaque { left: 49%; top: 84%; width: 121px; line-height: 34px; }
+.home #hmStarter .hm-plaque { left: 50%; top: 84.4%; width: 124px; font: 400 26px/36px var(--f-amount);
+  paint-order: stroke fill; -webkit-text-stroke: 3.6px #432003; text-shadow: 0 2px 0 #341404; }
+.home #hmStarter:lang(ja) .hm-plaque { font: 900 22px/20px var(--f-body); }
+.home #hmStarter:lang(hi) .hm-plaque { top: 86%; font: 900 26px/36px var(--f-body); }
 .home .hm-side .hm-lockic { position: absolute; left: 60px; top: 70px; width: 60px; display: none; filter: drop-shadow(0 3px 4px #000a); }
 .home .hm-side.locked .hm-lockic { display: block; }
 .home .hm-dot { position: absolute; right: 12px; top: 8px; width: 42px; height: 42px; border-radius: 50%; background: #d8321f; border: 3px solid #ffe08a; font: 900 28px/36px inherit; font-style: normal; text-align: center; }
@@ -60,6 +66,9 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .home .hm-nav { top: 66px; width: 172px; height: 200px; }
 .home #btnShop { left: 20px; }
 .home #btnMissions { left: 196px; }
+.home #hmBuilt { position: absolute; top: 97px; left: 84px; transform: translate(-50%,-50%) rotate(-5deg);
+  font: 700 46px/1 'Comico', var(--f-body); color: #fff9dc; white-space: nowrap; pointer-events: none;
+  paint-order: stroke fill; -webkit-text-stroke: 9px #311706; text-shadow: 0 4px 1px #341304; }
 .home #btnRestore { left: 384px; top: 6px; height: 260px; }
 .home #btnWeekly { left: 574px; }
 .home #btnChallenges { left: 750px; }
@@ -104,8 +113,18 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .intro[data-preparing] { background: #000 url(assets/ui-lr/carregamento/logo-branco.svg) center / min(60vw, 320px) auto no-repeat; }
 .intro[data-preparing] video { opacity: 0; }
 .intro #introAudio { left: 14px; right: auto; max-width: 52%; padding: 0 12px; }
-.home #hmGuide { position: absolute; left: 50%; transform: translateX(-50%); width: min(88%, 342px); box-sizing: border-box; background: #0b1e18f5; border: 2px solid #e7c675; box-shadow: 0 4px 14px #0008; border-radius: 18px; padding: 12px 42px 12px 16px; color: #fff6dc; font: inherit; font-size: clamp(15px, 4vw, 18px); font-weight: 800; line-height: 1.28; text-align: center; pointer-events: none; }
-.home #hmGuide button { position: absolute; right: 0; top: 0; width: 44px; height: 44px; color: #f7e2a1; font-size: 26px; border: 0; background: none; cursor: pointer; pointer-events: auto; }
-.home .hm-guided { outline: 6px solid #ffea99; outline-offset: 2px; border-radius: 44px; box-shadow: 0 0 28px 10px #ffba32aa; }
-.home .hm-guided::before { content: ''; position: absolute; top: -37px; left: 50%; transform: translateX(-50%); border: 24px solid transparent; border-top: 28px solid #fff2ac; filter: drop-shadow(0 4px 4px #3c2306); }
+body .praise.info { z-index: 2100; }
+.home #hmGuide { position:absolute; inset:0; z-index:9; overflow:hidden; isolation:isolate; cursor:pointer; touch-action:manipulation; pointer-events:auto; }
+.home .hm-focus { position:absolute; border-radius:22px; box-sizing:border-box; border:3px solid #fff5ad; box-shadow:0 0 0 2px #af5a12,0 0 18px 4px #ffc440,0 0 0 160vmax #081410ac; }
+.home .hm-tip { position:absolute; left:50%; transform:translateX(-50%); width:min(91%,338px); box-sizing:border-box; padding:14px 17px 10px; border-radius:22px; border:2px solid #f6cd72; box-shadow:inset 0 0 0 3px #674416,0 5px 12px #160e08b0; background:linear-gradient(#15463a,#082921); color:#fff9e7; font:inherit; font-size:clamp(15px,4.25vw,18px); line-height:1.32; text-align:left; }
+.home .hm-tip::after { content:""; position:absolute; left:var(--arrow); bottom:-9px; width:14px; height:14px; border-right:2px solid #f6cd72; border-bottom:2px solid #f6cd72; background:#082921; transform:translateX(-50%) rotate(45deg); }
+.home .hm-tip.below::after { top:-9px; bottom:auto; transform:translateX(-50%) rotate(225deg); background:#15463a; }
+.home .hm-heading, .home .hm-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.home .hm-heading { color:#ffdc84; text-shadow:0 2px 1px #2a130a; margin-bottom:4px; }
+.home .hm-heading strong { font-size:1.22em; }
+.home .hm-heading small { white-space:nowrap; }
+.home .hm-actions { margin-top:8px; }
+.home #hmGuide button { min-height:44px; padding:4px 10px; color:#fff7dc; font:inherit; cursor:pointer; border:none; background:none; }
+.home #hmGuide #hmNext { padding:4px 18px; border:2px solid #ffdb75; border-radius:22px; color:white; background:linear-gradient(#51ab32,#227622); text-shadow:0 1px 2px #15290d; box-shadow:inset 0 -3px #175219; }
+.home #hmGuide button:focus-visible { outline:2px solid white; }
 .intro button { position: absolute; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); min-height: 44px; padding: 0 20px; font: inherit; font-size: 17px; color: #fff; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.55); border-radius: 22px; cursor: pointer; }

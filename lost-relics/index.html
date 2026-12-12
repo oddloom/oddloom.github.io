@@ -2,7 +2,7 @@
 <html lang="pt-BR" translate="no" class="notranslate">
 <head>
 <script>window.LR_GOOGLE_ID = "265679649933-hdcm7ub4ng2qi5jlok1t4muiq2ss3gb3.apps.googleusercontent.com";</script>
-<script>window.LR_BUILD = "6223c8d1"; window.LR_VER = {"art-extra.js":"e2e351df"};</script>
+<script>window.LR_BUILD = "7425c456"; window.LR_VER = {"art-extra.js":"e2e351df"};</script>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -16,12 +16,12 @@
 <link rel="stylesheet" href="style.css?v=87fd1a59">
 <link rel="stylesheet" href="f1-uma.css?v=124d4b5d">
 <link rel="stylesheet" href="temple.css?v=f11aab4a">
-<link rel="stylesheet" href="santuario.css?v=5316a02f">
-<link rel="stylesheet" href="home.css?v=7601534c">
+<link rel="stylesheet" href="santuario.css?v=7bef8fe4">
+<link rel="stylesheet" href="home.css?v=d1ea15b0">
 <link rel="stylesheet" href="ticket-aventura.css?v=1e4ca2d8">
 <link rel="stylesheet" href="restaurar.css?v=f781c25e">
 <link rel="stylesheet" href="loja.css?v=04dec0a0">
-<link rel="stylesheet" href="ranking.css?v=bd59de14">
+<link rel="stylesheet" href="ranking.css?v=a0d3e5ae">
 <meta property="og:title" content="Lost Relics">
 <meta property="og:description" content="Lost Relics: match-3 grátis numa aventura por templos antigos. Mundos misteriosos, desafios semanais e skins. Baixe grátis na Play Store!">
 <meta property="og:image" content="https://oddloomgames.com/img/thumb-lost-relics.jpg">
@@ -62,13 +62,13 @@
       <button id="hmPetHit" class="hm-hit" type="button"></button>
       <button id="hmHarvest" class="hm-hit hm-side" type="button"><img class="hm-lockic" alt="" src="assets/ui-lr/cadeado.webp"><span class="hm-plaque"></span><i class="hm-dot" hidden>!</i></button>
       <button id="btnTemple" class="hm-hit hm-side" type="button"><img class="hm-lockic" alt="" src="assets/ui-lr/cadeado.webp"><span class="hm-plaque"></span><i class="hm-dot" hidden>!</i></button>
-      <button id="hmTicket" class="hm-hit hm-side" type="button"><img class="hm-lockic" alt="" src="assets/ui-lr/cadeado.webp"><span class="hm-plaque"></span><i class="hm-dot" hidden>!</i></button>
-      <button id="hmStarter" class="hm-hit hm-side" type="button" hidden><img alt="" src="assets/loja-nova/icone_starter_pack.webp"><span class="hm-plaque"></span></button>
+      <button id="hmTicket" class="hm-hit hm-side hm-offer" type="button"><img alt="" src="assets/inicio/icone_ticket_aventura.webp"><span class="hm-plaque"></span></button>
+      <button id="hmStarter" class="hm-hit hm-side hm-offer" type="button" hidden><img alt="" src="assets/inicio/icone_starter_pack.webp"><span class="hm-plaque"></span></button>
       <button id="btnPlay" class="hm-hit" type="button"></button>
   </div>
   <div id="hmBot" class="hm-slice">
       <button id="btnShop" class="hm-hit hm-nav" type="button"><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
-      <button id="btnMissions" class="hm-hit hm-nav" type="button"><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
+      <button id="btnMissions" class="hm-hit hm-nav" type="button"><span id="hmBuilt" aria-hidden="true" hidden></span><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
       <button id="btnRestore" class="hm-hit hm-nav" type="button"><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
       <button id="btnWeekly" class="hm-hit hm-nav" type="button"><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
       <button id="btnChallenges" class="hm-hit hm-nav" type="button"><span class="hm-tab"></span><i class="hm-dot" hidden>!</i></button>
@@ -227,7 +227,9 @@
     baixar: baixar,
     espera: espera,
     fim: function () { // só aqui chega a 100%: espera o preenchimento encostar no topo e sai
-      encher(abre, 340, function () { tela.classList.add('done'); setTimeout(function () { tela.remove(); }, 300); });
+      return new Promise(function (ok) {
+        encher(abre, 340, function () { tela.classList.add('done'); setTimeout(function () { tela.remove(); ok(); }, 300); });
+      });
     },
     iniciar: function (pacote, resto) {
       d.removeEventListener('load', contaScript, true);
@@ -245,7 +247,7 @@
 </script>
 
 <script src="storage.js?v=4ad31ab5"></script>
-<script src="i18n.js?v=4e36ebd8"></script>
+<script src="i18n.js?v=21ba4a36"></script>
 <script>window.LR_RECORDS_API = 'https://lost-relics-records.officialoddloom.workers.dev';</script>
 <script src="telemetry.js?v=a0e69ba1"></script>
 <script src="records.js?v=2e8adc2e"></script>
@@ -255,13 +257,13 @@
 <script src="pay-web.js?v=5e206fa4"></script>
 <script src="ads.js?v=7f0d4c76"></script>
 <script src="sound.js?v=9c97102e"></script>
-<script src="engine.js?v=a762653e"></script>
+<script src="engine.js?v=96a61455"></script>
 <script src="levels.js?v=bd60472e"></script>
 <script src="portable-save.js?v=737c6aab"></script>
 <script src="share-card.js?v=29cb2567"></script>
 <script src="textures.js?v=8d50ccfa"></script>
 <script src="gems3d.js?v=392c3408"></script>
-<script>LRCarga.iniciar("art-data.js?v=bc15e874", ["art.js?v=3b59d421", "ui-art.js?v=b066a145", "colheita-data.js?v=1856655f", "colheita-engine.js?v=9390b26a", "temple-ui.js?v=d78daeec", "santuario-data.js?v=79d47cc6", "santuario-engine.js?v=3f4a8051", "santuario-passada.js?v=418f58a0", "santuario-onca.js?v=cbeafc76", "santuario-rig.js?v=b81ec44b", "santuario-ui.js?v=046d4923", "f1-cadeado.js?v=91c12b60", "ticket-aventura.js?v=8030d932", "f1-uma.js?v=c38113d3", "loja.js?v=13b28843", "ranking.js?v=bdeacb9a", "restaurar-data.js?v=c45fad07", "restaurar.js?v=22c261d2", "home.js?v=21533d3e", "game.js?v=6223c8d1"]);</script>
+<script>LRCarga.iniciar("art-data.js?v=bc15e874", ["art.js?v=3b59d421", "ui-art.js?v=b066a145", "colheita-data.js?v=1856655f", "colheita-engine.js?v=9390b26a", "temple-ui.js?v=d78daeec", "santuario-data.js?v=79d47cc6", "santuario-engine.js?v=3f4a8051", "santuario-passada.js?v=418f58a0", "santuario-onca.js?v=cbeafc76", "santuario-rig.js?v=50649b7b", "santuario-ui.js?v=ae1877fb", "f1-cadeado.js?v=91c12b60", "ticket-aventura.js?v=8030d932", "f1-uma.js?v=c38113d3", "loja.js?v=ff297a22", "ranking.js?v=2e63ea10", "restaurar-data.js?v=c45fad07", "restaurar.js?v=22c261d2", "home.js?v=c6e62084", "game.js?v=7425c456"]);</script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').then(function(){return navigator.serviceWorker.ready}).then(function(){document.documentElement.dataset.sw='pronto'}).catch(function(){})})}</script>
 </body>
 </html>

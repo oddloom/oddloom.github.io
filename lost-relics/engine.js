@@ -1731,6 +1731,7 @@
     [a, b] = sameEra(a, b);
     const newer = (b.savedAt || 0) >= (a.savedAt || 0) ? b : a, older = newer === b ? a : b;
     const out = Object.assign({}, older, newer);
+    if (a.homeTourStep || b.homeTourStep) out.homeTourStep = Math.max(+a.homeTourStep || 0, +b.homeTourStep || 0);
     if (a.homeLesson || b.homeLesson) out.homeLesson = Math.max(+a.homeLesson || 0, +b.homeLesson || 0);
     if (a.resetSeen || b.resetSeen) out.resetSeen = 1;
     if (a.resetNotice || b.resetNotice) out.resetNotice = 1;
@@ -1843,6 +1844,11 @@
       else side.santuario = Object.assign({}, device.santuario, { rel: {}, released: {}, gone: {} });
     }
     const out = mergeSaves(side, Object.assign({}, account, { savedAt: at })); // a conta entra como o save mais recente
+
+    // O guia pertence à conta. Uma troca de titular não deve importar as etapas do anterior.
+    if (owner === 'other') {
+      for (const k of ['introSeen', 'homeLesson', 'homeTourStep', 'tutorialDone', 'resetSeen']) out[k] = +account[k] || 0;
+    }
 
     // diamantes: o saldo da conta mais o que o aparelho comprou sem conta e não gastou (nunca o saldo de outra conta)
     const mine = whole(device.diamonds) + whole(device.dconvN), accIap = account.iapDone || {};

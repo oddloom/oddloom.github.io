@@ -67,9 +67,9 @@
 .lrw-nav button { position: absolute; top: 24%; width: 19%; height: 71%; border-radius: 20%; }
 .lrw-nav .lrw-shop { left: 1.5%; }
 .lrw-nav .lrw-missions { left: 20%; }
-.lrw-nav .lrw-restore { left: 40%; top: 6%; height: 89%; }
+.lrw-nav .lrw-challenges { left: 40%; top: 6%; height: 89%; }
 .lrw-nav .lrw-champions { left: 60.7%; box-shadow: inset 0 0 1cqw .9cqw #ffda43, inset 0 0 4cqw 1cqw #ffae008a, 0 0 3cqw #ffc827c9; outline: .46cqw solid #ffef98; outline-offset: -.6cqw; background: #ffc5272b; }
-.lrw-nav .lrw-challenges { left: 79.8%; }
+.lrw-nav .lrw-guild { left: 79.8%; }
 .lrw-status, .lrw-picker { display: grid; place-content: center; justify-items: center; text-align: center; height: 100%; }
 .lrw-status { gap: 12px; padding: 0 8%; font-size: 4.3cqw; }
 .lrw-loading { width: 32cqw; }

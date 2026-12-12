@@ -39,28 +39,56 @@
     placeGuide();
   }
 
-  function placeGuide() {
-    const tip = $('hmGuide');
-    if (tip) tip.style.bottom = (innerHeight - $('btnPlay').getBoundingClientRect().top + 16) + 'px';
+  function available(id) {
+    const b = $(id);
+    return !!(visible && b && !b.disabled && !b.hidden && b.getAttribute('aria-disabled') !== 'true' &&
+      !b.classList.contains('locked') && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
   }
-  function guide(id, text, closeLabel, dismiss) {
-    const old = document.querySelector('.hm-guided');
-    if (old) { old.classList.remove('hm-guided'); old.removeAttribute('aria-describedby'); }
-    $('hmGuide')?.remove();
-    if (!id || !visible) return;
-    const target = $(id), tip = document.createElement('div'), close = document.createElement('button');
-    tip.id = 'hmGuide';
-    tip.innerHTML = '<span id="hmInstruction" role="status"></span>';
-    tip.firstChild.textContent = text;
-    close.type = 'button';
-    close.setAttribute('aria-label', closeLabel);
-    close.textContent = '×';
-    close.onclick = dismiss;
-    tip.appendChild(close);
-    target.classList.add('hm-guided');
-    target.setAttribute('aria-describedby', 'hmInstruction');
-    $('screen-menu').appendChild(tip);
+  function placeGuide() {
+    const layer = $('hmGuide');
+    if (!layer) return;
+    const target = $(layer.dataset.target);
+    const ring = layer.querySelector('.hm-focus'), tip = layer.querySelector('.hm-tip');
+    const rect = target.getBoundingClientRect(), area = layer.getBoundingClientRect();
+    const x = rect.left - area.left, y = rect.top - area.top;
+    const pad = 3;
+    Object.assign(ring.style, {left: x - pad + 'px', top: y - pad + 'px', width: rect.width + pad * 2 + 'px', height: rect.height + pad * 2 + 'px'});
+    const top = y > tip.offsetHeight + 36 ? y - tip.offsetHeight - 19 : y + rect.height + 19;
+    tip.style.top = Math.max(8, Math.min(top, area.height - tip.offsetHeight - 8)) + 'px';
+    tip.classList.toggle('below', top > y);
+    tip.style.setProperty('--arrow', Math.min(tip.offsetWidth - 22, Math.max(22, x + rect.width / 2 - (area.width - tip.offsetWidth) / 2)) + 'px');
+  }
+  function guide(id, step) {
+    const previous = $('hmGuide');
+    if (previous) {
+      previous.remove();
+      for (const key of ['hmTop','hmMid','hmBot']) $(key).inert = false;
+    }
+    if (!id || !available(id)) return;
+    const layer = document.createElement('div');
+    layer.id = 'hmGuide';
+    layer.dataset.target = id;
+    layer.setAttribute('role','dialog');
+    layer.setAttribute('aria-modal','true');
+    layer.setAttribute('aria-labelledby','hmTourTitle');
+    layer.setAttribute('aria-describedby','hmInstruction');
+    layer.innerHTML = '<div class="hm-focus"></div><div class="hm-tip"><div class="hm-heading"><strong id="hmTourTitle"></strong><small></small></div><div id="hmInstruction" role="status"></div><div class="hm-actions"><button type="button" id="hmSkip"></button><button type="button" id="hmNext"></button></div></div>';
+    const target = $(id);
+    layer.querySelector('strong').textContent = target.getAttribute('aria-label') || target.textContent.trim();
+    layer.querySelector('small').textContent = step.count;
+    layer.querySelector('#hmInstruction').textContent = step.message;
+    const next = layer.querySelector('#hmNext'), skip = layer.querySelector('#hmSkip');
+    next.textContent = step.next;
+    skip.textContent = step.skip;
+    layer.onclick = (e) => {
+      e.stopPropagation();
+      if (e.target === skip) step.dismiss();
+      else step.advance();
+    };
+    for (const key of ['hmTop','hmMid','hmBot']) $(key).inert = true;
+    $('screen-menu').appendChild(layer);
     placeGuide();
+    next.focus({preventScroll:true});
   }
 
   const petList = () => {
@@ -107,6 +135,20 @@
     b.querySelector('.hm-dot').hidden = !badge || !!locked;
   }
 
+  function offer(id, label, size) {
+    const b = $(id), text = b.querySelector('.hm-plaque');
+    b.setAttribute('aria-label', label.replace('\n', ''));
+    text.textContent = label;
+    fit(text, size);
+  }
+
+  // O aviso pode indicar uma obra anterior. A contagem é sempre do mundo atual.
+  function templeProgress(save, service = root.LRRestaurar) {
+    if (!service) return '';
+    const s = service.status(save, service.world(save.unlocked || 1));
+    return s.total ? s.done + '/' + s.total : '';
+  }
+
   function paint() {
     if (!api || !visible) return;
     const s = api.state();
@@ -126,20 +168,23 @@
     paintEnergy();
     slot('hmHarvest', s.labels.harvest, s.badges.temple, s.locks.temple);
     slot('btnTemple', s.labels.sanctuary, s.badges.temple, s.locks.temple);
-    slot('hmTicket', s.labels.ticket, false, '');
-    const starter = $('hmStarter');
-    starter.hidden = !s.showStarter;
-    starter.setAttribute('aria-label', s.labels.starter);
-    starter.querySelector('.hm-plaque').textContent = s.labels.starter;
+    offer('hmTicket', s.labels.ticket, 29);
+    $('hmStarter').hidden = !s.showStarter;
+    if (s.showStarter) offer('hmStarter', s.labels.starter, s.labels.starter.includes('\n') ? 22 : 26);
+    const built = $('hmBuilt');
+    built.textContent = s.templeProgress || '';
+    built.hidden = !s.templeProgress;
     const play = $('btnPlay');
     play.innerHTML = '<span class="play-main">' + s.play + '</span>';
     fit(play.firstChild, 64);
-    for (const [id, label, badge] of [['btnShop', s.labels.shop, false], ['btnMissions', s.labels.missions, s.badges.missions], ['btnRestore', s.labels.restore, false],
-      ['btnWeekly', root.LRRanking.title(), false], ['btnChallenges', s.labels.challenges, s.badges.chal]]) {
+    for (const [id, label, badge] of [['btnShop', s.labels.shop, false], ['btnMissions', s.labels.missions, s.badges.missions], ['btnRestore', s.labels.challenges, s.badges.chal],
+      ['btnWeekly', root.LRRanking.title(), false], ['btnChallenges', s.labels.guild, false]]) {
       const b = $(id), t = b.querySelector('.hm-tab');
-      b.setAttribute('aria-label', label); t.textContent = label; fit(t, 26);
+      b.setAttribute('aria-label', id === 'btnMissions' && s.templeProgress ? label + ' ' + s.templeProgress : label); t.textContent = label; fit(t, 26);
       b.querySelector('.hm-dot').hidden = !badge;
     }
+    $('btnRestore').setAttribute('aria-disabled', String(s.locks.challenges));
+    $('btnChallenges').setAttribute('aria-disabled', 'true');
     $('hmPetHit').setAttribute('aria-label', s.labels.pet);
     paintPet();
   }
@@ -147,6 +192,7 @@
   function show() {
     visible = true;
     paint(); layout(); paint();
+    if (document.fonts?.status === 'loading') document.fonts.ready.then(paint);
     clearInterval(timer);
     timer = setInterval(() => { if ($('screen-menu').hidden) return hide(); paintEnergy(); }, 1000);
   }
@@ -166,15 +212,15 @@
     on('hmStarter', () => api.open('starter'));
     on('btnShop', () => api.open('shop'));
     on('btnMissions', () => api.open('missions'));
-    on('btnRestore', () => api.open('restore'));
+    on('btnRestore', () => api.open('challenges'));
     on('btnWeekly', () => api.open('champions'));
-    on('btnChallenges', () => api.open('challenges'));
+    on('btnChallenges', () => api.open('guild'));
     on('hmPetHit', () => stepPet(1));
     root.addEventListener('resize', layout);
     // saiu da tela: tira o bicho; ele volta no próximo show() (pode ter mudado na loja)
     new MutationObserver(() => { if ($('screen-menu').hidden) hide(); }).observe($('screen-menu'), { attributes: true, attributeFilter: ['hidden'] });
   }
 
-  root.LRHome = { init, show, hide, paint, layout, guide, worldOf, pets: petList, equippedPet, petHTML, stepPet };
-  if (typeof module !== 'undefined' && module.exports) module.exports = { worldOf };
+  root.LRHome = { init, show, hide, paint, layout, guide, available, worldOf, templeProgress, pets: petList, equippedPet, petHTML, stepPet };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { worldOf, templeProgress };
 })(typeof window !== 'undefined' ? window : globalThis);

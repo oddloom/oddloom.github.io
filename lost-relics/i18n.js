@@ -729,23 +729,30 @@
   };
   for (const l in BEETLE) if (STRINGS[l]) Object.assign(STRINGS[l], BEETLE[l]);
   // 12/12/2026: tela inicial nova (botões em imagem, texto do jogo), diamantes viraram moedas, combos e Starter Pack
+  // Rótulo curto do baú. O nome do produto na loja continua igual.
+  const STARTER_PLATE = {
+    pt: 'Starter Pack', en: 'Starter Pack', es: 'Pack inicial', fr: 'Pack départ',
+    de: 'Startpaket', it: 'Kit iniziale', id: 'Paket awal', ja: 'スターター\nパック', hi: 'स्टार्टर पैक',
+  };
+  for (const l in STARTER_PLATE) STRINGS[l]['home.starter'] = STARTER_PLATE[l];
   const HOME_KEYS = ['home.harvest', 'home.sanctuary', 'home.ticket', 'home.levels', 'home.restore', 'home.shop', 'home.missions', 'home.champions', 'home.challenges',
     'home.profile', 'home.blue', 'home.energy', 'home.pet', 'home.soon', 'levels.title', 'levels.replay', 'starter.title', 'starter.sub', 'tbd', 'tbd.price', 'tbd.items',
     'combo.title', 'combo.note', 'combo.jewel3', 'combo.jewelboard', 'dconv.msg', 'shop.help.coins', 'shop.gems.free', 'prize.rule', 'prize.got', 'prize.got.one', 'blue.name'];
   // aviso do recomeço (12/12): título, texto e botão
   const FIRST_HOME = {
-    pt: ['Ativar som', 'Você ganhou um diamante azul! Toque no Templo para restaurar a fonte.', 'Vença a fase 2 para ganhar outro diamante azul. Toque para jogar!'],
-    en: ['Sound on', 'You earned a blue diamond! Tap the temple to restore the fountain.', 'Tap Level 2. Each level you beat earns another blue diamond for the temple.'],
-    es: ['Activar sonido', '¡Ganaste un diamante azul! Toca el templo para restaurar la fuente.', 'Toca Nivel 2. Cada nivel superado te da otro diamante azul para el templo.'],
-    fr: ['Activer le son', 'Tu as gagné un diamant bleu ! Touche le temple pour restaurer la fontaine.', 'Touche le niveau 2. Chaque niveau terminé rapporte un diamant bleu pour le temple.'],
-    de: ['Ton an', 'Du hast einen blauen Diamanten gewonnen! Tippe auf den Tempel, um den Brunnen zu reparieren.', 'Tippe auf Level 2. Jedes geschaffte Level bringt dir einen blauen Diamanten für den Tempel.'],
-    it: ['Attiva audio', 'Hai vinto un diamante blu! Tocca il tempio per restaurare la fontana.', 'Tocca Livello 2. Ogni livello superato ti dà un altro diamante blu per il tempio.'],
-    id: ['Nyalakan suara', 'Kamu mendapat berlian biru! Ketuk kuil untuk memperbaiki air mancur.', 'Ketuk Level 2. Setiap level yang selesai memberi satu berlian biru lagi untuk kuil.'],
-    ja: ['音をオン', '青いダイヤを獲得！神殿をタップして噴水を修復しよう。', 'ステージ2をタップ！クリアするたびに神殿用の青いダイヤが1個もらえるよ。'],
-    hi: ['आवाज़ चालू करें', 'आपको एक नीला हीरा मिला! फव्वारा ठीक करने के लिए मंदिर पर टैप करें।', 'लेवल 2 पर टैप करें। हर लेवल जीतने पर मंदिर के लिए एक और नीला हीरा मिलेगा।'],
+    pt: ['Ativar som', 'Guilda', 'Próximo', 'Concluir', 'Use diamantes azuis para restaurar o templo, peça por peça.', 'Volte todo dia para carimbar o Ticket e receber seu prêmio.', 'Escolha novas joias e efeitos para o seu jogo.', 'Veja a sua posição no mundo.', 'Jogue desafios especiais.', 'Continue a aventura aqui. Cada vitória rende um diamante azul.'],
+    en: ['Sound on', 'Guild', 'Next', 'Finish', 'Use blue diamonds to restore the temple one piece at a time.', 'Come back daily to stamp your ticket and claim a reward.', 'Pick new jewels and effects for your game.', 'See your place in the world ranking.', 'Play special challenges.', 'Continue here. Each win earns a blue diamond.'],
+    es: ['Activar sonido', 'Gremio', 'Siguiente', 'Terminar', 'Usa diamantes azules para restaurar el templo pieza a pieza.', 'Vuelve cada día para sellar el ticket y recibir tu premio.', 'Elige nuevas joyas y efectos para el juego.', 'Consulta tu puesto en la clasificación mundial.', 'Juega desafíos especiales.', 'Continúa aquí. Cada victoria te da un diamante azul.'],
+    fr: ['Activer le son', 'Guilde', 'Suivant', 'Terminer', 'Restaure le temple pièce par pièce avec tes diamants bleus.', 'Reviens chaque jour faire tamponner ton ticket et gagner un prix.', 'Choisis de nouveaux joyaux et effets.', 'Consulte ton classement mondial.', 'Relève des défis spéciaux.', 'Continue ici. Chaque victoire te rapporte un diamant bleu.'],
+    de: ['Ton an', 'Gilde', 'Weiter', 'Fertig', 'Baue den Tempel mit blauen Diamanten Stück für Stück wieder auf.', 'Hol dir täglich einen Stempel und deine Belohnung.', 'Wähle neue Juwelen und Effekte für dein Spiel.', 'Sieh dir deinen Platz in der Weltrangliste an.', 'Spiele besondere Herausforderungen.', 'Hier geht es weiter. Jeder Sieg bringt einen blauen Diamanten.'],
+    it: ['Attiva audio', 'Gilda', 'Avanti', 'Fine', 'Usa i diamanti blu per restaurare il tempio pezzo per pezzo.', 'Torna ogni giorno per timbrare il biglietto e ricevere il premio.', 'Scegli nuovi gioielli ed effetti per il gioco.', 'Scopri la tua posizione nella classifica mondiale.', 'Affronta sfide speciali.', 'Continua qui. Ogni vittoria vale un diamante blu.'],
+    id: ['Nyalakan suara', 'Guild', 'Lanjut', 'Selesai', 'Gunakan berlian biru untuk memugar kuil bagian demi bagian.', 'Kembali setiap hari untuk mengecap tiket dan mendapat hadiah.', 'Pilih permata dan efek baru untuk gim ini.', 'Lihat posisimu di peringkat dunia.', 'Mainkan tantangan khusus.', 'Lanjutkan di sini. Setiap kemenangan memberimu satu berlian biru.'],
+    ja: ['音をオン', 'ギルド', '次へ', '完了', '青いダイヤで神殿を少しずつ修復しよう。', '毎日チケットにスタンプを押して報酬をもらおう。', '新しい宝石やエフェクトを選ぼう。', '世界ランキングで自分の順位を確認しよう。', '特別なチャレンジに挑戦しよう。', 'ここから冒険を続けよう。クリアすると青いダイヤが1個もらえるよ。'],
+    hi: ['आवाज़ चालू करें', 'गिल्ड', 'आगे', 'समाप्त', 'नीले हीरों से मंदिर के हर हिस्से की मरम्मत करें।', 'रोज़ टिकट पर मुहर लगाएँ और इनाम पाएँ।', 'खेल के लिए नए रत्न और इफ़ेक्ट चुनें।', 'विश्व रैंकिंग में अपना स्थान देखें।', 'खास चुनौतियाँ खेलें।', 'यहाँ से आगे बढ़ें। हर जीत पर एक नीला हीरा मिलता है।'],
   };
-  for (const [l, [audio, temple, play]] of Object.entries(FIRST_HOME)) {
-    Object.assign(STRINGS[l], { 'intro.audio': audio, 'lesson.temple': temple, 'lesson.play': play });
+  const tourKeys = ['intro.audio','home.guild','tour.next','tour.done','tour.temple','tour.ticket','tour.shop','tour.rank','tour.challenges','tour.play'];
+  for (const [l, values] of Object.entries(FIRST_HOME)) {
+    tourKeys.forEach((key, i) => { STRINGS[l][key] = values[i]; });
   }
   const CHAMPIONS_HELP = {
     pt: ['Os pontos vêm da posição em cada fase.', 'Toque em um campeão para ver o perfil e os recordes. Escolha uma fase para consultar o ranking semanal ou total.'],
@@ -787,7 +794,7 @@
     fr: ['Récolte', 'Sanctuaire', 'Ticket', 'Niveaux', 'Temple', 'Boutique', 'Missions', 'Champions', 'Défis',
       'Profil', 'Diamants bleus', 'Énergie', 'Changer de compagnon', 'Bientôt', 'NIVEAUX', 'Touchez un niveau pour le rejouer', 'PACK DE DÉPART', 'Pour commencer l’expédition', 'à définir', 'Prix à définir', 'Objets à définir',
       'Lots de styles', 'En préparation', '3 styles de joyaux', '1 style de joyau + 1 de plateau', 'Vos {d} diamants sont devenus {c} pièces !', 'Dépensez vos pièces en bonus et styles.', '', 'Finissez la semaine 1er sur ce niveau et gagnez 20 pièces. Il faut au moins 2 joueurs ; 10 maximum par semaine. Clôture : {when}.', '+{n} pièces', '+20 pièces', 'diamant bleu'],
-    de: ['Ernte', 'Refugium', 'Ticket', 'Level', 'Tempel', 'Shop', 'Aufträge', 'Champions', 'Aufgaben',
+    de: ['Ernte', 'Refugium', 'Ticket', 'Level', 'Tempel', 'Shop', 'Missionen', 'Champions', 'Herausforderungen',
       'Profil', 'Blaue Diamanten', 'Energie', 'Begleiter wechseln', 'Bald', 'LEVEL', 'Tippe auf ein Level, um es erneut zu spielen', 'STARTERPAKET', 'Für den Start der Expedition', 'noch offen', 'Preis noch offen', 'Inhalt noch offen',
       'Skin-Kombis', 'In Vorbereitung', '3 Juwelen-Skins', '1 Juwelen-Skin + 1 Brett-Skin', 'Deine {d} Diamanten sind jetzt {c} Münzen!', 'Nutze Münzen für Booster und Skins.', '', 'Beende die Woche hier auf Platz 1 und gewinne 20 Münzen. Ab 2 Spielern im Level; höchstens 10 pro Woche. Ende: {when}.', '+{n} Münzen', '+20 Münzen', 'blauer Diamant'],
     it: ['Raccolto', 'Santuario', 'Ticket', 'Livelli', 'Tempio', 'Negozio', 'Missioni', 'Campioni', 'Sfide',
@@ -804,8 +811,6 @@
       'स्किन कॉम्बो', 'तैयारी में', '3 रत्न स्किन', '1 रत्न स्किन + 1 बोर्ड स्किन', 'आपके {d} हीरे {c} सिक्के बन गए!', 'सिक्कों से बूस्टर और स्किन लें।', '', 'हफ़्ते के अंत में इस लेवल पर पहले रहें और 20 सिक्के जीतें। कम से कम 2 खिलाड़ी चाहिए; हफ़्ते में 10 तक। बंद होगा {when}।', '+{n} सिक्के', '+20 सिक्के', 'नीला हीरा'],
   };
   for (const l in HOME_TEXT) if (STRINGS[l]) HOME_KEYS.forEach((k, i) => { STRINGS[l][k] = HOME_TEXT[l][i]; });
-  const RESTORE_LABEL = {"pt":"Restaurar","en":"Restore","es":"Restaurar","fr":"Restaurer","de":"Reparieren","it":"Ripristina","id":"Pulihkan","ja":"修復","hi":"मरम्मत"};
-  for (const l in RESTORE_LABEL) STRINGS[l]['home.missions'] = RESTORE_LABEL[l];
   // nome de produto: igual em todos os idiomas (Moa 12/12); e o botão da tela Créditos
   const CREDITS_BTN = { pt: 'Créditos', en: 'Credits', es: 'Créditos', fr: 'Crédits', de: 'Credits', it: 'Crediti', id: 'Kredit', ja: 'クレジット', hi: 'क्रेडिट' };
   for (const l in CREDITS_BTN) if (STRINGS[l]) { STRINGS[l]['starter.title'] = 'STARTER PACK'; STRINGS[l]['credits.btn'] = CREDITS_BTN[l]; }

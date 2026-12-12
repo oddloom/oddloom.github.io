@@ -37,8 +37,8 @@
     { id: 'gem.ticket1', slot: 'gem', own: 'gem.ticket1', value: 'ticket1', art: 'assets/skins-lr/ticket1/topaz.webp', name: 'codex.gem.ticket1' },
     { id: 'gem.ticket2', slot: 'gem', own: 'gem.ticket2', value: 'ticket2', art: 'assets/skins-lr/ticket2/topaz.webp', name: 'codex.gem.ticket2' },
   ];
-  // pedestal do Visual: bichos que já têm arte inteira, e a onça feliz em pé
-  const PREVIEW_PETS = ['onca', 'jaguatirica', 'arara', 'macaco', 'beijaflor', 'espirito'];
+  // Catálogo liberado na loja. Os demais bichos do Santuário não perdem a posse.
+  const PREVIEW_PETS = ['onca'];
   const ONCA_PEDESTAL = 'assets/santuario/mascote-2d/02-sprites-onca/corpo/corpo-em-pe-feliz.webp';
   const ITEM_ART = { dyn: 'booster_dinamite', hammer: 'booster_martelo', orb: 'booster_orbe_sol', moves: 'booster_ampulheta' };
   const boostIcons = Object.fromEntries(Object.entries(ITEM_ART).map(([key, name]) => [key, BASE + name + '.webp']));
@@ -147,12 +147,12 @@
       const tile = (v) => '<div class="lj-tile' + (inUse(v) ? ' on' : '') + '" data-id="' + v.id + '">' + img(inUse(v) ? 'tile_visual_equipado' : 'tile_visual', 'lj-bg') +
         '<div class="lj-pick" role="img" aria-label="' + T(v.name) + '"><img alt="" src="' + artOf(v) + '"></div>' + action(v) + '</div>';
       // destaque: pedestal com o bicho; as setas só mostram a prévia, quem equipa é o botão (Moa 12/12)
-      const Home = root.LRHome, mine = Home.pets(), equipped = Home.equippedPet().id, id = state.pet || equipped;
+      const Home = root.LRHome, mine = Home.pets(), equipped = Home.equippedPet().id, id = PREVIEW_PETS.includes(state.pet) ? state.pet : PREVIEW_PETS.includes(equipped) ? equipped : PREVIEW_PETS[0];
       const owned = mine.find((p) => p.id === id);
       const petHTML = id === 'onca' ? '<i class="hm-shadow"></i><img class="hm-petimg onca" alt="" src="' + ONCA_PEDESTAL + '">' : Home.petHTML(owned || { id, adult: false });
       const sp = ((root.SANTUARIO_DATA || {}).species || []).find((x) => x.id === id);
       const petName = sp ? sp.name[L] || sp.name.en : '';
-      const arrow = (dir, art, label) => '<button type="button" class="lj-arrow ' + (dir < 0 ? 'prev' : 'next') + '" data-step="' + dir + '" aria-label="' + label + '">' + img(art) + '</button>';
+      const arrow = (dir, art, label) => PREVIEW_PETS.length < 2 ? '' : '<button type="button" class="lj-arrow ' + (dir < 0 ? 'prev' : 'next') + '" data-step="' + dir + '" aria-label="' + label + '">' + img(art) + '</button>';
       const label = t(L, id === equipped ? 'equipped' : owned ? 'equip' : 'soon');
       const petBtn = '<button type="button" class="lj-btn green lj-ped-btn"' + (owned && id !== equipped ? ' data-pet-equip="' + id + '"' : ' disabled') + '><span>' + label + '</span></button>';
       const hero = '<div class="lj-ped">' + img('card_pedestal_selva', 'lj-bg') + (petName ? ribbon(petName) : '') +
@@ -162,8 +162,8 @@
         section('effects') + '<div class="lj-grid">' + rest.map(tile).join('') + '</div>';
     }
 
-    const NAV = [['btnShop', 'home.shop', 'shop', 20], ['btnMissions', 'home.missions', 'missions', 196], ['btnRestore', 'home.restore', 'restore', 384],
-      ['btnWeekly', 'home.champions', 'champions', 574], ['btnChallenges', 'home.challenges', 'challenges', 750]];
+    const NAV = [['btnShop', 'home.shop', 'shop', 20], ['btnMissions', 'home.missions', 'missions', 196], ['btnRestore', 'home.challenges', 'challenges', 384],
+      ['btnWeekly', 'home.champions', 'champions', 574], ['btnChallenges', 'home.guild', 'guild', 750]];
     const tabBtn = (id, key, icon) => '<button type="button" role="tab" class="lj-tab' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '" aria-selected="' + (state.tab === id) + '" aria-label="' + t(L, key) + '">' +
       img(state.tab === id ? 'aba_selecionada' : 'aba_normal', 'lj-bg') + img(icon, 'lj-tab-ic') + '</button>';
     const card = ctx.openModal(
@@ -181,7 +181,7 @@
     card.querySelectorAll('.lj-tab').forEach((b) => { b.onclick = () => { if (state.tab === b.dataset.tab) return; ctx.sound(); state.tab = b.dataset.tab; render(ctx); }; });
     const byId = (id) => VISUAL.concat(LEGACY).find((v) => v.id === id);
     card.querySelectorAll('[data-step]').forEach((b) => { b.onclick = () => {
-      const i = PREVIEW_PETS.indexOf(state.pet || root.LRHome.equippedPet().id);
+      const i = Math.max(0, PREVIEW_PETS.indexOf(state.pet || root.LRHome.equippedPet().id));
       ctx.sound(); state.pet = PREVIEW_PETS[(i + +b.dataset.step + PREVIEW_PETS.length) % PREVIEW_PETS.length]; render(ctx);
     }; });
     // equipar: anda pelos bichos que o jogador tem até chegar no escolhido

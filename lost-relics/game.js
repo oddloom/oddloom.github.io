@@ -712,8 +712,9 @@
     track('chest_open', { streak: r.day });
     if (p.diamonds || p.egg || p.jewelSet) cloudPush(true);
     if (p.jewelSet && !p.dupe) ticketNewSet = p.jewelSet;
-    gainFx('coins', save.coins - c0, rect, 120);
+    ticketFlight = gainFx('coins', save.coins - c0, rect, 120);
   }
+  let ticketFlight = null;
   let ticketShownDay = 0, ticketShowTimer = 0, ticketSyncPending = false;
   let ticketNewSet = ''; // conjunto de joias que acabou de sair: oferece usar quando o ticket fecha
   function useGemSkin(value) {
@@ -731,6 +732,7 @@
   function openTicket(back) {
     const st = ticketNow();
     if (ticketOpen() || !window.TicketAventura) return false;
+    ticketFlight = null;
     ticketShownDay = st.today;
     if (st.due) Sound.init();
     TicketAventura.abrir({
@@ -746,7 +748,7 @@
       aoRasgar: () => Sound.play('rock'),
       aoCarimbar: st.due ? ticketGrant : null,
       aoFechar: () => {
-        const set = ticketNewSet, next = () => { if (scene === 'menu') paintMenu(); if (back) back(); else showHomeLesson(); };
+        const set = ticketNewSet, next = () => { if (scene === 'menu') paintMenu(); if (back) back(); else Promise.resolve(ticketFlight).then(showHomeLesson); };
         ticketNewSet = '';
         if (set) offerNewSet(set, next); else next();
       },
@@ -945,6 +947,7 @@
     if (window.LRTemple) LRTemple.syncFromSave();
     if (window.LRRestaurar) { LRRestaurar.sync(save); LRRestaurar.refresh(); }
     queuePrizeNotice();
+    if ($('hmGuide') && !homeLesson()) LRHome.guide(null);
     if (progressOf(save) === before && save.coins === coins && (save.blue || 0) === blue) return;
     if (modalOpen()) return;
     if (scene === 'menu') { paintMenu(); showConversion(); }
@@ -1356,7 +1359,8 @@
 
   // dica do tutorial: fixa fora do tabuleiro (embaixo; em cima se não couber) até a primeira jogada
   let tutTip = null, announcedAt = 0;
-  const firstLesson = () => level && level.id === 1 && !level.hard && !level.hook && !save.stars[1] && !save.tutorialDone;
+  let firstTutorial = false;
+  const firstLesson = () => level && level.id === 1 && !level.hard && !level.hook && !save.stars[1] && (firstTutorial || !save.tutorialDone);
   function placeTutorialTip() {
     const below = oy + cs * state.H + 12;
     const banner = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ad-banner-h')) || 0;
@@ -1527,6 +1531,7 @@
     }
     if (level.weekly || level.hard) weeklyReplay.push([a[0], a[1], b[0], b[1]]);
     if (firstLesson()) {
+      firstTutorial = false;
       save.tutorialDone = 1;
       persist();
       hideTutorialTip();
@@ -4173,7 +4178,7 @@
     const weeklyBest = hardMode ? hardWeeklyScores() : null;
     const firstClear = !hardMode && !(save.stars[id] > 0); // para os avisos de marco
     const firstWin = id === 1 && firstClear;
-    const firstHome = firstWin && isNewPlayer() && !save.homeLesson;
+    const firstHome = firstWin && !save.homeLesson;
     const prevBest = hardMode ? (weeklyBest[id] || 0) : (save.best[id] || 0), isNew = state.score > prevBest && prevBest > 0;
     if (hardMode) {
       save.hardBest[id] = Math.max(save.hardBest[id] || 0, state.score);
@@ -4201,7 +4206,7 @@
     // diamante azul do templo: 1 por fase, só na primeira vitória (o módulo Restaurar pode assumir a regra)
     const blueGot = firstClear && Number.isInteger(id) && !level.puzzle && !level.run
       ? (window.LRRestaurar && LRRestaurar.reward ? LRRestaurar.reward(save, id) : LR.blueWin(save, id)) || 0 : 0;
-    if (firstHome) save.homeLesson = blueGot ? 1 : 2;
+    if (firstHome) save.homeLesson = 1;
     persist();
     if (firstClear && !window.LR_TESTE) syncWorldProgress();
     if (!hardMode && level.boss) { maybeReview(); if (window.LRSantuario) LRSantuario.bossWin(bossKindOf(level)); }
@@ -4570,7 +4575,7 @@
       close: () => { closeModal(); if (back) back(); },
       isOpen: () => shopOpen() && $('modalCard').classList.contains('loja'),
       canRestore, navLabel: (k) => k === 'home.champions' ? LRRanking.title() : T(k),
-      nav: fromHome ? (dest) => { closeModal(); HOME_OPEN[dest](); } : null,
+      nav: fromHome ? (dest) => { if (blockedNav(dest)) return; closeModal(); HOME_OPEN[dest](); } : null,
     };
     LRShop.open(ctx, ['gems', 'words', 'trail'].includes(startTab) ? 'visual' : 'offers', { need: need > 0 ? need : 0, toCoins: startTab === 'coins', starter: startTab === 'starter' });
     // prévias das skins vêm no pacote extra: se a loja abriu antes dele chegar, redesenha quando chegar
@@ -4584,6 +4589,7 @@
   const BACK_CLOSERS = ['mBack', 'mDrX', 'mWelcomeX', 'rgBack', 'mResume', 'mFbBack', 'mEnBack', 'mFbnLater', 'mAcSkip', 'mUpdLater', 'mDrClose', 'mPrizeOk', 'mMap'];
   function androidBack() {
     if (document.hidden || document.getElementById('loading')) return 'ignorado';
+    if ($('hmGuide')) { finishHomeTour(); return 'tour'; }
     if (introDone) { introDone('back'); return 'abertura'; }
     if (window.LRRanking?.handleBack()) return 'ranking';
     if (window.LRRestaurar && LRRestaurar.handleBack()) return 'restaurar';
@@ -4947,6 +4953,7 @@
   const popHidden = (id) => popMap()[id] === localDay();
   const popHide = (id) => { const m = popMap(); m[id] = localDay(); lsSet(POP_KEY, JSON.stringify(m)); };
   const isNewPlayer = () => reached() <= 1 && !(save.stars || {})[1];
+  const needsFirstEntry = () => nextLevel() === 1 && (!save.introSeen || isNewPlayer());
   const festaDue = () => LR.welcomeDue(save, localDay()) || (localDay() <= LR.WELCOME.until && !popHidden('festa'));
   const popFree = () => scene === 'menu' && !$('screen-menu').hidden && !modalOpen();
   const popX = '<button type="button" class="w-x" id="mWelcomeX" aria-label="{x}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 3 10 8.4 15.4 3 17 4.6 11.6 10 17 15.4 15.4 17 10 11.6 4.6 17 3 15.4 8.4 10 3 4.6z"/></svg></button>';
@@ -5424,7 +5431,10 @@
   function availableTemple() {
     const R = window.LRRestaurar;
     if (!R) return 0;
-    for (let w = 1, current = R.world(save.unlocked || 1); w <= current; w++) {
+    // O pergaminho prioriza o templo do contador. Sem obra disponível nele, mantém a ordem dos anteriores.
+    const current = R.world(save.unlocked || 1);
+    for (let i = 0; i < current; i++) {
+      const w = i === 0 ? current : i;
       const s = R.status(save, w);
       if (!s.soon && !s.locked && s.next >= 0 && s.falta === 0) return w;
     }
@@ -5734,7 +5744,7 @@
     if (scr) scr.hidden = true;
     const go = toGame && isNewPlayer() ? playFirst : openMenu;
     const run = () => { if (fromPop || REDUCED) go(); else wipe(go); };
-    if (go === playFirst && !fromPop) playIntro(run); else run();
+    run();
   }
   function openTutorial(startPage = 0, immediate = false, short = false) {
     tutShort = !!short;
@@ -5802,28 +5812,46 @@
   // voltou para o app num outro dia, parado no menu: o carimbo de hoje aparece
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    if (scene === 'menu') menuPops();
+    if (scene === 'menu' && !$('screen-menu').hidden) menuPops();
     else queueTicket();
   });
   // Até a primeira vitória, Jogar volta direto à fase 1.
   let firstStarting = false;
-  // Etapas persistentes: 1 = conhecer o templo, 2 = próxima fase, 3 = concluído.
+  // homeLesson 3 continua encerrando também os guias da versão anterior.
   function homeLesson() {
-    return save.stars[1] && nextLevel() === 2 && (save.homeLesson === 1 || save.homeLesson === 2) ? save.homeLesson : 0;
+    return save.stars[1] && nextLevel() === 2 && (save.homeLesson === 1 || save.homeLesson === 2);
   }
-  function advanceLesson(step) {
-    if (!homeLesson() || step <= save.homeLesson) return;
-    save.homeLesson = step;
-    persist();
+  function finishHomeTour() {
     LRHome.guide(null);
+    if (!homeLesson()) return;
+    save.homeLesson = 3;
+    persist();
   }
   function showHomeLesson() {
-    if (!homeLesson() || !popFree() || ticketAutoDue() || ticketOpen() || window.LRRestaurar?.isOpen()) return;
-    if (homeLesson() === 1 && (!window.LRRestaurar || !save.blue)) advanceLesson(2);
-    const temple = homeLesson() === 1;
-    LRHome.guide(temple ? 'btnRestore' : 'btnPlay', T(temple ? 'lesson.temple' : 'lesson.play'), T('close'), () => {
-      advanceLesson(temple ? 2 : 3);
-      showHomeLesson();
+    if (!homeLesson() || !popFree() || ticketAutoDue() || ticketOpen() || window.LRRestaurar?.isOpen() || window.LRRanking?.isOpen?.()) return;
+    const steps = [
+      ['btnMissions', 'temple', !!window.LRRestaurar],
+      ['hmTicket', 'ticket', !!window.TicketAventura],
+      ['btnShop', 'shop', !!window.LRShop],
+      ['btnWeekly', 'rank', !!window.LRRanking],
+      ['btnRestore', 'challenges', chalUnlocked()],
+      ['btnPlay', 'play', !!nextLevel()]
+    ];
+    const available = steps.map(([id, , enabled], i) => enabled && LRHome.available(id) ? i : -1).filter(i => i >= 0);
+    const index = available.find(i => i >= (save.homeTourStep || 0));
+    if (index == null) return finishHomeTour();
+    const [id, key] = steps[index];
+    const last = index === available[available.length - 1];
+    LRHome.guide(id, {
+      message: T('tour.' + key), next: T(last ? 'tour.done' : 'tour.next'), skip: T('intro.skip'),
+      count: (available.indexOf(index) + 1) + ' / ' + available.length,
+      dismiss: finishHomeTour,
+      advance: () => {
+        if (last || !homeLesson()) return finishHomeTour();
+        save.homeTourStep = index + 1;
+        persist();
+        showHomeLesson();
+      }
     });
   }
   // vídeo de abertura: só antes da primeira fase 1; se não der para tocar, a fase começa direto
@@ -5899,13 +5927,11 @@
     Sound.init(); Sound.play('click');
     if (firstStarting) return;
     track('play_tap', { level: save.unlocked || 1 });
-    if (isNewPlayer()) return playIntro(() => wipe(playFirst));
+    if (isNewPlayer()) return wipe(playFirst);
     if (homeLesson()) {
-      advanceLesson(3);
+      finishHomeTour();
       if (ticketCanOpen() && openTicket(() => openPre(nextLevel()))) return;
     }
-    // quem voltou para a fase 1 no reset vê a abertura uma vez (playIntro segue direto se já viu)
-    if (save.unlocked <= 1 && !(save.stars || {})[1]) return playIntro(() => { scene = 'menu'; openPre(1); });
     openPre(nextLevel());
   };
   $('btnAccount').onclick = () => { Sound.init(); Sound.play('click'); openAccount(); };
@@ -5939,10 +5965,9 @@
     coins: () => openShop(null, 'coins'),
     restore: (world) => {
       if (!window.LRRestaurar) return showPraise(T('home.soon'), 'info');
-      LRRestaurar.open({ world, getSave: () => save, persist, T, sound: Sound, close: () => {
+      LRRestaurar.open({ world, getSave: () => save, persist: () => { persist(); LRHome.paint(); }, T, sound: Sound, close: () => {
         paintMenu(); queueTicket(); showHomeLesson();
       } });
-      if (LRRestaurar.isOpen()) advanceLesson(2);
     },
     settings: () => openSettings(),
     harvest: () => sanctuaryOpen('harvest'),
@@ -5956,24 +5981,30 @@
       LRRanking.open({
         state: homeState, T, sound: Sound, name: Records.getName, avatar: myAv,
         fetchBoard: (opts) => Records.worldRanking(save, opts),
-        navigate: (key) => HOME_OPEN[key](),
+        blocked: blockedNav, navigate: (key) => HOME_OPEN[key](),
         close: () => { paintMenu(); queueTicket(); showHomeLesson(); },
       });
     },
+    guild: () => showPraise(T('home.soon'), 'info'),
     challenges: () => { if (!chalUnlocked()) return showPraise(lockText('chal', CHAL_DOCK_AT), 'info'); openChallenges(); },
   };
+  function blockedNav(key) {
+    if (key !== 'guild' && !(key === 'challenges' && !chalUnlocked())) return false;
+    HOME_OPEN[key]();
+    return true;
+  }
   function homeState() {
     const level = Math.min(save.unlocked || 1, LEVELS.length), open = templeOpen();
     const T2 = (keys) => Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, T(v)]));
     return {
       level, coins: save.coins, blue: save.blue || 0, showStarter: !LRShop.hasStarter(save),
-      avatar: pfSrc(pfData().av, false),
+      avatar: pfSrc(pfData().av, false), templeProgress: LRHome.templeProgress(save),
       play: isNewPlayer() ? T('menu.play') : nextLevel() ? T('level') + ' ' + nextLevel() : T('home.soon'),
       labels: T2({ profile: 'home.profile', coins: 'shop.coins', blue: 'blue.name', energy: 'home.energy', settings: 'map.settings', pet: 'home.pet',
-        harvest: 'home.harvest', sanctuary: 'home.sanctuary', ticket: 'home.ticket', starter: 'starter.title', shop: 'home.shop',
-        missions: 'home.missions', restore: 'home.restore', champions: 'home.champions', challenges: 'home.challenges' }),
+        harvest: 'home.harvest', sanctuary: 'home.sanctuary', ticket: 'home.ticket', starter: 'home.starter', shop: 'home.shop',
+        missions: 'home.missions', guild: 'home.guild', champions: 'home.champions', challenges: 'home.challenges' }),
       badges: { temple: open && !!(window.LRTemple && LRTemple.hasAttention()), missions: canRestore(), chal: chalUnlocked() && relicPending().coins > 0 },
-      locks: { temple: open ? '' : lockText('temple', TEMPLE_AT) },
+      locks: { challenges: !chalUnlocked(), temple: open ? '' : lockText('temple', TEMPLE_AT) },
     };
   }
   function homeEnergy() {
@@ -6097,6 +6128,7 @@
       else if (e.key === 'ArrowLeft') tutStep(-1);
       return;
     }
+    if (e.key === 'Escape' && $('hmGuide')) { finishHomeTour(); return; }
     if (e.key === 'Escape' && introDone) { introDone('back'); return; }
     if (e.key === 'Escape') { if (modalOpen() && $('modalCard').querySelector('#mResume')) closeModal(); else openPause(); }
   });
@@ -6155,17 +6187,17 @@
     } else $('hammerIc').src = ART.icon('hammer', 80);
     if (!window.ART_DATA) GEM3D.init();
     ART.clearCache();
-    LRCarga.fim(); // 100% só com o jogo montado
+    const loadingDone = LRCarga.fim(); // 100% só com o jogo montado
     Ads.loading(false);
     // Não disputar o decodificador e a memória com as artes de outras fases durante a abertura.
     function loadAfterIntro() {
-      if (introDone) return setTimeout(loadAfterIntro, 500);
+      if (introDone || $('loading') || ticketSyncPending) return setTimeout(loadAfterIntro, 500);
       loadExtra();
       setTimeout(loadWords, 300);
     }
     setTimeout(loadAfterIntro, 900);
     // Atalhos de captura não devem iniciar uma fase antiga em uma conta comum.
-    const route = !window.LR_TESTE && /demo|^#(?:evento-|ver|entrada|garra|anuncio|peles)/.test(location.hash) ? '' : location.hash;
+    const route = !window.LR_TESTE && (needsFirstEntry() || /demo|^#(?:evento-|ver|entrada|garra|anuncio|peles)/.test(location.hash)) ? '' : location.hash;
     const hardLink = /^#dificil(\d+)$/.exec(route || '');
     const m = /^#fase(\d+)$/.exec(route || '');
     if (hardLink && LEVELS[+hardLink[1] - 1]) { openMap(); openPre(+hardLink[1]); }
@@ -6229,24 +6261,29 @@
       ticketSyncPending = !!cloud;
       const synced = syncRanking();
       welcomeSync = synced;
-      const waitingForAccount = ticketSyncPending && isNewPlayer();
+      const waitingForAccount = ticketSyncPending && (nextLevel() === 1 || homeLesson());
       const enter = () => {
-        if (isNewPlayer() && !save.resetNotice) {
+        // O recorde histórico só serve para desbloqueios. A abertura pertence à conta.
+        if (needsFirstEntry()) {
           lsSet(RESUME_KEY, '');
-          // Não montar a Home por baixo do vídeo. Revalidar a conta antes da partida.
-          playIntro(() => isNewPlayer() ? playFirst() : openMenu());
+          const unseen = !save.introSeen;
+          playIntro(() => {
+            if (nextLevel() !== 1) return openMenu();
+            if (unseen) firstTutorial = true;
+            playFirst();
+          });
         } else {
           openMenu();
-          if (!homeLesson()) takeResume();
+          if (!homeLesson() && !modalOpen()) takeResume();
           else lsSet(RESUME_KEY, '');
         }
       };
-      if (!waitingForAccount) enter();
+      if (!waitingForAccount) loadingDone.then(enter);
       iapInit();
       if (ticketSyncPending) {
         Promise.race([synced, new Promise((ok) => setTimeout(ok, 3000))]).finally(() => {
           ticketSyncPending = false;
-          if (waitingForAccount) enter();
+          if (waitingForAccount) loadingDone.then(enter);
           queueTicket();
         });
       }
