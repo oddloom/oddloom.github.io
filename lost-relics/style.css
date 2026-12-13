@@ -2788,6 +2788,7 @@ html.ui-kit .card h2.win-plate span { font-size: calc(var(--cw) * .052); line-he
 html .final-score.painted { position: relative; box-sizing: border-box; width: min(230px, 100%); height: auto; aspect-ratio: 381 / 145; padding: 0; }
 html .final-score.painted > .digits { position: absolute; left: 34%; right: 6.5%; top: 20%; bottom: 20%; height: auto; display: flex; align-items: center; justify-content: center; }
 html .final-score.painted > .digits img { flex: 0 1 auto; min-width: 0; margin: 0 -2px; height: 100%; max-height: 48px; object-fit: contain; }
+html .final-score.painted.gain > .digits::before { content: '+'; flex: none; margin-right: 3px; font: 900 40px/1 var(--f-display); color: #ffe27a; text-shadow: 0 2px 0 #3b1c04, 0 0 4px #3b1c04; }
 
 /* ranking da fase: linhas em pedra/metal pintado e a do jogador em moldura própria (jade, ouro e sóis) */
 html .rk-board .rk-row { overflow: visible; border-style: solid; border-color: transparent; border-width: 0 24px; border-image: url('assets/ui-lr/placa-pedra.webp') 0 104 fill / 0 24px stretch; border-radius: 0; background: none; box-shadow: none; min-height: 46px; padding: 5px 0; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }

@@ -7,14 +7,8 @@
   // fundo por mundo: muda a cada 10 fases até a 30 e depois a cada 20; depois do último, repete o último
   const WORLD_UPTO = [10, 20, 30, 50];
   const worldOf = (level) => { const i = WORLD_UPTO.findIndex((top) => level <= top); return i < 0 ? WORLD_UPTO.length : i; };
-  // bichos que já têm arte inteira; a onça é a imagem parada em pé do jogo (sem animação, Moa 12/12)
-  const ONCA = BASE + 'onca-em-pe.webp';
-  const PET_ART = {
-    jaguatirica: ['jaguatirica-filhote', 'jaguatirica-adulto'], arara: ['arara-filhote', 'arara-adulto'],
-    macaco: ['macaco-filhote', 'macaco-adulto'], beijaflor: ['beijaflor-filhote', 'beijaflor-adulto'], espirito: ['espirito-adulto', 'espirito-adulto'],
-  };
   const $ = (id) => document.getElementById(id);
-  let api = null, petShown = '', timer = 0, visible = false;
+  let api = null, timer = 0, visible = false;
 
   // texto que encolhe até caber na largura da caixa
   function fit(el, size) {
@@ -91,32 +85,6 @@
     next.focus({preventScroll:true});
   }
 
-  const petList = () => {
-    const owned = (api.pets() || []).filter((p) => p.id === 'onca' || PET_ART[p.id]);
-    return owned.some((p) => p.id === 'onca') ? owned : [{ id: 'onca', adult: false }].concat(owned);
-  };
-  // bicho equipado no pedestal (tela inicial e loja); sem escolha, a onça
-  function equippedPet() {
-    const list = petList();
-    return list.find((x) => x.id === api.homePet()) || list.find((x) => x.id === 'onca');
-  }
-  const petSrc = (p) => (p.id === 'onca' ? ONCA : 'assets/santuario/' + PET_ART[p.id][p.adult ? 1 : 0] + '.webp');
-  const petHTML = (p) => '<i class="hm-shadow"></i><img class="hm-petimg' + (p.id === 'onca' ? ' onca' : p.id === 'espirito' ? '' : ' sheet') + '" data-pet="' + p.id + '" alt="" src="' + petSrc(p) + '">';
-  function stepPet(dir) {
-    const list = petList(); if (list.length < 2) return;
-    const i = list.findIndex((p) => p.id === equippedPet().id);
-    api.setHomePet(list[(i + dir + list.length) % list.length].id);
-    paintPet();
-  }
-  function paintPet() {
-    const p = equippedPet(), key = p.id + (p.adult ? ':a' : '');
-    $('hmPetHit').disabled = petList().length < 2;
-    if (key === petShown) return;
-    petShown = key;
-    $('hmPet').innerHTML = petHTML(p);
-  }
-  function clearPet() { petShown = ''; const box = $('hmPet'); if (box) box.innerHTML = ''; }
-
   function paintEnergy() {
     const e = api.energy();
     $('hmEnergy').hidden = !e;
@@ -168,7 +136,8 @@
     paintEnergy();
     slot('hmHarvest', s.labels.harvest, s.badges.temple, s.locks.temple);
     slot('btnTemple', s.labels.sanctuary, s.badges.temple, s.locks.temple);
-    offer('hmTicket', s.labels.ticket, 29);
+    $('hmTicket').hidden = !s.showTicket;
+    if (s.showTicket) offer('hmTicket', s.labels.ticket, 29);
     $('hmStarter').hidden = !s.showStarter;
     if (s.showStarter) offer('hmStarter', s.labels.starter, s.labels.starter.includes('\n') ? 22 : 26);
     const built = $('hmBuilt');
@@ -185,8 +154,6 @@
     }
     $('btnRestore').setAttribute('aria-disabled', String(s.locks.challenges));
     $('btnChallenges').setAttribute('aria-disabled', 'true');
-    $('hmPetHit').setAttribute('aria-label', s.labels.pet);
-    paintPet();
   }
 
   function show() {
@@ -196,7 +163,7 @@
     clearInterval(timer);
     timer = setInterval(() => { if ($('screen-menu').hidden) return hide(); paintEnergy(); }, 1000);
   }
-  function hide() { visible = false; clearInterval(timer); timer = 0; clearPet(); guide(null); }
+  function hide() { visible = false; clearInterval(timer); timer = 0; guide(null); }
 
   function init(a) {
     api = a;
@@ -215,12 +182,11 @@
     on('btnRestore', () => api.open('challenges'));
     on('btnWeekly', () => api.open('champions'));
     on('btnChallenges', () => api.open('guild'));
-    on('hmPetHit', () => stepPet(1));
     root.addEventListener('resize', layout);
     // saiu da tela: tira o bicho; ele volta no próximo show() (pode ter mudado na loja)
     new MutationObserver(() => { if ($('screen-menu').hidden) hide(); }).observe($('screen-menu'), { attributes: true, attributeFilter: ['hidden'] });
   }
 
-  root.LRHome = { init, show, hide, paint, layout, guide, available, worldOf, templeProgress, pets: petList, equippedPet, petHTML, stepPet };
+  root.LRHome = { init, show, hide, paint, layout, guide, available, worldOf, templeProgress };
   if (typeof module !== 'undefined' && module.exports) module.exports = { worldOf, templeProgress };
 })(typeof window !== 'undefined' ? window : globalThis);

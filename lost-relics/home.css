@@ -35,7 +35,7 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .home .hm-offer img { display: block; width: 100%; height: auto; pointer-events: none; }
 .home #hmTicket { left: 732px; top: 177px; width: 204px; }
 .home #hmStarter { left: 731px; top: 418px; width: 202px; }
-.home #hmStarter[hidden], .home #hmBuilt[hidden] { display: none; }
+.home #hmTicket[hidden], .home #hmStarter[hidden], .home #hmBuilt[hidden] { display: none; }
 .home .hm-plaque { position: absolute; left: 24px; width: 132px; top: 178px; line-height: 44px; font-size: 27px; }
 .home .hm-offer .hm-plaque { font-family: var(--f-body); overflow: visible; white-space: pre; pointer-events: none; transform: translate(-50%,-50%); }
 .home #hmTicket .hm-plaque { left: 49%; top: 84%; width: 121px; line-height: 34px; }
@@ -48,15 +48,6 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .home .hm-dot { position: absolute; right: 12px; top: 8px; width: 42px; height: 42px; border-radius: 50%; background: #d8321f; border: 3px solid #ffe08a; font: 900 28px/36px inherit; font-style: normal; text-align: center; }
 .home .hm-dot[hidden] { display: none; }
 
-/* bicho no pedestal: os pés ficam no centro do topo do pedestal */
-.home #hmPet { position: absolute; left: 105.5px; top: -423px; width: 729px; height: 1296px; pointer-events: none; }
-.home .hm-shadow { position: absolute; left: 156px; top: 1143px; width: 416px; height: 106px; border-radius: 50%; background: radial-gradient(closest-side, #271508e8 0%, #291404bb 43%, #33190766 70%, transparent); }
-.home .hm-petimg { position: absolute; left: 174px; bottom: 98px; width: 380px; height: 420px; object-fit: contain; object-position: center bottom; }
-/* bichos do Santuário: folha com 3 poses lado a lado; na tela aparece só a primeira */
-.home .hm-petimg.sheet { left: 174px; width: 380px; height: 380px; object-fit: cover; object-position: left bottom; bottom: 90px; }
-/* onça em pé: imagem quadrada com 17px (de 512) vazios embaixo dos pés */
-.home .hm-petimg.onca { left: 154px; width: 420px; height: 420px; bottom: 84px; }
-.home #hmPetHit { left: 300px; top: 430px; width: 340px; height: 350px; }
 
 /* botão verde (fase atual) */
 .home #btnPlay { left: 272px; top: 1020px; width: 396px; height: 128px; min-height: 0; border-radius: 70px; display: flex; align-items: center; justify-content: center; padding: 0; }
@@ -72,7 +63,7 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .home #btnRestore { left: 384px; top: 6px; height: 260px; }
 .home #btnWeekly { left: 574px; }
 .home #btnChallenges { left: 750px; }
-.home .hm-tab { position: absolute; left: 4px; right: 4px; bottom: 6px; line-height: 40px; font-size: 26px; }
+.home .hm-tab { position: absolute; left: 4px; right: 4px; bottom: 6px; line-height: 40px; font-size: 26px; font-family: var(--f-body); }
 
 .set-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; font-size: 13px; }
 .set-links a { color: #ffe08a; }

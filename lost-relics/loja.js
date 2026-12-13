@@ -37,9 +37,6 @@
     { id: 'gem.ticket1', slot: 'gem', own: 'gem.ticket1', value: 'ticket1', art: 'assets/skins-lr/ticket1/topaz.webp', name: 'codex.gem.ticket1' },
     { id: 'gem.ticket2', slot: 'gem', own: 'gem.ticket2', value: 'ticket2', art: 'assets/skins-lr/ticket2/topaz.webp', name: 'codex.gem.ticket2' },
   ];
-  // Catálogo liberado na loja. Os demais bichos do Santuário não perdem a posse.
-  const PREVIEW_PETS = ['onca'];
-  const ONCA_PEDESTAL = 'assets/santuario/mascote-2d/02-sprites-onca/corpo/corpo-em-pe-feliz.webp';
   const ITEM_ART = { dyn: 'booster_dinamite', hammer: 'booster_martelo', orb: 'booster_orbe_sol', moves: 'booster_ampulheta' };
   const boostIcons = Object.fromEntries(Object.entries(ITEM_ART).map(([key, name]) => [key, BASE + name + '.webp']));
   const boostIcon = (key) => (key === 'dyn' && root.ART?.nodeImg('ixarrow')) || boostIcons[key];
@@ -102,7 +99,7 @@
     });
   }
 
-  // ctx: T, lang, save(), app, price(sku), buy(sku), equip(slot, value), sound(), openModal, open(dest), close(), art(key), isOpen()
+  // ctx: T, lang, save(), app, price(sku), buy(sku), equip(slot, value), sound(), openModal, close(), art(key), isOpen()
   function render(ctx, opts) {
     const { T } = ctx, L = ctx.lang, save = ctx.save();
     const old = document.querySelector('#modalCard .lj-scroll');
@@ -146,33 +143,20 @@
       };
       const tile = (v) => '<div class="lj-tile' + (inUse(v) ? ' on' : '') + '" data-id="' + v.id + '">' + img(inUse(v) ? 'tile_visual_equipado' : 'tile_visual', 'lj-bg') +
         '<div class="lj-pick" role="img" aria-label="' + T(v.name) + '"><img alt="" src="' + artOf(v) + '"></div>' + action(v) + '</div>';
-      // destaque: pedestal com o bicho; as setas só mostram a prévia, quem equipa é o botão (Moa 12/12)
-      const Home = root.LRHome, mine = Home.pets(), equipped = Home.equippedPet().id, id = PREVIEW_PETS.includes(state.pet) ? state.pet : PREVIEW_PETS.includes(equipped) ? equipped : PREVIEW_PETS[0];
-      const owned = mine.find((p) => p.id === id);
-      const petHTML = id === 'onca' ? '<i class="hm-shadow"></i><img class="hm-petimg onca" alt="" src="' + ONCA_PEDESTAL + '">' : Home.petHTML(owned || { id, adult: false });
-      const sp = ((root.SANTUARIO_DATA || {}).species || []).find((x) => x.id === id);
-      const petName = sp ? sp.name[L] || sp.name.en : '';
-      const arrow = (dir, art, label) => PREVIEW_PETS.length < 2 ? '' : '<button type="button" class="lj-arrow ' + (dir < 0 ? 'prev' : 'next') + '" data-step="' + dir + '" aria-label="' + label + '">' + img(art) + '</button>';
-      const label = t(L, id === equipped ? 'equipped' : owned ? 'equip' : 'soon');
-      const petBtn = '<button type="button" class="lj-btn green lj-ped-btn"' + (owned && id !== equipped ? ' data-pet-equip="' + id + '"' : ' disabled') + '><span>' + label + '</span></button>';
-      const hero = '<div class="lj-ped">' + img('card_pedestal_selva', 'lj-bg') + (petName ? ribbon(petName) : '') +
-        '<div class="lj-pet" aria-hidden="true">' + petHTML + '</div>' + arrow(-1, 'seta_esquerda', '‹') + arrow(1, 'seta_direita', '›') + petBtn + '</div>';
       const gems = list.filter((v) => v.slot === 'gem'), rest = list.filter((v) => v.slot !== 'gem');
-      return hero + section('jewels') + '<div class="lj-grid lj-jewels">' + gems.map(tile).join('') + '</div>' +
+      // sem escolha de bicho: a aba abre direto nas joias (Moa 13/12)
+      return section('jewels') + '<div class="lj-grid lj-jewels">' + gems.map(tile).join('') + '</div>' +
         section('effects') + '<div class="lj-grid">' + rest.map(tile).join('') + '</div>';
     }
 
-    const NAV = [['btnShop', 'home.shop', 'shop', 20], ['btnMissions', 'home.missions', 'missions', 196], ['btnRestore', 'home.challenges', 'challenges', 384],
-      ['btnWeekly', 'home.champions', 'champions', 574], ['btnChallenges', 'home.guild', 'guild', 750]];
     const tabBtn = (id, key, icon) => '<button type="button" role="tab" class="lj-tab' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '" aria-selected="' + (state.tab === id) + '" aria-label="' + t(L, key) + '">' +
       img(state.tab === id ? 'aba_selecionada' : 'aba_normal', 'lj-bg') + img(icon, 'lj-tab-ic') + '</button>';
     const card = ctx.openModal(
       '<header class="sp-wallet lj-head"><div class="sp-coins">' + img('contador_moedas', 'lj-bg') + '<b style="--digits:' + nf(save.coins).length + '">' + nf(save.coins) + '</b></div>' +
       '<button type="button" class="lj-x" id="mBack" aria-label="' + T('close') + '">' + img('botao_fechar') + '</button></header>' +
-      '<nav class="lj-tabs" role="tablist">' + tabBtn('offers', 'offers', 'icone_aba_ofertas') + tabBtn('visual', 'visual', 'icone_aba_visual') + '</nav>' +
+      '<nav class="lj-tabs" role="tablist">' + tabBtn('offers', 'offers', 'icone_aba_ofertas') + tabBtn('visual', 'visual', 'icone_aba_paleta') + '</nav>' +
       (opts && opts.need ? '<p class="lj-need">' + T('shop.short.coins', { n: opts.need }) + '</p>' : '') +
-      '<div class="lj-scroll" data-tab="' + state.tab + '">' + (state.tab === 'offers' ? offers() : visual()) + '</div>' +
-      (ctx.nav ? '<nav class="lj-nav"><div>' + NAV.map(([id, key, dest, x]) => '<button type="button" data-nav="' + dest + '" style="left:' + (x / 9.41) + '%"' + (dest === 'shop' ? ' aria-current="page" class="on"' : dest === 'missions' && ctx.canRestore?.() ? ' class="ready"' : '') + '><span>' + ctx.navLabel(key) + '</span></button>').join('') + '</div></nav>' : ''));
+      '<div class="lj-scroll" data-tab="' + state.tab + '">' + (state.tab === 'offers' ? offers() : visual()) + '</div>');
     card.classList.add('shop-page', 'loja');
     fitRibbon(card);
     const scroll = card.querySelector('.lj-scroll');
@@ -180,17 +164,6 @@
     if (opts && opts.toCoins) { const c = card.querySelector('#ljCoins'); if (c) requestAnimationFrame(() => c.scrollIntoView({ block: 'end' })); }
     card.querySelectorAll('.lj-tab').forEach((b) => { b.onclick = () => { if (state.tab === b.dataset.tab) return; ctx.sound(); state.tab = b.dataset.tab; render(ctx); }; });
     const byId = (id) => VISUAL.concat(LEGACY).find((v) => v.id === id);
-    card.querySelectorAll('[data-step]').forEach((b) => { b.onclick = () => {
-      const i = Math.max(0, PREVIEW_PETS.indexOf(state.pet || root.LRHome.equippedPet().id));
-      ctx.sound(); state.pet = PREVIEW_PETS[(i + +b.dataset.step + PREVIEW_PETS.length) % PREVIEW_PETS.length]; render(ctx);
-    }; });
-    // equipar: anda pelos bichos que o jogador tem até chegar no escolhido
-    card.querySelectorAll('[data-pet-equip]').forEach((b) => { b.onclick = () => {
-      const Home = root.LRHome;
-      ctx.sound();
-      for (let n = Home.pets().length; n > 0 && Home.equippedPet().id !== b.dataset.petEquip; n--) Home.stepPet(1);
-      render(ctx);
-    }; });
     card.querySelectorAll('[data-equip]').forEach((b) => { b.onclick = () => { const v = byId(b.dataset.equip); ctx.equip(v.slot, v.value); render(ctx); }; });
     // tocar em "equipado" volta ao visual de fábrica (as joias voltam pela peça clássica)
     card.querySelectorAll('[data-off]').forEach((b) => { b.onclick = () => { const v = byId(b.dataset.off); if (v.value === null) return; ctx.equip(v.slot, null); render(ctx); }; });
@@ -200,12 +173,10 @@
       if (ctx.isOpen()) render(ctx);
     }; });
     card.querySelector('#mBack').onclick = () => { ctx.sound(); ctx.close(); };
-    card.querySelectorAll('[data-nav]').forEach((b) => { b.onclick = () => { if (b.dataset.nav === 'shop') return; ctx.sound(); ctx.nav(b.dataset.nav); }; });
   }
   function open(ctx, tab, opts) {
     state.tab = tab;
     api.refresh = () => { if (ctx.isOpen()) render(ctx); };
-    state.pet = null;
     render(ctx, opts);
   }
 

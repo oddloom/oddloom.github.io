@@ -172,7 +172,8 @@
     function layout() {
       if (!rows.length) return;
       // Com o painel maior, reduza só os intervalos se isso fizer a 10ª linha caber inteira.
-      const {width, height} = list.getBoundingClientRect();
+      const bounds = list.getBoundingClientRect(), width = bounds.width;
+      const height = bounds.height - parseFloat(getComputedStyle(list).paddingBottom);
       const rowHeight = width * 152 / 1399;
       let gap = width * 6 / 861;
       if (rows.length >= 10) {

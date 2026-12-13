@@ -31,7 +31,9 @@
 .lrw-tabs b, .lrw-coins b, .lrw-level, .lrw-place { text-shadow: 0 .35cqw 0 #45230a, 0 0 .6cqw #391900; font-weight: 900; }
 .lrw-tabs b { font-size: 4.15cqw; }
 .lrw-list, .lrw-mine { width: 91.5%; margin: 0 auto; }
-.lrw-list { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
+/* A linha pessoal e as abas flutuam sobre a lista. Reserve a altura das duas só no fim. */
+.lrw-stage { --lrw-nav-h: calc(100cqw * 280 / 941); --lrw-mine-bottom: calc(var(--lrw-nav-h) - 1cqw); --lrw-foot: calc(var(--lrw-mine-bottom) + 91.5cqw * 173 / 1407 + 1.1cqw); }
+.lrw-list { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: var(--lrw-foot); scroll-padding-bottom: var(--lrw-foot); }
 .lrw-list::-webkit-scrollbar { display: none; }
 .lrw-lead { display: grid; gap: var(--lrw-gap); padding-bottom: var(--lrw-gap); }
 .lrw-pad { position: relative; }
@@ -40,7 +42,7 @@
 .lrw-prata { aspect-ratio: 1384/193; background-image: url(assets/ranking/linha_prata.webp); }
 .lrw-bronze { aspect-ratio: 1387/196; background-image: url(assets/ranking/linha_bronze.webp); }
 .lrw-normal { position: absolute; aspect-ratio: 1399/152; background-image: url(assets/ranking/linha_normal.webp); }
-.lrw-mine { flex: none; position: relative; z-index: 1; margin-top: 1.1cqw; filter: drop-shadow(0 -4px 6px #06160ece); }
+.lrw-mine { position: absolute; inset: auto 0 var(--lrw-mine-bottom); z-index: 1; filter: drop-shadow(0 -4px 6px #06160ece); }
 .lrw-self { aspect-ratio: 1407/173; background-image: url(assets/ranking/linha_jogador.webp); }
 .lrw-row > * { position: absolute; top: 50%; transform: translate(-50%,-50%); }
 .lrw-place { left: 10%; color: #fff5cf; font-size: 4.15cqw; }
@@ -63,8 +65,8 @@
 .lrw-level { left: 87%; font-size: 4.05cqw; }
 .lrw .lrw-animal { left: 19.3%; width: 12%; height: 100%; }
 .lrw .lrw-profile { left: 43%; width: 35%; height: 100%; }
-.lrw-nav { position: relative; width: 100%; flex: none; aspect-ratio: 941/280; background: url(assets/inicio/interface.webp) center bottom/100% auto no-repeat; margin-top: -1cqw; }
-.lrw-nav button { position: absolute; top: 24%; width: 19%; height: 71%; border-radius: 20%; }
+.lrw-nav { position: absolute; inset: auto 0 0; height: var(--lrw-nav-h); background: url(assets/inicio/interface.webp) center bottom/100% auto no-repeat; pointer-events: none; }
+.lrw-nav button { position: absolute; top: 24%; width: 19%; height: 71%; border-radius: 20%; pointer-events: auto; }
 .lrw-nav .lrw-shop { left: 1.5%; }
 .lrw-nav .lrw-missions { left: 20%; }
 .lrw-nav .lrw-challenges { left: 40%; top: 6%; height: 89%; }

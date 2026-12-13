@@ -28,7 +28,6 @@
 .lrr-cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform .7s cubic-bezier(.45,0,.25,1); will-change: transform; }
 .lrr-shake { position: absolute; inset: 0; }
 .lrr-ui { --lrr-bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--ad-banner-h, 0px)); position: absolute; inset: 0 0 var(--lrr-bottom); pointer-events: none; z-index: 5; }
-.lrr-ui::before { content: ''; position: absolute; inset: auto 0 calc(0px - var(--lrr-bottom)); height: calc(var(--lrr-bar-h) + var(--lrr-bottom) + 22px); background: linear-gradient(transparent, #05160f52 48%, #05160fb3); }
 .lrr-dots { position: absolute; z-index: 19; transform: translateX(-50%); display: flex; opacity: 0; transition: opacity .4s; pointer-events: none; }
 
 /* placa Restaurar (arte do pacote; texto e custo do jogo) */
