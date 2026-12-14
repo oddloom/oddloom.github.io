@@ -1284,7 +1284,7 @@
       return openMap();
     }
     const hardAllowed = !!window.LR_TESTE && Number.isInteger(id) && !!hard && !!save.stars[id];
-    if (id === 'oncinha' && (!templeOpen() || !f1UmaOn())) return;
+    if (id === 'oncinha' && (!templeOpen() || !f1UmaOn() || !RESGATE_ONCA)) return;
     const Ld = id === 'resgate' ? LR.rescueLevel() : id === 'oncinha' ? { ...campaignLevel(TEMPLE_AT, false), id, oncinha: true } : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : campaignLevel(id, hardAllowed);
     if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river) && !EXTRA.done) await withSpin(extraReady(), extraProgress);
     level = Ld;
@@ -2697,10 +2697,13 @@
   const F1_SFX = { quebra: ['rock', 0.35], pedras: ['sand', 0.5], abre: ['idol', 0], pulo: ['create', 0], premio: ['chest', 0] };
   let f1 = null, gravel = [], pedraImg = null;
   const pedraCache = {};
+  // Moa 14/12: fase 10 normal até consertar o resgate da onça (o canvas do módulo some ao abrir a fase).
+  // true religa tudo: fase 10 vira o resgate de novo e o cartão de repetição volta aos Desafios.
+  const RESGATE_ONCA = false;
   function f1Level(L) { return Object.assign({}, L, F1_NIVEL, { hook: true, tut: null, goals: [{ type: 'pebble', f1: true }], stars: [200, 400, 600] }); }
   function campaignLevel(id, hard) {
     const base = levelMode(id, hard);
-    if (id !== TEMPLE_AT || hard || !f1UmaOn()) return base;
+    if (id !== TEMPLE_AT || hard || !f1UmaOn() || !RESGATE_ONCA) return base;
     return { ...f1Level(base), dificil: true, boss: false, bossKind: null };
   }
   const f1Frac = () => { const g = state && state.goals[0]; return g && g.target ? Math.min(1, g.count / g.target) : 0; };
@@ -2944,7 +2947,7 @@
     card.querySelector('#mChal').onclick = () => { Sound.play('click'); oncinhaLeave(); };
   }
   function oncinhaCardHTML() {
-    if (!f1UmaOn() || !templeOpen()) return '';
+    if (!f1UmaOn() || !templeOpen() || !RESGATE_ONCA) return '';
     return '<li class="chal chal-rescue chal-oncinha"><div class="chal-scene" style="background-image:url(assets/ui-lr/resgate-onca.webp)"></div>' +
       '<div class="chal-txt"><b>' + T('onca.ch.title') + '</b><span>' + T('onca.ch.desc') + '</span></div>' +
       '<div class="chal-foot"><small>' + T('rg.cardfoot') + '</small><button class="chal-go" type="button" data-oncinha="1">' + T('play') + '</button></div></li>';
@@ -4598,8 +4601,8 @@
       owned.map((it) => '<button class="boost" type="button" aria-pressed="false" aria-label="' + T('item.' + it.id) + '" title="' + T('item.' + it.id) + '" data-k="' + it.id + '"><img alt="" src="' + itemImg(it, 80) + '"><b>×' + save.items[it.id] + '</b></button>').join('') +
       '</div></div>';
   }
-  // ---------- loja nova (12/12): duas abas, desenhada em loja.js ----------
-  // startTab antigo: 'coins' = moedas (aba Ofertas); 'gems'/'words'/'trail' = aba Visual
+  // ---------- loja nova (12/12): página única (Moa 13/12), desenhada em loja.js ----------
+  // startTab antigo: 'coins' = moedas; 'gems'/'words'/'trail' = rola até Joias na mesma página
   function openShop(back, startTab, need) {
     Sound.play('click');
     const ctx = {

@@ -1,4 +1,5 @@
-/* Loja nova (12/12, pacote aprovado pelo Moa): abas Ofertas e Visual. A arte não tem texto; tudo é escrito aqui.
+/* Loja nova (12/12, pacote aprovado pelo Moa): página única desde 13/12 (Moa: sem abas; Joias/Efeitos no fim).
+   A arte não tem texto; tudo é escrito aqui.
    Preço: sempre o da Google Play. Produto sem SKU, sem preço ou sem conteúdo definido aparece "em breve", travado. */
 (function (root) {
   'use strict';
@@ -103,7 +104,7 @@
   function render(ctx, opts) {
     const { T } = ctx, L = ctx.lang, save = ctx.save();
     const old = document.querySelector('#modalCard .lj-scroll');
-    const keep = old && old.dataset.tab === state.tab ? old.scrollTop : 0;
+    const keep = old ? old.scrollTop : 0;
     const nf = (n) => n.toLocaleString(L === 'pt' ? 'pt-BR' : L);
     const owns = (v) => v.free || save.owned.includes(v.own);
     const inUse = (v) => (save.skins[v.slot] || null) === v.value;
@@ -112,9 +113,9 @@
       if (price) return '<button type="button" class="lj-btn green" data-sku="' + o.sku + '" aria-label="' + label + ' ' + price + '"><span>' + price + '</span></button>';
       return '<button type="button" class="lj-btn green off" disabled aria-label="' + label + '"><span>' + t(L, !ctx.app && o.web ? 'app' : 'soon') + '</span></button>';
     };
-    const section = (k) => {
+    const section = (k, id) => {
       const label = t(L, k);
-      return '<h3 class="lj-sec"><span>' + label[0] + label.slice(1).toLocaleLowerCase(L) + '</span></h3>';
+      return '<h3 class="lj-sec"' + (id ? ' id="' + id + '"' : '') + '><span>' + label[0] + label.slice(1).toLocaleLowerCase(L) + '</span></h3>';
     };
     const itemIcons = (items) => Object.entries(items).map(([k, n]) => '<figure title="' + T('item.' + k) + '">' + '<img alt="' + T('item.' + k) + '" src="' + boostIcon(k) + '">' + (n > 0 ? '<figcaption>×' + n + '</figcaption>' : '') + '</figure>').join('');
 
@@ -144,25 +145,21 @@
       const tile = (v) => '<div class="lj-tile' + (inUse(v) ? ' on' : '') + '" data-id="' + v.id + '">' + img(inUse(v) ? 'tile_visual_equipado' : 'tile_visual', 'lj-bg') +
         '<div class="lj-pick" role="img" aria-label="' + T(v.name) + '"><img alt="" src="' + artOf(v) + '"></div>' + action(v) + '</div>';
       const gems = list.filter((v) => v.slot === 'gem'), rest = list.filter((v) => v.slot !== 'gem');
-      // sem escolha de bicho: a aba abre direto nas joias (Moa 13/12)
-      return section('jewels') + '<div class="lj-grid lj-jewels">' + gems.map(tile).join('') + '</div>' +
+      // página única (Moa 13/12): joias e efeitos vêm depois das moedas; o atalho "visual" rola até #ljJewels
+      return section('jewels', 'ljJewels') + '<div class="lj-grid lj-jewels">' + gems.map(tile).join('') + '</div>' +
         section('effects') + '<div class="lj-grid">' + rest.map(tile).join('') + '</div>';
     }
 
-    const tabBtn = (id, key, icon) => '<button type="button" role="tab" class="lj-tab' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '" aria-selected="' + (state.tab === id) + '" aria-label="' + t(L, key) + '">' +
-      img(state.tab === id ? 'aba_selecionada' : 'aba_normal', 'lj-bg') + img(icon, 'lj-tab-ic') + '</button>';
     const card = ctx.openModal(
       '<header class="sp-wallet lj-head"><div class="sp-coins">' + img('contador_moedas', 'lj-bg') + '<b style="--digits:' + nf(save.coins).length + '">' + nf(save.coins) + '</b></div>' +
       '<button type="button" class="lj-x" id="mBack" aria-label="' + T('close') + '">' + img('botao_fechar') + '</button></header>' +
-      '<nav class="lj-tabs" role="tablist">' + tabBtn('offers', 'offers', 'icone_aba_ofertas') + tabBtn('visual', 'visual', 'icone_aba_paleta') + '</nav>' +
       (opts && opts.need ? '<p class="lj-need">' + T('shop.short.coins', { n: opts.need }) + '</p>' : '') +
-      '<div class="lj-scroll" data-tab="' + state.tab + '">' + (state.tab === 'offers' ? offers() : visual()) + '</div>');
+      '<div class="lj-scroll">' + offers() + visual() + '</div>');
     card.classList.add('shop-page', 'loja');
     fitRibbon(card);
     const scroll = card.querySelector('.lj-scroll');
     scroll.scrollTop = opts?.starter ? 0 : keep;
     if (opts && opts.toCoins) { const c = card.querySelector('#ljCoins'); if (c) requestAnimationFrame(() => c.scrollIntoView({ block: 'end' })); }
-    card.querySelectorAll('.lj-tab').forEach((b) => { b.onclick = () => { if (state.tab === b.dataset.tab) return; ctx.sound(); state.tab = b.dataset.tab; render(ctx); }; });
     const byId = (id) => VISUAL.concat(LEGACY).find((v) => v.id === id);
     card.querySelectorAll('[data-equip]').forEach((b) => { b.onclick = () => { const v = byId(b.dataset.equip); ctx.equip(v.slot, v.value); render(ctx); }; });
     // tocar em "equipado" volta ao visual de fábrica (as joias voltam pela peça clássica)
@@ -178,6 +175,8 @@
     state.tab = tab;
     api.refresh = () => { if (ctx.isOpen()) render(ctx); };
     render(ctx, opts);
+    // página única: o atalho de skins abre a loja já rolada até Joias
+    if (tab === 'visual') { const j = document.querySelector('#modalCard #ljJewels'); if (j) requestAnimationFrame(() => j.scrollIntoView({ block: 'start' })); }
   }
 
   const api = { OFFERS, VISUAL, LEGACY, TXT, K, t, product, defined, hasStarter, grantPack, boostIcon, open, render, refresh: null };

@@ -1087,7 +1087,7 @@
     body.querySelectorAll('[data-gift]').forEach((b) => { b.onclick = () => { const r = run(() => E.collectGift(b.dataset.gift), b); render(); if (r && r.ok) { const w = body.querySelector('#stPetWrap'); if (w) { w.classList.add('hop'); setPetExpr(w, 'party', 1400); } } }; });
     body.querySelector('#stFeed').onclick = () => { sfx('click'); ui.tray = ui.tray === 'feed' ? null : 'feed'; ui.bath = null; render(); };
     body.querySelector('#stPlay').onclick = () => { sfx('click'); startGame(pv.id); };
-    body.querySelector('#stBath').onclick = () => { sfx('click'); ui.tray = null; ui.bath = ui.bath ? null : { p: 0 }; render(); };
+    body.querySelector('#stBath').onclick = () => { sfx('click'); startBathGame(pv); };
     const sw = body.querySelector('#stSwitchPet'); if (sw && mine && mine.length > 1) sw.onclick = () => { sfx('click'); ui.sheet = 'pets'; renderPetSwitcher(mine); };
     const hv = body.querySelector('#stHarvest'); if (hv) hv.onclick = () => { sfx('click'); teardown(); NAV.harvest(); };
     body.querySelectorAll('[data-food]').forEach((b) => draggable(b, '#stStage', () => {
@@ -1506,6 +1506,25 @@
       g.raf = requestAnimationFrame(loop);
     };
     g.raf = requestAnimationFrame(loop);
+  }
+  // Moa 14/12: banho em tela cheia, como o Brincar (mesmo enquadramento: X no canto e contador pequeno,
+  // sem HUD nem cartões do Santuário por cima). Mecânica, recompensa e voos continuam em startScrub/finishBath.
+  function startBathGame(pv) {
+    closeSheet(); stopWalk(); coachEl.hidden = true;
+    ui.bath = { p: 0 };
+    el.dataset.screen = 'game';
+    el.querySelector('#stBg').style.backgroundImage = 'none';
+    body.innerHTML =
+      '<div class="st-game scene-play scene-bath">' +
+        '<div class="st-scene-stage" id="stSceneStage">' + petActorHtml(pv, 'bath') + '</div>' +
+        '<button type="button" class="st-play-x st-scene-x" id="stBathClose" aria-label="' + esc(T('close')) + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.2 4.1 10 8.9l4.8-4.8 1.1 1.1L11.1 10l4.8 4.8-1.1 1.1L10 11.1l-4.8 4.8-1.1-1.1L8.9 10 4.1 5.2z"/></svg></button>' +
+        '<span class="st-bath-count" id="stScrub" role="status" aria-label="0%"><i><b></b></i><span id="stScrubPct">0%</span></span>' +
+        '<p class="st-scene-hint">' + esc(T(ballPet(pv) ? 'bathHintSoap' : 'bathHint')) + '</p>' +
+      '</div>';
+    limparBanhoF1 = wireOncaPlayers(body);
+    const stage = body.querySelector('#stSceneStage');
+    body.querySelector('#stBathClose').onclick = () => { sfx('click'); ui.bath = null; render(); };
+    startScrub(stage, pv);
   }
   // Macacos: tocar na fruta a faz saltar para outro ponto; não altera a economia.
   function fruta(arena, g, petId, stage, setScore) {
