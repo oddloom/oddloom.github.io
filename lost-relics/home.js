@@ -170,7 +170,6 @@
     const on = (id, fn) => { const b = $(id); if (b) b.onclick = () => fn(b); };
     on('hmAvatar', () => api.open('profile'));
     on('hmEnergy', () => api.open('energy'));
-    on('hmCoins', () => api.open('coins'));
     on('hmBlue', () => api.open('restore'));
     on('hmGear', () => api.open('settings'));
     on('hmHarvest', () => api.open('harvest'));

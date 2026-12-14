@@ -57,9 +57,12 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .home .hm-nav { top: 66px; width: 172px; height: 200px; }
 .home #btnShop { left: 20px; }
 .home #btnMissions { left: 196px; }
-.home #hmBuilt { position: absolute; top: 97px; left: 84px; transform: translate(-50%,-50%) rotate(-5deg);
-  font: 700 46px/1 'Comico', var(--f-body); color: #fff9dc; white-space: nowrap; pointer-events: none;
-  paint-order: stroke fill; -webkit-text-stroke: 9px #311706; text-shadow: 0 4px 1px #341304; }
+.home #hmBuilt { position: absolute; top: -34px; left: 50%; transform: translate(-50%,-50%);
+  display: grid; place-items: center; min-width: 110px; height: 58px; padding: 0 12px 3px; border-radius: 32px;
+  border: 4px solid #ffda72; background: linear-gradient(#226456,#0a3029 72%);
+  box-shadow: inset 0 0 0 3px #422308, 0 0 0 3px #472407, 0 5px 5px #201203ad;
+  font: 700 40px/1 'Comico', var(--f-body); color: #fff9dc; white-space: nowrap; pointer-events: none;
+  paint-order: stroke fill; -webkit-text-stroke: 6px #241604; text-shadow: 0 3px 1px #231406; }
 .home #btnRestore { left: 384px; top: 6px; height: 260px; }
 .home #btnWeekly { left: 574px; }
 .home #btnChallenges { left: 750px; }
@@ -85,17 +88,44 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .sp-combo-art img { width: 44px; height: 44px; object-fit: contain; }
 
 /* janela do Starter Pack: a arte do pacote (941 x 1672) com os textos do jogo por cima */
-#modalCard.starter-card { background: none; border: 0; box-shadow: none; padding: 0; width: auto; max-width: none; max-height: none; overflow: visible; }
-#modalCard.starter-card::before, #modalCard.starter-card::after { display: none; }
-.sk-art { position: relative; width: min(94vw, calc(90vh * 941 / 1672)); aspect-ratio: 941 / 1672; container-type: inline-size; background: url(assets/inicio/starter-pack.webp) center / contain no-repeat; color: #fff; text-align: center; font-weight: 900; }
-.sk-art > * { position: absolute; text-shadow: 0 2px 0 #2a1a08, 1px 0 0 #2a1a08, -1px 0 0 #2a1a08; }
-.sk-title { left: 22%; right: 22%; top: 12.6%; font-size: 6.4cqw; line-height: 1.15; }
-.sk-x { left: 85.5%; top: 8.6%; width: 12%; aspect-ratio: 1; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 9cqw; line-height: 1; cursor: pointer; }
-.sk-qty { top: 68.1%; width: 10%; font-size: 4.6cqw; }
-.sk-qty.q0 { left: 11.2%; } .sk-qty.q1 { left: 24.2%; } .sk-qty.q2 { left: 36.8%; } .sk-qty.q3 { left: 49.8%; } .sk-qty.q4 { left: 62.8%; } .sk-qty.q5 { left: 75.7%; }
-.sk-sub { left: 14%; right: 14%; top: 74.6%; font-size: 3.8cqw; }
-.sk-buy { left: 24%; right: 24%; top: 80.5%; height: 6%; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 5.2cqw; }
-.sk-items { left: 24%; right: 24%; top: 89.2%; font-size: 3.6cqw; }
+.ui-kit .modal:has(.starter-card), .modal:has(.starter-card) { padding: var(--safe-top) 0 var(--safe-bottom); overflow: hidden; }
+.modal .card.starter-card { background: none; border: 0; border-image: none; box-shadow: none; padding: 0; width: auto; max-width: none; max-height: none; overflow: visible; }
+.card.starter-card::before, .card.starter-card::after { display: none; }
+.sk-art { position: relative; width: min(100vw, calc((100dvh - var(--safe-top) - var(--safe-bottom)) * 941 / 1672), 560px);
+  aspect-ratio: 941 / 1672; container-type: inline-size; background: url(assets/inicio/starter-pack.webp) center / contain no-repeat;
+  border-radius: 5%; color: #fff9dc; text-align: center; font: 900 1em/1.15 var(--f-body); }
+.sk-art > * { position: absolute; white-space: nowrap; text-shadow: 0 .07em .02em #291406; }
+.sk-art button { appearance: none; padding: 0; margin: 0; background: none; border: none; cursor: pointer; color: inherit; font: inherit; }
+.sk-art button:disabled { cursor: default; }
+.sk-art button:active:enabled { scale: .96; }
+.sk-buy span, .sk-items span, .sk-items b { font: 400 8.2cqw/1.18 var(--f-amount);
+  paint-order: stroke fill; -webkit-text-stroke: .105em #462007; letter-spacing: .02em; }
+.sk-sub, .sk-once { transform: translateY(-50%); }
+.sk-art .sk-title { left: 0; top: 0; width: 100%; pointer-events: none; text-transform: uppercase; text-shadow: none;
+  font-family: var(--f-amount); font-weight: 400; }
+.sk-title text { fill: #fff5ba; stroke: #462007; stroke-width: .105em; stroke-linejoin: round; paint-order: stroke fill; letter-spacing: .02em;
+  filter: drop-shadow(0 4px 1px #291406); }
+.sk-title:lang(hi) text, .sk-title:lang(ja) text { letter-spacing: normal; }
+.sk-art .sk-x { left: 84%; top: 7%; width: 14.5%; height: 8%; border-radius: 50%; color: white;
+  font: 900 11cqw/.98 var(--f-body); paint-order: stroke fill; -webkit-text-stroke: .055em #8b1504; }
+/* Uma fileira de cinco prêmios cobre todos os desenhos e pílulas do fundo, inclusive o coração. */
+.sk-items { left: 8.6%; right: 8%; top: 59%; height: 13.1%; display: grid; grid-template-columns: repeat(5,1fr);
+  padding: .9cqw; gap: 1cqw; border-radius: 3cqw; background: linear-gradient(#847c66,#494636 76%,#696452);
+  box-shadow: inset 0 .3cqw .5cqw #252519, 0 .15cqw .3cqw #bbb69a; }
+.sk-items button { position: relative; min-width: 0; display: grid; justify-items: center; align-items: center;
+  grid-template-rows: 1fr 5.6cqw; border-radius: 2.5cqw; background: radial-gradient(#414438,#1d201e);
+  box-shadow: inset 0 .5cqw .6cqw #18190f, 0 .2cqw .25cqw #eee2bb; }
+.sk-items img { position: absolute; top: 4%; width: 91%; height: 65%; object-fit: contain; }
+.sk-items b { position: absolute; bottom: 28%; right: 6%; font-size: 4.7cqw; color: #fff8bd;
+  text-shadow: 0 .06em .09em #130c04, 0 0 .2em #130c04; -webkit-text-stroke-width: .16em; }
+.sk-items span { grid-row: 2; width: 98%; font-size: 4.1cqw; border-radius: 4cqw; line-height: 5cqw;
+  background: linear-gradient(#161a16,#3b382b); border: .42cqw solid #e6ad46; box-shadow: inset 0 0 .6cqw #000; }
+.sk-sub { left: 26.5%; right: 26.5%; top: 75.25%; font-size: 3.65cqw; }
+.sk-art .sk-buy { left: 15.5%; top: 79.35%; width: 69%; height: 8.2%; border-radius: 8cqw; }
+.sk-buy span { display: block; margin-inline: 14%; font-size: 6.5cqw; -webkit-text-stroke-color: #04380e; }
+.sk-once { left: 39.2%; right: 39.2%; top: 89.75%; font-size: 3.5cqw; }
+.sk-art:lang(ja) .sk-title, .sk-art:lang(hi) .sk-title, .sk-art:lang(ja) .sk-buy span, .sk-art:lang(hi) .sk-buy span {
+  font-family: var(--f-body); font-weight: 900; line-height: 1.45; }
 
 /* vídeo de abertura (antes da primeira fase 1) */
 .intro { position: fixed; inset: 0; z-index: 2000; background: #000; display: flex; align-items: center; justify-content: center; }

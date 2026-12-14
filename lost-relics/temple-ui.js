@@ -37,7 +37,7 @@
 
   function localeOf() {
     const l = (g && g.lang) || 'pt';
-    return ({ pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', id: 'id-ID', ja: 'ja-JP' })[l] || 'pt-BR';
+    return ({ pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', id: 'id-ID', ja: 'ja-JP', hi: 'hi-IN' })[l] || 'pt-BR';
   }
 
   function fmtNum(n) {

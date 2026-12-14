@@ -59,6 +59,85 @@
   // para a entrega da compra (game.js): o que cada SKU de moedas/pacote dá
   const product = (sku) => all().find((o) => o.sku === sku) || null;
   const hasStarter = (save) => (save.owned || []).includes(OFFERS.starter.once);
+  const ONCE = {
+    pt: 'Compra única', en: 'One-time buy', es: 'Compra única', fr: 'Achat unique',
+    de: 'Nur einmal', it: 'Una sola volta', id: 'Sekali beli', ja: '一度限り', hi: 'सिर्फ़ एक बार',
+  };
+  // A sexta casa (coração) não faz parte do produto. A chave histórica dyn entrega Joias Flecha.
+  function starterRewards(T, lang) {
+    const { coins, items } = OFFERS.starter;
+    const names = lang === 'hi' ? ['सिक्के', '+3 चालें', 'तीर रत्न', 'हथौड़ा', 'सौर गोला'] :
+      [T('shop.coins'), T('item.moves'), lang === 'en' ? 'Arrow Gem' : T('item.dyn.one'), T('item.hammer'), T('item.orb')];
+    return ['coins', 'moves', 'dyn', 'hammer', 'orb'].map((key, i) => ({
+      key, name: names[i], amount: key === 'coins' ? coins : items[key],
+      icon: key === 'coins' ? BASE + 'moedas_saco.webp' : key === 'dyn' ?
+        (root.ART?.nodeImg('ixarrow') || 'assets/inicio/joia-flecha.webp') : boostIcon(key),
+    }));
+  }
+
+  function openStarter(ctx) {
+    if (hasStarter(ctx.save())) return;
+    const { T, lang } = ctx, offer = OFFERS.starter;
+    const title = T('home.starter').replace('\n', '');
+    const rewards = starterRewards(T, lang);
+    const card = ctx.openModal('<div class="sk-art">' +
+      '<svg class="sk-title" viewBox="0 0 941 340" role="img" aria-label="' + title + '">' +
+        '<defs><path id="skArc" d="M180 304 Q470.5 204 761 304"/></defs>' +
+        '<text text-anchor="middle"><textPath href="#skArc" startOffset="50%">' + title + '</textPath></text></svg>' +
+      '<button class="sk-x" id="mBack" type="button" aria-label="' + T('close') + '">×</button>' +
+      '<div class="sk-items">' + rewards.map(({ key, name, amount, icon }) =>
+        '<button type="button" data-reward="' + key + '"><img src="' + icon + '" alt="' + name + '">' +
+        (key === 'moves' ? '<b aria-hidden="true">+3</b>' : '') +
+        '<span>' + (key === 'coins' ? '' : '×') + amount.toLocaleString(lang === 'pt' ? 'pt-BR' : lang) + '</span></button>'
+      ).join('') + '</div>' +
+      '<span class="sk-sub" aria-live="polite">' + T('starter.sub') + '</span>' +
+      '<button type="button" class="sk-buy" disabled><span></span></button>' +
+      '<span class="sk-once">' + ONCE[lang] + '</span></div>');
+    card.classList.add('starter-card');
+    const buy = card.querySelector('.sk-buy'), sub = card.querySelector('.sk-sub');
+    const label = card.querySelector('.sk-title text');
+    const fit = () => {
+      // Unidades da arte. Reserve espaço para acentos e mantenha o centro ao reduzir a letra.
+      if (label) {
+        const accents = lang === 'fr' || lang === 'hi';
+        const max = accents ? 70 : title.length > 10 ? 74 : 77;
+        label.setAttribute('font-size', max);
+        const size = max * Math.min(1, 400 / (label.getComputedTextLength() || 400));
+        label.setAttribute('font-size', size);
+        label.setAttribute('dy', (size - 74) * .4 + (accents ? 6 : lang === 'ja' ? -5 : 0));
+      }
+      for (const el of card.querySelectorAll('.sk-sub, .sk-once, .sk-buy span')) {
+        el.style.fontSize = '';
+        if (el.clientWidth && el.scrollWidth > el.clientWidth) {
+          const size = parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth;
+          el.style.fontSize = size * 100 / el.closest('.sk-art').clientWidth + 'cqw';
+        }
+      }
+    };
+    let busy = false;
+    const refresh = () => {
+      if (!ctx.isOpen() || !card.contains(buy)) return;
+      if (hasStarter(ctx.save())) return ctx.close();
+      const price = ctx.app && defined(offer) ? ctx.price(offer.sku) : '';
+      buy.disabled = busy || !price;
+      buy.firstChild.textContent = price || t(lang, ctx.app ? 'soon' : 'app');
+      fit();
+    };
+    api.refresh = refresh;
+    refresh();
+    if (document.fonts?.status === 'loading') document.fonts.ready.then(refresh);
+    card.querySelectorAll('[data-reward]').forEach((button, i) => {
+      button.onclick = () => { sub.textContent = rewards[i].name; fit(); };
+    });
+    card.querySelector('#mBack').onclick = () => { ctx.sound(); ctx.close(); };
+    buy.onclick = async () => {
+      if (busy || buy.disabled || hasStarter(ctx.save())) return;
+      busy = buy.disabled = true;
+      ctx.sound();
+      try { await ctx.buy(offer.sku); }
+      finally { busy = false; refresh(); }
+    };
+  }
   // Após a validação do comprovante. A marca de compra única também vale em restaurações.
   function grantPack(save, sku) {
     const o = product(sku);
@@ -158,7 +237,7 @@
     card.classList.add('shop-page', 'loja');
     fitRibbon(card);
     const scroll = card.querySelector('.lj-scroll');
-    scroll.scrollTop = opts?.starter ? 0 : keep;
+    scroll.scrollTop = keep;
     if (opts && opts.toCoins) { const c = card.querySelector('#ljCoins'); if (c) requestAnimationFrame(() => c.scrollIntoView({ block: 'end' })); }
     const byId = (id) => VISUAL.concat(LEGACY).find((v) => v.id === id);
     card.querySelectorAll('[data-equip]').forEach((b) => { b.onclick = () => { const v = byId(b.dataset.equip); ctx.equip(v.slot, v.value); render(ctx); }; });
@@ -179,7 +258,7 @@
     if (tab === 'visual') { const j = document.querySelector('#modalCard #ljJewels'); if (j) requestAnimationFrame(() => j.scrollIntoView({ block: 'start' })); }
   }
 
-  const api = { OFFERS, VISUAL, LEGACY, TXT, K, t, product, defined, hasStarter, grantPack, boostIcon, open, render, refresh: null };
+  const api = { OFFERS, VISUAL, LEGACY, TXT, K, t, product, defined, hasStarter, grantPack, boostIcon, openStarter, starterRewards, open, render, refresh: null };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.LRShop = api;
 })(typeof window !== 'undefined' ? window : globalThis);

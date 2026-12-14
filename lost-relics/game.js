@@ -387,11 +387,14 @@
     if (fromDiamonds) { cloudPush(true); if (typeof gainFx === 'function') setTimeout(() => gainFx('coins', fromDiamonds, null, 0), 60); }
     if (pack) { cloudPush(true); if (pack.once && shopOpen()) setTimeout(() => LRShop.refresh?.(), 0); }
     if (gotCoins) {
-      const source = pack.once && document.querySelector('.lj-starter');
-      const coinFrom = source ? rectOf(source.querySelector('.lj-chest')) : null;
+      const popup = pack.once && modalOpen() && $('modalCard').querySelector('.sk-art');
+      const source = pack.once && $('modalCard').querySelector('.lj-starter');
+      const coinFrom = rectOf(popup ? popup.querySelector('[data-reward="coins"]') : source && source.querySelector('.lj-chest'));
       const items = Object.entries(pack.items || {}).filter(([, n]) => n > 0);
       const icons = source && source.querySelectorAll('.lj-boosts img');
-      const origins = items.map((_, i) => icons ? rectOf(icons[i]) : null);
+      const origins = items.map(([key], i) => rectOf(popup ? popup.querySelector('[data-reward="' + key + '"]') : icons && icons[i]));
+      // Medir antes de fechar. O voo termina no saldo da Home mesmo na recuperação de uma compra pendente.
+      if (popup) closeModal();
       setTimeout(() => {
         gainFx('coins', gotCoins, coinFrom, 0);
         items.forEach(([key, n], i) => gainFx(key, n, origins[i], 440 + i * 230));
@@ -414,10 +417,14 @@
     } catch (e) { return 'retry'; }
   }
   const iapNotice = (v) => showPraise(T(v === 'invalid' ? 'iap.fail' : v === 'pending' ? 'iap.pending' : 'iap.later'), 'info');
+  let starterPending = false;
   async function iapBuy(sku) {
     const pl = IapPlugin();
     const offer = LRShop.product(sku);
     if (!pl || (offer && (!APP || !iapPrice(sku) || !LRShop.defined(offer) || (offer.once && save.owned.includes(offer.once))))) return false;
+    const starter = offer === LRShop.OFFERS.starter;
+    if (starter && starterPending) return false;
+    if (starter) starterPending = true;
     try {
       const r = await pl.purchaseProduct({ productIdentifier: sku, productType: 'inapp', quantity: 1, isConsumable: false, autoAcknowledgePurchases: false });
       if (r && r.purchaseState && String(r.purchaseState) !== '1') { showPraise(T('iap.pending'), 'info'); return false; } // Pix ou boleto ainda sem confirmar: entrega quando abrir depois de pago
@@ -435,6 +442,8 @@
       else if (sku === IAP_NO_ADS && /already|owned/i.test(why)) await iapRestore();
       else if (!/cancel/i.test(why)) showPraise(T('iap.fail'), 'info');
       return false;
+    } finally {
+      if (starter) starterPending = false;
     }
   }
   async function iapRecover(pl) {
@@ -4614,7 +4623,7 @@
       close: () => { closeModal(); if (back) back(); },
       isOpen: () => shopOpen() && $('modalCard').classList.contains('loja'),
     };
-    LRShop.open(ctx, ['gems', 'words', 'trail'].includes(startTab) ? 'visual' : 'offers', { need: need > 0 ? need : 0, toCoins: startTab === 'coins', starter: startTab === 'starter' });
+    LRShop.open(ctx, ['gems', 'words', 'trail'].includes(startTab) ? 'visual' : 'offers', { need: need > 0 ? need : 0, toCoins: startTab === 'coins' });
     // prévias das skins vêm no pacote extra: se a loja abriu antes dele chegar, redesenha quando chegar
     if (!EXTRA.done) extraReady().then(() => { if (ctx.isOpen()) LRShop.render(ctx); });
   }
@@ -6007,7 +6016,6 @@
   const HOME_OPEN = {
     profile: () => openProfile(),
     energy: () => openEnergy(() => {}, () => {}),
-    coins: () => openShop(null, 'coins'),
     restore: (world) => {
       if (!window.LRRestaurar) return showPraise(T('home.soon'), 'info');
       LRRestaurar.open({ world, getSave: () => save, persist: () => { persist(); LRHome.paint(); }, T, sound: Sound, close: () => {
@@ -6018,7 +6026,14 @@
     harvest: () => sanctuaryOpen('harvest'),
     sanctuary: () => sanctuaryOpen('santuario'),
     ticket: () => openTicket(null),
-    starter: () => { if (!LRShop.hasStarter(save)) openShop(null, 'starter'); },
+    starter: () => {
+      if (modalOpen() || LRShop.hasStarter(save)) return;
+      LRShop.openStarter({
+        T, lang: I18N.lang, app: APP, save: () => save, price: iapPrice, buy: iapBuy,
+        openModal, close: closeModal, sound: () => Sound.play('click'),
+        isOpen: () => modalOpen() && $('modalCard').classList.contains('starter-card'),
+      });
+    },
     shop: () => openShop(),
     missions: () => HOME_OPEN.restore(availableTemple()),
     champions: () => {

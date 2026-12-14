@@ -39,7 +39,50 @@
     if (r.name) applyName(r.name); else save();
   }
   const nameInfo = () => ({ name: data.name || '', nextChangeAt: data.nextChangeAt || 0, locked: !!data.name && (data.nextChangeAt || 0) > Date.now() });
-  const askRegister = (name) => request('/register', { method: 'POST', body: JSON.stringify({ name, session: getSession() || undefined }) });
+  const askRegister = (name, auto) => request('/register', { method: 'POST', body: JSON.stringify({ name, auto: auto || undefined, session: getSession() || undefined }) });
+  // (14/12) registro automático: todo jogador entra no Ranking Mundial sem digitar nada.
+  // Nome aleatório = bicho do ranking no idioma do jogador + número; a foto é o mesmo bicho.
+  const ANIMALS5 = ['tucano', 'macaco', 'arara', 'preguica', 'sapo'];
+  const ANIMAL_WORDS = {
+    pt: ['Tucano', 'Macaco', 'Arara', 'Preguiça', 'Sapo'], en: ['Toucan', 'Monkey', 'Macaw', 'Sloth', 'Frog'],
+    es: ['Tucán', 'Mono', 'Guacamayo', 'Perezoso', 'Rana'], fr: ['Toucan', 'Singe', 'Ara', 'Paresseux', 'Grenouille'],
+    de: ['Tukan', 'Affe', 'Ara', 'Faultier', 'Frosch'], it: ['Tucano', 'Scimmia', 'Ara', 'Bradipo', 'Rana'],
+    id: ['Tukan', 'Monyet', 'Makaw', 'Kungkang', 'Katak'], ja: ['オオハシ', 'サル', 'コンゴウインコ', 'ナマケモノ', 'カエル'],
+    hi: ['टूकन', 'बंदर', 'मकाउ', 'स्लॉथ', 'मेंढक'],
+  };
+  function randomIdentity() {
+    const lang = ANIMAL_WORDS[root.I18N && root.I18N.lang] ? root.I18N.lang : 'en';
+    const i = Math.floor(Math.random() * ANIMALS5.length);
+    return { animal: ANIMALS5[i], name: ANIMAL_WORDS[lang][i] + (10 + Math.floor(Math.random() * 990)) };
+  }
+  // Cria a identidade do jogador convidado. Silencioso: sem rede ou no limite, o próximo sync tenta de novo.
+  async function ensureIdentity() {
+    if (!API) return false;
+    if (data.playerId && data.token) return true;
+    if (getSession()) return false; // quem tem conta usa a entrada da conta no ranking
+    if (!data.name) {
+      const id = randomIdentity();
+      data.name = id.name; data.animal = id.animal; data.autoName = true; data.animalSent = false; save();
+    }
+    for (let left = 3; left > 0; left--) {
+      try {
+        adopt(await askRegister(data.name, data.autoName));
+        pushAvatar(); pushPf();
+        return true;
+      } catch (e) {
+        if (e.body && e.body.error === 'name_taken' && data.autoName) { // nome sorteado repetido: sorteia outro
+          const id = randomIdentity(); data.name = id.name;
+          if (!data.animalSent) data.animal = id.animal;
+          save();
+          continue;
+        }
+        if (e.body && e.body.error === 'name_taken') { data.name = ''; save(); } // pede outro nome na próxima partida
+        return false;
+      }
+    }
+    if (data.autoName) { data.name = ''; save(); } // esgotou as tentativas: pede nome na próxima partida
+    return false;
+  }
   async function rename(v) {
     const name = cleanName(v);
     if (!validName(name)) return { ok: false, error: 'invalid_name' };
@@ -59,6 +102,7 @@
       adopt(r);
       if (r.error) return { ok: false, error: r.error, name: r.name, nextChangeAt: r.nextChangeAt };
       if (!r.name) applyName(name);
+      if (data.autoName) { data.autoName = false; save(); } // nome escolhido à mão: a trava de 30 dias passa a valer
       pushAvatar();
       return { ok: true, name: data.name, nextChangeAt: data.nextChangeAt };
     } catch (e) {
@@ -101,12 +145,8 @@
   }
   async function register() {
     if (!API || (data.playerId && data.token)) return;
-    try { adopt(await askRegister(data.name)); }
-    catch (e) {
-      if (e.body && e.body.error === 'name_taken') { data.name = ''; save(); } // pede outro nome na próxima partida
-      throw e;
-    }
-    pushAvatar();
+    if (await ensureIdentity()) return;
+    throw Object.assign(new Error('register'), { body: { error: 'offline' } });
   }
   // envio com a identidade; se o servidor não a reconhecer mais, cadastra de novo uma vez
   async function sendScore(route, body) {
@@ -279,18 +319,44 @@
   // O Mundial não usa os placares do Difícil. Não põe credenciais na URL nem guarda a lista no aparelho.
   async function worldRanking(save, { progressOnly, animal, signal } = {}) {
     const session = getSession();
-    if (progressOnly && (!API || (!session && (!data.playerId || !data.token)))) return;
-    const body = { progressOnly, animal };
-    if (session) body.session = session;
-    else if (data.playerId && data.token) {
-      body.playerId = data.playerId;
-      body.token = data.token;
-      body.era = save.era;
-      if (Number.isInteger(save.unlocked) && save.unlocked >= 1 && save.unlocked <= root.LEVELS.length) {
-        body.stars = Array.from({ length: save.unlocked - 1 }, (_, i) => save.stars?.[i + 1] || 0).join('');
-      }
+    if (progressOnly && (!API || (!session && (!data.playerId || !data.token)))) {
+      // (14/12) quem nunca se registrou entra com nome e bicho aleatórios em vez de ficar de fora
+      if (!API || session || !await ensureIdentity()) return;
     }
-    return request('/ranking/world', { method: 'POST', body: JSON.stringify(body), signal });
+    const build = () => {
+      const body = { progressOnly, animal };
+      if (session) body.session = session;
+      else if (data.playerId && data.token) {
+        body.playerId = data.playerId;
+        body.token = data.token;
+        body.era = save.era;
+        if (Number.isInteger(save.unlocked) && save.unlocked >= 1 && save.unlocked <= root.LEVELS.length) {
+          body.stars = Array.from({ length: save.unlocked - 1 }, (_, i) => save.stars?.[i + 1] || 0).join('');
+        }
+        // bicho aleatório do registro automático: vai uma vez só; a escolha no Ranking nunca é sobrescrita
+        if (!animal && data.autoName && !data.animalSent && data.animal) body.animal = data.animal;
+      }
+      return body;
+    };
+    let body = build();
+    const call = () => request('/ranking/world', { method: 'POST', body: JSON.stringify(body), signal });
+    let result;
+    if (body.playerId && !session) {
+      try { result = await call(); }
+      catch (e) {
+        if (e.status !== 401) throw e;
+        data.playerId = ''; data.token = ''; data.animalSent = false; // o servidor esqueceu a identidade: a foto sorteada volta a ser enviada
+        try { LRStorage.setItem(KEY, JSON.stringify(data)); } catch (err) {}
+        if (!await ensureIdentity()) throw e;
+        body = build();
+        result = await call();
+      }
+    } else result = await call();
+    if (body.animal && data.autoName && !data.animalSent) {
+      // qualquer foto confirmada (a nossa ou a escolhida no seletor) encerra a foto automática
+      data.animalSent = true; try { LRStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+    }
+    return result;
   }
   root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar, setPf, syncPf, worldRanking };
 })(window);
