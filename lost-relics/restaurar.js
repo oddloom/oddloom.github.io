@@ -34,10 +34,36 @@
   }
   const templeWorlds = () => Object.keys((D() && D().mundos) || {}).map(Number).sort((a, b) => a - b);
   const hasTemple = (w) => !!(D() && D().mundos[w]);
+  // Áreas do mapa (ex.: '1:2' = mundo 1, área 2): mesma tela e mesma regra dos templos,
+  // mas sem páginas irmãs, sem "em breve" e sem trava de mundo (o mapa controla o acesso).
+  const areaKeys = () => Object.keys((D() && D().areas) || {});
+  const hasArea = (k) => !!(D() && D().areas && D().areas[k]);
+  const worldData = (w) => (hasArea(w) ? D().areas[w] : (D() && D().mundos && D().mundos[w]));
   const curWorld = (save) => world(Math.max(1, whole(save && save.unlocked)));
+  const templeDone = (save, w) => { const m = worldData(w); return !!m && restoredCount(temple(save, w)) >= m.pecas.length; };
+  // Trava na regra de negócio (não só na tela): Área 2 ('1:2') e Mundo 2+ exigem a área/templo anterior 100% concluído.
+  function lockReason(save, w) {
+    if (typeof w === 'string' && hasArea(w)) {
+      const m = /^(\d+):(\d+)$/.exec(w);
+      if (m) {
+        const mw = +m[1], ai = +m[2];
+        if (ai > 1) {
+          const prev = ai === 2 && hasTemple(mw) ? mw : mw + ':' + (ai - 1);
+          if (worldData(prev) && !templeDone(save, prev)) return 'prev';
+        }
+      }
+      return '';
+    }
+    if (typeof w === 'number') {
+      if (w > 1 && hasTemple(w - 1) && !templeDone(save, w - 1)) return 'prev';
+      if (w > curWorld(save)) return 'world';
+    }
+    return '';
+  }
+  const isLocked = (save, w) => !!lockReason(save, w);
 
   function temple(save, w) {
-    const m = D().mundos[w];
+    const m = worldData(w);
     if (!obj(save.restaurar)) save.restaurar = {};
     let t = save.restaurar[w];
     if (!obj(t)) t = save.restaurar[w] = { p: [], g: 0 };
@@ -57,6 +83,7 @@
     if (!obj(save.blueWins)) save.blueWins = {};
     if (!obj(save.restaurar)) save.restaurar = {};
     for (const w of templeWorlds()) temple(save, w);
+    for (const k of areaKeys()) temple(save, k);
     save.blue = Math.max(0, earned(save) - spent(save));
     return save.blue;
   }
@@ -87,12 +114,12 @@
 
   // paga e grava a peça i do mundo w (só a próxima da ordem; sem saldo não debita nada)
   function restore(save, w, i) {
-    if (!obj(save) || !hasTemple(w)) return { ok: false, why: 'mundo' };
-    if (w > curWorld(save)) return { ok: false, why: 'bloqueado' };
+    if (!obj(save) || !worldData(w)) return { ok: false, why: 'mundo' };
     sync(save);
+    if (isLocked(save, w)) return { ok: false, why: 'bloqueado' };
     const t = temple(save, w), nx = nextPiece(t);
     if (nx < 0 || i !== nx) return { ok: false, why: 'ordem' };
-    const cost = whole(D().mundos[w].pecas[i].custo);
+    const cost = whole(worldData(w).pecas[i].custo);
     if (save.blue < cost) return { ok: false, why: 'falta', falta: cost - save.blue };
     t.p[i] = ETAPAS;
     t.g += cost;
@@ -101,24 +128,25 @@
   }
 
   function status(save, w) {
-    if (!hasTemple(w)) return { soon: true, world: w };
+    if (!worldData(w)) return { soon: true, world: w };
     sync(save);
-    const t = temple(save, w), nx = nextPiece(t), pecas = D().mundos[w].pecas;
+    const t = temple(save, w), nx = nextPiece(t), pecas = worldData(w).pecas;
     const cost = nx < 0 ? 0 : whole(pecas[nx].custo);
-    return { world: w, total: pecas.length, done: restoredCount(t), next: nx, cost, falta: Math.max(0, cost - save.blue), locked: w > curWorld(save), stages: t.p.slice() };
+    const whyLock = lockReason(save, w);
+    return { world: w, total: pecas.length, done: restoredCount(t), next: nx, cost, falta: Math.max(0, cost - save.blue), locked: !!whyLock, lockReason: whyLock || null, stages: t.p.slice() };
   }
 
   // ---------- textos (9 idiomas; nada de texto na arte) ----------
   const STR = {
-    pt: { t1: 'Templo da Onça', t2: 'Santuário da Água', w: 'Mundo {n}', go: 'Restaurar', falta: 'Faltam {n}', falta1: 'Falta {n}', hint: 'Vença fases para ganhar diamantes azuis', soon: 'Em breve', soonSub: 'Novos templos estão a caminho. Seus diamantes azuis ficam guardados.', lock: 'Chegue ao Mundo {n} para restaurar este templo', done: 'Templo restaurado!', blue: 'Diamantes azuis', prev: 'Anterior', next: 'Próximo', cost: 'Restaurar por {n} diamantes azuis', cost1: 'Restaurar por {n} diamante azul' },
-    en: { t1: 'Jaguar Temple', t2: 'Water Sanctuary', w: 'World {n}', go: 'Restore', falta: 'Need {n} more', falta1: 'Need {n} more', hint: 'Win levels to earn blue diamonds', soon: 'Coming soon', soonSub: 'New temples are on the way. Your blue diamonds are kept safe.', lock: 'Reach World {n} to restore this temple', done: 'Temple restored!', blue: 'Blue diamonds', prev: 'Previous', next: 'Next', cost: 'Restore for {n} blue diamonds', cost1: 'Restore for {n} blue diamond' },
-    es: { t1: 'Templo del Jaguar', t2: 'Santuario del Agua', w: 'Mundo {n}', go: 'Restaurar', falta: 'Faltan {n}', falta1: 'Falta {n}', hint: 'Gana niveles para conseguir diamantes azules', soon: 'Próximamente', soonSub: 'Nuevos templos en camino. Tus diamantes azules quedan guardados.', lock: 'Llega al Mundo {n} para restaurar este templo', done: '¡Templo restaurado!', blue: 'Diamantes azules', prev: 'Anterior', next: 'Siguiente', cost: 'Restaurar por {n} diamantes azules', cost1: 'Restaurar por {n} diamante azul' },
-    fr: { t1: 'Temple du Jaguar', t2: "Sanctuaire de l'Eau", w: 'Monde {n}', go: 'Restaurer', falta: 'Encore {n}', falta1: 'Encore {n}', hint: 'Gagne des niveaux pour obtenir des diamants bleus', soon: 'Bientôt', soonSub: 'De nouveaux temples arrivent. Tes diamants bleus restent gardés.', lock: 'Atteins le Monde {n} pour restaurer ce temple', done: 'Temple restauré !', blue: 'Diamants bleus', prev: 'Précédent', next: 'Suivant', cost: 'Restaurer pour {n} diamants bleus', cost1: 'Restaurer pour {n} diamant bleu' },
-    de: { t1: 'Jaguartempel', t2: 'Wasserheiligtum', w: 'Welt {n}', go: 'Restaurieren', falta: 'Noch {n}', falta1: 'Noch {n}', hint: 'Gewinne Level, um blaue Diamanten zu bekommen', soon: 'Demnächst', soonSub: 'Neue Tempel sind unterwegs. Deine blauen Diamanten bleiben gespeichert.', lock: 'Erreiche Welt {n}, um diesen Tempel zu restaurieren', done: 'Tempel restauriert!', blue: 'Blaue Diamanten', prev: 'Zurück', next: 'Weiter', cost: 'Für {n} blaue Diamanten restaurieren', cost1: 'Für {n} blauen Diamanten restaurieren' },
-    it: { t1: 'Tempio del Giaguaro', t2: "Santuario dell'Acqua", w: 'Mondo {n}', go: 'Restaura', falta: 'Mancano {n}', falta1: 'Manca {n}', hint: 'Vinci livelli per ottenere diamanti blu', soon: 'Prossimamente', soonSub: 'Nuovi templi in arrivo. I tuoi diamanti blu restano al sicuro.', lock: 'Raggiungi il Mondo {n} per restaurare questo tempio', done: 'Tempio restaurato!', blue: 'Diamanti blu', prev: 'Precedente', next: 'Successivo', cost: 'Restaura per {n} diamanti blu', cost1: 'Restaura per {n} diamante blu' },
-    id: { t1: 'Kuil Jaguar', t2: 'Tempat Suci Air', w: 'Dunia {n}', go: 'Pulihkan', falta: 'Kurang {n}', falta1: 'Kurang {n}', hint: 'Menangkan level untuk dapat berlian biru', soon: 'Segera hadir', soonSub: 'Kuil baru segera hadir. Berlian birumu tetap tersimpan.', lock: 'Capai Dunia {n} untuk memulihkan kuil ini', done: 'Kuil dipulihkan!', blue: 'Berlian biru', prev: 'Sebelumnya', next: 'Berikutnya', cost: 'Pulihkan dengan {n} berlian biru', cost1: 'Pulihkan dengan {n} berlian biru' },
-    ja: { t1: 'ジャガーの神殿', t2: '水の聖域', w: 'ワールド{n}', go: '修復する', falta: 'あと{n}個', falta1: 'あと{n}個', hint: 'ステージをクリアして青いダイヤを集めよう', soon: '近日公開', soonSub: '新しい神殿を準備中。青いダイヤはそのまま貯まります。', lock: 'ワールド{n}に着くとこの神殿を修復できます', done: '神殿が修復された！', blue: '青いダイヤ', prev: '前へ', next: '次へ', cost: '青いダイヤ{n}個で修復', cost1: '青いダイヤ{n}個で修復' },
-    hi: { t1: 'जगुआर मंदिर', t2: 'जल मंदिर', w: 'दुनिया {n}', go: 'मरम्मत करें', falta: '{n} और चाहिए', falta1: '{n} और चाहिए', hint: 'नीले हीरे पाने के लिए लेवल जीतें', soon: 'जल्द आ रहा है', soonSub: 'नए मंदिर आ रहे हैं। आपके नीले हीरे सुरक्षित रहेंगे।', lock: 'इस मंदिर की मरम्मत के लिए दुनिया {n} तक पहुँचें', done: 'मंदिर की मरम्मत पूरी!', blue: 'नीले हीरे', prev: 'पिछला', next: 'अगला', cost: '{n} नीले हीरों में मरम्मत करें', cost1: '{n} नीले हीरे में मरम्मत करें' },
+    pt: { t1: 'Templo da Onça', t2: 'Santuário da Água', w: 'Mundo {n}', go: 'Restaurar', falta: 'Faltam {n}', falta1: 'Falta {n}', hint: 'Vença fases para ganhar diamantes azuis', soon: 'Em breve', soonSub: 'Novos templos estão a caminho. Seus diamantes azuis ficam guardados.', lock: 'Chegue ao Mundo {n} para restaurar este templo', lockPrev: 'Conclua a área anterior para liberar esta reforma', done: 'Templo restaurado!', blue: 'Diamantes azuis', prev: 'Anterior', next: 'Próximo', cost: 'Restaurar por {n} diamantes azuis', cost1: 'Restaurar por {n} diamante azul' },
+    en: { t1: 'Jaguar Temple', t2: 'Water Sanctuary', w: 'World {n}', go: 'Restore', falta: 'Need {n} more', falta1: 'Need {n} more', hint: 'Win levels to earn blue diamonds', soon: 'Coming soon', soonSub: 'New temples are on the way. Your blue diamonds are kept safe.', lock: 'Reach World {n} to restore this temple', lockPrev: 'Complete the previous area to unlock this restoration', done: 'Temple restored!', blue: 'Blue diamonds', prev: 'Previous', next: 'Next', cost: 'Restore for {n} blue diamonds', cost1: 'Restore for {n} blue diamond' },
+    es: { t1: 'Templo del Jaguar', t2: 'Santuario del Agua', w: 'Mundo {n}', go: 'Restaurar', falta: 'Faltan {n}', falta1: 'Falta {n}', hint: 'Gana niveles para conseguir diamantes azules', soon: 'Próximamente', soonSub: 'Nuevos templos en camino. Tus diamantes azules quedan guardados.', lock: 'Llega al Mundo {n} para restaurar este templo', lockPrev: 'Completa la zona anterior para desbloquear esta reforma', done: '¡Templo restaurado!', blue: 'Diamantes azules', prev: 'Anterior', next: 'Siguiente', cost: 'Restaurar por {n} diamantes azules', cost1: 'Restaurar por {n} diamante azul' },
+    fr: { t1: 'Temple du Jaguar', t2: "Sanctuaire de l'Eau", w: 'Monde {n}', go: 'Restaurer', falta: 'Encore {n}', falta1: 'Encore {n}', hint: 'Gagne des niveaux pour obtenir des diamants bleus', soon: 'Bientôt', soonSub: 'De nouveaux temples arrivent. Tes diamants bleus restent gardés.', lock: 'Atteins le Monde {n} pour restaurer ce temple', lockPrev: 'Termine la zone précédente pour débloquer cette restauration', done: 'Temple restauré !', blue: 'Diamants bleus', prev: 'Précédent', next: 'Suivant', cost: 'Restaurer pour {n} diamants bleus', cost1: 'Restaurer pour {n} diamant bleu' },
+    de: { t1: 'Jaguartempel', t2: 'Wasserheiligtum', w: 'Welt {n}', go: 'Restaurieren', falta: 'Noch {n}', falta1: 'Noch {n}', hint: 'Gewinne Level, um blaue Diamanten zu bekommen', soon: 'Demnächst', soonSub: 'Neue Tempel sind unterwegs. Deine blauen Diamanten bleiben gespeichert.', lock: 'Erreiche Welt {n}, um diesen Tempel zu restaurieren', lockPrev: 'Schließe das vorherige Gebiet ab, um diese Restaurierung freizuschalten', done: 'Tempel restauriert!', blue: 'Blaue Diamanten', prev: 'Zurück', next: 'Weiter', cost: 'Für {n} blaue Diamanten restaurieren', cost1: 'Für {n} blauen Diamanten restaurieren' },
+    it: { t1: 'Tempio del Giaguaro', t2: "Santuario dell'Acqua", w: 'Mondo {n}', go: 'Restaura', falta: 'Mancano {n}', falta1: 'Manca {n}', hint: 'Vinci livelli per ottenere diamanti blu', soon: 'Prossimamente', soonSub: 'Nuovi templi in arrivo. I tuoi diamanti blu restano al sicuro.', lock: 'Raggiungi il Mondo {n} per restaurare questo tempio', lockPrev: 'Completa la zona precedente per sbloccare questo restauro', done: 'Tempio restaurato!', blue: 'Diamanti blu', prev: 'Precedente', next: 'Successivo', cost: 'Restaura per {n} diamanti blu', cost1: 'Restaura per {n} diamante blu' },
+    id: { t1: 'Kuil Jaguar', t2: 'Tempat Suci Air', w: 'Dunia {n}', go: 'Pulihkan', falta: 'Kurang {n}', falta1: 'Kurang {n}', hint: 'Menangkan level untuk dapat berlian biru', soon: 'Segera hadir', soonSub: 'Kuil baru segera hadir. Berlian birumu tetap tersimpan.', lock: 'Capai Dunia {n} untuk memulihkan kuil ini', lockPrev: 'Selesaikan area sebelumnya untuk membuka pemulihan ini', done: 'Kuil dipulihkan!', blue: 'Berlian biru', prev: 'Sebelumnya', next: 'Berikutnya', cost: 'Pulihkan dengan {n} berlian biru', cost1: 'Pulihkan dengan {n} berlian biru' },
+    ja: { t1: 'ジャガーの神殿', t2: '水の聖域', w: 'ワールド{n}', go: '修復する', falta: 'あと{n}個', falta1: 'あと{n}個', hint: 'ステージをクリアして青いダイヤを集めよう', soon: '近日公開', soonSub: '新しい神殿を準備中。青いダイヤはそのまま貯まります。', lock: 'ワールド{n}に着くとこの神殿を修復できます', lockPrev: '前のエリアを完成させるとこの修復が解放されます', done: '神殿が修復された！', blue: '青いダイヤ', prev: '前へ', next: '次へ', cost: '青いダイヤ{n}個で修復', cost1: '青いダイヤ{n}個で修復' },
+    hi: { t1: 'जगुआर मंदिर', t2: 'जल मंदिर', w: 'दुनिया {n}', go: 'मरम्मत करें', falta: '{n} और चाहिए', falta1: '{n} और चाहिए', hint: 'नीले हीरे पाने के लिए लेवल जीतें', soon: 'जल्द आ रहा है', soonSub: 'नए मंदिर आ रहे हैं। आपके नीले हीरे सुरक्षित रहेंगे।', lock: 'इस मंदिर की मरम्मत के लिए दुनिया {n} तक पहुँचें', lockPrev: 'इस मरम्मत को खोलने के लिए पिछला क्षेत्र पूरा करें', done: 'मंदिर की मरम्मत पूरी!', blue: 'नीले हीरे', prev: 'पिछला', next: 'अगला', cost: '{n} नीले हीरों में मरम्मत करें', cost1: '{n} नीले हीरे में मरम्मत करें' },
   };
   function lang() { return (root.I18N && root.I18N.lang) || 'pt'; }
   function tr(k, vars) {
@@ -128,7 +156,16 @@
     return s;
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const titleOf = (w) => (hasTemple(w) && STR.pt['t' + w] ? tr('t' + w) : tr('w', { n: w }));
+  // Áreas do mapa: nome pela chave de tradução do mapa-mundo.js (pt do config é a referência).
+  const areaName = (k) => {
+    const a = D().areas[k], t = root.LRMapa && root.LRMapa.translate;
+    return (t && a.nome_chave ? t(a.nome_chave, lang()) : a.nome) || '';
+  };
+  const partName = (cfg) => {
+    const t = root.LRMapa && root.LRMapa.translate;
+    return (t && cfg.nome_chave ? t(cfg.nome_chave, lang()) : cfg.nome) || '';
+  };
+  const titleOf = (w) => hasArea(w) ? areaName(w) : (hasTemple(w) && STR.pt['t' + w] ? tr('t' + w) : tr('w', { n: w }));
 
   // ---------- sons do teste (sintetizados; respeitam o "efeitos" desligado do jogo) ----------
   let AC = null, master = null;
@@ -284,14 +321,17 @@
   const NEXT_SVG = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3 14.5 10l-7 7-1.6-1.6L11.3 10 5.9 4.6z"/></svg>';
 
   function pagesFor(save) {
+    if (S?.opts.mountChest) return [S.opts.world];
     const ws = templeWorlds(), cur = curWorld(save), last = ws[ws.length - 1] || 0;
     return ws.concat([Math.max(last + 1, cur)]);
   }
   function focusWorld(save) {
     const cur = curWorld(save);
-    for (const w of templeWorlds()) if (w <= cur && restoredCount(temple(save, w)) < D().mundos[w].pecas.length) return w;
-    const ws = templeWorlds();
-    return cur > ws[ws.length - 1] ? cur : Math.min(cur, ws[ws.length - 1]);
+    for (const w of templeWorlds()) if (!isLocked(save, w) && restoredCount(temple(save, w)) < D().mundos[w].pecas.length) return w;
+    const ws = templeWorlds().filter((w) => !isLocked(save, w));
+    if (!ws.length) return templeWorlds()[0] || 1;
+    const lastOpen = ws[ws.length - 1];
+    return cur > templeWorlds()[templeWorlds().length - 1] && templeDone(save, lastOpen) ? cur : lastOpen;
   }
 
   function open(opts) {
@@ -300,11 +340,30 @@
     S = { opts: opts || {} };
     const save = get();
     sync(save);
+    // Área do mapa (ex.: '1:2'): só abre se a área anterior estiver 100% concluída.
+    if (typeof S.opts.world === 'string' && hasArea(S.opts.world)) {
+      if (isLocked(save, S.opts.world)) {
+        const openMap = S.opts.mapForJungle;
+        S = null;
+        if (openMap) { openMap(); return true; }
+        return false;
+      }
+      S.pages = [S.opts.world];
+      S.page = S.opts.world;
+    } else {
+      S.pages = pagesFor(save);
+      const req = S.opts.world && S.pages.includes(+S.opts.world) ? +S.opts.world : focusWorld(save);
+      S.page = isLocked(save, req) && !S.opts.allowLocked ? focusWorld(save) : req;
+      if (!S.pages.includes(S.page)) S.page = S.pages[S.pages.length - 1];
+      if (S.page === 1 && S.opts.mapForJungle) {
+        const openMap = S.opts.mapForJungle;
+        S = null;
+        openMap();
+        return true;
+      }
+    }
     const novos = retro(save);
     if (novos) persist();
-    S.pages = pagesFor(save);
-    S.page = S.opts.world && S.pages.includes(+S.opts.world) ? +S.opts.world : focusWorld(save);
-    if (!S.pages.includes(S.page)) S.page = S.pages[S.pages.length - 1];
     const Tg = S.opts.T || ((k) => k);
     const r = el('div', 'lrr');
     r.id = 'lrRestaurar'; r.setAttribute('role', 'dialog'); r.setAttribute('aria-modal', 'true');
@@ -336,6 +395,13 @@
     const i = S.pages.indexOf(S.page) + d;
     if (i < 0 || i >= S.pages.length) return;
     click();
+    // Missões continua dando acesso à Selva após a mudança de mundo.
+    if (S.pages[i] === 1 && S.opts.mapForJungle) {
+      const openMap = S.opts.mapForJungle;
+      close(true);
+      openMap();
+      return;
+    }
     S.page = S.pages[i];
     render();
   }
@@ -346,14 +412,16 @@
     const w = S.page, save = get();
     const t = S.root.querySelector('.lrr-title');
     t.querySelector('span').textContent = titleOf(w);
-    t.querySelector('small').textContent = hasTemple(w) ? tr('w', { n: w }) : '';
+    t.querySelector('small').textContent = hasArea(w)
+      ? ((root.LRMapa && root.LRMapa.translate) ? root.LRMapa.translate('mundo_selva', lang()) : '')
+      : (hasTemple(w) ? tr('w', { n: w }) : '');
     const i = S.pages.indexOf(w);
     t.querySelector('.prev').disabled = i <= 0;
     t.querySelector('.next').disabled = i >= S.pages.length - 1;
     const sp = t.querySelector('span'), big = lang() === 'hi' ? 15 : 19;
     fitText(sp, big);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S && sp.isConnected) fitText(sp, big); });
-    S.scene = hasTemple(w) ? templeScene(w, save) : soonScene(w);
+    S.scene = worldData(w) ? templeScene(w, save) : soonScene(w);
     paintBlue(G ? G.shown : whole(save.blue));
   }
   function soonBg(w) {
@@ -392,10 +460,10 @@
 
   // página de um templo: port direto do teste.html aprovado (mesmos tempos, partículas e sons)
   function templeScene(w, save) {
-    const M = D().mundos[w], HUD = D().hud, FX = M.efeitos || null;
+    const M = worldData(w), HUD = D().hud, FX = M.efeitos || null;
     const st = status(save, w);
     // Cover: base, peças, efeitos e câmera usam a mesma escala. Só o HUD mede a tela visível.
-    const { width: vw, height: vh } = S.area.getBoundingClientRect(), [aw, ah] = D().tela;
+    const { width: vw, height: vh } = S.area.getBoundingClientRect(), [aw, ah] = M.tela || D().tela;
     const ks = Math.max(vw / aw, vh / ah), W = aw * ks, H = ah * ks;
     const SX = (x) => x * ks, SY = (y) => y * ks;
     const timers = new Set(), ivs = new Set();
@@ -462,12 +530,15 @@
       const part = { cfg, pi, insts: [], k: st.stages[pi] >= ETAPAS ? 4 : 0, loaded: false };
       cfg.inst.forEach((I, ii) => {
         const [tx, ty, s, flip] = I.anc, fs = s * ks;
-        const P = (x, y) => [(tx + (flip ? 1254 - x : x) * s) * ks, (ty + y * s) * ks];
+        const fb = cfg.frame_box || null; // peça full-frame (áreas do mapa): partículas e quique dentro da caixa da peça
+        const P = fb
+          ? (x, y) => [(fb[0] + x / 1254 * (fb[2] - fb[0])) * ks, (fb[1] + y / 1254 * (fb[3] - fb[1])) * ks]
+          : (x, y) => [(tx + (flip ? 1254 - x : x) * s) * ks, (ty + y * s) * ks];
         const L = el('div', '', 'position:absolute;z-index:' + (cfg.camada || 2) + ';left:' + SX(tx) + 'px;top:' + SY(ty) + 'px;width:' + 1254 * fs + 'px;height:' + 1254 * fs + 'px');
         freshL.append(L);
-        L.append(el('div', '', 'position:absolute;left:' + pct(150) + ';top:' + pct(1060) + ';width:' + pct(960) + ';height:' + pct(230) + ';border-radius:50%;background:radial-gradient(closest-side,rgba(20,12,0,.45),rgba(20,12,0,.2) 60%,rgba(20,12,0,0))'));
+        if (!cfg.cheio) L.append(el('div', '', 'position:absolute;left:' + pct(150) + ';top:' + pct(1060) + ';width:' + pct(960) + ';height:' + pct(230) + ';border-radius:50%;background:radial-gradient(closest-side,rgba(20,12,0,.45),rgba(20,12,0,.2) 60%,rgba(20,12,0,0))'));
         const at = (bx) => { const [x, y, bw, bh] = bx; return { l: (x - tx) * ks, t: (y - ty) * ks, w: bw * ks, h: bh * ks }; };
-        const rc = at(I.box), ox = 627 * fs - rc.l, oy = 1153.68 * fs - rc.t; // pé do quadro do teste (50% 92%)
+        const rc = at(I.box), ox = fb ? (fb[0] + fb[2]) / 2 * ks - rc.l : 627 * fs - rc.l, oy = fb ? fb[3] * ks - rc.t : 1153.68 * fs - rc.t; // pé do quadro do teste (50% 92%)
         const box = (r, extra) => 'left:' + r.l + 'px;top:' + r.t + 'px;width:' + r.w + 'px;height:' + r.h + 'px;' + (extra || '');
         const inst = { fs, P, L, rc, ST: [], shine: null, bounceOK: (cfg.quique || 0) > 0 };
         const isFx = FX && FX.peca === cfg.id && ii === 0;
@@ -536,7 +607,11 @@
         '<img alt="" draggable="false" src="' + HUD.diamante.src + '" style="height:' + bh * 0.2 + 'px"><b style="font-size:' + bw * 0.11 + 'px">0</b></span>' +
       '<span class="lrr-falta"><img alt="" draggable="false" src="' + HUD.diamante.src + '"><i></i></span>';
     const plaqueWrap = el('div', 'lrr-plaque-wrap');
+    plaqueWrap.style.setProperty('--lrr-plaque-h', bh + 'px');
     plaqueWrap.append(plaque);
+    // Áreas do mapa: nome da construção num letreiro pequeno acima da placa (templos não têm nome por peça).
+    const partTag = el('span', 'lrr-part-name');
+    plaqueWrap.append(partTag);
     ui.append(plaqueWrap);
     const Wc = hudW * 0.94, Ic = hudW * 0.21, Fw = Wc - Ic * 0.72, Fh = Fw * HUD.barra.size[1] / HUD.barra.size[0];
     const cx0 = Fw * 292 / 2172, cy0 = Fh * 290 / 724, cw = Fw * (1913 - 292) / 2172, ch = Fh * 131 / 724, pad = ch * 0.14;
@@ -564,11 +639,13 @@
     paintBar(false);
     if (st.locked) {
       const lk = el('div', 'lrr-panel lock');
-      lk.innerHTML = '<img alt="" draggable="false" src="assets/ui-lr/cadeado.webp"><p>' + esc(tr('lock', { n: w })) + '</p>';
+      const msg = st.lockReason === 'prev' ? tr('lockPrev') : tr('lock', { n: w });
+      lk.innerHTML = '<img alt="" draggable="false" src="assets/ui-lr/cadeado.webp"><p>' + esc(msg) + '</p>';
       ui.append(lk);
     }
 
     const sc = { busy: false };
+    S.opts.mountChest?.(chest, () => ({ done: shown, busy: sc.busy }), showToast);
     const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
     const top = S.head.offsetHeight, bottom = ui.clientHeight - Fh;
     const margin = bw / 2 + 6, minY = top + bh * 1.08 + 4, maxY = bottom - 26;
@@ -607,6 +684,8 @@
       if (!part.loaded) load(part, true);
       const x = clamp(offset.x + SX(part.cfg.balao[0]), margin, vw - margin);
       const y = clamp(offset.y + SY(part.cfg.balao[1]), minY, maxY);
+      const label = part.cfg.nome_chave ? partName(part.cfg) : '';
+      if (partTag.textContent !== label) partTag.textContent = label;
       plaqueWrap.style.left = x + 'px'; plaqueWrap.style.top = y + 'px';
       plaqueWrap.classList.add('on');
       plaqueState();

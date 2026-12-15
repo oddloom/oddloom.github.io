@@ -86,9 +86,10 @@
   }
 
   function paintEnergy() {
-    const e = api.energy();
-    $('hmEnergy').hidden = !e;
+    const e = api.energy(), btn = $('hmEnergy');
+    btn.hidden = !e;
     if (!e) return;
+    btn.disabled = !!e.off;
     $('hmEnergyN').textContent = e.n;
     $('hmEnergyT').textContent = e.t;
     fit($('hmEnergyN'), e.t ? 34 : 40);
@@ -111,11 +112,15 @@
     fit(text, size);
   }
 
-  // O aviso pode indicar uma obra anterior. A contagem é sempre do mundo atual.
+  // A contagem acompanha a área em andamento na ordem (Área 1 -> Área 2 -> Mundo atual desbloqueado).
   function templeProgress(save, service = root.LRRestaurar) {
     if (!service) return '';
+    const s1 = service.status(save, 1);
+    if (s1 && s1.total && s1.done < s1.total) return s1.done + '/' + s1.total;
+    const s12 = service.status(save, '1:2');
+    if (s12 && s12.total && !s12.locked && s12.done < s12.total) return s12.done + '/' + s12.total;
     const s = service.status(save, service.world(save.unlocked || 1));
-    return s.total ? s.done + '/' + s.total : '';
+    return s && s.total && !s.locked ? s.done + '/' + s.total : '';
   }
 
   function paint() {

@@ -1,0 +1,217 @@
+{
+  "mundo": 1,
+  "nome_chave": "mundo_selva",
+  "mapa": {
+    "arquivo": "01_mapa/mapa_mundo1.webp",
+    "largura": 1024,
+    "altura": 1536,
+    "cor_fora_do_mapa": "#16351f"
+  },
+  "camera": {
+    "inicio": "encaixar_largura",
+    "zoom_inicial": 1,
+    "zoom_min": 1,
+    "zoom_max": 2.2,
+    "foco_inicial": "area_atual"
+  },
+  "icones": {
+    "cadeado": "03_icones/cadeado.webp",
+    "bau_area": "03_icones/bau_area.webp",
+    "cadeado_largura_no_mapa": 74
+  },
+  "areas": [
+    {
+      "id": 1,
+      "nome_chave": "area_templo_onca",
+      "nome_pt": "Templo da Onça",
+      "caixa": [
+        186,
+        913,
+        845,
+        1466
+      ],
+      "centro": [
+        515,
+        1189
+      ],
+      "cadeado": null,
+      "nevoa": null,
+      "recorte": "04_areas/area1.png",
+      "libera_quando": "inicio",
+      "construcoes": 5,
+      "templo": 1,
+      "bau": null,
+      "tela_da_area": "templo existente (Mundo 1, 5 peças)"
+    },
+    {
+      "id": 2,
+      "nome_chave": "area_ponte_cachoeira",
+      "nome_pt": "Ponte da Cachoeira",
+      "caixa": [
+        572,
+        826,
+        926,
+        1031
+      ],
+      "centro": [
+        749,
+        928
+      ],
+      "cadeado": [
+        749,
+        928
+      ],
+      "nevoa": "02_nevoa/nevoa_area2.webp",
+      "recorte": "04_areas/area2.png",
+      "libera_quando": "area 1 completa",
+      "construcoes": 4,
+      "templo": "1:2",
+      "bau": null,
+      "tela_da_area": "motor do templo (area 1:2, Ponte da Cachoeira)"
+    },
+    {
+      "id": 3,
+      "nome_chave": "area_mercado_pedra",
+      "nome_pt": "Mercado de Pedra",
+      "caixa": [
+        106,
+        696,
+        547,
+        944
+      ],
+      "centro": [
+        326,
+        820
+      ],
+      "cadeado": [
+        326,
+        820
+      ],
+      "nevoa": "02_nevoa/nevoa_area3.webp",
+      "recorte": "04_areas/area3.png",
+      "libera_quando": "area 2 completa",
+      "construcoes": 4,
+      "tela_da_area": "arte pendente (em breve)"
+    },
+    {
+      "id": 4,
+      "nome_chave": "area_jogo_bola",
+      "nome_pt": "Campo do Jogo de Bola",
+      "caixa": [
+        491,
+        615,
+        932,
+        845
+      ],
+      "centro": [
+        711,
+        730
+      ],
+      "cadeado": [
+        711,
+        730
+      ],
+      "nevoa": "02_nevoa/nevoa_area4.webp",
+      "recorte": "04_areas/area4.png",
+      "libera_quando": "area 3 completa",
+      "construcoes": 4,
+      "tela_da_area": "arte pendente (em breve)"
+    },
+    {
+      "id": 5,
+      "nome_chave": "area_observatorio",
+      "nome_pt": "Observatório das Estrelas",
+      "caixa": [
+        93,
+        466,
+        429,
+        665
+      ],
+      "centro": [
+        261,
+        565
+      ],
+      "cadeado": [
+        261,
+        565
+      ],
+      "nevoa": "02_nevoa/nevoa_area5.webp",
+      "recorte": "04_areas/area5.png",
+      "libera_quando": "area 4 completa",
+      "construcoes": 4,
+      "tela_da_area": "arte pendente (em breve)"
+    },
+    {
+      "id": 6,
+      "nome_chave": "area_aldeia_araras",
+      "nome_pt": "Aldeia das Araras",
+      "caixa": [
+        534,
+        385,
+        944,
+        621
+      ],
+      "centro": [
+        739,
+        503
+      ],
+      "cadeado": [
+        739,
+        503
+      ],
+      "nevoa": "02_nevoa/nevoa_area6.webp",
+      "recorte": "04_areas/area6.png",
+      "libera_quando": "area 5 completa",
+      "construcoes": 4,
+      "tela_da_area": "arte pendente (em breve)"
+    },
+    {
+      "id": 7,
+      "nome_chave": "area_bosque_cacau",
+      "nome_pt": "Bosque do Cacau",
+      "caixa": [
+        112,
+        286,
+        547,
+        497
+      ],
+      "centro": [
+        329,
+        391
+      ],
+      "cadeado": [
+        329,
+        391
+      ],
+      "nevoa": "02_nevoa/nevoa_area7.webp",
+      "recorte": "04_areas/area7.png",
+      "libera_quando": "area 6 completa",
+      "construcoes": 4,
+      "tela_da_area": "arte pendente (em breve)"
+    },
+    {
+      "id": 8,
+      "nome_chave": "area_portal_serpente",
+      "nome_pt": "Portal da Serpente Emplumada",
+      "caixa": [
+        311,
+        87,
+        944,
+        385
+      ],
+      "centro": [
+        627,
+        236
+      ],
+      "cadeado": [
+        650,
+        340
+      ],
+      "nevoa": "02_nevoa/nevoa_area8.webp",
+      "recorte": "04_areas/area8.png",
+      "libera_quando": "area 7 completa",
+      "construcoes": 4,
+      "tela_da_area": "arte pendente (em breve)"
+    }
+  ]
+}

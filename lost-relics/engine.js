@@ -900,9 +900,21 @@
     return false;
   }
 
-  // Combinação de especiais (ou ídolo com qualquer joia). pa agora está em b, pb em a.
+  // Dispara uma joia especial diretamente na casa c (toque simples ou arraste contra borda/obstáculo). Gasta 1 jogada.
+  function activateSpecial(s, c) {
+    if (!c || !inside(s, c[0], c[1])) return null;
+    const p = s.grid[c[1]][c[0]];
+    if (!isSpecial(p) || !swappable(p) || flooded(s, c[1])) return null;
+    if (p.special === 'beetle') { p.carry = null; p.swarm = 1; }
+    s.moves--;
+    return { hits: [{ x: c[0], y: c[1], src: 'blast' }], tap: c, at: c };
+  }
+
+  // Combinação de especiais (ou qualquer especial trocada com vizinha). pa agora está em b, pb em a.
   function comboStart(s, pa, pb, a, b) {
-    if (pa.kind !== 'gem' || pb.kind !== 'gem') return null;
+    const legacy = !!(s.level && s.level.legacySwap);
+    if (legacy && (pa.kind !== 'gem' || pb.kind !== 'gem')) return null;
+    if (!isSpecial(pa) && !isSpecial(pb)) return null;
     const ia = pa.special === 'idol', ib = pb.special === 'idol';
     const [bx, by] = b;
     const all = (fn) => { const out = []; for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) if (fn(x, y)) out.push({ x, y, src: 'blast' }); return out; };
@@ -915,8 +927,8 @@
       const idol = ia ? pa : pb, other = ia ? pb : pa;
       const idolCell = ia ? b : a;
       idol.special = null;
-      const c = other.color;
-      const kind = other.special;
+      const c = other.kind === 'gem' && other.color != null ? other.color : commonColor(s);
+      const kind = other.kind === 'gem' ? other.special : null;
       const cells = [];
       for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) {
         if (colorAt(s, x, y) !== c) continue;
@@ -929,7 +941,7 @@
       }
       return { hits: [{ x: idolCell[0], y: idolCell[1], src: 'blast' }].concat(at(cells)), combo: 'idol+' + (kind ? (kind === 'barrel' ? 'barrel' : kind === 'nova' ? 'nova' : kind === 'beetle' ? 'beetle' : 'line') : 'gem'), at: idolCell, color: c, converted: kind ? cells : null };
     }
-    // Escaravelho Dourado trocado: com joia comum só dispara; com linha/barril leva o especial até o alvo; com outro escaravelho, 3 voam.
+    // Escaravelho Dourado trocado: com peça comum só dispara; com linha/barril leva o especial até o alvo; com outro escaravelho, 3 voam.
     // Com o Sol Ardente vale a regra do Sol (abaixo).
     const ea = pa.special === 'beetle', eb = pb.special === 'beetle';
     if ((ea || eb) && pa.special !== 'nova' && pb.special !== 'nova') {
@@ -946,7 +958,12 @@
       if (combo !== 'beetle') out.push({ x: otherCell[0], y: otherCell[1], src: 'blast' });
       return { hits: out, combo, at: beeCell };
     }
-    if (!pa.special || !pb.special) return null;
+    // Especial solitária (flecha/raio, barril/dinamite, Sol Ardente) trocada com joia comum ou baú: dispara na nova casa sem exigir match.
+    if (!isSpecial(pa) || !isSpecial(pb)) {
+      if (legacy) return null;
+      const spCell = isSpecial(pa) ? b : a;
+      return { hits: [{ x: spCell[0], y: spCell[1], src: 'blast' }], at: spCell };
+    }
     const lines = (p) => p.special === 'lineH' || p.special === 'lineV';
     const cells = [];
     let combo;
@@ -1436,11 +1453,13 @@
   function swapIsValid(s, a, b) {
     const pa = s.grid[a[1]][a[0]], pb = s.grid[b[1]][b[0]];
     if (!swappable(pa) || !swappable(pb) || flooded(s, a[1]) || flooded(s, b[1])) return false;
-    if (pa.kind === 'gem' && pb.kind === 'gem') {
-      if (pa.special === 'idol' || pb.special === 'idol') return true;
-      if (pa.special === 'beetle' || pb.special === 'beetle') return true; // escaravelho dispara trocado com qualquer joia
-      if (pa.special && pb.special) return true;
-    }
+    if (s.level && s.level.legacySwap) {
+      if (pa.kind === 'gem' && pb.kind === 'gem') {
+        if (pa.special === 'idol' || pb.special === 'idol') return true;
+        if (pa.special === 'beetle' || pb.special === 'beetle') return true;
+        if (pa.special && pb.special) return true;
+      }
+    } else if (isSpecial(pa) || isSpecial(pb)) return true;
     if (isPush(pa, pb, a, b)) return true;
     s.grid[a[1]][a[0]] = pb; s.grid[b[1]][b[0]] = pa;
     const ok = matchThrough(s, a[0], a[1]) || matchThrough(s, b[0], b[1]);
@@ -1713,7 +1732,7 @@
     if (!save || typeof save !== 'object' || (+save.era || 0) >= ERA) return false;
     save.peak = Math.max(1, Math.floor(+save.peak || 0), Math.floor(+save.unlocked || 0));
     Object.assign(save, { unlocked: 1, stars: {}, best: {}, hardBest: {}, blueWins: {}, restaurar: {}, blue: 0, streak: 0, v5: 1, era: ERA });
-    delete save.fogShown; delete save.orbAt;
+    delete save.fogShown; delete save.orbAt; delete save.areaProgress;
     if (save.peak > 1) save.resetNotice = 1; // quem já tinha avançado vê o aviso do recomeço uma vez
     return true;
   }
@@ -1736,7 +1755,7 @@
     if (a.resetSeen || b.resetSeen) out.resetSeen = 1;
     if (a.resetNotice || b.resetNotice) out.resetNotice = 1;
     const maxMap = (k) => { const m = Object.assign({}, older[k]); for (const i in newer[k] || {}) m[i] = Math.max(+m[i] || 0, +newer[k][i] || 0); out[k] = m; };
-    ['stars', 'best', 'hardBest', 'seals', 'relicsPaid', 'chalBought'].forEach((k) => { if (older[k] || newer[k]) maxMap(k); });
+    ['stars', 'best', 'hardBest', 'seals', 'relicsPaid', 'chalBought', 'areaProgress'].forEach((k) => { if (older[k] || newer[k]) maxMap(k); });
     ['unlocked', 'peak', 'era', 'wins', 'altarPaid', 'expBest', 'rushBest', 'fogShown', 'tutorialDone', 'feedbackRewarded', 'beetleTut', 'introSeen'].forEach((k) => { if (older[k] != null || newer[k] != null) out[k] = Math.max(+older[k] || 0, +newer[k] || 0); });
     out.owned = [...new Set([...(older.owned || []), ...(newer.owned || [])])];
     if (older.skins || newer.skins) out.skins = Object.assign({}, older.skins, newer.skins);
@@ -1939,8 +1958,8 @@
   const api = {
     DIAMOND_RATE, convertDiamonds, blueWin, ERA, resetProgress, TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
     mergeSaves, mergeBlue, loginMerge, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
-    collectArtifacts, collectPebbles, doSwap, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
-    isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isExit, bossPos, bossCells, countKind, countCocoons,
+    collectArtifacts, collectPebbles, doSwap, activateSpecial, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
+    isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isSpecial, flooded, isExit, bossPos, bossCells, countKind, countCocoons,
     specialArea, matchThrough, beetleTarget, BEETLE_FLY,
   };
   root.LR = api;

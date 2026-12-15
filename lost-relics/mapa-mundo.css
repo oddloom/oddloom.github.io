@@ -1,0 +1,45 @@
+/* Mapa em tela cheia (de ponta a ponta), com HUD, título e botão de voltar flutuando por cima sem barra sólida. */
+#lrMapa { position:absolute; inset:0; overflow:hidden; background:#16351f; color:#fff5d0; font-family:var(--f-body); user-select:none; }
+#lrMapa ~ #hmMid { visibility:hidden; }
+#lrMapa .wm-view { position:absolute; inset:0; touch-action:none; overflow:hidden; cursor:grab; }
+#lrMapa .wm-view:active { cursor:grabbing; }
+#lrMapa .wm-scene { position:absolute; inset:0 auto auto 0; transform-origin:0 0; will-change:transform; }
+#lrMapa .wm-scene img { position:absolute; left:0; top:0; width:100%; height:auto; max-width:none; pointer-events:none; }
+#lrMapa .wm-scene .wm-lock { transform:translate(-50%,-70%); z-index:1; }
+#lrMapa .wm-hit { position:absolute; border:none; padding:0; margin:0; background:none; box-shadow:none;
+  cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
+#lrMapa .wm-hit:focus-visible { outline:6px solid #ffe073; outline-offset:-6px; }
+#lrMapa .wm-header { position:absolute; z-index:2; top:calc(var(--wm-top) - 6px); left:0; right:0; height:46px;
+  display:grid; grid-template-columns:60px minmax(0,1fr) 60px; align-items:center; background:none; pointer-events:none; }
+#lrMapa .sp-back { justify-self:center; pointer-events:auto; }
+#lrMapa .wm-name { text-align:center; }
+#lrMapa .wm-name small { display:block; font:800 12px/1.15 var(--f-body); letter-spacing:.09em; color:#ffe380; text-transform:uppercase;
+  paint-order:stroke fill; -webkit-text-stroke:3px #1b1206; text-shadow:0 2px 3px rgba(0,0,0,.85); }
+#lrMapa .wm-name strong { display:block; white-space:nowrap; font:900 clamp(17px,5vw,21px)/1.25 var(--f-body); color:#fff9e2;
+  paint-order:stroke fill; -webkit-text-stroke:4px #1b1206; text-shadow:0 2px 4px rgba(0,0,0,.9); }
+#lrMapa .wm-toast, #lrMapa .wm-load button { font:800 15px/1.4 var(--f-body); color:#fff3cd; padding:4px 6px;
+  border:solid transparent; border-width:9px 18px; border-image:url(assets/ui-lr/placa-pedra.webp) 30 104 fill / 9px 18px stretch;
+  text-align:center; text-shadow:0 2px 2px #180d04; filter:drop-shadow(0 5px 6px #07160da1); }
+#lrMapa .wm-toast { position:absolute; z-index:3; width:max-content; max-width:92%; box-sizing:border-box; left:50%;
+  bottom:calc(var(--wm-bottom) + 10px); transform:translateX(-50%); pointer-events:none; }
+#lrMapa .wm-toast strong { display:block; color:#ffdd80; font-size:1.08em; }
+#lrMapa .wm-load { position:absolute; inset:0; background:#16351f; display:grid; place-items:center; }
+#lrMapa .wm-load img { width:min(56%,260px); }
+/* Neutraliza o transition-duration global antes de medir as faixas e o texto. */
+@media (prefers-reduced-motion: reduce) {
+  #lrMapa, #lrMapa * { transition-property:none !important; }
+}
+#lrMapa .wm-clear { animation:wm-lift .8s ease-out both; }
+#lrMapa .wm-hop { animation:wm-hop .7s ease-in-out both; }
+@keyframes wm-lift { to { opacity:0; transform:translateY(-94px); } }
+@keyframes wm-hop {
+  0% { transform:translate(-50%,-70%); }
+  23% { transform:translate(-50%,-128%) rotate(-10deg) scale(1.24); }
+  48% { transform:translate(-50%,-63%) rotate(6deg); opacity:1; }
+  100% { transform:translate(-50%,-152%) scale(.25); opacity:0; }
+}
+.lrr-chest:has(.wm-chest) { min-width:40px; min-height:40px; }
+.lrr-chest .wm-chest { pointer-events:auto; width:100%; height:100%; background:none; border:0; padding:0; cursor:pointer; }
+.lrr-chest .wm-chest img { object-fit:contain; }
+.lrr-chest .wm-chest:active { scale:.94; }
+.lrr-chest .wm-chest.claimed { filter:grayscale(.75); }

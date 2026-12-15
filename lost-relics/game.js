@@ -989,6 +989,7 @@
     try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
     if (window.LRTemple) LRTemple.syncFromSave();
     if (window.LRRestaurar) { LRRestaurar.sync(save); LRRestaurar.refresh(); }
+    window.LRMapa?.refresh();
     queuePrizeNotice();
     if ($('hmGuide') && !homeLesson()) LRHome.guide(null);
     if (progressOf(save) === before && save.coins === coins && (save.blue || 0) === blue) return;
@@ -1559,6 +1560,11 @@
     return LR.inside(state, x, y) ? [x, y] : null;
   }
   const adj = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1;
+  function swipeFrom(a, dx, dy) {
+    const b = Math.abs(dx) > Math.abs(dy) ? [a[0] + Math.sign(dx), a[1]] : [a[0], a[1] + Math.sign(dy)];
+    if (LR.inside(state, b[0], b[1])) trySwap(a, b);
+    else if (LR.isSpecial(state.grid[a[1]][a[0]])) tryActivateSpecial(a, b);
+  }
   canvas.addEventListener('pointerdown', (e) => {
     Sound.init();
     if (scene !== 'play' || busy || modalOpen()) return;
@@ -1570,7 +1576,7 @@
     const p = state.grid[c[1]][c[0]];
     if (!LR.swappable(p)) { selected = null; if (p) nudge(p, c); return; }
     selected = c;
-    drag = { x: e.clientX, y: e.clientY, c };
+    drag = { x: e.clientX, y: e.clientY, c, tapSpecial: LR.isSpecial(p) };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -1578,13 +1584,17 @@
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < cs * 0.3) return;
     const a = drag.c;
-    const b = Math.abs(dx) > Math.abs(dy) ? [a[0] + Math.sign(dx), a[1]] : [a[0], a[1] + Math.sign(dy)];
     drag = null; selected = null;
-    if (LR.inside(state, b[0], b[1])) trySwap(a, b);
+    swipeFrom(a, dx, dy);
   });
-  const endDrag = () => { drag = null; };
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointerup', (e) => {
+    const d = drag; drag = null;
+    if (!d || busy || scene !== 'play' || modalOpen()) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= cs * 0.3) { selected = null; swipeFrom(d.c, dx, dy); return; }
+    if (d.tapSpecial) { selected = null; tryActivateSpecial(d.c); }
+  });
+  canvas.addEventListener('pointercancel', () => { drag = null; });
 
   function nudge(p, c) {
     const v = V(p, c[0], c[1]);
@@ -1592,37 +1602,7 @@
     Sound.play('bad');
   }
 
-  async function trySwap(a, b) {
-    const pa = state.grid[a[1]][a[0]], pb = state.grid[b[1]][b[0]];
-    if (!LR.swappable(pa)) return;
-    if (tutorialMove) {
-      const [ta, tb] = tutorialMove;
-      const same = (x, y) => x[0] === y[0] && x[1] === y[1];
-      if (!((same(a, ta) && same(b, tb)) || (same(a, tb) && same(b, ta)))) {
-        hint = tutorialMove;
-        nudge(pa, a);
-        showTutorialTip();
-        return;
-      }
-    }
-    busy = true;
-    const va = V(pa, a[0], a[1]);
-    if (!LR.swappable(pb)) {
-      Sound.play('bad');
-      await tween(va, { x: a[0] + (b[0] - a[0]) * 0.22, y: a[1] + (b[1] - a[1]) * 0.22 }, 0.08);
-      await tween(va, { x: a[0], y: a[1] }, 0.12);
-      busy = false; return;
-    }
-    const vb = V(pb, b[0], b[1]);
-    Sound.play('swap');
-    await Promise.all([tween(va, { x: b[0], y: b[1] }, 0.19, 'back'), tween(vb, { x: a[0], y: a[1] }, 0.19, 'back')]);
-    const start = LR.doSwap(state, a, b);
-    if (!start) {
-      Sound.play('bad'); buzz(10);
-      await Promise.all([tween(va, { x: a[0], y: a[1] }, 0.17, 'back'), tween(vb, { x: b[0], y: b[1] }, 0.17, 'back')]);
-      busy = false; return;
-    }
-    if (level.weekly || level.hard) weeklyReplay.push([a[0], a[1], b[0], b[1]]);
+  async function finishPlayMove(start) {
     if (firstLesson()) {
       firstTutorial = false;
       save.tutorialDone = 1;
@@ -1643,6 +1623,75 @@
     await play(LR.resolve(state, start));
     await beetleIntro();
     await afterMove();
+  }
+
+  async function tryActivateSpecial(a, dirCell) {
+    const pa = state && state.grid[a[1]] && state.grid[a[1]][a[0]];
+    if (!LR.isSpecial(pa) || !LR.swappable(pa)) return;
+    if (tutorialMove) {
+      hint = tutorialMove;
+      nudge(pa, a);
+      showTutorialTip();
+      return;
+    }
+    busy = true;
+    const va = V(pa, a[0], a[1]);
+    const start = LR.activateSpecial(state, a);
+    if (!start) {
+      Sound.play('bad'); buzz(10);
+      if (dirCell) {
+        await tween(va, { x: a[0] + (dirCell[0] - a[0]) * 0.22, y: a[1] + (dirCell[1] - a[1]) * 0.22 }, 0.08);
+        await tween(va, { x: a[0], y: a[1] }, 0.12);
+      } else nudge(pa, a);
+      busy = false; return;
+    }
+    if (dirCell) {
+      Sound.play('swap');
+      await tween(va, { x: a[0] + (dirCell[0] - a[0]) * 0.22, y: a[1] + (dirCell[1] - a[1]) * 0.22 }, 0.07);
+      await tween(va, { x: a[0], y: a[1] }, 0.06);
+    } else {
+      va.s = 1.14;
+      await tween(va, { s: 1 }, 0.07);
+    }
+    if (level.weekly || level.hard) weeklyReplay.push([a[0], a[1], a[0], a[1]]);
+    await finishPlayMove(start);
+  }
+
+  async function trySwap(a, b) {
+    const pa = state.grid[a[1]][a[0]], pb = state.grid[b[1]][b[0]];
+    if (!LR.swappable(pa)) return;
+    if (tutorialMove) {
+      const [ta, tb] = tutorialMove;
+      const same = (x, y) => x[0] === y[0] && x[1] === y[1];
+      if (!((same(a, ta) && same(b, tb)) || (same(a, tb) && same(b, ta)))) {
+        hint = tutorialMove;
+        nudge(pa, a);
+        showTutorialTip();
+        return;
+      }
+    }
+    if (!LR.swappable(pb) || (LR.flooded(state, b[1]) && LR.isSpecial(pa) && !LR.flooded(state, a[1]))) {
+      if (LR.isSpecial(pa)) return tryActivateSpecial(a, b);
+      busy = true;
+      const va = V(pa, a[0], a[1]);
+      Sound.play('bad');
+      await tween(va, { x: a[0] + (b[0] - a[0]) * 0.22, y: a[1] + (b[1] - a[1]) * 0.22 }, 0.08);
+      await tween(va, { x: a[0], y: a[1] }, 0.12);
+      busy = false; return;
+    }
+    busy = true;
+    const va = V(pa, a[0], a[1]);
+    const vb = V(pb, b[0], b[1]);
+    Sound.play('swap');
+    await Promise.all([tween(va, { x: b[0], y: b[1] }, 0.19, 'back'), tween(vb, { x: a[0], y: a[1] }, 0.19, 'back')]);
+    const start = LR.doSwap(state, a, b);
+    if (!start) {
+      Sound.play('bad'); buzz(10);
+      await Promise.all([tween(va, { x: a[0], y: a[1] }, 0.17, 'back'), tween(vb, { x: b[0], y: b[1] }, 0.17, 'back')]);
+      busy = false; return;
+    }
+    if (level.weekly || level.hard) weeklyReplay.push([a[0], a[1], b[0], b[1]]);
+    await finishPlayMove(start);
   }
 
   // Escaravelho Dourado (quadrado 2x2): na 1ª vez que um nasce no tabuleiro, um cartão curto explica (como os outros especiais).
@@ -5080,6 +5129,7 @@
       }
       return 'janela';
     }
+    if (window.LRMapa?.isOpen()) { LRMapa.close(); return 'mapa'; }
     if (scene === 'play') { openPause(); return 'pausa'; }
     return scene === 'menu' ? 'menu' : 'ignorado';
   }
@@ -5454,7 +5504,7 @@
   const needsFirstEntry = () => nextLevel() === 1 && (!save.introSeen || isNewPlayer());
   const festaDue = () => LR.welcomeDue(save, localDay()) || (localDay() <= LR.WELCOME.until && !popHidden('festa'));
   const homeVisible = () => scene === 'menu' && !$('screen-menu').hidden && !$('loading');
-  const popFree = () => homeVisible() && !document.hidden && !modalOpen();
+  const popFree = () => homeVisible() && !document.hidden && !modalOpen() && !window.LRMapa?.isOpen();
   const popX = '<button type="button" class="w-x" id="mWelcomeX" aria-label="{x}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 3 10 8.4 15.4 3 17 4.6 11.6 10 17 15.4 15.4 17 10 11.6 4.6 17 3 15.4 8.4 10 3 4.6z"/></svg></button>';
   const popBanner = (art, ribbon) => '<div class="pop-banner pop-' + art + '"><img alt="" src="assets/ui-lr/pop-' + art + '.webp">' + (ribbon ? '<span class="pop-ribbon">' + ribbon + '</span>' : '') + '</div>';
   const popNoHide = () => '<label class="pop-nohide"><input type="checkbox" id="mPopHide"><span>' + T('pop.nohide') + '</span></label>';
@@ -5965,10 +6015,11 @@
   function availableTemple() {
     const R = window.LRRestaurar;
     if (!R) return 0;
-    // O pergaminho prioriza o templo do contador. Sem obra disponível nele, mantém a ordem dos anteriores.
+    // Ordem estrita: Área 1 -> Área 2 (Selva) -> Mundos seguintes; áreas bloqueadas nunca entram.
+    const order = [1, '1:2'];
     const current = R.world(save.unlocked || 1);
-    for (let i = 0; i < current; i++) {
-      const w = i === 0 ? current : i;
+    for (let w = 2; w <= current; w++) order.push(w);
+    for (const w of order) {
       const s = R.status(save, w);
       if (!s.soon && !s.locked && s.next >= 0 && s.falta === 0) return w;
     }
@@ -6501,12 +6552,39 @@
     if (!templeOpen()) return showPraise(lockText('temple', TEMPLE_AT), 'info');
     if (window.LRTemple) LRTemple.open(tab);
   }
+  function openWorldMap() {
+    if (!window.LRMapa) return HOME_OPEN.restore(availableTemple());
+    if (LRMapa.isOpen()) return LRMapa.close();
+    const sync = () => { persist(); LRHome.paint(); };
+    LRMapa.open({
+      world: 1, getSave: () => save, persist: sync, T, sound: Sound, gain: gainFx,
+      openTemple: (area, hooks) => LRRestaurar.open({
+        world: area.templo, getSave: () => save, persist: sync, T, sound: Sound, ...hooks,
+      }),
+      closeArea: () => LRRestaurar.close(),
+      close: () => { paintMenu(); queueTicket(); },
+    });
+  }
+  function shouldOpenWorldMap(targetWorld) {
+    if (!window.LRMapa || !window.LRRestaurar) return false;
+    const s1 = LRRestaurar.status(save, 1);
+    if (!s1.soon && s1.done < s1.total) return true; // Área 1 incompleta: sempre vai ao mapa (nunca pula para Área 2/Mundo 2)
+    if (targetWorld === 1 || targetWorld === '1:2') return true;
+    const s12 = LRRestaurar.status(save, '1:2');
+    if (targetWorld == null || targetWorld === 0) {
+      if (!s12.soon && !s12.locked && s12.done < s12.total) return true;
+      if (LRRestaurar.world(save.unlocked || 1) === 1) return true;
+    }
+    return false;
+  }
   const HOME_OPEN = {
     profile: () => openProfile(),
     energy: () => openEnergy(() => {}, () => {}),
-    restore: (world) => {
+    restore: (world, mapForJungle) => {
       if (!window.LRRestaurar) return showPraise(T('home.soon'), 'info');
-      LRRestaurar.open({ world, getSave: () => save, persist: () => { persist(); LRHome.paint(); }, T, sound: Sound, close: () => {
+      const mapCb = mapForJungle || (window.LRMapa && openWorldMap);
+      if (shouldOpenWorldMap(world)) return openWorldMap();
+      LRRestaurar.open({ world, mapForJungle: mapCb, getSave: () => save, persist: () => { persist(); LRHome.paint(); }, T, sound: Sound, close: () => {
         paintMenu(); queueTicket(); showHomeLesson();
       } });
     },
@@ -6523,7 +6601,7 @@
       });
     },
     shop: () => openShop(),
-    missions: () => HOME_OPEN.restore(availableTemple()),
+    missions: () => HOME_OPEN.restore(availableTemple(), window.LRMapa && openWorldMap),
     champions: () => {
       track('leaderboard_open', { mode: 'world' });
       LRRanking.open({
@@ -6560,13 +6638,20 @@
     };
   }
   function homeEnergy() {
-    if (!ENERGY_ON) return null;
+    if (!ENERGY_ON) return { n: '∞', t: '', off: true };
     const n = energyNow(), left = energyNextIn(), inf = INFINITE_ON ? energiaInfinita.restante(save) : 0;
     const waiting = INFINITE_ON && inf === null && (!!save.energiaInfinitaAte || Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate));
     return { n: inf > 0 || waiting ? '∞' : n + '/' + maxEnergy(), t: inf > 0 ? clock(inf) : waiting ? '…' : left ? clock(left) : '' };
   }
   if (window.LRHome) LRHome.init({
-    open: (name) => { Sound.init(); Sound.play('click'); if (HOME_OPEN[name]) HOME_OPEN[name](); },
+    open: (name) => {
+      Sound.init(); Sound.play('click');
+      if (window.LRMapa?.isOpen()) {
+        LRMapa.close();
+        if (name === 'missions') return;
+      }
+      if (HOME_OPEN[name]) HOME_OPEN[name]();
+    },
     state: homeState,
     energy: homeEnergy,
   });
@@ -6724,6 +6809,8 @@
       draw();
     },
     swap(a, b) { if (!busy) trySwap(a, b); },
+    tap(c) { if (!busy) tryActivateSpecial(c); },
+    cellPos(x, y) { const cr = canvas.getBoundingClientRect(); return { x: cr.left + ox + (x + 0.5) * cs, y: cr.top + oy + (y + 0.5) * cs, cs }; },
     get state() { return state; }, get busy() { return busy; }, get scene() { return scene; },
     get save() { return save; }, get tutorialMove() { return tutorialMove; }, openPre, startLevel, openRelics, openChallenges, openAccount, startRun, openChampions, openShop, openTutorial, closeTutorial, showUpdateNotice, openMenu, openMap,
     findMove() { return state && LR.findMove(state); },
@@ -6859,6 +6946,7 @@
     }
     else if (/^#evento-/.test(route)) { if (route === '#evento-anton') document.documentElement.classList.add('ev-anton'); startLevel(3); setTimeout(() => { const p3 = I18N.lang === 'pt' && ART.nodeImg('p3'); showPraise(T('praise.3'), p3 ? 'art p3' : '', p3); const b = document.createElement('div'); const ra = I18N.lang === 'pt' && ART.nodeImg('rush'); b.className = 'praise ' + (ra ? 'art rush' : 'banner'); if (ra) b.innerHTML = '<img alt="" src="' + ra + '">'; else b.textContent = T('rush'); b.style.top = '62%'; b.style.animation = 'none'; b.style.transform = 'translate(-50%,-50%)'; document.body.appendChild(b); const a = document.querySelector('.praise:not(.banner)'); if (a) { a.style.animation = 'none'; a.style.transform = 'translate(-50%,-50%)'; a.style.opacity = '1'; a.style.top = '40%'; setTimeout(() => document.body.appendChild(a), 1); } }, 2600); }
     else if (route === '#mapa') openMap();
+    else if (route === '#selva') { openMap(); openWorldMap(); }
     else if (/^#tutorial(\d*)$/.test(route)) { const pm = /^#tutorial(\d+)$/.exec(route); openTutorial(pm ? Math.max(0, Math.min(TUT_FULL - 1, +pm[1] - 1)) : 0, true); }
     // #conta / #progresso: janelas de login e do código de progresso (print da moldura, 30/10)
     else if (route === '#conta') openAccount();
@@ -6866,7 +6954,7 @@
     else if (/^#mapademo\d*$/.test(route)) { const u = +route.slice(9) || 7; save.unlocked = u; for (let i = 1; i < u; i++) save.stars[i] = (i % 3) + 1; openMenu(); }
     else if (route === '#reliquias') openRelics();
     else if (route === '#desafios') openChallenges();
-    else if (route === '#missoes') HOME_OPEN.restore();
+    else if (route === '#missoes') { openMap(); HOME_OPEN.missions(); }
     else if (/^#loja/.test(route)) { const m2 = /^#loja-(\w+)(?:-(\w+))?/.exec(route); if (m2 && m2[2]) { save.skins[{ gems: 'gem', words: 'word', trail: 'trail' }[m2[1]]] = m2[2]; applySkins(); } openMap(); openShop(null, m2 ? m2[1] : null); }
     // #pelesN: fase N com a skin de joia/rastro dada (#peles3-gold-fire), pra print
     else if (/^#peles\d+/.test(route)) { const m2 = /^#peles(\d+)-(\w+)-(\w+)/.exec(route); save.skins.gem = m2[2]; save.skins.trail = m2[3]; applySkins(); startLevel(+m2[1]); let n = 0; const iv = setInterval(() => { if (n === 70) blastFx({ special: 'lineH', x: 3, y: 4, area: [] }); stepTime(0.05); update(0.05); draw(); if (++n > 74) clearInterval(iv); }, 50); }

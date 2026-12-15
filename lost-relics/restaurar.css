@@ -48,6 +48,10 @@
 .lrr-plaque.short .lrr-falta { display: inline-flex; }
 .lrr-plaque.short .lrr-cost b { color: #ffd9d0; text-shadow: 0 2px 0 #6b1a10, 0 0 4px #6b1a10, 0 0 2px #6b1a10; }
 
+/* nome da construção (áreas do mapa): letreiro de pedra acima da placa Restaurar */
+.lrr-part-name { position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - var(--lrr-plaque-h, 0px) - 10px)); white-space: nowrap; padding: 1px 4px; border-style: solid; border-color: transparent; border-width: 6px 13px; border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 7px 15px stretch; font: 900 12.5px/1.15 var(--f-body, 'Switzer'), sans-serif; color: #fff2cd; text-shadow: 0 1px 2px #000; filter: drop-shadow(0 4px 5px rgba(0,0,0,.6)); }
+.lrr-part-name:empty { display: none; }
+
 /* barra de pedra + ícone de missão (0/5 desenhado pelo jogo) */
 .lrr-bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; height: var(--lrr-bar-h); pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
 .lrr-bar img { pointer-events: none; }
