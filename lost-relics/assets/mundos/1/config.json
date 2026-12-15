@@ -191,7 +191,107 @@
       "construcoes": 4,
       "templo": "1:2",
       "bau": null,
-      "tela_da_area": "motor do templo (area 1:2, Ponte da Cachoeira)"
+      "tela_da_area": "mapa unico (area 1:2, Ponte da Cachoeira)",
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "portais",
+            "nome_chave": "area2_portais",
+            "custo": 3,
+            "z": 4,
+            "quique": 0.25,
+            "caixa": [
+              574,
+              846,
+              878,
+              934
+            ],
+            "centro": [
+              726,
+              890
+            ],
+            "etapas": [
+              "05_mapa_unico/area2/portais_1.webp?v=aff4e288",
+              "05_mapa_unico/area2/portais_2.webp?v=de41006e",
+              "05_mapa_unico/area2/portais_3.webp?v=79a44af6",
+              "05_mapa_unico/area2/portais_4.webp?v=e3730eab",
+              "05_mapa_unico/area2/portais_5.webp?v=c11d4405"
+            ]
+          },
+          {
+            "id": "lago",
+            "nome_chave": "area2_lago_ninfeias",
+            "custo": 3,
+            "z": 2,
+            "quique": 0.15,
+            "caixa": [
+              674,
+              975,
+              799,
+              1027
+            ],
+            "centro": [
+              737,
+              1001
+            ],
+            "etapas": [
+              "05_mapa_unico/area2/lago_1.webp?v=2cf3d075",
+              "05_mapa_unico/area2/lago_2.webp?v=a857cda2",
+              "05_mapa_unico/area2/lago_3.webp?v=d5bb6a5d",
+              "05_mapa_unico/area2/lago_4.webp?v=4d359f66",
+              "05_mapa_unico/area2/lago_5.webp?v=2559bd39"
+            ]
+          },
+          {
+            "id": "mirante",
+            "nome_chave": "area2_mirante",
+            "custo": 4,
+            "z": 1,
+            "quique": 0.25,
+            "caixa": [
+              822,
+              932,
+              922,
+              1018
+            ],
+            "centro": [
+              872,
+              975
+            ],
+            "etapas": [
+              "05_mapa_unico/area2/mirante_1.webp?v=c7e81709",
+              "05_mapa_unico/area2/mirante_2.webp?v=8999b31b",
+              "05_mapa_unico/area2/mirante_3.webp?v=1fd37a78",
+              "05_mapa_unico/area2/mirante_4.webp?v=b6013732",
+              "05_mapa_unico/area2/mirante_5.webp?v=456c11c1"
+            ]
+          },
+          {
+            "id": "ponte",
+            "nome_chave": "area2_ponte_arco",
+            "custo": 4,
+            "z": 3,
+            "quique": 0.2,
+            "caixa": [
+              619,
+              835,
+              821,
+              922
+            ],
+            "centro": [
+              720,
+              879
+            ],
+            "etapas": [
+              "05_mapa_unico/area2/ponte_1.webp?v=9ab24692",
+              "05_mapa_unico/area2/ponte_2.webp?v=ae8b6cc7",
+              "05_mapa_unico/area2/ponte_3.webp?v=5dfb65d7",
+              "05_mapa_unico/area2/ponte_4.webp?v=738dfacb",
+              "05_mapa_unico/area2/ponte_5.webp?v=03a48ea1"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 3,

@@ -58,6 +58,19 @@
     ja: ['橋のポータル', '睡蓮の湖', '滝の見晴らし台', 'アーチ橋'],
     hi: ['पुल के द्वार', 'नीलकमल झील', 'झरने की चौकी', 'मेहराबी पुल'],
   };
+  // Mensagens de conclusão por área nos 9 idiomas (fallback genérico para áreas sem texto dedicado).
+  const DONE_KEYS = ['done_area_templo_onca', 'done_area_ponte_cachoeira', 'done_area'];
+  const DONE_LABELS = {
+    pt: ['Templo restaurado!', 'Ponte restaurada!', 'Área restaurada!'],
+    en: ['Temple restored!', 'Bridge restored!', 'Area restored!'],
+    es: ['¡Templo restaurado!', '¡Puente restaurado!', '¡Zona restaurada!'],
+    fr: ['Temple restauré !', 'Pont restauré !', 'Zone restaurée !'],
+    de: ['Tempel restauriert!', 'Brücke restauriert!', 'Gebiet restauriert!'],
+    it: ['Tempio restaurato!', 'Ponte restaurato!', 'Zona restaurata!'],
+    id: ['Kuil dipulihkan!', 'Jembatan dipulihkan!', 'Area dipulihkan!'],
+    ja: ['神殿が修復された！', '橋が修復された！', 'エリアが修復された！'],
+    hi: ['मंदिर की मरम्मत पूरी!', 'पुल की मरम्मत पूरी!', 'क्षेत्र की मरम्मत पूरी!'],
+  };
   function translate(key, lang) {
     const i = keys.indexOf(key);
     if (i >= 0) return (labels[lang] || labels.en)[i];
@@ -65,7 +78,14 @@
     if (i1 >= 0) return (AREA1_LABELS[lang] || AREA1_LABELS.en)[i1];
     const j = AREA2_KEYS.indexOf(key);
     if (j >= 0) return (AREA2_LABELS[lang] || AREA2_LABELS.en)[j];
+    const d = DONE_KEYS.indexOf(key);
+    if (d >= 0) return (DONE_LABELS[lang] || DONE_LABELS.en)[d];
     return key;
+  }
+  function doneText(area, lang) {
+    const key = area && area.nome_chave ? 'done_' + area.nome_chave : '';
+    if (key && DONE_KEYS.includes(key)) return translate(key, lang);
+    return translate('done_area', lang);
   }
   function world(config, templeData) {
     const areas = config.areas.map((a, index) => {
@@ -183,7 +203,7 @@
     const [a, b = a] = points;
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)) };
   }
-  const model = { world, count, complete, current, migrate, build, claim, camera, target, gesture, translate };
+  const model = { world, count, complete, current, migrate, build, claim, camera, target, gesture, translate, doneText };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
   root.LRMapa = model;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -624,7 +624,7 @@
     ui.append(bar);
     const fill = bar.querySelector('.lrr-fill'), txt = bar.querySelector('.lrr-txt'), chest = bar.querySelector('.lrr-chest');
     const doneTag = el('div', 'lrr-done', 'bottom:' + (Fh * 0.92) + 'px');
-    doneTag.textContent = tr('done');
+    doneTag.textContent = (hasArea(w) && root.LRMapa && root.LRMapa.doneText) ? root.LRMapa.doneText(D().areas[w], lang()) : tr('done');
     ui.append(doneTag);
     const toast = el('div', 'lrr-toast', 'bottom:' + (Fh * 0.95) + 'px');
     ui.append(toast);

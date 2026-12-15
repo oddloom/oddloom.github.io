@@ -6021,7 +6021,7 @@
     for (let w = 2; w <= current; w++) order.push(w);
     for (const w of order) {
       const s = R.status(save, w);
-      if (!s.soon && !s.locked && s.next >= 0 && s.falta === 0) return w;
+      if (!s.soon && !s.locked && s.next >= 0) return s.falta === 0 ? w : 0;
     }
     return 0;
   }
@@ -6569,10 +6569,10 @@
     if (!window.LRMapa || !window.LRRestaurar) return false;
     const s1 = LRRestaurar.status(save, 1);
     if (!s1.soon && s1.done < s1.total) return true; // Área 1 incompleta: sempre vai ao mapa (nunca pula para Área 2/Mundo 2)
-    if (targetWorld === 1 || targetWorld === '1:2') return true;
     const s12 = LRRestaurar.status(save, '1:2');
+    if (!s12.soon && !s12.locked && s12.done < s12.total) return true; // Área 2 incompleta: sempre vai ao mapa único
+    if (targetWorld === 1 || targetWorld === '1:2') return true;
     if (targetWorld == null || targetWorld === 0) {
-      if (!s12.soon && !s12.locked && s12.done < s12.total) return true;
       if (LRRestaurar.world(save.unlocked || 1) === 1) return true;
     }
     return false;
@@ -6647,7 +6647,7 @@
     open: (name) => {
       Sound.init(); Sound.play('click');
       if (window.LRMapa?.isOpen()) {
-        if (name === 'restore') { LRMapa.openArea(1); return; }
+        if (name === 'restore') { LRMapa.openArea(); return; }
         LRMapa.close();
         if (name === 'missions') return;
       }

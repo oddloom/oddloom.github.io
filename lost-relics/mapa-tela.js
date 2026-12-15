@@ -70,7 +70,7 @@
     let dirty = false, selectedArea = null, panelUi = null, shownDone = 0;
     let fxCtx = null, fxRaf = 0, fxLastT = 0, waterIv = 0, PS = [];
     const timers = new Set();
-    const locked = new Map(), buttons = new Map(), areaLayers = new Map(), save = ctx.getSave;
+    const locked = new Map(), buttons = new Map(), areaLayers = new Map(), waterSources = new Map(), save = ctx.getSave;
     const sound = () => ctx.sound?.play('click');
     const sfx = () => window.LRRestaurar?.sfx;
     const hudArt = () => window.LR_RESTAURAR_DATA?.hud || {
@@ -251,21 +251,37 @@
       }
       fxKick();
     }
-    function startFonteWater(pieceCfg) {
-      if (waterIv || calm() || !pieceCfg) return;
-      const sx = pieceCfg.centro[0], sy = pieceCfg.caixa[1] + (pieceCfg.caixa[3] - pieceCfg.caixa[1]) * 0.66;
+    function startWaterFx(areaId, pieceCfg) {
+      if (calm() || !pieceCfg) return;
+      const key = areaId + ':' + pieceCfg.id;
+      if (!waterSources.has(key)) waterSources.set(key, pieceCfg);
+      if (waterIv) return;
       waterIv = setInterval(() => {
-        if (disposed || document.hidden) return;
+        if (disposed || document.hidden || !waterSources.size) return;
         const t0 = performance.now();
-        PS.push({ kind: 'drop', t0, life: rnd(380, 620), x: sx + rnd(-10, 10), y: sy, vx: rnd(-1.1, 1.1), vy: rnd(-2.2, -0.9), g: 0.16, r: rnd(2.2, 3.8), rot: 0, vr: 0, floor: sy + rnd(4, 12) });
-        if (Math.random() < 0.45) {
-          PS.push({ kind: 'ring', t0, life: 920, x: sx + rnd(-5, 5), y: sy + 6, vx: 0, vy: 0, g: 0, r: rnd(9, 14), rot: 0, vr: 0, floor: 1e9 });
+        for (const cfg of waterSources.values()) {
+          if (cfg.id === 'fonte') {
+            const sx = cfg.centro[0], sy = cfg.caixa[1] + (cfg.caixa[3] - cfg.caixa[1]) * 0.66;
+            PS.push({ kind: 'drop', t0, life: rnd(380, 620), x: sx + rnd(-10, 10), y: sy, vx: rnd(-1.1, 1.1), vy: rnd(-2.2, -0.9), g: 0.16, r: rnd(2.2, 3.8), rot: 0, vr: 0, floor: sy + rnd(4, 12) });
+            if (Math.random() < 0.45) {
+              PS.push({ kind: 'ring', t0, life: 920, x: sx + rnd(-5, 5), y: sy + 6, vx: 0, vy: 0, g: 0, r: rnd(9, 14), rot: 0, vr: 0, floor: 1e9 });
+            }
+          } else if (cfg.id === 'lago') {
+            const sx = cfg.centro[0], sy = cfg.centro[1];
+            const bw = cfg.caixa[2] - cfg.caixa[0];
+            if (Math.random() < 0.55) {
+              PS.push({ kind: 'ring', t0, life: 1050, x: sx + rnd(-bw * 0.28, bw * 0.28), y: sy + rnd(-8, 10), vx: 0, vy: 0, g: 0, r: rnd(8, 13), rot: 0, vr: 0, floor: 1e9 });
+            }
+            if (Math.random() < 0.45) {
+              PS.push({ kind: 'drop', t0, life: rnd(320, 520), x: sx + rnd(-22, 22), y: cfg.caixa[1] + 6, vx: rnd(-0.8, 0.8), vy: rnd(-1.6, -0.5), g: 0.14, r: rnd(1.8, 3.0), rot: 0, vr: 0, floor: sy + 10 });
+            }
+          }
         }
         fxKick();
       }, 240);
     }
 
-    // ---------- camadas das peças do Mapa Único (Área 1) ----------
+    // ---------- camadas das peças do Mapa Único (Áreas com arte alinhada) ----------
     function buildPieceLayers() {
       for (const a of w.areas) {
         if (!a.mapa_unico?.pecas) continue;
@@ -274,7 +290,8 @@
           wrap.className = 'wm-piece';
           wrap.dataset.area = a.id;
           wrap.dataset.piece = cfg.id;
-          wrap.style.zIndex = String(cfg.z || (idx + 1));
+          // Áreas mais ao sul ficam à frente em perspectiva; dentro da área segue estritamente cfg.z.
+          wrap.style.zIndex = String((20 - a.id) * 10 + (cfg.z || (idx + 1)));
           const ox = ((cfg.caixa[0] + cfg.caixa[2]) / 2).toFixed(1) + 'px';
           const oy = cfg.caixa[3].toFixed(1) + 'px';
           // Índices 0..3 correspondem às etapas visuais _2, _3, _4, _5 (antes da compra aparece a base do mapa).
@@ -317,7 +334,7 @@
             loadPieceImg(finalImg);
             item.imgs.forEach((im, k) => { im.style.opacity = k === 3 ? '1' : '0'; });
             if (finalImg.decode) pendingDecode.push(finalImg.decode().catch(() => {}));
-            if (item.cfg.id === 'fonte') startFonteWater(item.cfg);
+            if (item.cfg.id === 'fonte' || item.cfg.id === 'lago') startWaterFx(a.id, item.cfg);
           } else {
             item.imgs.forEach(im => { im.style.opacity = '0'; });
           }
@@ -400,12 +417,13 @@
       return topH + h;
     }
     function focusAreaWithPanel(a, animated) {
-      // Aproxima na Área 1 deixando-a inteira e nítida abaixo do painel superior e acima da barra inferior.
+      // Aproxima na área deixando-a inteira e nítida abaixo do painel superior e acima da barra inferior.
       const vw = view.clientWidth || 360, vh = view.clientHeight || 640;
       const minScale = Math.max(vw / w.mapa.largura, vh / w.mapa.altura);
       const areaW = a.caixa[2] - a.caixa[0];
       const fitWidthZ = (vw * 0.94) / (areaW * minScale);
-      const wantZ = Math.max(1.22, Math.min(1.55, fitWidthZ));
+      const capZ = areaW < 450 ? 1.85 : 1.55;
+      const wantZ = Math.max(1.22, Math.min(capZ, fitWidthZ));
       paint(cam.focusBox(a.caixa, { top: panelTopReserve(), z: wantZ }), animated);
     }
     function updateBeacon(a) {
@@ -498,7 +516,7 @@
       const nextCfg = st.next >= 0 ? a.mapa_unico.pecas[st.next] : null;
 
       ui.go.textContent = trR('go');
-      ui.doneTag.textContent = trR('done');
+      ui.doneTag.textContent = M.doneText ? M.doneText(a, langOf()) : trR('done');
       if (nextCfg) {
         preloadPiece(a.id, st.next);
         ui.partTag.textContent = tr(nextCfg.nome_chave);
@@ -671,19 +689,19 @@
         });
         fxPush({ kind: 'glow', t0: performance.now(), life: 950, x: cx, y: cy, vx: 0, vy: 0, g: 0, r: Math.max(90, Math.max(bw, bh) * 0.65), rot: 0, vr: 0, floor: 1e9 });
         fxBurst('spark', 26, { x: cx, y: cy, dx: bw * 0.5, dy: bh * 0.45, s0: 0.6, s1: 2.2, a0: 0, a1: 6.28, g: -0.02, l0: 750, l1: 1250, r0: 6, r1: 12 });
-        if (cfg.id === 'fonte') {
+        if (cfg.id === 'fonte' || cfg.id === 'lago') {
           snd?.splash?.();
-          const wy = y1 + bh * 0.66;
-          fxBurst('drop', 24, { x: cx, y: wy, dx: 18, dy: 8, s0: 1.2, s1: 3.8, a0: 3.5, a1: 5.9, g: 0.22, l0: 500, l1: 900, r0: 2.5, r1: 4.8, floor: wy + 16 });
-          for (let r = 0; r < 3; r++) later(() => fxPush({ kind: 'ring', t0: performance.now(), life: 960, x: cx, y: wy + 6, vx: 0, vy: 0, g: 0, r: 16, rot: 0, vr: 0, floor: 1e9 }), r * 170);
-          startFonteWater(cfg);
+          const wy = cfg.id === 'fonte' ? y1 + bh * 0.66 : cy;
+          fxBurst('drop', 22, { x: cx, y: wy, dx: Math.max(18, bw * 0.28), dy: 8, s0: 1.1, s1: 3.5, a0: 3.5, a1: 5.9, g: 0.22, l0: 500, l1: 900, r0: 2.2, r1: 4.5, floor: wy + 14 });
+          for (let r = 0; r < 3; r++) later(() => fxPush({ kind: 'ring', t0: performance.now(), life: 960, x: cx, y: wy + 4, vx: 0, vy: 0, g: 0, r: 15, rot: 0, vr: 0, floor: 1e9 }), r * 170);
+          startWaterFx(a.id, cfg);
         }
         await wait(780);
         if (disposed) return;
         shines.forEach(s => s.remove());
         item.shine = null;
-      } else if (cfg.id === 'fonte') {
-        startFonteWater(cfg);
+      } else if (cfg.id === 'fonte' || cfg.id === 'lago') {
+        startWaterFx(a.id, cfg);
       }
       for (let k = 0; k < 3; k++) {
         item.imgs[k].style.opacity = '0';
@@ -815,8 +833,17 @@
       for (const a of w.areas) {
         if (a.id > focus.id || disposed) break;
         if (!locked.has(a.id)) continue;
-        // Se estava com o painel aberto na área recém concluída, recua suavemente para mostrar a nuvem abrindo.
+        // Se estava com o painel aberto na área recém concluída sem baú pendente, limpa o painel para revelar a nova área.
         if (selectedArea) {
+          const hasPendingChest = selectedArea.bau && !s.areaProgress?.[selectedArea.key + ':chest'];
+          if (!hasPendingChest) {
+            selectedArea = null;
+            beacon.hidden = true;
+            beaconB.hidden = true;
+            panel.classList.remove('on', 'building');
+            panel.hidden = true;
+          }
+          name(a);
           paint(cam.focus(a, false), true);
         }
         await delay(calm() ? 0 : 450);
@@ -857,7 +884,8 @@
 
     async function openArea(areaId) {
       if (busy || inside || building || disposed) return false;
-      const a = w.areas[areaId - 1];
+      const targetId = areaId == null ? (focus?.id || M.current(save(), w).id) : areaId;
+      const a = w.areas[targetId - 1];
       if (!a) return false;
       sound();
       if (a.id > M.current(save(), w).id) {
@@ -874,7 +902,7 @@
         focusAreaWithPanel(a, true);
         return true;
       }
-      // Demais áreas (incluindo Área 2 enquanto aguarda arte nova do Mapa Único): sem tela separada.
+      // Demais áreas (Área 3+ enquanto aguardam arte do Mapa Único): sem tela separada.
       if (selectedArea) closePanel(false);
       busy = true; tip.hidden = true;
       name(a);
@@ -914,12 +942,25 @@
       tap = false;
       paint(cam.move(origin, start, now));
     };
+    function inBox(box, x, y) {
+      return !!box && x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3];
+    }
+    function hitArea(mx, my) {
+      const hits = w.areas.filter(a => inBox(a.caixa, mx, my));
+      if (hits.length <= 1) return hits[0];
+      // Nas interseções de caixas retangulares (ex.: Área 1 x Área 2), prioriza a área cuja peça real foi tocada.
+      const byPiece = hits.filter(a => a.mapa_unico?.pecas?.some(p => inBox(p.caixa, mx, my)));
+      if (byPiece.length === 1) return byPiece[0];
+      const cur = M.current(save(), w);
+      if (hits.includes(cur) && hits.some(a => a !== cur && M.complete(save(), a))) return cur;
+      return M.target(w, mx, my);
+    }
     view.onpointerup = view.onpointercancel = view.onlostpointercapture = e => {
       if (!pointers.delete(e.pointerId)) return;
       const p = point(e);
       if (pointers.size) { tap = false; anchor(); return; }
       if (tap && e.type === 'pointerup' && Math.hypot(p.x - start.x, p.y - start.y) < 7) {
-        const a = M.target(w, (p.x - pos.x) / pos.s, (p.y - pos.y) / pos.s);
+        const a = hitArea((p.x - pos.x) / pos.s, (p.y - pos.y) / pos.s);
         if (a) openArea(a.id);
         else if (selectedArea) closePanel(false);
       }
