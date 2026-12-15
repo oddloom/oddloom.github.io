@@ -49,7 +49,7 @@ html.ui-kit .card.shop-page.loja .lj-head .sp-coins b, .loja .lj-head .sp-coins 
 .loja .lj-btn.plate img { width: 100%; height: 100%; }
 
 .loja .lj-starter { position: relative; aspect-ratio: 800 / 414; margin-top: 5%; }
-.loja .lj-ribbon { position: absolute; left: 14%; width: 56%; top: -9%; aspect-ratio: 597 / 197; display: grid; place-items: center; }
+.loja .lj-ribbon { position: absolute; left: 14%; width: 56%; top: -9%; aspect-ratio: 597 / 197; display: grid; place-items: center; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .loja .lj-ribbon img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .loja .lj-ribbon svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .loja .lj-ribbon text { font-family: var(--f-display); font-weight: 700; fill: #fff4c8; stroke: #472006; stroke-width: .115em; stroke-linejoin: round; paint-order: stroke fill; filter: drop-shadow(0 4px 1px #331604); }

@@ -127,8 +127,9 @@
     if (av.getAttribute('src') !== s.avatar) av.src = s.avatar;
     $('hmAvatar').setAttribute('aria-label', s.labels.profile);
     const coins = $('hmCoinsN'), blue = $('hmBlueN');
-    coins.textContent = s.coins.toLocaleString(); fit(coins, 40);
-    blue.textContent = s.blue.toLocaleString(); fit(blue, 40);
+    const fmt = (n) => (root.I18N && root.I18N.num ? root.I18N.num(n) : Number(n || 0).toLocaleString());
+    coins.textContent = fmt(s.coins); fit(coins, 40);
+    blue.textContent = fmt(s.blue); fit(blue, 40);
     $('hmCoins').setAttribute('aria-label', s.labels.coins + ': ' + s.coins);
     $('hmBlue').setAttribute('aria-label', s.labels.blue + ': ' + s.blue);
     $('hmEnergy').setAttribute('aria-label', s.labels.energy);

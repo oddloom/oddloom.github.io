@@ -546,8 +546,9 @@
     if (!l) { l = document.createElement('div'); l.id = 'gainLayer'; l.setAttribute('aria-hidden', 'true'); l.innerHTML = '<div class="gain-pills"></div>'; document.body.appendChild(l); }
     return l;
   }
+  const fmtNum = (n) => (window.I18N && I18N.num ? I18N.num(n) : (+n || 0).toLocaleString(window.I18N && I18N.lang === 'pt' ? 'pt-BR' : 'en-US'));
   function gainPaint(el, v) {
-    if (el.classList.contains('digits')) { el.innerHTML = digitsHTML(v); el.setAttribute('aria-label', String(v)); } else el.textContent = v.toLocaleString();
+    if (el.classList.contains('digits')) { el.innerHTML = digitsHTML(v); el.setAttribute('aria-label', String(v)); } else el.textContent = fmtNum(v);
   }
   // onde o número aparece agora: o saldo da própria tela; se ela não mostra saldo, uma plaquinha no topo
   function gainSpot(kind, g) {
@@ -563,7 +564,7 @@
   function gainChip(cls, kind, n, x, y) {
     const c = document.createElement('span');
     c.className = cls + ' ' + kind;
-    c.innerHTML = '<img alt="" src="' + GAIN_IMG[kind] + '"><b>+' + n.toLocaleString() + '</b>';
+    c.innerHTML = '<img alt="" src="' + GAIN_IMG[kind] + '"><b>+' + fmtNum(n) + '</b>';
     c.style.left = Math.max(48, Math.min(window.innerWidth - 48, x)) + 'px'; c.style.top = y + 'px';
     gainLayer().appendChild(c);
     setTimeout(() => c.remove(), 1600);
@@ -4026,7 +4027,7 @@
   const fxURL = (k) => { if (fxURLs[k]) return fxURLs[k]; const o = ART.fx(k); if (!o) return ''; return (fxURLs[k] = o.toDataURL ? o.toDataURL('image/png') : o.src); };
   const walletHTML = () => (ART.nodeImg('s0')
     ? '<span class="wallet-row"><img class="coin" alt="" src="' + COIN_IMG + '"><span class="digits" aria-label="' + homeShown('coins') + '">' + digitsHTML(homeShown('coins')) + '</span></span>'
-    : T('wallet', { n: homeShown('coins').toLocaleString() }));
+    : T('wallet', { n: fmtNum(homeShown('coins')) }));
   const lastShown = {};
   function setNum(id, n) {
     if (lastShown[id] === n) return;
@@ -4042,7 +4043,7 @@
     setNum('moves', state.moves);
     mv.classList.toggle('low', state.moves <= 5 && state.moves > 0 && !LR.isWon(state));
     if (ART.nodeImg('n0') && ART.uiImages().coinbar) setNum('score', coinsOf(state.score));
-    else { lastShown.score = null; $('score').innerHTML = '<img class="coin" alt="" src="' + COIN_IMG + '">' + coinsOf(state.score).toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US'); }
+    else { lastShown.score = null; $('score').innerHTML = '<img class="coin" alt="" src="' + COIN_IMG + '">' + fmtNum(coinsOf(state.score)); }
     updateHammerBtn();
     const top = level.stars[2];
     if (paintedBar()) {
@@ -4066,7 +4067,7 @@
       el.classList.toggle('done', done);
       if (g.type === 'ritual') { const im = el.querySelector('img'), k = 'gem' + g.order[state.ritualI % g.order.length]; if (im && im.dataset.k !== k) { im.dataset.k = k; im.src = ART.icon(k, 80); } } // a cor pedida agora
       // meta de pontos mostra quanto FALTA (desce a cada jogada), como as outras metas
-      el.querySelector('b').textContent = done ? '✓' : left.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') + (g.f1 ? '%' : '');
+      el.querySelector('b').textContent = done ? '✓' : fmtNum(left) + (g.f1 ? '%' : '');
       if (lastLeft[i] != null && left !== lastLeft[i]) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
       lastLeft[i] = left;
     });
@@ -4135,7 +4136,7 @@
     if (g.type === 'collect') return T('goal.collect', { n: g.target }) + ' ' + I18N.gem(g.color);
     if (g.type === 'make') return T('goal.make.' + g.special, { n: g.target });
     if (g.type === 'boss' && bossKindOf(L || level) !== 'scarab') return T('goal.' + bossKindOf(L || level));
-    const s = T('goal.' + g.type, { n: g.type === 'score' ? g.target.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') : g.target });
+    const s = T('goal.' + g.type, { n: g.type === 'score' ? fmtNum(g.target) : g.target });
     return s.replace('baú(s)', g.target === 1 ? 'baú' : 'baús').replace('chest(s)', g.target === 1 ? 'chest' : 'chests');
   };
   const TUT_ART = { moss: 'ruin2', make: 'ixseal', bomb: 'ixorb', nova: 'ixorb', portal: 'ixorb', river: 'ixseal', puzzle: 'ixseal', clock: 'ixorb' }; // tutoriais das fases 21+ com arte pintada
@@ -4282,7 +4283,7 @@
       (ART.uiImages().coinbar && ART.nodeImg('s0')
         ? '<div class="final-score painted' + (hardMode ? '' : ' gain') + '"><span id="mScore" class="digits"></span></div>'
         : '<div class="final-score"><img class="coin" alt="" src="' + COIN_IMG + '">+<span id="mScore">0</span></div>') +
-      '<div class="best' + (isNew ? ' new' : '') + '">' + (isNew ? T('win.new') + ' · ' : '') + (hardMode ? T('mode.hard.score', { n: state.score.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') }) : walletHTML()) + '</div>' +
+      '<div class="best' + (isNew ? ' new' : '') + '">' + (isNew ? T('win.new') + ' · ' : '') + (hardMode ? T('mode.hard.score', { n: fmtNum(state.score) }) : walletHTML()) + '</div>' +
       (hardMode ? '<div class="weekly-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' : firstWin ? '' : '<div class="moves-line streak-up">' + T('streak.up', { n: save.streak }) + '</div>') +
       (blueGot ? '<div class="blue-got" aria-label="' + T('blue.name') + ' +' + blueGot + '"><img alt="" src="' + BLUE_IMG + '"><b>+' + blueGot + '</b></div>' : '') +
       (sealNew ? '<div class="seal-line on">' + T('seal.done', { c: SEAL_COINS }) + '</div>' : '') +
@@ -4305,7 +4306,7 @@
     const scoreEl = card.querySelector('#mScore');
     const paintedScore = scoreEl.classList.contains('digits');
     let shownScore = -1;
-    const showScore = (n) => { if (n === shownScore) return; shownScore = n; if (paintedScore) scoreEl.innerHTML = digitsHTML(n); else scoreEl.textContent = n.toLocaleString(); };
+    const showScore = (n) => { if (n === shownScore) return; shownScore = n; if (paintedScore) scoreEl.innerHTML = digitsHTML(n); else scoreEl.textContent = fmtNum(n); };
     showScore(0);
     const iv = setInterval(() => { showScore(Math.round(sc.v)); if (sc.v >= target) clearInterval(iv); }, 40);
     const next = card.querySelector('#mNext');
@@ -4374,7 +4375,7 @@
     const share = card.querySelector('#mShare');
     if (share) share.onclick = async () => {
       Sound.play('click');
-      const n = state.score.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US');
+      const n = fmtNum(state.score);
       try {
         const r = await ShareCard.share({
           kind: 'hard', level: id, score: n,
@@ -4450,7 +4451,7 @@
     const coinOk = !level.hard && !level.weekly && !level.oncinha && !state.cursed && !(level.hook && f1UmaOn());
     const price = contPrice();
     const rows = state.goals.filter((g) => !LR.goalDone(state, g)).map((g) =>
-      '<div class="goal-row"><img alt="" src="' + goalIcon(g, 80) + '"><span>' + goalText(g) + '</span><b>' + (g.type === 'score' ? goalLeft(g).toLocaleString() : goalLeft(g)) + '</b></div>').join('');
+      '<div class="goal-row"><img alt="" src="' + goalIcon(g, 80) + '"><span>' + goalText(g) + '</span><b>' + (g.type === 'score' ? fmtNum(goalLeft(g)) : goalLeft(g)) + '</b></div>').join('');
     const card = openModal(
       '<div class="eyebrow">' + T('level') + ' ' + id + '</div>' +
       '<h2 class="plaque-title">' + T('lose.title') + '</h2><div class="orn"><i></i></div>' +
@@ -4945,7 +4946,7 @@
     const rows = { week: null, all: null };
     const shownWeek = week || Records.week();
     let tab = 'week';
-    const fmt = (n) => (+n || 0).toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US');
+    const fmt = (n) => fmtNum(n);
     // abas montadas uma vez só: o brilho (pill) desliza até a aba ativa só com CSS (idea: transitions.dev "Tabs sliding"),
     // e só a lista troca. Assim a chegada do ranking Total não refaz a animação da lista Semanal.
     box.innerHTML = '<div class="rank-tabs" data-on="week" role="tablist"><span class="rk-pill" aria-hidden="true"></span>' +
@@ -5329,7 +5330,7 @@
   }
 
   // ---------- temporada (3 meses) ----------
-  const nf = (n) => (+n || 0).toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US');
+  const nf = (n) => fmtNum(n);
   function showWeekly() {
     Ads.gameplay(false);
     finishRun('win', { value: state.score });
@@ -5337,8 +5338,8 @@
     Sound.play('win'); buzz([30, 60, 30, 60]);
     const card = openModal(
       '<div class="eyebrow">' + T('weekly.week', { d: weeklyDate(L.week) }) + '</div><h2 class="metal">' + T('weekly.title') + '</h2><div class="orn"><i></i></div>' +
-      '<div class="daily-score">' + sc.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') + '</div>' +
-      '<div class="moves-line">' + T('weekly.score', { n: sc.toLocaleString(I18N.lang === 'pt' ? 'pt-BR' : 'en-US') }) + '</div>' +
+      '<div class="daily-score">' + fmtNum(sc) + '</div>' +
+      '<div class="moves-line">' + T('weekly.score', { n: fmtNum(sc) }) + '</div>' +
       '<div class="weekly-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' +
       '<div class="btns"><button class="btn" id="mRetry" type="button">' + T('weekly.retry') + '</button>' +
       '<button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
@@ -5506,7 +5507,7 @@
         (open ? '<button class="chal-go" type="button" data-play="' + k + '">' + T('play') + '</button>'
           : '<button class="chal-go buy" type="button" data-buy="' + k + '"' + (save.coins < c.cost ? ' disabled' : '') + '><img class="coin" alt="' + T('shop.coins') + '" src="' + COIN_IMG + '">' + c.cost + '</button>') + '</div></li>';
     }).join('');
-    const purse = (img, n, name) => '<span class="exp-purse"><img class="coin" alt="' + name + '" src="' + img + '"><b>' + n.toLocaleString() + '</b></span>';
+    const purse = (img, n, name) => '<span class="exp-purse"><img class="coin" alt="' + name + '" src="' + img + '"><b>' + fmtNum(n) + '</b></span>';
     const card = openModal('<header class="sp-head"><button type="button" class="sp-back" id="mBack" aria-label="' + T('menu.back') + '"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3 5.5 10l7 7 1.6-1.6L8.7 10l5.4-5.4z"/></svg></button>' +
       '<h2 class="ch-title" style="background-image:url(' + (ART.nodeImg('cxplate') || 'assets/ui-lr/placa-titulo.webp') + ')"><span class="fit">' + T('chal.title') + '</span></h2>' +
       '<div class="sp-wallet">' + purse(COIN_IMG, save.coins, T('shop.coins')) + '</div></header>' +

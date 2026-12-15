@@ -75,6 +75,58 @@
     }));
   }
 
+  // Mede o texto num <text> reto dentro do mesmo SVG.
+  // No Safari/iOS (WebKit), getComputedTextLength() dentro de <textPath> desconsidera letras que passam da curva
+  // (cortando as pontas sem reduzir a fonte). O <text> reto herda o mesmo CSS e mede a largura inteira.
+  function measureSvgText(svg, textEl, baseSize) {
+    const str = (textEl.textContent || '').trim();
+    let w = 0;
+    if (svg && typeof document !== 'undefined' && typeof document.createElementNS === 'function') {
+      const probe = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      probe.setAttribute('x', '0');
+      probe.setAttribute('y', '0');
+      probe.setAttribute('visibility', 'hidden');
+      probe.setAttribute('font-size', baseSize);
+      probe.style.fontSize = baseSize + 'px';
+      probe.textContent = str;
+      svg.appendChild(probe);
+      try {
+        const ctl = typeof probe.getComputedTextLength === 'function' ? probe.getComputedTextLength() : 0;
+        let box = 0;
+        try { box = typeof probe.getBBox === 'function' ? (probe.getBBox().width || 0) : 0; } catch (e) {}
+        w = Math.max(ctl || 0, box || 0);
+      } finally {
+        svg.removeChild(probe);
+      }
+    }
+    if (!w && typeof textEl.getComputedTextLength === 'function') {
+      textEl.setAttribute('font-size', baseSize);
+      w = textEl.getComputedTextLength() || 0;
+    }
+    if (!w && str && typeof document !== 'undefined' && typeof document.createElement === 'function' && typeof getComputedStyle === 'function') {
+      try {
+        const cs = getComputedStyle(textEl);
+        const ctx2d = document.createElement('canvas').getContext('2d');
+        if (ctx2d) {
+          ctx2d.font = (cs.fontWeight || '700') + ' ' + baseSize + 'px ' + (cs.fontFamily || 'serif');
+          w = (ctx2d.measureText(str).width || 0) * 1.08;
+        }
+      } catch (e) {}
+    }
+    return w;
+  }
+
+  function applySvgFontSize(textEl, size) {
+    textEl.setAttribute('font-size', size);
+    if (textEl.style) textEl.style.fontSize = size + 'px';
+    const tp = textEl.querySelector ? textEl.querySelector('textPath') : null;
+    if (tp) {
+      tp.setAttribute('font-size', size);
+      if (tp.style) tp.style.fontSize = size + 'px';
+      tp.setAttribute('startOffset', '50%');
+    }
+  }
+
   function openStarter(ctx) {
     if (hasStarter(ctx.save())) return;
     const { T, lang } = ctx, offer = OFFERS.starter;
@@ -95,15 +147,15 @@
       '<span class="sk-once">' + ONCE[lang] + '</span></div>');
     card.classList.add('starter-card');
     const buy = card.querySelector('.sk-buy'), sub = card.querySelector('.sk-sub');
-    const label = card.querySelector('.sk-title text');
+    const svg = card.querySelector('.sk-title'), label = card.querySelector('.sk-title text');
     const fit = () => {
       // Unidades da arte. Reserve espaço para acentos e mantenha o centro ao reduzir a letra.
       if (label) {
         const accents = lang === 'fr' || lang === 'hi';
         const max = accents ? 70 : title.length > 10 ? 74 : 77;
-        label.setAttribute('font-size', max);
-        const size = max * Math.min(1, 400 / (label.getComputedTextLength() || 400));
-        label.setAttribute('font-size', size);
+        const w = measureSvgText(svg, label, max);
+        const size = max * Math.min(1, 400 / (w || 400));
+        applySvgFontSize(label, size);
         label.setAttribute('dy', (size - 74) * .4 + (accents ? 6 : lang === 'ja' ? -5 : 0));
       }
       for (const el of card.querySelectorAll('.sk-sub, .sk-once, .sk-buy span')) {
@@ -125,7 +177,8 @@
     };
     api.refresh = refresh;
     refresh();
-    if (document.fonts?.status === 'loading') document.fonts.ready.then(refresh);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(refresh);
+    if (document.fonts?.ready) document.fonts.ready.then(refresh);
     card.querySelectorAll('[data-reward]').forEach((button, i) => {
       button.onclick = () => { sub.textContent = rewards[i].name; fit(); };
     });
@@ -153,30 +206,45 @@
 
   // A curva usa as coordenadas da faixa. O texto continua traduzível e selecionável.
   function ribbon(name) {
+    const init = Math.min(65, Math.max(24, Math.round(314 / Math.max(4.8, (name || '').length * 0.68))));
     return '<div class="lj-ribbon">' + img('faixa_titulo') +
       '<svg viewBox="0 0 480 158" role="img" aria-label="' + name + '">' +
       '<defs><path id="ljArc" d="M52 111 Q240 41 428 111"/></defs>' +
-      '<text id="ljName" font-size="65" text-anchor="middle"><textPath href="#ljArc" startOffset="50%">' +
+      '<text id="ljName" font-size="' + init + '" text-anchor="middle"><textPath href="#ljArc" startOffset="50%">' +
       name + '</textPath></text></svg></div>';
   }
 
   function fitRibbon(card) {
     const text = card.querySelector('#ljName');
+    const svg = card.querySelector('.lj-ribbon svg') || (text && text.ownerSVGElement);
     if (!text) return;
+    const str = (text.textContent || '').trim();
     const fit = () => {
       if (!card.contains(text)) return;
-      const width = text.getComputedTextLength();
-      const size = Math.min(65, 65 * 328 / (width || 328));
+      const width = measureSvgText(svg, text, 65);
+      const size = Math.min(65, 65 * 314 / (width || 314));
       // Nomes curtos usam só o centro da faixa, onde a curva ficaria quase reta.
-      card.querySelector('#ljArc').setAttribute('d', width < 230 ? 'M52 135 Q240 11 428 135' : 'M52 111 Q240 41 428 111');
-      text.setAttribute('font-size', size);
+      const arc = card.querySelector('#ljArc');
+      if (arc) arc.setAttribute('d', width && width < 230 ? 'M52 135 Q240 11 428 135' : 'M52 111 Q240 41 428 111');
+      applySvgFontSize(text, size);
       text.setAttribute('dy', (size - 65) * .34);
     };
     fit();
-    if (document.fonts?.status === 'loading') document.fonts.ready.then(() => {
-      text.setAttribute('font-size', 65);
-      fit();
-    });
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fit);
+    if (typeof document !== 'undefined' && document.fonts) {
+      if (document.fonts.ready) document.fonts.ready.then(fit);
+      if (typeof document.fonts.load === 'function') {
+        document.fonts.load('400 65px "Uncial Antiqua"', str).then(fit, () => {});
+        document.fonts.load('700 65px "Uncial Antiqua"', str).then(fit, () => {});
+      }
+      if (typeof document.fonts.addEventListener === 'function') {
+        const onDone = () => {
+          if (card.contains(text)) fit();
+          else document.fonts.removeEventListener('loadingdone', onDone);
+        };
+        document.fonts.addEventListener('loadingdone', onDone);
+      }
+    }
   }
 
   // ctx: T, lang, save(), app, price(sku), buy(sku), equip(slot, value), sound(), openModal, close(), art(key), isOpen()
@@ -258,7 +326,7 @@
     if (tab === 'visual') { const j = document.querySelector('#modalCard #ljJewels'); if (j) requestAnimationFrame(() => j.scrollIntoView({ block: 'start' })); }
   }
 
-  const api = { OFFERS, VISUAL, LEGACY, TXT, K, t, product, defined, hasStarter, grantPack, boostIcon, openStarter, starterRewards, open, render, refresh: null };
+  const api = { OFFERS, VISUAL, LEGACY, TXT, K, t, product, defined, hasStarter, grantPack, boostIcon, openStarter, starterRewards, fitRibbon, open, render, refresh: null };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.LRShop = api;
 })(typeof window !== 'undefined' ? window : globalThis);

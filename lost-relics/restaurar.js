@@ -204,15 +204,16 @@
     }
     return { num: G.pill.lastChild, icon: G.pill.firstChild, box: G.pill };
   }
+  const fmtNum = (n) => (root.I18N && root.I18N.num ? root.I18N.num(n) : Number(n || 0).toLocaleString());
   function paintBlue(v) {
     const els = document.querySelectorAll('[data-lr-blue]');
-    els.forEach((el) => { el.textContent = Math.max(0, v).toLocaleString(); });
-    if (G && G.pill) G.pill.lastChild.textContent = Math.max(0, v).toLocaleString();
+    els.forEach((el) => { el.textContent = fmtNum(Math.max(0, v)); });
+    if (G && G.pill) G.pill.lastChild.textContent = fmtNum(Math.max(0, v));
   }
   function blueChip(cls, n, x, y, sign) {
     const c = document.createElement('span');
     c.className = cls + ' blue' + (sign < 0 ? ' minus' : '');
-    c.innerHTML = '<img alt="" src="' + blueImg() + '"><b>' + (sign < 0 ? '−' : '+') + n.toLocaleString() + '</b>';
+    c.innerHTML = '<img alt="" src="' + blueImg() + '"><b>' + (sign < 0 ? '−' : '+') + fmtNum(n) + '</b>';
     c.style.left = Math.max(48, Math.min(root.innerWidth - 48, x)) + 'px'; c.style.top = y + 'px';
     gainLayer().appendChild(c);
     setTimeout(() => c.remove(), 1600);
@@ -314,7 +315,7 @@
         '<div class="lrr-title"><button type="button" class="lrr-nav prev" aria-label="' + esc(tr('prev')) + '">' + BACK_SVG + '</button>' +
           '<h2><span></span><small></small></h2>' +
           '<button type="button" class="lrr-nav next" aria-label="' + esc(tr('next')) + '">' + NEXT_SVG + '</button></div>' +
-        '<div class="lrr-purse" data-lr-blue-box role="img" aria-label="' + esc(tr('blue')) + '"><img alt="" draggable="false" src="' + blueImg() + '"><b data-lr-blue>' + whole(save.blue).toLocaleString() + '</b></div>' +
+        '<div class="lrr-purse" data-lr-blue-box role="img" aria-label="' + esc(tr('blue')) + '"><img alt="" draggable="false" src="' + blueImg() + '"><b data-lr-blue>' + fmtNum(whole(save.blue)) + '</b></div>' +
       '</header>';
     document.body.appendChild(r);
     S.root = r; S.area = r.querySelector('.lrr-area'); S.head = r.querySelector('.lrr-head');

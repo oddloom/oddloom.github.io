@@ -546,6 +546,7 @@
   };
   const LANG_ORDER = ['pt', 'en', 'es', 'fr', 'de', 'it', 'id', 'ja', 'hi'];
   const LANG_HTML = { pt: 'pt-BR', en: 'en', es: 'es', fr: 'fr', de: 'de', it: 'it', id: 'id', ja: 'ja', hi: 'hi' };
+  const LANG_LOCALE = { pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', id: 'id-ID', ja: 'ja-JP', hi: 'hi-IN' };
   const GEM_NAMES = {
     pt: ['rubis', 'esmeraldas', 'safiras', 'topázios', 'ametistas', 'diamantes'],
     en: ['rubies', 'emeralds', 'sapphires', 'topazes', 'amethysts', 'diamonds'],
@@ -1050,6 +1051,8 @@
 
   root.I18N = {
     get lang() { return lang; },
+    get locale() { return LANG_LOCALE[lang] || 'en-US'; },
+    num(n) { try { return (+n || 0).toLocaleString(LANG_LOCALE[lang] || 'en-US'); } catch (e) { return String(+n || 0); } },
     get langs() { return LANG_ORDER.slice(); },
     t(key, vars) {
       let s = (STRINGS[lang] && STRINGS[lang][key]) || STRINGS.en[key] || STRINGS.pt[key] || key;

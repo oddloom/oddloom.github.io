@@ -86,7 +86,7 @@
     const close = button('lrw-close', api.T('close'), () => exit());
     q('.lrw-head').append(close);
     const counter = q('.lrw-coins b');
-    counter.textContent = Number(state.coins || 0).toLocaleString(root.I18N?.lang || 'en');
+    counter.textContent = root.I18N?.num ? root.I18N.num(state.coins) : Number(state.coins || 0).toLocaleString(root.I18N?.locale || 'en-US');
     if (counter.textContent.length > 7) counter.style.fontSize = (27 / counter.textContent.length) + 'cqw';
     q('textPath').textContent = s[0];
     q('.lrw-tabs button b').textContent = s[1];
