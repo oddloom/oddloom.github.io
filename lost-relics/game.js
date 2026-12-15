@@ -4587,14 +4587,30 @@
     card.querySelector('#sCred').onclick = () => { Sound.play('click'); closeModal(); openCredits(); };
     card.querySelector('#sClose').onclick = () => { Sound.play('click'); closeModal(); };
   }
-  // faixa usada na abertura (assets/abertura/abertura.mp4): trocou a música, trocar o nome aqui
-  const MUSIC_TRACK = 'Chee Zee Jungle';
+  // áudio usado na abertura (assets/abertura/abertura.mp4): trocou a trilha/efeitos, editar só este bloco
+  const INTRO_CREDITS = {
+    music: {
+      title: 'Dreaming Big',
+      source: 'Mixkit (#31)',
+      licenseUrl: 'https://mixkit.co/license/#musicFree',
+      licenseLabel: null, // null usa T('credits.musicLic'); preencher se mudar de biblioteca/licença
+    },
+    sfx: {
+      source: 'Mixkit (mixkit.co)',
+      licenseUrl: 'https://mixkit.co/license/#sfxFree',
+      licenseLabel: null, // null usa T('credits.sfxLic')
+    },
+  };
   function openCredits() {
     if (modalOpen()) return;
-    const url = 'https://creativecommons.org/licenses/by/4.0/';
+    const m = INTRO_CREDITS.music, s = INTRO_CREDITS.sfx;
+    const mLic = m.licenseLabel || T('credits.musicLic');
+    const sLic = s.licenseLabel || T('credits.sfxLic');
     const card = openModal('<h2 class="plaque-title">' + T('credits.btn') + '</h2><div class="orn"><i></i></div>' +
-      '<p class="credits">' + MUSIC_TRACK + ' Kevin MacLeod (incompetech.com)<br>Licensed under Creative Commons: By Attribution 4.0<br>' +
-      '<a href="' + url + '" target="_blank" rel="noopener">' + url + '</a></p>' +
+      '<p class="credits"><b>' + T('credits.music') + '</b><br>“' + m.title + '” — ' + m.source + '<br>' +
+      (m.licenseUrl ? '<a href="' + m.licenseUrl + '" target="_blank" rel="noopener">' + mLic + '</a>' : mLic) + '<br><br>' +
+      '<b>' + T('credits.sfx') + '</b><br>' + s.source + '<br>' +
+      (s.licenseUrl ? '<a href="' + s.licenseUrl + '" target="_blank" rel="noopener">' + sLic + '</a>' : sLic) + '</p>' +
       '<div class="btns"><button class="btn" id="mBack" type="button">' + T('close') + '</button></div>');
     card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); openSettings(); };
   }
@@ -5950,7 +5966,8 @@
     v.ontimeupdate = () => { if (v.currentTime > lastTime) { lastTime = v.currentTime; arm(); } };
     v.onended = () => end('ended');
     v.onerror = () => end('error');
-    v.src = 'assets/abertura/abertura.mp4';
+    const introVer = !native && window.LR_VER && window.LR_VER['assets/abertura/abertura.mp4'];
+    v.src = 'assets/abertura/abertura.mp4' + (introVer ? '?v=' + introVer : '');
     // Sem gesto inicial, alguns navegadores permitem apenas vídeo silencioso.
     const play = async () => {
       arm();

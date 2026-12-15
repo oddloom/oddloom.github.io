@@ -815,6 +815,19 @@
   // botão da tela Créditos; o título do Starter Pack fica traduzido (Moa 14/12: em pt, Pacote Inicial)
   const CREDITS_BTN = { pt: 'Créditos', en: 'Credits', es: 'Créditos', fr: 'Crédits', de: 'Credits', it: 'Crediti', id: 'Kredit', ja: 'クレジット', hi: 'क्रेडिट' };
   for (const l in CREDITS_BTN) if (STRINGS[l]) STRINGS[l]['credits.btn'] = CREDITS_BTN[l];
+  const CREDITS_KEYS = ['credits.music', 'credits.sfx', 'credits.musicLic', 'credits.sfxLic'];
+  const CREDITS_TEXT = {
+    pt: ['Trilha da abertura', 'Ambiente e efeitos da abertura', 'Licença Gratuita de Música Mixkit', 'Licença Gratuita de Efeitos Sonoros Mixkit'],
+    en: ['Opening music', 'Opening ambience & sound effects', 'Mixkit Stock Music Free License', 'Mixkit Sound Effects Free License'],
+    es: ['Música de apertura', 'Ambiente y efectos de apertura', 'Licencia Gratuita de Música Mixkit', 'Licencia Gratuita de Efectos de Sonido Mixkit'],
+    fr: ['Musique d’ouverture', 'Ambiance et effets d’ouverture', 'Licence Gratuite Musique Mixkit', 'Licence Gratuite Effets Sonores Mixkit'],
+    de: ['Titelmusik', 'Atmosphäre & Soundeffekte', 'Mixkit Kostenlose Musiklizenz', 'Mixkit Kostenlose Soundeffekt-Lizenz'],
+    it: ['Musica di apertura', 'Ambiente ed effetti di apertura', 'Licenza Gratuita Musica Mixkit', 'Licenza Gratuita Effetti Sonori Mixkit'],
+    id: ['Musik pembuka', 'Suasana & efek suara pembuka', 'Lisensi Gratis Musik Mixkit', 'Lisensi Gratis Efek Suara Mixkit'],
+    ja: ['オープニング音楽', '環境音・効果音', 'Mixkit 無料音楽ライセンス', 'Mixkit 無料効果音ライセンス'],
+    hi: ['ओपनिंग संगीत', 'परिवेश और ध्वनि प्रभाव', 'Mixkit मुफ़्त संगीत लाइसेंस', 'Mixkit मुफ़्त ध्वनि प्रभाव लाइसेंस'],
+  };
+  for (const l in CREDITS_TEXT) if (STRINGS[l]) CREDITS_KEYS.forEach((k, i) => { STRINGS[l][k] = CREDITS_TEXT[l][i]; });
   // nomes dos fundos (lista de fases) e a página do tutorial que falava do mapa
   const WORLD_KEYS = ['world.1', 'world.2', 'world.3', 'world.4', 'world.5', 'tg.14.t', 'tg.14.d', 'intro.skip'];
   const WORLD_TEXT = {
