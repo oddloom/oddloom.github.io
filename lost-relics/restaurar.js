@@ -874,7 +874,7 @@
   function handleBack() { if (!S) return false; close(); return true; }
   function refresh() { if (!S) return; const save = get(); sync(save); S.pages = pagesFor(save); if (!S.pages.includes(S.page)) S.page = S.pages[0]; if (S.scene && S.scene.busy) S.dirty = true; else render(); }
 
-  const api = { open, close: () => close(), isOpen, handleBack, refresh, reward, fly, sync, world, status, restore, retro, RETRO, STR, _scene: () => S && S.scene };
+  const api = { open, close: () => close(), isOpen, handleBack, refresh, reward, fly, sync, world, status, restore, retro, RETRO, STR, sfx: SND, unlockAudio: ac, _scene: () => S && S.scene };
   root.LRRestaurar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

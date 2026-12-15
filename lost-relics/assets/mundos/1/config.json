@@ -41,7 +41,131 @@
       "construcoes": 5,
       "templo": 1,
       "bau": null,
-      "tela_da_area": "templo existente (Mundo 1, 5 peças)"
+      "tela_da_area": "templo existente (Mundo 1, 5 peças)",
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "fonte",
+            "nome_chave": "area1_fonte",
+            "custo": 1,
+            "z": 5,
+            "quique": 0.25,
+            "caixa": [
+              408,
+              1189,
+              542,
+              1335
+            ],
+            "centro": [
+              475,
+              1262
+            ],
+            "etapas": [
+              "05_mapa_unico/area1/fonte_1.webp?v=f60fc235",
+              "05_mapa_unico/area1/fonte_2.webp?v=8d0eddc6",
+              "05_mapa_unico/area1/fonte_3.webp?v=f8862920",
+              "05_mapa_unico/area1/fonte_4.webp?v=16a3667d",
+              "05_mapa_unico/area1/fonte_5.webp?v=3914d2f6"
+            ]
+          },
+          {
+            "id": "estatuas",
+            "nome_chave": "area1_estatuas",
+            "custo": 2,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              268,
+              1065,
+              694,
+              1175
+            ],
+            "centro": [
+              481,
+              1120
+            ],
+            "etapas": [
+              "05_mapa_unico/area1/estatuas_1.webp?v=828a0ad0",
+              "05_mapa_unico/area1/estatuas_2.webp?v=cf52fd67",
+              "05_mapa_unico/area1/estatuas_3.webp?v=58a29dc4",
+              "05_mapa_unico/area1/estatuas_4.webp?v=94328f65",
+              "05_mapa_unico/area1/estatuas_5.webp?v=17eb2e10"
+            ]
+          },
+          {
+            "id": "escadaria",
+            "nome_chave": "area1_escadaria",
+            "custo": 2,
+            "z": 2,
+            "quique": 0,
+            "caixa": [
+              392,
+              1045,
+              556,
+              1223
+            ],
+            "centro": [
+              474,
+              1134
+            ],
+            "etapas": [
+              "05_mapa_unico/area1/escadaria_1.webp?v=f729c0bb",
+              "05_mapa_unico/area1/escadaria_2.webp?v=61e495da",
+              "05_mapa_unico/area1/escadaria_3.webp?v=f50106cf",
+              "05_mapa_unico/area1/escadaria_4.webp?v=3ac2eb2b",
+              "05_mapa_unico/area1/escadaria_5.webp?v=41b0e14a"
+            ]
+          },
+          {
+            "id": "topo",
+            "nome_chave": "area1_topo",
+            "custo": 2,
+            "z": 1,
+            "quique": 0.25,
+            "caixa": [
+              347,
+              911,
+              617,
+              1082
+            ],
+            "centro": [
+              482,
+              997
+            ],
+            "etapas": [
+              "05_mapa_unico/area1/topo_1.webp?v=d7c91db3",
+              "05_mapa_unico/area1/topo_2.webp?v=07573be4",
+              "05_mapa_unico/area1/topo_3.webp?v=4d6bd333",
+              "05_mapa_unico/area1/topo_4.webp?v=435b7cac",
+              "05_mapa_unico/area1/topo_5.webp?v=134018b2"
+            ]
+          },
+          {
+            "id": "jardins",
+            "nome_chave": "area1_jardins",
+            "custo": 3,
+            "z": 4,
+            "quique": 0.2,
+            "caixa": [
+              225,
+              1195,
+              735,
+              1370
+            ],
+            "centro": [
+              480,
+              1283
+            ],
+            "etapas": [
+              "05_mapa_unico/area1/jardins_1.webp?v=838bc0e6",
+              "05_mapa_unico/area1/jardins_2.webp?v=93e2f497",
+              "05_mapa_unico/area1/jardins_3.webp?v=06048b7a",
+              "05_mapa_unico/area1/jardins_4.webp?v=5ba9beb8",
+              "05_mapa_unico/area1/jardins_5.webp?v=94b9fae7"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 2,

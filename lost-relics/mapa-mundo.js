@@ -32,6 +32,19 @@
       'मकाओ तोतों का गाँव', 'कोको का वन', 'पंखों वाले साँप का द्वार', 'पिछला क्षेत्र पूरा करें', 'जल्द आ रहा है',
       'क्षेत्र का खज़ाना', 'मिल चुका है', 'फिर कोशिश करें'],
   };
+  // Área 1 (Templo da Onça): nomes das construções no Mapa Único, mesmas 9 línguas.
+  const AREA1_KEYS = ['area1_fonte', 'area1_estatuas', 'area1_escadaria', 'area1_topo', 'area1_jardins'];
+  const AREA1_LABELS = {
+    pt: ['Fonte', 'Estátuas de Onça', 'Escadaria', 'Templo do Topo', 'Jardins'],
+    en: ['Fountain', 'Jaguar Statues', 'Staircase', 'Temple Top', 'Gardens'],
+    es: ['Fuente', 'Estatuas de Jaguar', 'Escalinata', 'Cima del Templo', 'Jardines'],
+    fr: ['Fontaine', 'Statues de Jaguar', 'Escalier', 'Sommet du Temple', 'Jardins'],
+    de: ['Brunnen', 'Jaguar-Statuen', 'Treppe', 'Tempelspitze', 'Gärten'],
+    it: ['Fontana', 'Statue di Giaguaro', 'Scalinata', 'Cima del Tempio', 'Giardini'],
+    id: ['Air Mancur', 'Patung Jaguar', 'Tangga', 'Puncak Kuil', 'Taman'],
+    ja: ['泉', 'ジャガーの像', '階段', '神殿の頂', '庭園'],
+    hi: ['फव्वारा', 'जगुआर मूर्तियाँ', 'सीढ़ियाँ', 'मंदिर का शिखर', 'बगीचे'],
+  };
   // Área 2 (Ponte da Cachoeira): nomes das construções, mesmas 9 línguas (pt do config é a referência).
   const AREA2_KEYS = ['area2_portais', 'area2_lago_ninfeias', 'area2_mirante', 'area2_ponte_arco'];
   const AREA2_LABELS = {
@@ -48,6 +61,8 @@
   function translate(key, lang) {
     const i = keys.indexOf(key);
     if (i >= 0) return (labels[lang] || labels.en)[i];
+    const i1 = AREA1_KEYS.indexOf(key);
+    if (i1 >= 0) return (AREA1_LABELS[lang] || AREA1_LABELS.en)[i1];
     const j = AREA2_KEYS.indexOf(key);
     if (j >= 0) return (AREA2_LABELS[lang] || AREA2_LABELS.en)[j];
     return key;
@@ -59,6 +74,15 @@
       // templo numérico (mundo do Restaurar) ou chave de área (ex.: '1:2') no mesmo motor
       const parts = a.templo && (templeData?.mundos?.[a.templo] || templeData?.areas?.[a.templo])?.pecas;
       if (a.templo && parts?.length !== a.construcoes) throw Error('templo incompatível');
+      if (a.templo && a.mapa_unico) {
+        const up = a.mapa_unico.pecas;
+        if (!Array.isArray(up) || up.length !== a.construcoes) throw Error('mapa_unico incompatível');
+        for (const p of up) {
+          if (!p?.id || !p.nome_chave || !Array.isArray(p.etapas) || p.etapas.length !== 5 || !Array.isArray(p.caixa) || p.caixa.length !== 4) {
+            throw Error('peça do mapa_unico inválida');
+          }
+        }
+      }
       const buildings = Array.from({ length: a.construcoes }, (_, i) => ({
         key: key + ':' + (i + 1), data: parts?.[i] || a.pecas?.[i] || null,
       }));
@@ -132,11 +156,24 @@
       const [x, y] = zoom ? [(x1 + x2) / 2, (y1 + y2) / 2] : a.centro;
       return frame(z, vw / 2 - x * z * scale, centerY - y * z * scale);
     }
+    function focusBox(box, opts) {
+      const [x1, y1, x2, y2] = box;
+      const padBottom = Math.max(botPad, opts?.bottom || 0);
+      const padTop = Math.max(topPad, opts?.top || 0);
+      const availH = Math.max(1, vh - padTop - padBottom);
+      const cy = padTop + availH / 2;
+      const bw = Math.max(1, x2 - x1), bh = Math.max(1, y2 - y1);
+      const fill = opts?.fill || 0.86;
+      const wantZ = opts?.z != null ? opts.z : fill * Math.min(vw / bw, availH / bh) / scale;
+      const z = clamp(wantZ, min, opts?.maxZ ? Math.min(max, opts.maxZ) : max);
+      const cx = (x1 + x2) / 2, py = (y1 + y2) / 2;
+      return frame(z, vw / 2 - cx * z * scale, cy - py * z * scale);
+    }
     function move(c, from, to) {
       const z = clamp(c.z * to.distance / from.distance, min, max);
       return frame(z, to.x - (from.x - c.x) * z / c.z, to.y - (from.y - c.y) * z / c.z);
     }
-    return { focus, move };
+    return { focus, focusBox, move };
   }
   function target(w, x, y) {
     // As áreas vêm em ordem de id. Nas interseções, a primeira fica na frente.

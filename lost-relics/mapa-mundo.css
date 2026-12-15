@@ -1,15 +1,36 @@
-/* Mapa em tela cheia (de ponta a ponta), com HUD, título e botão de voltar flutuando por cima sem barra sólida. */
+/* Mapa único em tela cheia (de ponta a ponta), com HUD, título, peças e painel de melhoria flutuando sem barra sólida. */
 #lrMapa { position:absolute; inset:0; overflow:hidden; background:#16351f; color:#fff5d0; font-family:var(--f-body); user-select:none; }
 #lrMapa ~ #hmMid { visibility:hidden; }
 #lrMapa .wm-view { position:absolute; inset:0; touch-action:none; overflow:hidden; cursor:grab; }
 #lrMapa .wm-view:active { cursor:grabbing; }
 #lrMapa .wm-scene { position:absolute; inset:0 auto auto 0; transform-origin:0 0; will-change:transform; }
 #lrMapa .wm-scene img { position:absolute; left:0; top:0; width:100%; height:auto; max-width:none; pointer-events:none; }
-#lrMapa .wm-scene .wm-lock { transform:translate(-50%,-70%); z-index:1; }
-#lrMapa .wm-hit { position:absolute; border:none; padding:0; margin:0; background:none; box-shadow:none;
+#lrMapa .wm-base { z-index:0; }
+#lrMapa .wm-pieces { position:absolute; inset:0; z-index:2; pointer-events:none; }
+#lrMapa .wm-piece { position:absolute; inset:0; pointer-events:none; }
+#lrMapa .wm-piece img { position:absolute; inset:0; width:100%; height:100%; opacity:0; pointer-events:none; }
+#lrMapa .wm-piece .wm-shine { position:absolute; inset:0; opacity:0; pointer-events:none; background-size:300% 100%; background-position:100% 0; -webkit-mask-size:100% 100%; mask-size:100% 100%; }
+#lrMapa .wm-fx { position:absolute; inset:0; width:100%; height:100%; z-index:8; pointer-events:none; }
+#lrMapa .wm-beacon { position:absolute; z-index:9; pointer-events:none; transform:translate(-50%,-50%); border-radius:50%;
+  border:5px solid rgba(255,233,140,.92); box-shadow:0 0 24px 6px rgba(255,212,86,.65), inset 0 0 18px rgba(255,233,140,.45);
+  animation:wm-beacon 1.6s ease-in-out infinite; }
+#lrMapa .wm-beacon[hidden] { display:none; }
+@keyframes wm-beacon {
+  0%, 100% { transform:translate(-50%,-50%) scale(.92); opacity:.72; }
+  50% { transform:translate(-50%,-50%) scale(1.06); opacity:1; }
+}
+#lrMapa .wm-dots { position:absolute; z-index:10; transform:translateX(-50%); display:flex; gap:10px; opacity:0; transition:opacity .3s; pointer-events:none; }
+#lrMapa .wm-dots.on { opacity:1; }
+#lrMapa .wm-dots i { display:block; width:16px; height:16px; border-radius:50%; background:#3b2412; border:3px solid #e5b342;
+  box-shadow:0 2px 4px rgba(0,0,0,.65); transition:background .25s; }
+#lrMapa .wm-dots i.on { background:#4fe07a; }
+#lrMapa .wm-scene .wm-fog { z-index:12; }
+#lrMapa .wm-scene .wm-lock { transform:translate(-50%,-70%); z-index:13; }
+#lrMapa .wm-hit { position:absolute; z-index:14; border:none; padding:0; margin:0; background:none; box-shadow:none;
   cursor:pointer; touch-action:none; -webkit-tap-highlight-color:transparent; }
 #lrMapa .wm-hit:focus-visible { outline:6px solid #ffe073; outline-offset:-6px; }
-#lrMapa .wm-header { position:absolute; z-index:2; top:calc(var(--wm-top) - 6px); left:0; right:0; height:46px;
+
+#lrMapa .wm-header { position:absolute; z-index:4; top:calc(var(--wm-top) - 6px); left:0; right:0; height:46px;
   display:grid; grid-template-columns:60px minmax(0,1fr) 60px; align-items:center; background:none; pointer-events:none; }
 #lrMapa .sp-back { justify-self:center; pointer-events:auto; }
 #lrMapa .wm-name { text-align:center; }
@@ -17,17 +38,82 @@
   paint-order:stroke fill; -webkit-text-stroke:3px #1b1206; text-shadow:0 2px 3px rgba(0,0,0,.85); }
 #lrMapa .wm-name strong { display:block; white-space:nowrap; font:900 clamp(17px,5vw,21px)/1.25 var(--f-body); color:#fff9e2;
   paint-order:stroke fill; -webkit-text-stroke:4px #1b1206; text-shadow:0 2px 4px rgba(0,0,0,.9); }
+
+/* Painel flutuante de melhoria da Área 1 (ancorado acima do templo, sem fundo sólido, deixando a Área 1 100% visível) */
+#lrMapa .wm-panel { position:absolute; z-index:5; left:50%; top:calc(var(--wm-top) + 40px); transform:translateX(-50%);
+  width:min(94vw, 376px); display:flex; flex-direction:column; align-items:center; gap:2px; pointer-events:none;
+  opacity:0; transition:opacity .24s ease, transform .24s ease; }
+#lrMapa .wm-panel.on { opacity:1; }
+#lrMapa .wm-panel[hidden] { display:none; }
+#lrMapa .wm-panel-act { display:flex; flex-direction:column; align-items:center; gap:2px; margin-top:-4px; pointer-events:none;
+  transition:opacity .22s ease, transform .22s ease; }
+#lrMapa .wm-panel.building .wm-panel-act { opacity:0; transform:translateY(-8px); pointer-events:none; }
+#lrMapa .wm-panel.building .wm-panel-act button { pointer-events:none; }
+
+#lrMapa .wm-part-row { display:flex; align-items:center; justify-content:center; gap:6px; max-width:100%; pointer-events:none; }
+#lrMapa .wm-part-tag, #lrMapa .wm-done-tag { display:inline-block; max-width:min(74vw, 280px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  padding:1px 6px; border:solid transparent; border-width:5px 13px;
+  border-image:url(assets/ui-lr/placa-pedra.webp) 30 104 fill / 6px 15px stretch;
+  font:900 13.5px/1.2 var(--f-body); color:#fff3cd; text-shadow:0 1px 2px #000;
+  filter:drop-shadow(0 4px 5px rgba(0,0,0,.62)); pointer-events:auto; }
+#lrMapa .wm-done-tag { font:400 16px/1.15 var(--f-display, 'Uncial Antiqua'), serif; color:#ffe9a6; }
+#lrMapa .wm-panel-close { width:30px; height:30px; padding:0; border:2px solid #f0c258; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #6d3b14, #2b1507); color:#fff4cf; font:900 16px/1 var(--f-body);
+  display:grid; place-items:center; cursor:pointer; pointer-events:auto;
+  box-shadow:0 3px 6px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,238,185,.35); }
+#lrMapa .wm-panel-close:active { transform:scale(.92); }
+
+/* Placa Restaurar (mesma arte oficial do pacote) */
+#lrMapa .wm-plaque { position:relative; padding:0; margin:0; border:0; background:none; cursor:pointer; pointer-events:auto;
+  filter:drop-shadow(0 6px 8px rgba(0,0,0,.5)); animation:wm-bob 1.3s ease-in-out infinite;
+  -webkit-tap-highlight-color:transparent; }
+@keyframes wm-bob { 0%, 100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
+#lrMapa .wm-plaque:active .wm-plaque-bg { filter:brightness(.9); }
+#lrMapa .wm-plaque-bg { position:absolute; inset:0; width:100%; height:100%; max-width:none; pointer-events:none; }
+#lrMapa .wm-go { position:absolute; left:12%; right:12%; display:flex; align-items:center; justify-content:center;
+  overflow:hidden; white-space:nowrap; font-family:var(--f-display, 'Uncial Antiqua'), serif; font-weight:400; line-height:1;
+  color:#5a3a12; text-shadow:0 1px 0 rgba(255,246,220,.7); pointer-events:none; }
+#lrMapa .wm-cost { position:absolute; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+#lrMapa .wm-cost img { max-width:none; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+#lrMapa .wm-cost b { font-family:var(--f-body, 'Switzer'), sans-serif; font-weight:900; line-height:1; font-variant-numeric:lining-nums;
+  color:#fff; text-shadow:0 2px 0 #0b5a26, 0 0 4px #0b5a26, 0 0 2px #0b5a26; }
+#lrMapa .wm-falta { position:absolute; left:50%; top:96%; transform:translateX(-50%); display:none; align-items:center; gap:3px;
+  padding:0 2px; white-space:nowrap; border-style:solid; border-color:transparent; border-width:4px 10px;
+  border-image:url(assets/ui-lr/placa-pedra.webp) 30 104 fill / 5px 12px stretch;
+  font:900 12px/1.15 var(--f-body); color:#ffd2c4; text-shadow:0 1px 2px #000; pointer-events:none; }
+#lrMapa .wm-falta img { width:14px; height:14px; object-fit:contain; }
+#lrMapa .wm-falta i { font-style:normal; }
+#lrMapa .wm-plaque.short .wm-falta { display:inline-flex; }
+#lrMapa .wm-plaque.short .wm-cost b { color:#ffd9d0; text-shadow:0 2px 0 #6b1a10, 0 0 4px #6b1a10, 0 0 2px #6b1a10; }
+#lrMapa .wm-plaque.short { margin-bottom:16px; }
+
+/* Barra de progresso da Área 1 + baú */
+#lrMapa .wm-bar { position:relative; pointer-events:none; filter:drop-shadow(0 4px 6px rgba(0,0,0,.55)); }
+#lrMapa .wm-bar > img { pointer-events:none; }
+#lrMapa .wm-bar .lrr-fill { height:100%; width:0; background:linear-gradient(#8ff5a0, #2fbf5c 55%, #1a8f42);
+  box-shadow:inset 0 -3px 0 rgba(0,0,0,.2), inset 0 3px 0 rgba(255,255,255,.35); border-radius:999px; }
+#lrMapa .wm-bar .lrr-txt { position:absolute; display:flex; align-items:center; justify-content:center;
+  font-family:var(--f-body, 'Switzer'), sans-serif; font-weight:900; line-height:1; font-variant-numeric:lining-nums tabular-nums;
+  color:#fff; text-shadow:0 2px 0 #3b2412, 0 0 3px #3b2412; }
+#lrMapa .wm-bar .lrr-chest { position:absolute; right:0; transform:translateY(-50%); }
+
 #lrMapa .wm-toast, #lrMapa .wm-load button { font:800 15px/1.4 var(--f-body); color:#fff3cd; padding:4px 6px;
   border:solid transparent; border-width:9px 18px; border-image:url(assets/ui-lr/placa-pedra.webp) 30 104 fill / 9px 18px stretch;
   text-align:center; text-shadow:0 2px 2px #180d04; filter:drop-shadow(0 5px 6px #07160da1); }
-#lrMapa .wm-toast { position:absolute; z-index:3; width:max-content; max-width:92%; box-sizing:border-box; left:50%;
-  bottom:calc(var(--wm-bottom) + 10px); transform:translateX(-50%); pointer-events:none; }
+#lrMapa .wm-toast { position:absolute; z-index:7; width:max-content; max-width:92%; box-sizing:border-box; left:50%;
+  bottom:calc(var(--wm-bottom) + 12px); transform:translateX(-50%); pointer-events:none; }
 #lrMapa .wm-toast strong { display:block; color:#ffdd80; font-size:1.08em; }
-#lrMapa .wm-load { position:absolute; inset:0; background:#16351f; display:grid; place-items:center; }
+#lrMapa .wm-load { position:absolute; z-index:20; inset:0; background:#16351f; display:grid; place-items:center; }
 #lrMapa .wm-load img { width:min(56%,260px); }
+
+html:lang(ja) #lrMapa .wm-go, html:lang(ja) #lrMapa .wm-done-tag { font-family:'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Noto Serif CJK JP', serif; font-weight:700; }
+html[lang="hi"] #lrMapa .wm-go, html[lang="hi"] #lrMapa .wm-done-tag { font-family:var(--f-body, 'Switzer'), sans-serif; font-weight:900; }
+html[lang="hi"] #lrMapa .wm-go { line-height:1.25; overflow:visible; }
+
 /* Neutraliza o transition-duration global antes de medir as faixas e o texto. */
 @media (prefers-reduced-motion: reduce) {
   #lrMapa, #lrMapa * { transition-property:none !important; }
+  #lrMapa .wm-plaque, #lrMapa .wm-beacon { animation:none !important; }
 }
 #lrMapa .wm-clear { animation:wm-lift .8s ease-out both; }
 #lrMapa .wm-hop { animation:wm-hop .7s ease-in-out both; }
@@ -40,6 +126,6 @@
 }
 .lrr-chest:has(.wm-chest) { min-width:40px; min-height:40px; }
 .lrr-chest .wm-chest { pointer-events:auto; width:100%; height:100%; background:none; border:0; padding:0; cursor:pointer; }
-.lrr-chest .wm-chest img { object-fit:contain; }
+.lrr-chest .wm-chest img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
 .lrr-chest .wm-chest:active { scale:.94; }
 .lrr-chest .wm-chest.claimed { filter:grayscale(.75); }

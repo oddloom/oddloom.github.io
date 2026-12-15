@@ -1,14 +1,45 @@
-// Camada da Selva dentro da Home. Usa os botões, saldos e barra inferior que já estão lá.
+// Camada do Mapa Único da Selva dentro da Home. Usa os botões, saldos e barra inferior que já estão lá.
 (function (M) {
   'use strict';
   let active;
-  const tr = key => M.translate(key, window.I18N?.lang || 'en');
+  const langOf = () => window.I18N?.lang || 'en';
+  const tr = key => M.translate(key, langOf());
+  const trR = (key, vars) => {
+    const STR = window.LRRestaurar?.STR;
+    const L = langOf();
+    let s = (STR && ((STR[L] && STR[L][key]) || STR.en?.[key])) || key;
+    for (const k in vars || {}) s = s.split('{' + k + '}').join(vars[k]);
+    return s;
+  };
+  const fmtNum = n => (window.I18N?.num ? window.I18N.num(n) : Number(n || 0).toLocaleString());
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const whole = v => Math.max(0, Math.floor(+v || 0));
+
   function image(path, className) {
     const img = new Image();
     img.className = className; img.draggable = false; img.alt = ''; img.src = path;
     return img;
+  }
+  function fitText(el, max) {
+    if (!el) return;
+    let s = max; el.style.fontSize = s + 'px';
+    for (let n = 0; n < 16 && el.clientWidth && el.scrollWidth > el.clientWidth + 1 && s > 8; n++) {
+      s *= 0.92;
+      el.style.fontSize = s.toFixed(1) + 'px';
+    }
+  }
+  function gainLayer() {
+    let l = document.getElementById('gainLayer');
+    if (!l) {
+      l = document.createElement('div');
+      l.id = 'gainLayer';
+      l.setAttribute('aria-hidden', 'true');
+      l.innerHTML = '<div class="gain-pills"></div>';
+      document.body.appendChild(l);
+    }
+    return l;
   }
 
   async function open(ctx) {
@@ -17,47 +48,95 @@
     const host = document.getElementById('screen-menu');
     const board = document.createElement('section');
     board.id = 'lrMapa';
-    board.innerHTML = '<div class="wm-view"><div class="wm-scene"></div></div>' +
+    board.innerHTML =
+      '<div class="wm-view"><div class="wm-scene">' +
+        '<div class="wm-pieces"></div>' +
+        '<canvas class="wm-fx" aria-hidden="true"></canvas>' +
+        '<div class="wm-beacon" hidden></div>' +
+        '<div class="wm-beacon wm-beacon-b" hidden></div>' +
+        '<div class="wm-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+      '</div></div>' +
       '<div class="wm-header"><button class="sp-back" type="button"></button>' +
       '<div class="wm-name"><small></small><strong></strong></div></div>' +
+      '<div class="wm-panel" hidden></div>' +
       '<div class="wm-toast" role="status" hidden></div>' +
       '<div class="wm-load"><img src="assets/ui-lr/carregamento/logo-branco.svg" alt="Lost Relics"></div>';
     const top = host.querySelector('#hmTop'), bottom = host.querySelector('#hmBot');
     host.insertBefore(board, top);
     const q = sel => board.querySelector(sel), view = q('.wm-view'), scene = q('.wm-scene');
-    const back = q('.sp-back'), tip = q('.wm-toast'), title = q('.wm-name strong');
-    let w, cam, pos, focus, notice, busy = true, inside = false, resize, disposed = false;
-    let dirty = false;
-    const locked = new Map(), buttons = new Map(), save = ctx.getSave;
+    const piecesLayer = q('.wm-pieces'), fxCanvas = q('.wm-fx'), beacon = q('.wm-beacon'), beaconB = q('.wm-beacon-b'), dotsEl = q('.wm-dots');
+    const back = q('.sp-back'), tip = q('.wm-toast'), title = q('.wm-name strong'), panel = q('.wm-panel');
+    let w, cam, pos, focus, notice, busy = true, inside = false, building = false, resize, disposed = false;
+    let dirty = false, selectedArea = null, panelUi = null, shownDone = 0;
+    let fxCtx = null, fxRaf = 0, fxLastT = 0, waterIv = 0, PS = [];
+    const timers = new Set();
+    const locked = new Map(), buttons = new Map(), areaLayers = new Map(), save = ctx.getSave;
     const sound = () => ctx.sound?.play('click');
+    const sfx = () => window.LRRestaurar?.sfx;
+    const hudArt = () => window.LR_RESTAURAR_DATA?.hud || {
+      placa: { src: 'assets/restaurar/hud/placa.webp', size: [1536, 1024] },
+      barra: { src: 'assets/restaurar/hud/barra.webp', size: [2172, 724] },
+      icone: { src: 'assets/restaurar/hud/icone.webp', size: [1254, 1254] },
+      diamante: { src: 'assets/restaurar/hud/diamante.webp', size: [1056, 907] },
+    };
+
+    function later(fn, ms) {
+      const t = setTimeout(() => { timers.delete(t); if (!disposed) fn(); }, ms);
+      timers.add(t);
+      return t;
+    }
+    const wait = ms => new Promise(res => later(res, ms));
+
     function close() {
       if (disposed) return;
       disposed = true;
       clearTimeout(notice);
+      timers.forEach(clearTimeout); timers.clear();
+      if (waterIv) { clearInterval(waterIv); waterIv = 0; }
+      if (fxRaf) { cancelAnimationFrame(fxRaf); fxRaf = 0; }
       resize?.disconnect();
       document.removeEventListener('keydown', escape);
       board.remove();
       active = null;
       ctx.close?.();
     }
+    function handleBack() {
+      if (disposed) return false;
+      if (building) return true; // aguarda fim da animação de obra
+      if (selectedArea) { closePanel(true); return true; }
+      close();
+      return true;
+    }
     function escape(e) {
       if (!inside && e.key === 'Escape' && !document.querySelector('.modal:not([hidden])')) {
-        e.preventDefault(); close();
+        e.preventDefault();
+        handleBack();
       }
     }
     back.setAttribute('aria-label', ctx.T('close'));
-    back.onclick = () => { sound(); close(); };
+    back.onclick = () => { sound(); handleBack(); };
     document.addEventListener('keydown', escape);
-    active = { close, refresh, openArea };
+    active = {
+      close, handleBack, refresh, openArea,
+      _state: () => ({
+        open: !disposed, busy, building,
+        selectedArea: selectedArea?.id || null,
+        focus: focus?.id || null,
+        pos: pos ? { ...pos } : null,
+      }),
+    };
+
     function message(text, area) {
       clearTimeout(notice);
       tip.replaceChildren();
       if (area) {
-        const name = document.createElement('strong');
-        name.textContent = tr(area.nome_chave);
-        tip.append(name);
+        const strong = document.createElement('strong');
+        strong.textContent = tr(area.nome_chave);
+        tip.append(strong);
       }
-      tip.append(text); tip.hidden = false;
+      tip.append(text);
+      tip.classList.toggle('raised', !panel.hidden);
+      tip.hidden = false;
       notice = setTimeout(() => { tip.hidden = true; }, 2200);
     }
     function paint(next, animated = false) {
@@ -68,13 +147,613 @@
     function name(a) {
       title.textContent = tr(a.nome_chave);
       title.style.fontSize = '';
-      // O scrollWidth de texto centralizado só contabiliza o excesso à direita.
       let size = parseFloat(getComputedStyle(title).fontSize);
       while (title.clientWidth && title.scrollWidth > title.clientWidth && size > 11) {
         size -= .5;
         title.style.fontSize = size + 'px';
       }
     }
+
+    // ---------- partículas no canvas nativo 1024x1536 do mapa ----------
+    function fxLoop() {
+      fxRaf = 0;
+      if (disposed || !fxCtx) return;
+      const W = w.mapa.largura, H = w.mapa.altura;
+      fxCtx.clearRect(0, 0, W, H);
+      const now = performance.now();
+      const f = fxLastT ? Math.max(0.25, Math.min(3, (now - fxLastT) / 16.667)) : 1;
+      fxLastT = now;
+      PS = PS.filter(p => now - p.t0 < p.life);
+      const c = fxCtx;
+      for (const p of PS) {
+        if (now < p.t0) continue;
+        const k = (now - p.t0) / p.life;
+        p.vy += p.g * f; p.x += p.vx * f; p.y += p.vy * f;
+        const a = 1 - k;
+        if (p.kind === 'dust') {
+          const r = p.r * (1 + k * 2.1);
+          const gr = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+          gr.addColorStop(0, 'rgba(215,186,138,' + (0.62 * a) + ')');
+          gr.addColorStop(1, 'rgba(215,186,138,0)');
+          c.fillStyle = gr; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill();
+        } else if (p.kind === 'puff') {
+          const r = p.r * (0.5 + Math.pow(k, 0.45) * 1.05);
+          const al = k < 0.16 ? k / 0.16 : Math.pow(1 - (k - 0.16) / 0.84, 1.4);
+          const gr = c.createRadialGradient(p.x - r * 0.2, p.y - r * 0.25, 0, p.x, p.y, r);
+          gr.addColorStop(0, 'rgba(250,238,215,' + (0.85 * al) + ')');
+          gr.addColorStop(0.55, 'rgba(222,200,165,' + (0.65 * al) + ')');
+          gr.addColorStop(1, 'rgba(200,175,135,0)');
+          c.fillStyle = gr; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill();
+        } else if (p.kind === 'leaf') {
+          c.save(); c.translate(p.x, p.y); c.rotate(p.rot += p.vr * f);
+          c.fillStyle = 'rgba(' + p.col + ',' + a + ')';
+          c.beginPath(); c.ellipse(0, 0, p.r, p.r * 0.45, 0, 0, 7); c.fill();
+          c.restore();
+        } else if (p.kind === 'stone') {
+          if (p.y > p.floor) { p.y = p.floor; p.vy *= -0.35; p.vx *= 0.6; }
+          c.save(); c.translate(p.x, p.y); c.rotate(p.rot += p.vr * 0.5 * f);
+          c.fillStyle = 'rgba(' + p.sh + ',' + (p.sh - 8) + ',' + (p.sh - 24) + ',' + Math.min(1, a * 1.6) + ')';
+          c.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 0.8);
+          c.restore();
+        } else if (p.kind === 'plank') {
+          if (p.y > p.floor) { p.y = p.floor; p.vy *= -0.3; p.vx *= 0.6; }
+          c.save(); c.translate(p.x, p.y); c.rotate(p.rot += p.vr * 0.4 * f);
+          c.fillStyle = 'rgba(196,128,52,' + Math.min(1, a * 1.5) + ')';
+          c.fillRect(-p.r, -p.r * 0.22, p.r * 2, p.r * 0.44);
+          c.restore();
+        } else if (p.kind === 'spark') {
+          c.save(); c.globalCompositeOperation = 'lighter';
+          const s = p.r * (1 - k * 0.45);
+          c.fillStyle = 'rgba(255,222,102,' + a + ')';
+          c.translate(p.x, p.y); c.rotate(p.rot);
+          c.fillRect(-s, -s * 0.2, s * 2, s * 0.4);
+          c.fillRect(-s * 0.2, -s, s * 0.4, s * 2);
+          c.restore();
+        } else if (p.kind === 'glow') {
+          const r = p.r * (0.6 + k * 0.75);
+          const al = k < 0.28 ? k / 0.28 : (1 - k) / 0.72;
+          const gr = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+          gr.addColorStop(0, 'rgba(255,232,140,' + (0.78 * al) + ')');
+          gr.addColorStop(0.45, 'rgba(255,204,70,' + (0.3 * al) + ')');
+          gr.addColorStop(1, 'rgba(255,204,70,0)');
+          c.save(); c.globalCompositeOperation = 'lighter';
+          c.fillStyle = gr; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill();
+          c.restore();
+        } else if (p.kind === 'drop') {
+          c.fillStyle = 'rgba(138,230,255,' + a + ')';
+          c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill();
+          if (p.y > p.floor) { p.vy *= -0.2; p.y = p.floor; }
+        } else if (p.kind === 'ring') {
+          const r = p.r * (1 + k * 2.2);
+          c.strokeStyle = 'rgba(210,250,255,' + (0.68 * a) + ')';
+          c.lineWidth = 2.2 * (1 - k) + 0.6;
+          c.beginPath(); c.ellipse(p.x, p.y, r, r * 0.36, 0, 0, 7); c.stroke();
+        }
+      }
+      if (PS.length) fxRaf = requestAnimationFrame(fxLoop); else fxLastT = 0;
+    }
+    function fxKick() { if (!fxRaf && !disposed && fxCtx) fxRaf = requestAnimationFrame(fxLoop); }
+    function fxPush(p) { if (calm()) return; PS.push(p); fxKick(); }
+    function fxBurst(kind, n, o) {
+      if (calm()) return;
+      const t0 = performance.now();
+      for (let i = 0; i < n; i++) {
+        const ang = rnd(o.a0 ?? 0, o.a1 ?? 6.28), sp = rnd(o.s0, o.s1);
+        PS.push({
+          kind, t0, life: rnd(o.l0, o.l1),
+          x: o.x + rnd(-o.dx, o.dx), y: o.y + rnd(-(o.dy || 0), o.dy || 0),
+          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+          g: o.g || 0, r: rnd(o.r0, o.r1),
+          rot: rnd(0, 6), vr: rnd(-0.2, 0.2),
+          floor: o.floor || 1e9, sh: Math.round(rnd(150, 200)),
+          col: ['70,150,50', '110,180,60', '60,120,40'][i % 3],
+        });
+      }
+      fxKick();
+    }
+    function startFonteWater(pieceCfg) {
+      if (waterIv || calm() || !pieceCfg) return;
+      const sx = pieceCfg.centro[0], sy = pieceCfg.caixa[1] + (pieceCfg.caixa[3] - pieceCfg.caixa[1]) * 0.66;
+      waterIv = setInterval(() => {
+        if (disposed || document.hidden) return;
+        const t0 = performance.now();
+        PS.push({ kind: 'drop', t0, life: rnd(380, 620), x: sx + rnd(-10, 10), y: sy, vx: rnd(-1.1, 1.1), vy: rnd(-2.2, -0.9), g: 0.16, r: rnd(2.2, 3.8), rot: 0, vr: 0, floor: sy + rnd(4, 12) });
+        if (Math.random() < 0.45) {
+          PS.push({ kind: 'ring', t0, life: 920, x: sx + rnd(-5, 5), y: sy + 6, vx: 0, vy: 0, g: 0, r: rnd(9, 14), rot: 0, vr: 0, floor: 1e9 });
+        }
+        fxKick();
+      }, 240);
+    }
+
+    // ---------- camadas das peças do Mapa Único (Área 1) ----------
+    function buildPieceLayers() {
+      for (const a of w.areas) {
+        if (!a.mapa_unico?.pecas) continue;
+        const list = a.mapa_unico.pecas.map((cfg, idx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'wm-piece';
+          wrap.dataset.area = a.id;
+          wrap.dataset.piece = cfg.id;
+          wrap.style.zIndex = String(cfg.z || (idx + 1));
+          const ox = ((cfg.caixa[0] + cfg.caixa[2]) / 2).toFixed(1) + 'px';
+          const oy = cfg.caixa[3].toFixed(1) + 'px';
+          // Índices 0..3 correspondem às etapas visuais _2, _3, _4, _5 (antes da compra aparece a base do mapa).
+          const imgs = [1, 2, 3, 4].map(stIdx => {
+            const im = new Image();
+            im.alt = ''; im.draggable = false; im.decoding = 'async';
+            im.style.transformOrigin = ox + ' ' + oy;
+            im.dataset.src = base + cfg.etapas[stIdx];
+            wrap.append(im);
+            return im;
+          });
+          piecesLayer.append(wrap);
+          return { cfg, idx, wrap, imgs, loadedAll: false, shine: null };
+        });
+        areaLayers.set(a.id, list);
+      }
+    }
+    function loadPieceImg(im) {
+      if (!im.getAttribute('src')) im.src = im.dataset.src;
+      return im;
+    }
+    function preloadPiece(areaId, idx) {
+      const list = areaLayers.get(areaId);
+      const item = list && list[idx];
+      if (!item || item.loadedAll) return;
+      item.imgs.forEach(loadPieceImg);
+      item.loadedAll = true;
+    }
+    function syncPieces() {
+      const s = save();
+      const pendingDecode = [];
+      for (const a of w.areas) {
+        const list = areaLayers.get(a.id);
+        if (!list) continue;
+        const st = window.LRRestaurar && a.templo ? window.LRRestaurar.status(s, a.templo) : null;
+        list.forEach((item, idx) => {
+          const done = st ? (st.stages[idx] >= 5) : false;
+          const finalImg = item.imgs[3]; // _5
+          if (done) {
+            loadPieceImg(finalImg);
+            item.imgs.forEach((im, k) => { im.style.opacity = k === 3 ? '1' : '0'; });
+            if (finalImg.decode) pendingDecode.push(finalImg.decode().catch(() => {}));
+            if (item.cfg.id === 'fonte') startFonteWater(item.cfg);
+          } else {
+            item.imgs.forEach(im => { im.style.opacity = '0'; });
+          }
+        });
+      }
+      return pendingDecode;
+    }
+
+    // ---------- gasto animado de diamantes azuis (sai do saldo #hmBlue -> peça no mapa) ----------
+    function pieceScreenPoint(pieceCfg) {
+      const vr = view.getBoundingClientRect();
+      return {
+        x: vr.left + pos.x + pieceCfg.centro[0] * pos.s,
+        y: vr.top + pos.y + pieceCfg.centro[1] * pos.s,
+      };
+    }
+    function spendBlueFx(cost, beforeBlue, afterBlue, targetPt) {
+      const blueBtn = document.getElementById('hmBlue');
+      const blueNum = document.getElementById('hmBlueN');
+      const br = blueBtn && blueBtn.getBoundingClientRect();
+      const srcImg = hudArt().diamante.src;
+      const finishHud = () => {
+        if (blueNum) blueNum.textContent = fmtNum(afterBlue);
+        if (ctx.paintHud) ctx.paintHud();
+      };
+      if (!br || !br.width || calm()) {
+        finishHud();
+        return;
+      }
+      const sx = br.left + br.width * 0.28, sy = br.top + br.height * 0.5;
+      const tx = targetPt ? targetPt.x : window.innerWidth / 2;
+      const ty = targetPt ? targetPt.y : window.innerHeight * 0.52;
+      const layer = gainLayer();
+      // Chip "-N" abaixo do saldo azul no topo
+      const chip = document.createElement('span');
+      chip.className = 'gain-delta blue minus';
+      chip.innerHTML = '<img alt="" src="' + srcImg + '"><b>−' + fmtNum(cost) + '</b>';
+      chip.style.left = Math.max(48, Math.min(window.innerWidth - 48, br.left + br.width / 2)) + 'px';
+      chip.style.top = (br.bottom + 4) + 'px';
+      layer.appendChild(chip);
+      later(() => chip.remove(), 1450);
+
+      if (blueNum) blueNum.textContent = fmtNum(beforeBlue);
+      if (blueBtn.animate) {
+        blueBtn.animate([{ transform: 'scale(1)' }, { transform: 'scale(.91)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
+      }
+      const k = Math.max(1, Math.min(5, cost));
+      let landed = 0;
+      for (let i = 0; i < k; i++) {
+        const f = document.createElement('img');
+        f.className = 'gain-fly blue'; f.alt = ''; f.src = srcImg;
+        layer.appendChild(f);
+        const mx = (sx + tx) / 2 + (i - (k - 1) / 2) * 24;
+        const my = Math.min(sy, ty) - 24 + Math.abs(i - (k - 1) / 2) * 14;
+        const at = (x, y, s) => 'translate(' + (x - 16).toFixed(1) + 'px,' + (y - 16).toFixed(1) + 'px) scale(' + s + ')';
+        const doneOne = () => {
+          if (!f.isConnected) return;
+          f.remove();
+          landed++;
+          const cur = Math.round(beforeBlue - (beforeBlue - afterBlue) * (landed / k));
+          if (blueNum) blueNum.textContent = fmtNum(Math.max(afterBlue, cur));
+          if (landed >= k) finishHud();
+        };
+        if (!f.animate) { doneOne(); continue; }
+        const an = f.animate([
+          { transform: at(sx, sy, 0.85), opacity: 0.2 },
+          { transform: at(mx, my, 1.15), opacity: 1, offset: 0.42 },
+          { transform: at(tx, ty, 0.55), opacity: 0.95 },
+        ], { duration: 540, delay: i * 65, easing: 'cubic-bezier(.4,.05,.35,1)', fill: 'both' });
+        an.onfinish = doneOne;
+        later(doneOne, 820 + i * 65);
+      }
+      later(finishHud, 950 + k * 65);
+    }
+
+    // ---------- painel de melhoria sobre o mapa (sem tela separada) ----------
+    function panelTopReserve() {
+      const topH = parseFloat(board.style.getPropertyValue('--wm-top')) || 0;
+      const h = panel.hidden ? 46 : (panel.offsetHeight || 160) + 46;
+      return topH + h;
+    }
+    function focusAreaWithPanel(a, animated) {
+      // Aproxima na Área 1 deixando-a inteira e nítida abaixo do painel superior e acima da barra inferior.
+      const vw = view.clientWidth || 360, vh = view.clientHeight || 640;
+      const minScale = Math.max(vw / w.mapa.largura, vh / w.mapa.altura);
+      const areaW = a.caixa[2] - a.caixa[0];
+      const fitWidthZ = (vw * 0.94) / (areaW * minScale);
+      const wantZ = Math.max(1.22, Math.min(1.55, fitWidthZ));
+      paint(cam.focusBox(a.caixa, { top: panelTopReserve(), z: wantZ }), animated);
+    }
+    function updateBeacon(a) {
+      if (!a || !a.mapa_unico || building) { beacon.hidden = true; beaconB.hidden = true; return; }
+      const st = window.LRRestaurar.status(save(), a.templo);
+      const piece = st.next >= 0 ? a.mapa_unico.pecas[st.next] : null;
+      if (!piece) { beacon.hidden = true; beaconB.hidden = true; return; }
+      const [x1, y1, x2, y2] = piece.caixa, pw = x2 - x1, ph = y2 - y1;
+      if (pw > ph * 2.5) {
+        const d = Math.max(92, Math.min(156, ph * 1.15));
+        beacon.style.left = (x1 + pw * 0.16) + 'px'; beacon.style.top = piece.centro[1] + 'px';
+        beacon.style.width = d + 'px'; beacon.style.height = d + 'px'; beacon.hidden = false;
+        beaconB.style.left = (x2 - pw * 0.16) + 'px'; beaconB.style.top = piece.centro[1] + 'px';
+        beaconB.style.width = d + 'px'; beaconB.style.height = d + 'px'; beaconB.hidden = false;
+        return;
+      }
+      const bw = Math.max(84, Math.min(240, pw * 0.72));
+      const bh = Math.max(84, Math.min(200, ph * 0.72));
+      beacon.style.left = piece.centro[0] + 'px';
+      beacon.style.top = piece.centro[1] + 'px';
+      beacon.style.width = bw + 'px';
+      beacon.style.height = bh + 'px';
+      beacon.hidden = false;
+      beaconB.hidden = true;
+    }
+    function ensurePanelDom() {
+      if (panelUi) return panelUi;
+      const HUD = hudArt();
+      const vw = Math.min(board.clientWidth || 360, 420);
+      const bw = Math.round(Math.min(164, Math.max(126, vw * 0.38)));
+      const bh = Math.round(bw * HUD.placa.size[1] / HUD.placa.size[0]);
+      const Wc = Math.round(Math.min(296, Math.max(224, vw * 0.72)));
+      const Ic = Math.round(Wc * 0.19);
+      const Fw = Wc - Ic * 0.72, Fh = Fw * HUD.barra.size[1] / HUD.barra.size[0];
+      const cx0 = Fw * 292 / 2172, cy0 = Fh * 290 / 724, cw = Fw * (1913 - 292) / 2172, ch = Fh * 131 / 724, pad = ch * 0.14;
+
+      panel.innerHTML =
+        '<div class="wm-bar" style="width:' + Wc + 'px;height:' + Math.round(Fh) + 'px">' +
+          '<img alt="" draggable="false" src="' + HUD.barra.src + '" style="position:absolute;left:0;top:0;width:' + Fw + 'px;height:' + Fh + 'px;max-width:none">' +
+          '<div style="position:absolute;left:' + (cx0 + pad) + 'px;top:' + (cy0 + pad) + 'px;width:' + (cw - pad * 2) + 'px;height:' + (ch - pad * 2) + 'px;border-radius:999px;overflow:hidden"><div class="lrr-fill"></div></div>' +
+          '<div class="lrr-txt" style="left:' + cx0 + 'px;top:' + cy0 + 'px;width:' + cw + 'px;height:' + ch + 'px;font-size:' + (ch * 0.62).toFixed(1) + 'px">0/5</div>' +
+          '<div class="lrr-chest" style="top:' + (cy0 + ch / 2) + 'px;width:' + Ic + 'px;height:' + Ic + 'px"></div>' +
+        '</div>' +
+        '<div class="wm-panel-act">' +
+          '<div class="wm-part-row">' +
+            '<span class="wm-part-tag"></span>' +
+            '<span class="wm-done-tag" hidden></span>' +
+            '<button type="button" class="wm-panel-close" aria-label="' + ctx.T('close') + '">×</button>' +
+          '</div>' +
+          '<button type="button" class="wm-plaque" style="width:' + bw + 'px;height:' + bh + 'px">' +
+            '<img class="wm-plaque-bg" alt="" draggable="false" src="' + HUD.placa.src + '">' +
+            '<span class="wm-go" style="top:' + (264 / 10.24) + '%;height:' + (257 / 10.24) + '%;font-size:' + (bw * 0.112).toFixed(1) + 'px"></span>' +
+            '<span class="wm-cost" style="left:' + (310 / 15.36) + '%;width:' + (900 / 15.36) + '%;top:' + (547 / 10.24) + '%;height:' + (188 / 10.24) + '%;gap:' + (bw * 0.025).toFixed(1) + 'px">' +
+              '<img alt="" draggable="false" src="' + HUD.diamante.src + '" style="height:' + (bh * 0.21).toFixed(1) + 'px">' +
+              '<b style="font-size:' + (bw * 0.115).toFixed(1) + 'px">0</b></span>' +
+            '<span class="wm-falta"><img alt="" draggable="false" src="' + HUD.diamante.src + '"><i></i></span>' +
+          '</button>' +
+        '</div>';
+
+      const ui = {
+        bw,
+        partTag: panel.querySelector('.wm-part-tag'),
+        doneTag: panel.querySelector('.wm-done-tag'),
+        closeBtn: panel.querySelector('.wm-panel-close'),
+        plaque: panel.querySelector('.wm-plaque'),
+        go: panel.querySelector('.wm-go'),
+        costB: panel.querySelector('.wm-cost b'),
+        faltaI: panel.querySelector('.wm-falta i'),
+        fill: panel.querySelector('.lrr-fill'),
+        txt: panel.querySelector('.lrr-txt'),
+        chest: panel.querySelector('.lrr-chest'),
+      };
+      ui.closeBtn.onclick = () => { sound(); closePanel(true); };
+      ui.plaque.onclick = () => onBuyNext();
+      panelUi = ui;
+      return ui;
+    }
+    function paintBar(done, total, anim) {
+      if (!panelUi) return;
+      panelUi.fill.style.transition = anim && !calm() ? 'width .55s ease' : 'none';
+      panelUi.fill.style.width = (done / Math.max(1, total) * 100) + '%';
+      panelUi.txt.textContent = done + '/' + total;
+    }
+    function renderPanel(a) {
+      if (!a || !a.mapa_unico) return;
+      const ui = ensurePanelDom();
+      const s = save();
+      const st = window.LRRestaurar.status(s, a.templo);
+      shownDone = st.done;
+      const nextCfg = st.next >= 0 ? a.mapa_unico.pecas[st.next] : null;
+
+      ui.go.textContent = trR('go');
+      ui.doneTag.textContent = trR('done');
+      if (nextCfg) {
+        preloadPiece(a.id, st.next);
+        ui.partTag.textContent = tr(nextCfg.nome_chave);
+        ui.partTag.hidden = false;
+        ui.doneTag.hidden = true;
+        ui.plaque.hidden = false;
+        const falta = Math.max(0, st.cost - whole(s.blue));
+        ui.costB.textContent = fmtNum(st.cost);
+        ui.plaque.classList.toggle('short', falta > 0);
+        ui.faltaI.textContent = trR(falta === 1 ? 'falta1' : 'falta', { n: falta });
+        ui.plaque.setAttribute('aria-label', trR(st.cost === 1 ? 'cost1' : 'cost', { n: st.cost }) +
+          (falta ? ' · ' + trR(falta === 1 ? 'falta1' : 'falta', { n: falta }) : ''));
+      } else {
+        ui.partTag.hidden = true;
+        ui.doneTag.hidden = false;
+        ui.plaque.hidden = true;
+      }
+      mountChest(a, ui.chest, () => ({ done: shownDone, busy: building }), txt => message(txt, a));
+      paintBar(shownDone, a.construcoes, false);
+
+      panel.classList.remove('building');
+      panel.hidden = false;
+      panel.classList.add('on');
+      if (nextCfg) fitText(ui.go, ui.bw * 0.112);
+      board.style.setProperty('--wm-panel-h', (panel.offsetHeight || 156) + 'px');
+      updateBeacon(a);
+    }
+    function closePanel(recenter) {
+      if (!selectedArea || building) return;
+      selectedArea = null;
+      beacon.hidden = true;
+      beaconB.hidden = true;
+      panel.classList.remove('on', 'building');
+      panel.hidden = true;
+      if (recenter && focus && cam) {
+        name(focus);
+        paint(cam.focus(focus, false), true);
+      }
+    }
+
+    // ---------- animação suave de construção da peça direto no mapa ----------
+    function ensureShine(item) {
+      if (item.shine) return item.shine;
+      const maskUrl = item.imgs[3].dataset.src;
+      const mk = (bg, blend) => {
+        const d = document.createElement('div');
+        d.className = 'wm-shine';
+        d.style.backgroundImage = bg;
+        d.style.webkitMaskImage = 'url(' + maskUrl + ')';
+        d.style.maskImage = 'url(' + maskUrl + ')';
+        d.style.mixBlendMode = blend;
+        item.wrap.append(d);
+        return d;
+      };
+      item.shine = [
+        mk('linear-gradient(110deg,rgba(255,255,255,0) 40%,rgba(255,250,210,.88) 50%,rgba(255,255,255,0) 60%)', 'soft-light'),
+        mk('linear-gradient(110deg,rgba(255,255,255,0) 45%,rgba(255,250,220,.48) 50%,rgba(255,255,255,0) 55%)', 'normal'),
+      ];
+      return item.shine;
+    }
+    function pieceCloud(cfg) {
+      const [x1, y1, x2, y2] = cfg.caixa;
+      const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, bw = x2 - x1, bh = y2 - y1;
+      const t0 = performance.now();
+      for (let i = 0; i < 8; i++) {
+        fxPush({
+          kind: 'puff', t0: t0 + i * 18, life: rnd(850, 1200),
+          x: cx + rnd(-bw * 0.42, bw * 0.42), y: cy + rnd(-bh * 0.35, bh * 0.42),
+          vx: rnd(-0.45, 0.45), vy: rnd(-0.55, -0.1), g: -0.004,
+          r: Math.max(26, Math.min(64, Math.max(bw, bh) * 0.24)) * rnd(0.8, 1.25),
+          rot: 0, vr: 0, floor: 1e9,
+        });
+      }
+      fxBurst('dust', 16, { x: cx, y: y2 - bh * 0.08, dx: bw * 0.45, dy: 14, s0: 0.8, s1: 2.6, a0: 3.1, a1: 6.3, g: -0.015, l0: 600, l1: 980, r0: 8, r1: 18 });
+    }
+    async function buildOnMap(a, pieceIdx) {
+      const list = areaLayers.get(a.id);
+      const item = list && list[pieceIdx];
+      if (!item) return;
+      const cfg = item.cfg;
+      const [x1, y1, x2, y2] = cfg.caixa;
+      const cx = cfg.centro[0], cy = cfg.centro[1], bw = x2 - x1, bh = y2 - y1;
+
+      building = true;
+      beacon.hidden = true;
+      beaconB.hidden = true;
+      panel.classList.add('building');
+      tip.hidden = true;
+      preloadPiece(a.id, pieceIdx);
+      const decoded = Promise.all(item.imgs.map(im => (im.decode ? im.decode().catch(() => {}) : null)));
+
+      // Enquadra suavemente a peça no mapa com respiro ao redor (sem faixas verdes).
+      const padX = Math.max(130, bw * 0.42), padY = Math.max(120, bh * 0.45);
+      const focusRect = [Math.max(0, x1 - padX), Math.max(0, y1 - padY), Math.min(w.mapa.largura, x2 + padX), Math.min(w.mapa.altura, y2 + padY)];
+      const topH = parseFloat(board.style.getPropertyValue('--wm-top')) || 0;
+      const barH = (panelUi?.fill?.closest('.wm-bar')?.offsetHeight || 54) + topH + 54;
+      paint(cam.focusBox(focusRect, { top: barH, fill: 0.9, maxZ: 1.95 }), true);
+
+      // Mostra 5 pontinhos de etapa logo abaixo da peça
+      const dotEls = [...dotsEl.children];
+      dotEls.forEach((d, i) => d.classList.toggle('on', i === 0));
+      dotsEl.style.left = cx + 'px';
+      dotsEl.style.top = Math.min(w.mapa.altura - 36, y2 + 12) + 'px';
+      dotsEl.classList.add('on');
+
+      await Promise.all([wait(calm() ? 80 : 420), decoded]);
+      if (disposed) return;
+
+      const K = cfg.quique ?? 0.22;
+      const bs = v => +(1 + (v - 1) * K).toFixed(4);
+      const snd = sfx();
+
+      // Transições suaves: mapa base -> _2 -> _3 -> _4 -> _5
+      const stepKinds = ['leaf', 'stone', 'plank', null];
+      for (let step = 0; step < 4; step++) {
+        if (disposed) return;
+        const prevImg = step > 0 ? item.imgs[step - 1] : null;
+        const nextImg = item.imgs[step];
+
+        if (!calm()) {
+          snd?.clack?.();
+          if (step === 0) {
+            snd?.rustle?.();
+            fxBurst('leaf', 22, { x: cx, y: cy, dx: bw * 0.48, dy: bh * 0.42, s0: 1.4, s1: 4.2, a0: 3.3, a1: 6.1, g: 0.12, l0: 700, l1: 1150, r0: 5, r1: 10 });
+          } else if (step === 1) {
+            fxBurst('stone', 14, { x: cx, y: cy - bh * 0.1, dx: bw * 0.42, dy: bh * 0.25, s0: 1.0, s1: 3.2, a0: 3.6, a1: 5.8, g: 0.32, l0: 600, l1: 950, r0: 5, r1: 9, floor: y2 });
+          } else if (step === 2) {
+            fxBurst('plank', 10, { x: cx, y: cy, dx: bw * 0.4, dy: bh * 0.3, s0: 1.2, s1: 3.5, a0: 3.5, a1: 5.9, g: 0.28, l0: 650, l1: 1050, r0: 8, r1: 14, floor: y2 });
+          } else {
+            fxBurst('spark', 18, { x: cx, y: cy, dx: bw * 0.48, dy: bh * 0.45, s0: 0.5, s1: 1.8, a0: 0, a1: 6.28, g: -0.02, l0: 650, l1: 1100, r0: 5, r1: 10 });
+          }
+          await wait(160);
+          if (disposed) return;
+          snd?.thud?.(0.75);
+          pieceCloud(cfg);
+          if (prevImg && prevImg.animate) {
+            prevImg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+          }
+          nextImg.style.opacity = '1';
+          if (nextImg.animate) {
+            nextImg.animate([
+              { opacity: 0, transform: 'translateY(0) scale(' + bs(0.92) + ',' + bs(1.09) + ')' },
+              { opacity: 1, transform: 'translateY(' + (-12 * K).toFixed(1) + 'px) scale(' + bs(0.97) + ',' + bs(1.04) + ')', offset: 0.32 },
+              { transform: 'translateY(0) scale(' + bs(1.05) + ',' + bs(0.95) + ')', offset: 0.6 },
+              { opacity: 1, transform: 'translateY(0) scale(1,1)' },
+            ], { duration: 540, easing: 'cubic-bezier(.25,.75,.35,1)', fill: 'forwards' });
+          }
+          dotEls[step + 1].classList.add('on');
+          dotEls[step + 1].animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 340 });
+          await wait(580);
+          if (disposed) return;
+          if (prevImg) { prevImg.getAnimations?.().forEach(x => x.cancel()); prevImg.style.opacity = '0'; }
+          nextImg.getAnimations?.().forEach(x => x.cancel());
+          nextImg.style.opacity = '1';
+        } else {
+          if (prevImg) prevImg.style.opacity = '0';
+          nextImg.style.opacity = '1';
+          dotEls[step + 1].classList.add('on');
+          await wait(90);
+        }
+      }
+
+      // Libera texturas das etapas intermediárias (_2.._4) e brilhos para economizar VRAM no WebView Android.
+      if (!calm()) {
+        const shines = ensureShine(item);
+        snd?.plim?.([1568, 2093]);
+        shines.forEach(s => {
+          s.style.opacity = '1';
+          s.animate?.([{ backgroundPosition: '100% 0' }, { backgroundPosition: '0% 0' }], { duration: 760, easing: 'ease-in-out', fill: 'forwards' });
+        });
+        fxPush({ kind: 'glow', t0: performance.now(), life: 950, x: cx, y: cy, vx: 0, vy: 0, g: 0, r: Math.max(90, Math.max(bw, bh) * 0.65), rot: 0, vr: 0, floor: 1e9 });
+        fxBurst('spark', 26, { x: cx, y: cy, dx: bw * 0.5, dy: bh * 0.45, s0: 0.6, s1: 2.2, a0: 0, a1: 6.28, g: -0.02, l0: 750, l1: 1250, r0: 6, r1: 12 });
+        if (cfg.id === 'fonte') {
+          snd?.splash?.();
+          const wy = y1 + bh * 0.66;
+          fxBurst('drop', 24, { x: cx, y: wy, dx: 18, dy: 8, s0: 1.2, s1: 3.8, a0: 3.5, a1: 5.9, g: 0.22, l0: 500, l1: 900, r0: 2.5, r1: 4.8, floor: wy + 16 });
+          for (let r = 0; r < 3; r++) later(() => fxPush({ kind: 'ring', t0: performance.now(), life: 960, x: cx, y: wy + 6, vx: 0, vy: 0, g: 0, r: 16, rot: 0, vr: 0, floor: 1e9 }), r * 170);
+          startFonteWater(cfg);
+        }
+        await wait(780);
+        if (disposed) return;
+        shines.forEach(s => s.remove());
+        item.shine = null;
+      } else if (cfg.id === 'fonte') {
+        startFonteWater(cfg);
+      }
+      for (let k = 0; k < 3; k++) {
+        item.imgs[k].style.opacity = '0';
+        item.imgs[k].removeAttribute('src');
+      }
+      item.loadedAll = false;
+
+      dotsEl.classList.remove('on');
+      shownDone++;
+      paintBar(shownDone, a.construcoes, true);
+      panelUi?.chest?.animate?.([
+        { transform: 'translateY(-50%) scale(1)' },
+        { transform: 'translateY(-50%) scale(1.24) rotate(-8deg)' },
+        { transform: 'translateY(-50%) scale(1)' },
+      ], { duration: 480 });
+      ctx.paintHud?.();
+
+      const completedArea = shownDone >= a.construcoes;
+      if (completedArea) {
+        if (!calm()) {
+          snd?.plim?.([1046.5, 1318.5, 1568, 2093]);
+          fxBurst('spark', 46, { x: a.centro[0], y: a.centro[1], dx: 260, dy: 200, s0: 0.6, s1: 2.4, a0: 0, a1: 6.28, g: -0.015, l0: 900, l1: 1500, r0: 6, r1: 13 });
+        }
+        await wait(calm() ? 120 : 650);
+        if (disposed) return;
+        building = false;
+        renderPanel(a);
+        // Revela a Área 2 (dissipa nuvem e cadeado) mantendo a Área 1 restaurada visível!
+        await refresh();
+      } else {
+        await wait(calm() ? 80 : 380);
+        if (disposed) return;
+        building = false;
+        renderPanel(a);
+        focusAreaWithPanel(a, true);
+      }
+    }
+
+    function onBuyNext() {
+      if (building || busy || disposed || !selectedArea) return;
+      const a = selectedArea;
+      const s = save();
+      const R = window.LRRestaurar;
+      if (!R) return;
+      const st = R.status(s, a.templo);
+      if (st.next < 0 || st.locked) return;
+      R.unlockAudio?.();
+      const beforeBlue = whole(s.blue);
+      const res = R.restore(s, a.templo, st.next);
+      if (!res.ok) {
+        if (res.why === 'falta') {
+          panelUi?.plaque?.animate?.([
+            { transform: 'translateX(0)' }, { transform: 'translateX(-6px)' },
+            { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' },
+          ], { duration: 300 });
+          ctx.sound?.play('bad');
+          message(trR('hint'), a);
+          renderPanel(a);
+        }
+        return;
+      }
+      // Pago e gravado antes da animação (fechar no meio não cobra de novo nem desfaz).
+      if (ctx.saveOnly) ctx.saveOnly(); else ctx.persist();
+      sound();
+      const pieceCfg = a.mapa_unico.pecas[st.next];
+      spendBlueFx(res.custo, beforeBlue, whole(s.blue), pieceScreenPoint(pieceCfg));
+      buildOnMap(a, st.next);
+    }
+
+    // ---------- layout, nuvens e refresh ----------
     function layout() {
       pointers.clear();
       const box = board.getBoundingClientRect();
@@ -85,8 +764,13 @@
       if (!w || !view.clientWidth || !view.clientHeight) return;
       const headH = q('.wm-header')?.offsetHeight || 54;
       cam = M.camera(w, view.clientWidth, view.clientHeight, { top: topH + headH, bottom: botH });
-      name(focus);
-      paint(cam.focus(focus, false));
+      name(selectedArea || focus);
+      if (selectedArea && selectedArea.mapa_unico) {
+        board.style.setProperty('--wm-panel-h', (panel.offsetHeight || 156) + 'px');
+        focusAreaWithPanel(selectedArea, false);
+      } else {
+        paint(cam.focus(focus, false));
+      }
     }
     function cover(a) {
       const cloud = image(base + a.nevoa, 'wm-fog'), lock = image(base + w.icones.cadeado, 'wm-lock');
@@ -96,26 +780,31 @@
       scene.append(cloud, lock);
       locked.set(a.id, { cloud, lock });
     }
-    async function reveal(id) {
-      const pair = locked.get(id);
+    async function reveal(areaId) {
+      const pair = locked.get(areaId);
       if (!pair) return;
       if (!calm()) {
         pair.cloud.classList.add('wm-clear');
         pair.lock.classList.add('wm-hop');
         await delay(810);
       }
-      pair.cloud.remove(); pair.lock.remove(); locked.delete(id);
+      pair.cloud.remove(); pair.lock.remove(); locked.delete(areaId);
     }
     async function refresh() {
-      if (!w || disposed || inside) return;
+      if (!w || disposed || inside || building) return;
       if (busy) { dirty = true; return; }
       dirty = false;
       busy = true;
       const s = save(), key = id + ':seen';
       if (M.migrate(s, w)) ctx.persist();
+      syncPieces();
       focus = M.current(s, w);
-      name(focus);
-      paint(cam.focus(focus, false), true);
+      if (!selectedArea) {
+        name(focus);
+        paint(cam.focus(focus, false), true);
+      } else {
+        renderPanel(selectedArea);
+      }
       for (const a of w.areas) {
         buttons.get(a.id).setAttribute('aria-label', tr(a.nome_chave) +
           (a.id > focus.id ? ', ' + tr('locked') : ''));
@@ -126,6 +815,10 @@
       for (const a of w.areas) {
         if (a.id > focus.id || disposed) break;
         if (!locked.has(a.id)) continue;
+        // Se estava com o painel aberto na área recém concluída, recua suavemente para mostrar a nuvem abrindo.
+        if (selectedArea) {
+          paint(cam.focus(a, false), true);
+        }
         await delay(calm() ? 0 : 450);
         if (disposed) return;
         await reveal(a.id);
@@ -153,48 +846,49 @@
         const award = M.claim(save(), w, a.id);
         if (!award) return notify(tr('soon'));
         btn.disabled = true;
+        btn.classList.add('claimed');
         const from = btn.getBoundingClientRect();
         ctx.persist();
-        // Os dois saldos da Home reaparecem no mapa ao fechar a tela da obra.
-        ctx.closeArea();
-        if (award.coins) ctx.gain('coins', award.coins, from, 220);
-        if (award.blue) ctx.gain('blue', award.blue, from, award.coins ? 550 : 220);
+        if (!a.mapa_unico) ctx.closeArea?.();
+        if (award.coins) ctx.gain('coins', award.coins, from, 150);
+        if (award.blue) ctx.gain('blue', award.blue, from, award.coins ? 480 : 150);
       };
     }
+
     async function openArea(areaId) {
-      if (busy || inside || disposed) return false;
+      if (busy || inside || building || disposed) return false;
       const a = w.areas[areaId - 1];
       if (!a) return false;
       sound();
-      if (a.id > M.current(save(), w).id) { message(tr('locked'), a); return false; }
+      if (a.id > M.current(save(), w).id) {
+        if (selectedArea) closePanel(false);
+        message(tr('locked'), a);
+        return false;
+      }
+      // Mapa Único: reformas acontecem direto sobre o mapa (sem tela separada).
+      if (a.mapa_unico) {
+        tip.hidden = true;
+        selectedArea = a;
+        name(a);
+        renderPanel(a);
+        focusAreaWithPanel(a, true);
+        return true;
+      }
+      // Demais áreas (incluindo Área 2 enquanto aguarda arte nova do Mapa Único): sem tela separada.
+      if (selectedArea) closePanel(false);
       busy = true; tip.hidden = true;
       name(a);
       paint(cam.focus(a, true), true);
       await delay(calm() ? 0 : 475);
       if (disposed) return false;
-      if (!a.templo && !ctx.areaScreens?.[a.key]) {
-        message(tr('soon'), a);
-        await delay(1000);
-        if (disposed) return false;
-        name(focus); paint(cam.focus(focus, false), true);
-        await delay(calm() ? 0 : 465);
-        busy = false;
-        if (dirty) refresh();
-        return false;
-      }
-      const screen = a.templo ? ctx.openTemple : ctx.areaScreens[a.key];
-      inside = true; busy = false;
-      const returned = () => { inside = false; refresh(); };
-      const opened = screen(a, {
-        close: returned,
-        mountChest: (...args) => mountChest(a, ...args),
-        built: piece => {
-          if (!M.build(save(), w, a.id, piece)) return false;
-          ctx.persist(); return true;
-        },
-      });
-      if (opened === false) returned();
-      return opened !== false;
+      message(tr('soon'), a);
+      await delay(1000);
+      if (disposed) return false;
+      name(focus); paint(cam.focus(focus, false), true);
+      await delay(calm() ? 0 : 465);
+      busy = false;
+      if (dirty) refresh();
+      return false;
     }
 
     // Unificar toque, arraste e pinça. Reancorar ao trocar o número de dedos evita saltos.
@@ -206,7 +900,7 @@
     let start, origin, tap;
     function anchor() { start = M.gesture([...pointers.values()]); origin = pos; }
     view.onpointerdown = e => {
-      if (busy || inside || e.button !== 0 || pointers.size >= 2) return;
+      if (busy || inside || building || e.button !== 0 || pointers.size >= 2) return;
       view.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, point(e));
       tap = pointers.size === 1;
@@ -227,14 +921,16 @@
       if (tap && e.type === 'pointerup' && Math.hypot(p.x - start.x, p.y - start.y) < 7) {
         const a = M.target(w, (p.x - pos.x) / pos.s, (p.y - pos.y) / pos.s);
         if (a) openArea(a.id);
+        else if (selectedArea) closePanel(false);
       }
     };
     view.onwheel = e => {
       e.preventDefault();
-      if (busy || inside || pointers.size) return;
+      if (busy || inside || building || pointers.size) return;
       const p = point(e);
       paint(cam.move(pos, { ...p, distance: 1 }, { ...p, distance: Math.exp(-e.deltaY * .002) }));
     };
+
     try {
       layout();
       const response = await fetch(base + 'config.json');
@@ -249,23 +945,29 @@
       q('.wm-name small').textContent = tr(w.nome_chave);
       scene.style.width = w.mapa.largura + 'px';
       scene.style.height = w.mapa.altura + 'px';
-      scene.append(image(base + w.mapa.arquivo, 'wm-base'));
+      fxCanvas.width = Math.round(w.mapa.largura / 2);
+      fxCanvas.height = Math.round(w.mapa.altura / 2);
+      fxCtx = fxCanvas.getContext('2d');
+      fxCtx?.scale(0.5, 0.5);
+      scene.prepend(image(base + w.mapa.arquivo, 'wm-base'));
+      buildPieceLayers();
+      const pieceDecodes = syncPieces();
       const seen = save().areaProgress[id + ':seen'];
       for (const a of [...w.areas].reverse()) if (a.id > seen) cover(a);
       for (const a of w.areas) {
         const btn = document.createElement('button'), [l, t, r, b] = a.caixa;
         btn.className = 'wm-hit'; btn.type = 'button';
-        btn.style.cssText = 'left:' + l + 'px;top:' + t + 'px;width:' + (r-l) + 'px;height:' + (b-t) + 'px';
+        btn.style.cssText = 'left:' + l + 'px;top:' + t + 'px;width:' + (r - l) + 'px;height:' + (b - t) + 'px';
         btn.onclick = e => { if (!e.detail) openArea(a.id); };
         scene.append(btn); buttons.set(a.id, btn);
       }
-      await Promise.all([...scene.querySelectorAll('img')].map(img => img.decode()));
-      // O atalho pode terminar de ler os PNGs antes de a Home sair da tela de carga.
+      const baseAndFog = [...scene.querySelectorAll('.wm-base, .wm-fog, .wm-lock')].map(img => img.decode().catch(() => {}));
+      await Promise.all([...baseAndFog, ...pieceDecodes]);
       while (!disposed && (!board.clientWidth || !board.clientHeight || document.getElementById('loading'))) {
         await new Promise(requestAnimationFrame);
       }
       if (disposed) return false;
-      document.fonts?.ready.then(() => { if (!disposed) name(focus); });
+      document.fonts?.ready.then(() => { if (!disposed) name(selectedArea || focus); });
       layout();
       if (!cam) throw Error('viewport');
       let size = [board.clientWidth, board.clientHeight];
@@ -289,8 +991,14 @@
       return false;
     }
   }
+
   Object.assign(M, {
-    open, close: () => active?.close(), isOpen: () => !!active,
-    openArea: id => active?.openArea(id), refresh: () => active?.refresh(),
+    open,
+    close: () => active?.close(),
+    handleBack: () => active ? active.handleBack() : false,
+    isOpen: () => !!active,
+    openArea: id => active?.openArea(id),
+    refresh: () => active?.refresh(),
+    _state: () => active?._state() || { open: false },
   });
 })(window.LRMapa);

@@ -5129,7 +5129,7 @@
       }
       return 'janela';
     }
-    if (window.LRMapa?.isOpen()) { LRMapa.close(); return 'mapa'; }
+    if (window.LRMapa?.isOpen()) { if (LRMapa.handleBack) LRMapa.handleBack(); else LRMapa.close(); return 'mapa'; }
     if (scene === 'play') { openPause(); return 'pausa'; }
     return scene === 'menu' ? 'menu' : 'ignorado';
   }
@@ -6557,7 +6557,7 @@
     if (LRMapa.isOpen()) return LRMapa.close();
     const sync = () => { persist(); LRHome.paint(); };
     LRMapa.open({
-      world: 1, getSave: () => save, persist: sync, T, sound: Sound, gain: gainFx,
+      world: 1, getSave: () => save, persist: sync, saveOnly: () => persist(), paintHud: () => LRHome.paint(), T, sound: Sound, gain: gainFx,
       openTemple: (area, hooks) => LRRestaurar.open({
         world: area.templo, getSave: () => save, persist: sync, T, sound: Sound, ...hooks,
       }),
@@ -6647,6 +6647,7 @@
     open: (name) => {
       Sound.init(); Sound.play('click');
       if (window.LRMapa?.isOpen()) {
+        if (name === 'restore') { LRMapa.openArea(1); return; }
         LRMapa.close();
         if (name === 'missions') return;
       }
