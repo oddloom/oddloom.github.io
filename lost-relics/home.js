@@ -100,7 +100,8 @@
     b.setAttribute('aria-label', locked ? label + ': ' + locked : label);
     if (locked) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
     t.textContent = label; fit(t, 27);
-    b.querySelector('.hm-dot').hidden = !badge || !!locked;
+    const dot = b.querySelector('.hm-dot');
+    if (dot) dot.hidden = !badge || !!locked;
   }
 
   function offer(id, label, size) {
@@ -135,8 +136,8 @@
     $('hmEnergy').setAttribute('aria-label', s.labels.energy);
     $('hmGear').setAttribute('aria-label', s.labels.settings);
     paintEnergy();
-    slot('hmHarvest', s.labels.harvest, s.badges.temple, s.locks.temple);
-    slot('btnTemple', s.labels.sanctuary, s.badges.temple, s.locks.temple);
+    slot('hmHarvest', s.labels.harvest, false, s.locks.temple);
+    slot('btnTemple', s.labels.sanctuary, false, s.locks.temple);
     $('hmTicket').hidden = !s.showTicket;
     if (s.showTicket) offer('hmTicket', s.labels.ticket, 29);
     $('hmStarter').hidden = !s.showStarter;

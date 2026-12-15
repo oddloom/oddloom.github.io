@@ -52,7 +52,7 @@
 .lrw-prata .lrw-place { background-image: url(assets/ranking/medalha_prata.webp); color: #373738; }
 .lrw-bronze .lrw-place { background-image: url(assets/ranking/medalha_bronze.webp); }
 .lrw-portrait { display: block; aspect-ratio: 1; position: relative; background: url(assets/ranking/moldura_avatar.webp) center/contain no-repeat; }
-.lrw-portrait img { position: absolute; inset: 7%; height: 86%; width: 86%; object-fit: contain; }
+.lrw-portrait img { position: absolute; inset: 10%; height: 80%; width: 80%; border-radius: 50%; object-fit: cover; }
 .lrw-row > .lrw-portrait { position: absolute; left: 19.3%; height: 82%; }
 .lrw-podium > .lrw-portrait { left: 19.4%; height: 71%; }
 .lrw:focus { outline: none; }
@@ -77,8 +77,8 @@
 .lrw-loading { width: 32cqw; }
 .lrw-picker { position: absolute; inset: 0; background: #05160dba; z-index: 3; }
 .lrw-pick-card { background: #153326; border: 3px solid #d4a84b; border-radius: 6cqw; box-shadow: inset 0 0 20px #061809,0 6px 22px #030b06; padding: 6cqw 3cqw 4cqw; font-size: 5cqw; }
-.lrw-choices { display: flex; margin: 5cqw 0; gap: 1.5cqw; }
-.lrw-choices .lrw-portrait { width: 15cqw; }
+.lrw-choices { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; margin: 5cqw 0; gap: 2cqw; }
+.lrw-choices .lrw-portrait { width: 14cqw; }
 .lrw-choices button[aria-pressed=true] { filter: drop-shadow(0 0 5px #ffdb4d); }
 .lrw .lrw-small { padding: .65em 1.35em; border-radius: 999px; border: 2px solid #ffd87c; background: #216449; font-size: 4cqw; }
 @media (max-aspect-ratio: 3/5) { .lrw-stage { width: 100%; max-width: 580px; } }

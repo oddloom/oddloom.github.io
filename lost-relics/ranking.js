@@ -14,8 +14,23 @@
   };
   const strings = () => copy[root.I18N?.lang] || copy.en;
   const animals = ['tucano', 'macaco', 'arara', 'preguica', 'sapo'];
+  // Catálogo unificado (1..10): 1..8 do Perfil (inclui 2=arara, 3=macaco, 4=tucano) + 9=preguiça, 10=sapo.
+  const avatars = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const pfToAnimal = { 2: 'arara', 3: 'macaco', 4: 'tucano', 9: 'preguica', 10: 'sapo' };
+  const animalToPf = { arara: 2, macaco: 3, tucano: 4, preguica: 9, sapo: 10 };
   const medals = ['ouro','prata','bronze'];
-  const picture = id => 'assets/ranking/' + id + '.webp';
+  const picture = (id, srcOf) => {
+    const n = avatars.includes(+id) ? +id : (animalToPf[id] || 4);
+    if (typeof srcOf === 'function') return srcOf(n);
+    if (n === 9) return 'assets/ranking/preguica.webp';
+    if (n === 10) return 'assets/ranking/sapo.webp';
+    return 'assets/ui-lr/perfil/avatar-0' + n + '-128.webp';
+  };
+  const avatarOf = (p) => {
+    if (p && avatars.includes(+p.pf)) return +p.pf;
+    if (p && animalToPf[p.animal]) return animalToPf[p.animal];
+    return 4;
+  };
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
     e.className = cls;
@@ -29,9 +44,9 @@
     b.onclick = action;
     return b;
   }
-  function portrait(id) {
+  function portrait(id, srcOf) {
     const frame = el('span','lrw-portrait'), face = el('img','');
-    face.src = picture(animals.includes(id) ? id : animals[0]);
+    face.src = picture(id, srcOf);
     face.alt = '';
     frame.append(face);
     return frame;
@@ -101,17 +116,37 @@
       if (trophy) tab.setAttribute('aria-current','page');
       q('.lrw-nav').append(tab);
     }
+    const avatarLabel = (n) => {
+      const a = pfToAnimal[n];
+      const idx = a ? animals.indexOf(a) : -1;
+      return idx >= 0 ? s[9 + idx] : api.T('pf.av', { n });
+    };
+    const myCurrentAv = () => {
+      const local = api.avatar();
+      if (api.avatarSet?.() && avatars.includes(+local)) return +local;
+      if (mineData) return avatarOf(mineData);
+      return avatars.includes(+local) ? +local : 4;
+    };
     function pick() {
       if (!mineData) return exit('profile');
       click();
       picker = el('div','lrw-picker');
       const card = el('div','lrw-pick-card');
-      card.append(el('strong','',s[6]));
+      card.append(el('strong','',api.T('pf.avatar') || s[6]));
       const choices = el('div','lrw-choices');
-      animals.forEach((animal,i) => {
-        const b = button('',s[9+i], () => { back(); if (animal !== mineData.animal) load(animal); });
-        b.setAttribute('aria-pressed', String(animal === mineData.animal));
-        b.append(portrait(animal));
+      const cur = myCurrentAv();
+      avatars.forEach((av) => {
+        const b = button('', avatarLabel(av), () => {
+          back();
+          if (av !== cur) {
+            api.setAvatar?.(av);
+            if (mineData) { mineData.pf = av; if (pfToAnimal[av]) mineData.animal = pfToAnimal[av]; }
+            pin();
+            load(av);
+          }
+        });
+        b.setAttribute('aria-pressed', String(av === cur));
+        b.append(portrait(av, api.avatarSrc));
         choices.append(b);
       });
       const cancel = button('lrw-small',api.T('close'),back);
@@ -130,7 +165,7 @@
       const number = el('b','lrw-place',position);
       if (position.length >= 4) number.classList.add('lrw-long');
       number.setAttribute('aria-label',s[8]+' '+position);
-      const face = portrait(p.animal);
+      const face = portrait(self ? myCurrentAv() : avatarOf(p), api.avatarSrc);
       const name = el('b','lrw-name',p.name);
       name.dir = 'auto';
       name.title = p.name;
@@ -138,13 +173,13 @@
       level.setAttribute('aria-label',api.T('level') + ' ' + p.level);
       item.append(number, face, name, flag(p.country), el('i','lrw-pyramid'), level);
       if (self) {
-        item.append(button('lrw-animal',mineData ? s[6] : s[7],pick), button('lrw-profile',s[7],()=>exit('profile')));
+        item.append(button('lrw-animal',mineData ? (api.T('pf.avatar') || s[6]) : s[7],pick), button('lrw-profile',s[7],()=>exit('profile')));
       }
       return item;
     }
     function pin() {
-      const fallback = {name:api.name() || api.T('rank.you'),level:state.level,
-        animal:({2:'arara',3:'macaco',4:'tucano'})[api.avatar()] || 'tucano'};
+      const av = myCurrentAv();
+      const fallback = {name:api.name() || api.T('rank.you'),level:state.level, pf: av, animal: pfToAnimal[av] || 'tucano'};
       mine.replaceChildren(row(mineData || fallback,true));
     }
     // Só monta a janela visível e uma pequena margem. As três medalhas têm altura própria.
@@ -204,19 +239,27 @@
       }
       list.replaceChildren(box);
     }
-    async function load(animal) {
-      const controller = new AbortController(), pos = animal ? list.scrollTop : 0;
+    async function load(pickedAv) {
+      const controller = new AbortController(), pos = pickedAv ? list.scrollTop : 0;
       pending?.abort();
       pending = controller;
       const timeout = setTimeout(()=>controller.abort(),10000);
       rows = [];
       message(false);
       try {
-        const result = await api.fetchBoard({animal,signal:controller.signal});
+        const opts = { signal: controller.signal };
+        if (avatars.includes(+pickedAv)) {
+          opts.pf = +pickedAv;
+          if (pfToAnimal[+pickedAv]) opts.animal = pfToAnimal[+pickedAv];
+        } else if (animals.includes(pickedAv)) {
+          opts.animal = pickedAv;
+        }
+        const result = await api.fetchBoard(opts);
         if (!rootEl.isConnected || pending !== controller) return;
         if (!Array.isArray(result?.rows)) throw Error('ranking');
         rows = result.rows.slice(0,1000);
         mineData = result.me || null;
+        if (mineData) api.onMe?.(mineData);
         pin();
         pending = null;
         if (!rows.length) return message(false);

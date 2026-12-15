@@ -271,8 +271,11 @@
     if (data.avatar === undefined && saved) return setAvatar(saved);
     return pushAvatar();
   }
-  // avatar novo do perfil (1 a 8): guardado aqui até o servidor aceitar; servidor antigo responde 400 e fica pendente
-  const PF_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
+  // avatar unificado do perfil e ranking (1 a 10): guardado aqui até o servidor aceitar; servidor antigo responde 400 e fica pendente
+  const PF_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const PF_ANIMAL = { 2: 'arara', 3: 'macaco', 4: 'tucano', 9: 'preguica', 10: 'sapo' };
+  const getAutoAnimal = () => (typeof data.animal === 'string' ? data.animal : '');
+  const getPf = () => (PF_IDS.includes(+data.pf) ? +data.pf : 0);
   async function pushPf() {
     if (!data.pfDirty || !PF_IDS.includes(data.pf)) return true;
     if (!API || ((!data.playerId || !data.token) && !getSession())) return false;
@@ -317,7 +320,7 @@
     return listLevel(id, w);
   }
   // O Mundial não usa os placares do Difícil. Não põe credenciais na URL nem guarda a lista no aparelho.
-  async function worldRanking(save, { progressOnly, animal, signal } = {}) {
+  async function worldRanking(saveState, { progressOnly, animal, pf, signal } = {}) {
     const session = getSession();
     if (progressOnly && (!API || (!session && (!data.playerId || !data.token)))) {
       // (14/12) quem nunca se registrou entra com nome e bicho aleatórios em vez de ficar de fora
@@ -325,16 +328,20 @@
     }
     const build = () => {
       const body = { progressOnly, animal };
+      if (PF_IDS.includes(+pf)) {
+        body.pf = +pf;
+        if (!body.animal && PF_ANIMAL[+pf]) body.animal = PF_ANIMAL[+pf];
+      }
       if (session) body.session = session;
       else if (data.playerId && data.token) {
         body.playerId = data.playerId;
         body.token = data.token;
-        body.era = save.era;
-        if (Number.isInteger(save.unlocked) && save.unlocked >= 1 && save.unlocked <= root.LEVELS.length) {
-          body.stars = Array.from({ length: save.unlocked - 1 }, (_, i) => save.stars?.[i + 1] || 0).join('');
+        body.era = saveState.era;
+        if (Number.isInteger(saveState.unlocked) && saveState.unlocked >= 1 && saveState.unlocked <= root.LEVELS.length) {
+          body.stars = Array.from({ length: saveState.unlocked - 1 }, (_, i) => saveState.stars?.[i + 1] || 0).join('');
         }
-        // bicho aleatório do registro automático: vai uma vez só; a escolha no Ranking nunca é sobrescrita
-        if (!animal && data.autoName && !data.animalSent && data.animal) body.animal = data.animal;
+        // bicho aleatório do registro automático: vai uma vez só; a escolha no Ranking/Perfil nunca é sobrescrita
+        if (!body.animal && !body.pf && data.autoName && !data.animalSent && data.animal) body.animal = data.animal;
       }
       return body;
     };
@@ -346,17 +353,18 @@
       catch (e) {
         if (e.status !== 401) throw e;
         data.playerId = ''; data.token = ''; data.animalSent = false; // o servidor esqueceu a identidade: a foto sorteada volta a ser enviada
-        try { LRStorage.setItem(KEY, JSON.stringify(data)); } catch (err) {}
+        save();
         if (!await ensureIdentity()) throw e;
         body = build();
         result = await call();
       }
     } else result = await call();
-    if (body.animal && data.autoName && !data.animalSent) {
-      // qualquer foto confirmada (a nossa ou a escolhida no seletor) encerra a foto automática
-      data.animalSent = true; try { LRStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+    if ((body.animal || body.pf) && data.autoName && !data.animalSent) {
+      // qualquer foto confirmada (a nossa ou a escolhida no seletor/perfil) encerra a foto automática
+      data.animalSent = true; save();
     }
+    if (result && result.me && result.me.animal && !data.animal) { data.animal = result.me.animal; save(); }
     return result;
   }
-  root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar, setPf, syncPf, worldRanking };
+  root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar, setPf, syncPf, getPf, getAutoAnimal, worldRanking };
 })(window);

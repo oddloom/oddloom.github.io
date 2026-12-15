@@ -9,7 +9,7 @@
     { key: 'emerald', h: 150, s: 72, l: 33, shape: 'emerald', style: 'step' },
     { key: 'sapphire', h: 218, s: 82, l: 43, shape: 'trillion', style: 'brilliant' },
     { key: 'topaz', h: 43, s: 96, l: 51, shape: 'pear', style: 'brilliant' },
-    { key: 'amethyst', h: 280, s: 56, l: 47, shape: 'losango', style: 'brilliant' },
+    { key: 'amethyst', h: 280, s: 56, l: 47, shape: 'trillion', style: 'brilliant' },
     { key: 'diamond', h: 205, s: 14, l: 68, shape: 'round', style: 'brilliant', fire: true },
   ];
   const LIGHT = (() => { const x = -0.6, y = -0.8, n = Math.hypot(x, y); return [x / n, y / n]; })();
@@ -299,7 +299,7 @@
         if (set === 'nodes') {
           AI.nodeCanvas[k] = im;
           canvasToUrl(im, (u) => { if (u) { AI.nodes[k] = u; delete AI.nodeCanvas[k]; } });
-        } else { AI[set][k] = im; cache = new Map(); cacheSize = 0; }
+        } else { AI[set][k] = im; cache = new Map(); cacheSize = 0; if (set === 'gems') for (const ik in iconCache) delete iconCache[ik]; }
       }, () => setTimeout(next, 16));
     };
     next();

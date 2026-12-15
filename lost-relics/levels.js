@@ -10,150 +10,150 @@
   const LEVELS = [
     // ---- Mundo 1 = AMAZÔNIA (18/10, pedido dele): fases 1-21, introdutórias, com todos os tutoriais e os bichos da floresta ----
     // (jiboia, sapo e aranha). As fases que eram 1-51 andaram +15 (save.v3 no game.js migra o progresso).
-    { /*1*/ moves: 15, colors: 5, goals: [{ type: 'score', target: 1500 }], tut: 'swap', layout: FULL },
-    { /*2*/ moves: 18, colors: 5, goals: [{ type: 'collect', color: 0, target: 25 }], tut: 'collect', layout: FULL },
-    { /*3*/ moves: 14, colors: 5, goals: [{ type: 'score', target: 5000 }], tut: 'line', layout: FULL },
-    { /*4*/ moves: 15, colors: 5, goals: [{ type: 'sand' }], tut: 'sand', layout: [
+    { /*1*/ fundo: 'selva',  moves: 15, colors: 5, goals: [{ type: 'score', target: 1500 }], tut: 'swap', layout: FULL },
+    { /*2*/ fundo: 'selva',  moves: 18, colors: 5, goals: [{ type: 'collect', color: 0, target: 25 }], tut: 'collect', layout: FULL },
+    { /*3*/ fundo: 'cenote',  moves: 14, colors: 5, goals: [{ type: 'score', target: 5000 }], tut: 'line', layout: FULL },
+    { /*4*/ fundo: 'selva',  moves: 15, colors: 5, goals: [{ type: 'sand' }], tut: 'sand', layout: [
       '........', '........', '........', '...ss...', '..ssss..', '...ss...', '........', '........'] },
-    { /*5*/ moves: 18, colors: 5, goals: [{ type: 'sand' }], tut: 'barrel', layout: [
+    { /*5*/ fundo: 'cenote',  moves: 18, colors: 5, goals: [{ type: 'sand' }], tut: 'barrel', layout: [
       '........', '.ss..ss.', '.ss..ss.', '........', '........', '.ss..ss.', '.ss..ss.', '........'] },
     // fase 6: desafio introdutório de rubis (a onça foi removida)
-    { /*6*/ moves: 16, colors: 5, goals: [{ type: 'collect', color: 0, target: 22 }], layout: FULL },
-    { /*7*/ moves: 16, colors: 5, goals: [{ type: 'artifact', target: 1 }], artifacts: 1, artifactMax: 1, tut: 'artifact', layout: [
+    { /*6*/ fundo: 'floresta_nuvens',  moves: 16, colors: 5, goals: [{ type: 'collect', color: 0, target: 22 }], layout: FULL },
+    { /*7*/ fundo: 'cenote',  moves: 16, colors: 5, goals: [{ type: 'artifact', target: 1 }], artifacts: 1, artifactMax: 1, tut: 'artifact', layout: [
       '....a...', '........', '........', '........', '........', '........', '........', '........'] },
-    { /*8*/ moves: 18, colors: 5, goals: [{ type: 'vine', target: 8 }], tut: 'vine', layout: [
+    { /*8*/ fundo: 'templo_sol',  moves: 18, colors: 5, goals: [{ type: 'vine', target: 8 }], tut: 'vine', layout: [
       '........', '........', '..v..v..', '...vv...', '...vv...', '..v..v..', '........', '........'] },
-    { /*9*/ moves: 14, colors: 5, goals: [{ type: 'rock', target: 7 }], tut: 'rock', layout: [
+    { /*9*/ fundo: 'floresta_nuvens',  moves: 14, colors: 5, goals: [{ type: 'rock', target: 7 }], tut: 'rock', layout: [
       '........', '........', '........', '........', '........', 'r.rr.rr.', '.r....r.', '........'] },
     // fase 10 = JIBOIA na margem do rio (areia)
-    { /*10*/ moves: 10, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'boa', bossHp: 4, tut: 'boa', layout: [
+    { /*10*/ fundo: 'templo_sol',  moves: 10, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'boa', bossHp: 4, tut: 'boa', layout: [
       '........', '........', '........', '..ssss..', '..ssss..', '........', '........', '........'] },
-    { /*11*/ moves: 16, colors: 5, goals: [{ type: 'score', target: 9000 }], tut: 'idol', layout: FULL },
-    { /*12*/ moves: 20, colors: 6, goals: [{ type: 'collect', color: 5, target: 20 }], tut: 'diamond', layout: FULL },
+    { /*11*/ fundo: 'selva',  moves: 16, colors: 5, goals: [{ type: 'score', target: 9000 }], tut: 'idol', layout: FULL },
+    { /*12*/ fundo: 'lagoa_lua',  moves: 20, colors: 6, goals: [{ type: 'collect', color: 5, target: 20 }], tut: 'diamond', layout: FULL },
     // fase 13 = SAPO venenoso nas vitórias-régias
-    { /*13*/ moves: 12, colors: 6, goals: [{ type: 'boss', target: 1 }], bossKind: 'frog', bossHp: 3, tut: 'frog', layout: [
+    { /*13*/ fundo: 'cenote',  moves: 12, colors: 6, goals: [{ type: 'boss', target: 1 }], bossKind: 'frog', bossHp: 3, tut: 'frog', layout: [
       'xx....xx', 'x......x', '........', '........', '........', '........', 'x......x', 'xx....xx'] },
-    { /*14*/ moves: 28, colors: 6, goals: [{ type: 'sand' }, { type: 'vine', target: 4 }], layout: [
+    { /*14*/ fundo: 'floresta_nuvens',  moves: 28, colors: 6, goals: [{ type: 'sand' }, { type: 'vine', target: 4 }], layout: [
       '........', '........', '.vssssv.', '..s..s..', '..s..s..', '.vssssv.', '........', '........'] },
     // ---- fases 15-20 (18/10, pedido dele): 1 fase por tronco da trilha (a pintura tem 21). Só mecânicas que a Amazônia já ensinou. ----
-    { /*15*/ moves: 22, colors: 6, goals: [{ type: 'collect', color: 3, target: 28 }], layout: FULL },
-    { /*16*/ moves: 14, colors: 5, goals: [{ type: 'rock', target: 9 }], layout: [
+    { /*15*/ fundo: 'templo_sol',  moves: 22, colors: 6, goals: [{ type: 'collect', color: 3, target: 28 }], layout: FULL },
+    { /*16*/ fundo: 'selva',  moves: 14, colors: 5, goals: [{ type: 'rock', target: 9 }], layout: [
       '........', '........', '........', '........', 'r.rr.rr.', '.r.rr.r.', '........', '........'] },
-    { /*17*/ moves: 14, colors: 5, goals: [{ type: 'artifact', target: 2 }], artifacts: 2, artifactMax: 1, layout: [
+    { /*17*/ fundo: 'lagoa_lua',  moves: 14, colors: 5, goals: [{ type: 'artifact', target: 2 }], artifacts: 2, artifactMax: 1, layout: [
       '....a...', '........', '........', '........', '........', '........', '........', '........'] },
-    { /*18*/ moves: 32, colors: 6, goals: [{ type: 'vine', target: 10 }], layout: [
+    { /*18*/ fundo: 'floresta_nuvens',  moves: 32, colors: 6, goals: [{ type: 'vine', target: 10 }], layout: [
       '........', '........', '.v....v.', '..v..v..', '...vv...', '..v..v..', '.v....v.', '........'] },
-    { /*19*/ moves: 16, colors: 5, goals: [{ type: 'score', target: 12000 }], layout: FULL },
+    { /*19*/ fundo: 'templo_sol',  moves: 16, colors: 5, goals: [{ type: 'score', target: 12000 }], layout: FULL },
     // fase 20 = ARANHA-TECELÃ (18/10): casulos com contagem; quebrar o casulo antes de zerar ou perde 2 movimentos
-    { /*20*/ weak: true, moves: 29, colors: 6, goals: [{ type: 'boss', target: 1 }], bossKind: 'spider', bossHp: 4, tut: 'spider', layout: FULL },
+    { /*20*/ fundo: 'lagoa_lua',  weak: true, moves: 29, colors: 6, goals: [{ type: 'boss', target: 1 }], bossKind: 'spider', bossHp: 4, tut: 'spider', layout: FULL },
     // fase 21 = chefe final da Amazônia: a aranha volta entre as pedras da trilha
-    { /*21*/ weak: true, moves: 24, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'spider', bossHp: 5, boss: true, tut: 'spider', layout: [
+    { /*21*/ fundo: 'templo_sol',  weak: true, moves: 24, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'spider', bossHp: 5, boss: true, tut: 'spider', layout: [
       'r......r', '........', '........', '........', '........', '........', '........', 'r..rr..r'] },
     // ---- Mundo 2 = Selva Esmeralda (eram as fases 1-21) ----
-    { /*22*/ moves: 15, colors: 5, goals: [{ type: 'score', target: 2000 }], layout: FULL },
-    { /*23*/ moves: 18, colors: 5, goals: [{ type: 'collect', color: 0, target: 30 }], layout: FULL },
-    { /*24*/ moves: 10, colors: 5, goals: [{ type: 'moss' }], tut: 'moss', layout: ['........', '........', '........', '...mm...', '...mm...', '........', '........', '........'] },
-    { /*25*/ moves: 15, colors: 5, goals: [{ type: 'sand' }], layout: [
+    { /*22*/ fundo: 'cenote',  moves: 15, colors: 5, goals: [{ type: 'score', target: 2000 }], layout: FULL },
+    { /*23*/ fundo: 'floresta_nuvens',  moves: 18, colors: 5, goals: [{ type: 'collect', color: 0, target: 30 }], layout: FULL },
+    { /*24*/ fundo: 'selva',  moves: 10, colors: 5, goals: [{ type: 'moss' }], tut: 'moss', layout: ['........', '........', '........', '...mm...', '...mm...', '........', '........', '........'] },
+    { /*25*/ fundo: 'templo_sol',  moves: 15, colors: 5, goals: [{ type: 'sand' }], layout: [
       '........', '........', '........', '..ssss..', '..ssss..', '........', '........', '........'] },
     // fase 5 = 1º chefe (14/10, ideia dele): Escaravelho Dourado, 3 golpes. Antes era "35 esmeraldas + 35 safiras".
     // 3 escaravelhos x 3 vidas, 24 movimentos (pedido dele 14/10: com 1 escaravelho de 3 vidas ficou fácil e rápido).
     // Simulação (120 sementes, jogador médio): vence ~61%, quem vence leva ~10 jogadas (antes: 77% em 5 jogadas).
     // Com 2 vidas cada ainda morria em ~7 jogadas; só a própria joia valer golpe ficou impossível (<20%).
-    { /*26*/ weak: true, moves: 14, colors: 5, goals: [{ type: 'boss', target: 3 }], scarab: 3, scarabHp: 3, boss: true, tut: 'boss', layout: FULL },
-    { /*27*/ moves: 15, colors: 5, goals: [{ type: 'sand' }], tut: 'portal', portals: [[1, 2, 6, 4], [6, 2, 1, 4]], layout: ['........', '........', '........', '.xx..xx.', '.ss..ss.', '.ss..ss.', '.ss..ss.', '........'] },
-    { /*28*/ moves: 12, colors: 5, goals: [{ type: 'score', target: 8000 }], tut: 'bomb', bombTimer: 10, layout: ['........', '........', '..b..b..', '........', '........', '........', '........', '........'] },
+    { /*26*/ fundo: 'lagoa_lua',  weak: true, moves: 14, colors: 5, goals: [{ type: 'boss', target: 3 }], scarab: 3, scarabHp: 3, boss: true, tut: 'boss', layout: FULL },
+    { /*27*/ fundo: 'lagoa_lua',  moves: 15, colors: 5, goals: [{ type: 'sand' }], tut: 'portal', portals: [[1, 2, 6, 4], [6, 2, 1, 4]], layout: ['........', '........', '........', '.xx..xx.', '.ss..ss.', '.ss..ss.', '.ss..ss.', '........'] },
+    { /*28*/ fundo: 'cenote',  moves: 12, colors: 5, goals: [{ type: 'score', target: 8000 }], tut: 'bomb', bombTimer: 10, layout: ['........', '........', '..b..b..', '........', '........', '........', '........', '........'] },
     // fase 8 (15/10, pedido dele: escaravelhos também em fase comum): ENXAME, 4 escaravelhos de 1 vida + a meta de pontos.
-    { /*29*/ weak: true, moves: 15, colors: 5, goals: [{ type: 'boss', target: 4 }, { type: 'score', target: 9000 }], scarab: 4, scarabHp: 3, layout: FULL },
-    { /*30*/ moves: 14, colors: 5, goals: [{ type: 'artifact', target: 2 }], artifacts: 2, artifactMax: 1, tut: 'cavein', cavein: { every: 4, n: 2, cap: 10 }, layout: ['...a....', '........', '........', '........', '........', '........', '........', '........'] },
-    { /*31*/ moves: 10, colors: 5, goals: [{ type: 'artifact', target: 2 }], artifacts: 2, artifactMax: 1, tut: 'clock', clockSpawn: 0.08, clockMax: 2, layout: ['....a...', '........', '........', '........', '........', '........', '........', '........'] },
+    { /*29*/ fundo: 'templo_sol',  weak: true, moves: 15, colors: 5, goals: [{ type: 'boss', target: 4 }, { type: 'score', target: 9000 }], scarab: 4, scarabHp: 3, layout: FULL },
+    { /*30*/ fundo: 'templo_sol',  moves: 14, colors: 5, goals: [{ type: 'artifact', target: 2 }], artifacts: 2, artifactMax: 1, tut: 'cavein', cavein: { every: 4, n: 2, cap: 10 }, layout: ['...a....', '........', '........', '........', '........', '........', '........', '........'] },
+    { /*31*/ fundo: 'cenote',  moves: 10, colors: 5, goals: [{ type: 'artifact', target: 2 }], artifacts: 2, artifactMax: 1, tut: 'clock', clockSpawn: 0.08, clockMax: 2, layout: ['....a...', '........', '........', '........', '........', '........', '........', '........'] },
     // fase 32 = enxame real no lugar da antiga onça de jade
-    { /*32*/ weak: true, moves: 22, colors: 5, goals: [{ type: 'boss', target: 3 }], scarab: 3, scarabHp: 2, boss: true, tut: 'boss', layout: FULL },
-    { /*33*/ moves: 10, colors: 5, goals: [{ type: 'make', special: 'line', target: 3 }], tut: 'make', layout: FULL },
+    { /*32*/ fundo: 'lagoa_lua',  weak: true, moves: 22, colors: 5, goals: [{ type: 'boss', target: 3 }], scarab: 3, scarabHp: 2, boss: true, tut: 'boss', layout: FULL },
+    { /*33*/ fundo: 'selva',  moves: 10, colors: 5, goals: [{ type: 'make', special: 'line', target: 3 }], tut: 'make', layout: FULL },
     // fase 12 (15/10, ideia dele): JIBOIA. Monta numa joia (golpe = joia dela ou encostada, ela foge pra longe);
     // a cada 2 jogadas sem apanhar engole 1 joia encostada, que vira bolo de pedra. Antes: areia + 8 rochas.
-    { /*34*/ weak: true, moves: 14, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'boa', bossHp: 4, layout: [
+    { /*34*/ fundo: 'templo_sol',  weak: true, moves: 14, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'boa', bossHp: 4, layout: [
       '........', '........', 'r......r', 'rr....rr', '.ssssss.', '.ssssss.', 'rr....rr', 'r......r'] },
-    { /*35*/ moves: 3, colors: 5, puzzle: true, fixedSeed: 108, goals: [{ type: 'score', target: 3000 }], tut: 'puzzle', layout: FULL },
-    { /*36*/ moves: 35, colors: 6, goals: [{ type: 'vine', target: 10 }], portals: [[1, 2, 6, 4], [6, 2, 1, 4]], layout: ['........', '.v....v.', '..v..v..', '.xx..xx.', '..v..v..', '.v....v.', '..v..v..', '........'] },
+    { /*35*/ fundo: 'templo_sol',  moves: 3, colors: 5, puzzle: true, fixedSeed: 108, goals: [{ type: 'score', target: 3000 }], tut: 'puzzle', layout: FULL },
+    { /*36*/ fundo: 'lagoa_lua',  moves: 35, colors: 6, goals: [{ type: 'vine', target: 10 }], portals: [[1, 2, 6, 4], [6, 2, 1, 4]], layout: ['........', '.v....v.', '..v..v..', '.xx..xx.', '..v..v..', '.v....v.', '..v..v..', '........'] },
     // fase 15 = 3º chefe (14/10): ÍDOLO DE PEDRA. Bloco 2x2 fixo no meio; combinação comum não faz nada,
     // só explosão de joia especial (Flecha, Selo, Orbe) machuca. Depois de cada golpe, escudo de runas por 1 jogada.
-    { /*37*/ moves: 16, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'statue', bossHp: 3, statueAt: [3, 3], boss: true, tut: 'statue', layout: FULL },
-    { /*38*/ moves: 14, colors: 6, goals: [{ type: 'boss', target: 1 }], scarab: 1, scarabHp: 3, thief: 2, boss: true, tut: 'thief', layout: FULL },
-    { /*39*/ moves: 34, colors: 5, goals: [{ type: 'make', special: 'nova', target: 1 }], tut: 'nova', layout: FULL },
+    { /*37*/ fundo: 'lagoa_lua',  moves: 16, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'statue', bossHp: 3, statueAt: [3, 3], boss: true, tut: 'statue', layout: FULL },
+    { /*38*/ fundo: 'templo_sol',  moves: 14, colors: 6, goals: [{ type: 'boss', target: 1 }], scarab: 1, scarabHp: 3, thief: 2, boss: true, tut: 'thief', layout: FULL },
+    { /*39*/ fundo: 'selva',  moves: 34, colors: 5, goals: [{ type: 'make', special: 'nova', target: 1 }], tut: 'nova', layout: FULL },
     // fase 18 (15/10, ideia dele): MACACO. Monta numa joia (golpe = joia dele ou encostada, ele pula pra longe);
     // a cada 3 jogadas sem apanhar troca 2 joias de lugar perto dele. Antes: só 7.500 pontos.
-    { /*40*/ weak: true, moves: 31, colors: 6, goals: [{ type: 'boss', target: 1 }, { type: 'score', target: 7500 }], bossKind: 'frog', bossHp: 3, layout: [
+    { /*40*/ fundo: 'lagoa_lua',  weak: true, moves: 31, colors: 6, goals: [{ type: 'boss', target: 1 }, { type: 'score', target: 7500 }], bossKind: 'frog', bossHp: 3, layout: [
       'xx....xx', 'x......x', '........', '........', '........', '........', 'x......x', 'xx....xx'] },
-    { /*41*/ moves: 19, colors: 6, goals: [{ type: 'artifact', target: 2 }, { type: 'rock', target: 8 }], artifacts: 2, artifactMax: 1, layout: [
+    { /*41*/ fundo: 'floresta_nuvens',  moves: 19, colors: 6, goals: [{ type: 'artifact', target: 2 }, { type: 'rock', target: 8 }], artifacts: 2, artifactMax: 1, layout: [
       '...a....', '........', '........', 'r.r..r.r', '.r.rr.r.', '........', '........', '........'] },
     // fase 20 = chefe final (14/10): KUKULKÁN, a serpente emplumada. Ocupa 2 joias vizinhas e rasteja 1 casa
     // a cada jogada em que não apanha. Golpe = quebrar uma das 2 joias dela (encostada não vale: ela já é grande);
     // ao apanhar, mergulha e reaparece longe. 5 vidas.
-    { /*42*/ phase2: { cavein: { every: 4, n: 2, cap: 8 } }, weak: true, moves: 36, colors: 6, goals: [{ type: 'boss', target: 1 }], bossKind: 'serpent', bossHp: 5, boss: true, tut: 'serpent', layout: [
+    { /*42*/ fundo: 'templo_sol',  phase2: { cavein: { every: 4, n: 2, cap: 8 } }, weak: true, moves: 36, colors: 6, goals: [{ type: 'boss', target: 1 }], bossKind: 'serpent', bossHp: 5, boss: true, tut: 'serpent', layout: [
       'r......r', '........', '........', '........', '........', '........', '........', 'r..rr..r'] },
     // ---- fases 21-35 (16/10): mecânicas adaptadas do Candy Crush ----
-    { /*43*/ moves: 10, colors: 5, goals: [{ type: 'score', target: 8000 }], tut: 'river', river: [{ row: 3, dir: 1 }, { row: 4, dir: -1 }], layout: FULL },
-    { /*44*/ moves: 10, colors: 5, goals: [{ type: 'make', special: 'line', target: 3 }], river: [{ row: 2, dir: 1 }], layout: FULL },
-    { /*45*/ moves: 10, colors: 5, goals: [{ type: 'score', target: 8000 }], bombTimer: 10, river: [{ row: 5, dir: -1 }], layout: ['........', '........', '..b..b..', '........', '........', '........', '........', '........'] },
-    { /*46*/ moves: 16, colors: 5, goals: [{ type: 'ritual', order: [0, 2, 1], target: 9 }], tut: 'ritual', layout: FULL },
+    { /*43*/ fundo: 'cenote',  moves: 10, colors: 5, goals: [{ type: 'score', target: 8000 }], tut: 'river', river: [{ row: 3, dir: 1 }, { row: 4, dir: -1 }], layout: FULL },
+    { /*44*/ fundo: 'floresta_nuvens',  moves: 10, colors: 5, goals: [{ type: 'make', special: 'line', target: 3 }], river: [{ row: 2, dir: 1 }], layout: FULL },
+    { /*45*/ fundo: 'lagoa_lua',  moves: 10, colors: 5, goals: [{ type: 'score', target: 8000 }], bombTimer: 10, river: [{ row: 5, dir: -1 }], layout: ['........', '........', '..b..b..', '........', '........', '........', '........', '........'] },
+    { /*46*/ fundo: 'cenote',  moves: 16, colors: 5, goals: [{ type: 'ritual', order: [0, 2, 1], target: 9 }], tut: 'ritual', layout: FULL },
     // fase 47 = jiboia do musgo no lugar da antiga onça de jade
-    { /*47*/ weak: true, moves: 27, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'boa', bossHp: 6, boss: true, tut: 'boa', layout: [
+    { /*47*/ fundo: 'lagoa_lua',  weak: true, moves: 27, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'boa', bossHp: 6, boss: true, tut: 'boa', layout: [
       'mm....mm', 'm......m', '........', '........', '........', '........', 'm......m', 'mm....mm'] },
-    { /*48*/ moves: 12, colors: 5, goals: [{ type: 'sand' }], river: [{ row: 3, dir: 1 }, { row: 4, dir: -1 }], layout: ['........', '........', '..ssss..', 'ssssssss', 'ssssssss', '..ssss..', '........', '........'] },
-    { /*49*/ moves: 12, colors: 5, goals: [{ type: 'artifact', target: 2 }], artifacts: 2, artifactMax: 1, bombSpawn: 0.05, bombMax: 2, bombTimer: 9, clockSpawn: 0.08, clockMax: 2, layout: [
+    { /*48*/ fundo: 'selva',  moves: 12, colors: 5, goals: [{ type: 'sand' }], river: [{ row: 3, dir: 1 }, { row: 4, dir: -1 }], layout: ['........', '........', '..ssss..', 'ssssssss', 'ssssssss', '..ssss..', '........', '........'] },
+    { /*49*/ fundo: 'cenote',  moves: 12, colors: 5, goals: [{ type: 'artifact', target: 2 }], artifacts: 2, artifactMax: 1, bombSpawn: 0.05, bombMax: 2, bombTimer: 9, clockSpawn: 0.08, clockMax: 2, layout: [
       '...a....', '........', '........', '........', '........', '........', '........', '........'] },
-    { /*50*/ moves: 3, colors: 5, puzzle: true, fixedSeed: 104, goals: [{ type: 'score', target: 3500 }], tut: 'puzzle', layout: FULL },
-    { /*51*/ moves: 16, colors: 5, goals: [{ type: 'plate' }, { type: 'sand' }], tut: 'gate', layout: ['........', '..p..p..', '........', '.GG..GG.', '.GG..GG.', '........', '........', '........'] },
+    { /*50*/ fundo: 'templo_sol',  moves: 3, colors: 5, puzzle: true, fixedSeed: 104, goals: [{ type: 'score', target: 3500 }], tut: 'puzzle', layout: FULL },
+    { /*51*/ fundo: 'selva',  moves: 16, colors: 5, goals: [{ type: 'plate' }, { type: 'sand' }], tut: 'gate', layout: ['........', '..p..p..', '........', '.GG..GG.', '.GG..GG.', '........', '........', '........'] },
     // fase 30 = chefe: Ídolo de Pedra com 4 vidas e musgo crescendo em volta
-    { /*52*/ moves: 18, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'statue', bossHp: 5, statueAt: [3, 3], boss: true, layout: [
+    { /*52*/ fundo: 'templo_sol',  moves: 18, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'statue', bossHp: 5, statueAt: [3, 3], boss: true, layout: [
       'm......m', '........', '........', '........', '........', '........', '........', 'm......m'] },
-    { /*53*/ moves: 12, colors: 6, goals: [{ type: 'moss' }], river: [{ row: 3, dir: 1 }, { row: 4, dir: -1 }], layout: ['........', '.mm..mm.', '........', '........', '........', '........', '.mm..mm.', '........'] },
-    { /*54*/ moves: 10, colors: 6, goals: [{ type: 'boss', target: 1 }], bossKind: 'bat', bossHp: 3, boss: true, tut: 'bat', layout: FULL },
-    { /*55*/ moves: 10, colors: 5, goals: [{ type: 'collect', color: 2, target: 25 }], tut: 'flood', flood: { every: 4, max: 4 }, layout: FULL },
-    { /*56*/ weak: true, moves: 14, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'boa', bossHp: 4, layout: [
+    { /*53*/ fundo: 'floresta_nuvens',  moves: 12, colors: 6, goals: [{ type: 'moss' }], river: [{ row: 3, dir: 1 }, { row: 4, dir: -1 }], layout: ['........', '.mm..mm.', '........', '........', '........', '........', '.mm..mm.', '........'] },
+    { /*54*/ fundo: 'lagoa_lua',  moves: 10, colors: 6, goals: [{ type: 'boss', target: 1 }], bossKind: 'bat', bossHp: 3, boss: true, tut: 'bat', layout: FULL },
+    { /*55*/ fundo: 'templo_sol',  moves: 10, colors: 5, goals: [{ type: 'collect', color: 2, target: 25 }], tut: 'flood', flood: { every: 4, max: 4 }, layout: FULL },
+    { /*56*/ fundo: 'templo_sol',  weak: true, moves: 14, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'boa', bossHp: 4, layout: [
       '........', '........', 'm......m', '.ssssss.', '.ssssss.', 'm......m', '........', '........'] },
     // fase 35 = chefe final do trecho: Kukulkán desperto (6 vidas), ídolos amaldiçoados caindo e musgo nos cantos
-    { /*57*/ phase2: { river: [{ row: 3, dir: 1 }, { row: 4, dir: -1 }] }, weak: true, moves: 34, colors: 6, goals: [{ type: 'boss', target: 1 }], bossKind: 'serpent', bossHp: 3, boss: true, bombSpawn: 0.04, bombMax: 1, bombTimer: 12, layout: [
+    { /*57*/ fundo: 'lagoa_lua',  phase2: { river: [{ row: 3, dir: 1 }, { row: 4, dir: -1 }] }, weak: true, moves: 34, colors: 6, goals: [{ type: 'boss', target: 1 }], bossKind: 'serpent', bossHp: 3, boss: true, bombSpawn: 0.04, bombMax: 1, bombTimer: 12, layout: [
       'm......m', '........', '........', '........', '........', '........', '........', 'mr.rr.rm'] },
     // ---- Mundo 4 (18/10): Vale das Pirâmides, fases 58-72. Escaravelhos (Egito), cobra (jiboia), ídolo; musgo, ídolo amaldiçoado, relógios e Sol Ardente ----
-    { /*58*/ moves: 24, colors: 5, goals: [{ type: 'sand' }], tut: 'storm', storm: { every: 3, n: 2, cap: 26 }, layout: ['........', '........', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', '........'] },
-    { /*59*/ moves: 22, colors: 6, goals: [{ type: 'collect', color: 3, target: 30 }], layout: FULL },
-    { /*60*/ moves: 15, colors: 6, goals: [{ type: 'rock', target: 12 }], cavein: { every: 5, n: 2, cap: 14 }, layout: ['........', '..RR.RR.', '........', '.R....R.', '.R....R.', '........', '..RR.RR.', '........'] },
+    { /*58*/ fundo: 'cenote',  moves: 24, colors: 5, goals: [{ type: 'sand' }], tut: 'storm', storm: { every: 3, n: 2, cap: 26 }, layout: ['........', '........', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', '........'] },
+    { /*59*/ fundo: 'floresta_nuvens',  moves: 22, colors: 6, goals: [{ type: 'collect', color: 3, target: 30 }], layout: FULL },
+    { /*60*/ fundo: 'templo_sol',  moves: 15, colors: 6, goals: [{ type: 'rock', target: 12 }], cavein: { every: 5, n: 2, cap: 14 }, layout: ['........', '..RR.RR.', '........', '.R....R.', '.R....R.', '........', '..RR.RR.', '........'] },
     // fase 40 = chefe: ESCARAVELHOS REAIS, 4 de 2 vidas (o Egito é a casa deles)
-    { /*61*/ phase2: { spin: { every: 4 } }, weak: true, moves: 20, colors: 6, goals: [{ type: 'boss', target: 4 }], scarab: 4, scarabHp: 2, boss: true, layout: FULL },
-    { /*62*/ moves: 10, colors: 5, goals: [{ type: 'light' }], tut: 'dark', dark: { torches: [[1, 1], [6, 1], [1, 6], [6, 6]] }, layout: FULL },
-    { /*63*/ moves: 24, colors: 6, goals: [{ type: 'artifact', target: 3 }], artifacts: 3, artifactMax: 1, bombSpawn: 0.04, bombMax: 1, bombTimer: 10, clockSpawn: 0.06, clockMax: 2, layout: [
+    { /*61*/ fundo: 'templo_sol',  phase2: { spin: { every: 4 } }, weak: true, moves: 20, colors: 6, goals: [{ type: 'boss', target: 4 }], scarab: 4, scarabHp: 2, boss: true, layout: FULL },
+    { /*62*/ fundo: 'floresta_nuvens',  moves: 10, colors: 5, goals: [{ type: 'light' }], tut: 'dark', dark: { torches: [[1, 1], [6, 1], [1, 6], [6, 6]] }, layout: FULL },
+    { /*63*/ fundo: 'lagoa_lua',  moves: 24, colors: 6, goals: [{ type: 'artifact', target: 3 }], artifacts: 3, artifactMax: 1, bombSpawn: 0.04, bombMax: 1, bombTimer: 10, clockSpawn: 0.06, clockMax: 2, layout: [
       '...a....', '........', '........', '........', '........', '........', '........', '........'] },
-    { /*64*/ moves: 46, colors: 6, goals: [{ type: 'vine', target: 12 }, { type: 'sand' }], storm: { every: 5, n: 1, cap: 16 }, layout: ['........', '.v.ss.v.', '.v.ss.v.', '..vssv..', '..vssv..', '.v.ss.v.', '.v.ss.v.', '........'] },
-    { /*65*/ moves: 16, colors: 5, goals: [{ type: 'make', special: 'line', target: 3 }], tut: 'skull', skullSpawn: 0.12, skullMax: 3, layout: ['........', '..c..c..', '........', '........', '........', '........', '..c..c..', '........'] },
+    { /*64*/ fundo: 'cenote',  moves: 46, colors: 6, goals: [{ type: 'vine', target: 12 }, { type: 'sand' }], storm: { every: 5, n: 1, cap: 16 }, layout: ['........', '.v.ss.v.', '.v.ss.v.', '..vssv..', '..vssv..', '.v.ss.v.', '.v.ss.v.', '........'] },
+    { /*65*/ fundo: 'templo_sol',  moves: 16, colors: 5, goals: [{ type: 'make', special: 'line', target: 3 }], tut: 'skull', skullSpawn: 0.12, skullMax: 3, layout: ['........', '..c..c..', '........', '........', '........', '........', '..c..c..', '........'] },
     // fase 45 = a COBRA DO DESERTO (a jiboia) numa fase de areia
-    { /*66*/ weak: true, moves: 15, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'boa', bossHp: 5, layout: [
+    { /*66*/ fundo: 'lagoa_lua',  weak: true, moves: 15, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'boa', bossHp: 5, layout: [
       '........', '........', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', '........'] },
-    { /*67*/ moves: 29, colors: 6, goals: [{ type: 'score', target: 20000 }], tut: 'keg', layout: ['........', '.k....k.', '........', '...k.k..', '........', '.k....k.', '........', '........'] },
-    { /*68*/ moves: 32, colors: 6, goals: [{ type: 'score', target: 15000 }], tut: 'mirror', mirror: true, layout: FULL },
-    { /*69*/ moves: 28, colors: 5, goals: [{ type: 'cart' }], tut: 'cart', cart: { path: [[0, 7], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7], [7, 7], [7, 6], [7, 5], [7, 4], [6, 4], [5, 4], [4, 4], [3, 4], [2, 4], [1, 4], [0, 4]] }, layout: FULL },
-    { /*70*/ moves: 3, colors: 6, puzzle: true, fixedSeed: 209, goals: [{ type: 'score', target: 3500 }], tut: 'puzzle', layout: FULL },
+    { /*67*/ fundo: 'cenote',  moves: 29, colors: 6, goals: [{ type: 'score', target: 20000 }], tut: 'keg', layout: ['........', '.k....k.', '........', '...k.k..', '........', '.k....k.', '........', '........'] },
+    { /*68*/ fundo: 'floresta_nuvens',  moves: 32, colors: 6, goals: [{ type: 'score', target: 15000 }], tut: 'mirror', mirror: true, layout: FULL },
+    { /*69*/ fundo: 'selva',  moves: 28, colors: 5, goals: [{ type: 'cart' }], tut: 'cart', cart: { path: [[0, 7], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7], [7, 7], [7, 6], [7, 5], [7, 4], [6, 4], [5, 4], [4, 4], [3, 4], [2, 4], [1, 4], [0, 4]] }, layout: FULL },
+    { /*70*/ fundo: 'templo_sol',  moves: 3, colors: 6, puzzle: true, fixedSeed: 209, goals: [{ type: 'score', target: 3500 }], tut: 'puzzle', layout: FULL },
     // fase 50 = chefe: o ÍDOLO DA ESFINGE (ídolo de pedra com 4 vidas e musgo nos cantos)
-    { /*71*/ moves: 20, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'statue', bossHp: 6, statueAt: [3, 3], boss: true, layout: [
+    { /*71*/ fundo: 'templo_sol',  moves: 20, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'statue', bossHp: 6, statueAt: [3, 3], boss: true, layout: [
       'm......m', '........', '........', '........', '........', '........', '........', 'm......m'] },
     // ---- fases 72-85 (18/10): 1 fase por disco de areia do Egito (são 29), só com mecânicas já ensinadas ----
-    { /*72*/ moves: 22, colors: 6, goals: [{ type: 'collect', color: 0, target: 32 }], tut: 'spin', spin: { every: 4 }, layout: FULL },
-    { /*73*/ moves: 46, colors: 6, goals: [{ type: 'sand' }, { type: 'moss' }], storm: { every: 5, n: 1, cap: 26 }, layout: ['m......m', '........', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', 'm......m'] },
-    { /*74*/ moves: 23, colors: 6, goals: [{ type: 'ritual', order: [3, 0, 4, 2], target: 12 }], skullSpawn: 0.08, skullMax: 2, layout: FULL },
-    { /*75*/ moves: 30, colors: 6, goals: [{ type: 'rock', target: 12 }], portals: [[1, 2, 6, 4], [6, 2, 1, 4]], layout: ['........', '.RR..RR.', '........', '.xx..xx.', '........', '........', 'rr.rr.rr', '.r....r.'] },
-    { /*76*/ moves: 38, colors: 5, goals: [{ type: 'make', special: 'nova', target: 1 }], clockSpawn: 0.06, clockMax: 2, layout: FULL },
-    { /*77*/ moves: 30, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'mummy', bossHp: 4, boss: true, tut: 'mummy', layout: ['m......m', '........', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', 'm......m'] },
-    { /*78*/ moves: 44, colors: 6, goals: [{ type: 'vine', target: 12 }, { type: 'moss' }], flood: { every: 5, max: 3 }, layout: ['........', '.v.mm.v.', '.v.mm.v.', '..v..v..', '..v..v..', '.v.mm.v.', '.v.mm.v.', '........'] },
-    { /*79*/ moves: 29, colors: 6, goals: [{ type: 'artifact', target: 3 }], artifacts: 3, artifactMax: 1, bombSpawn: 0.04, bombMax: 1, bombTimer: 10, clockSpawn: 0.06, clockMax: 2, portals: [[1, 2, 6, 4], [6, 2, 1, 4]], layout: ['...a....', '........', '........', '.xx..xx.', '........', '........', '........', '........'] },
-    { /*80*/ moves: 14, colors: 6, goals: [{ type: 'boss', target: 2 }], scarab: 2, scarabHp: 2, thief: 2, boss: true, layout: FULL },
-    { /*81*/ moves: 32, colors: 6, goals: [{ type: 'plate' }, { type: 'collect', color: 4, target: 25 }], layout: ['........', '.p....p.', '........', '.gg..gg.', '.gg..gg.', '........', '..p..p..', '........'] },
-    { /*82*/ moves: 36, colors: 6, goals: [{ type: 'sand' }], bombTimer: 16, clockSpawn: 0.08, clockMax: 2, storm: { every: 5, n: 1, cap: 26 }, layout: ['........', '..b..b..', 'SS....SS', 'SSssssSS', '.ssssss.', '..ssss..', '........', '........'] },
-    { /*83*/ moves: 30, colors: 6, goals: [{ type: 'light' }, { type: 'make', special: 'barrel', target: 2 }], dark: { torches: [[3, 3], [4, 4]] }, layout: FULL },
-    { /*84*/ moves: 20, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'statue', bossHp: 7, statueAt: [3, 3], boss: true, layout: [
+    { /*72*/ fundo: 'lagoa_lua',  moves: 22, colors: 6, goals: [{ type: 'collect', color: 0, target: 32 }], tut: 'spin', spin: { every: 4 }, layout: FULL },
+    { /*73*/ fundo: 'cenote',  moves: 46, colors: 6, goals: [{ type: 'sand' }, { type: 'moss' }], storm: { every: 5, n: 1, cap: 26 }, layout: ['m......m', '........', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', 'm......m'] },
+    { /*74*/ fundo: 'floresta_nuvens',  moves: 23, colors: 6, goals: [{ type: 'ritual', order: [3, 0, 4, 2], target: 12 }], skullSpawn: 0.08, skullMax: 2, layout: FULL },
+    { /*75*/ fundo: 'templo_sol',  moves: 30, colors: 6, goals: [{ type: 'rock', target: 12 }], portals: [[1, 2, 6, 4], [6, 2, 1, 4]], layout: ['........', '.RR..RR.', '........', '.xx..xx.', '........', '........', 'rr.rr.rr', '.r....r.'] },
+    { /*76*/ fundo: 'cenote',  moves: 38, colors: 5, goals: [{ type: 'make', special: 'nova', target: 1 }], clockSpawn: 0.06, clockMax: 2, layout: FULL },
+    { /*77*/ fundo: 'lagoa_lua',  moves: 30, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'mummy', bossHp: 4, boss: true, tut: 'mummy', layout: ['m......m', '........', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', 'm......m'] },
+    { /*78*/ fundo: 'selva',  moves: 44, colors: 6, goals: [{ type: 'vine', target: 12 }, { type: 'moss' }], flood: { every: 5, max: 3 }, layout: ['........', '.v.mm.v.', '.v.mm.v.', '..v..v..', '..v..v..', '.v.mm.v.', '.v.mm.v.', '........'] },
+    { /*79*/ fundo: 'cenote',  moves: 29, colors: 6, goals: [{ type: 'artifact', target: 3 }], artifacts: 3, artifactMax: 1, bombSpawn: 0.04, bombMax: 1, bombTimer: 10, clockSpawn: 0.06, clockMax: 2, portals: [[1, 2, 6, 4], [6, 2, 1, 4]], layout: ['...a....', '........', '........', '.xx..xx.', '........', '........', '........', '........'] },
+    { /*80*/ fundo: 'templo_sol',  moves: 14, colors: 6, goals: [{ type: 'boss', target: 2 }], scarab: 2, scarabHp: 2, thief: 2, boss: true, layout: FULL },
+    { /*81*/ fundo: 'lagoa_lua',  moves: 32, colors: 6, goals: [{ type: 'plate' }, { type: 'collect', color: 4, target: 25 }], layout: ['........', '.p....p.', '........', '.gg..gg.', '.gg..gg.', '........', '..p..p..', '........'] },
+    { /*82*/ fundo: 'cenote',  moves: 36, colors: 6, goals: [{ type: 'sand' }], bombTimer: 16, clockSpawn: 0.08, clockMax: 2, storm: { every: 5, n: 1, cap: 26 }, layout: ['........', '..b..b..', 'SS....SS', 'SSssssSS', '.ssssss.', '..ssss..', '........', '........'] },
+    { /*83*/ fundo: 'floresta_nuvens',  moves: 30, colors: 6, goals: [{ type: 'light' }, { type: 'make', special: 'barrel', target: 2 }], dark: { torches: [[3, 3], [4, 4]] }, layout: FULL },
+    { /*84*/ fundo: 'lagoa_lua',  moves: 20, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'statue', bossHp: 7, statueAt: [3, 3], boss: true, layout: [
       'm......m', '........', '........', '........', '........', '........', '........', 'm......m'] },
-    { /*85*/ moves: 20, colors: 6, goals: [{ type: 'score', target: 26000 }], clockSpawn: 0.08, clockMax: 3, river: [{ row: 3, dir: 1 }, { row: 5, dir: -1 }], layout: FULL },
+    { /*85*/ fundo: 'templo_sol',  moves: 20, colors: 6, goals: [{ type: 'score', target: 26000 }], clockSpawn: 0.08, clockMax: 3, river: [{ row: 3, dir: 1 }, { row: 5, dir: -1 }], layout: FULL },
     // fase 51 = chefe final do Mundo 3: enxame real de 5 escaravelhos + meta de pontos, ídolos amaldiçoados caindo e relógios
-    { /*86*/ phase2: { storm: { every: 3, n: 2, cap: 14 } }, weak: true, moves: 14, colors: 6, goals: [{ type: 'boss', target: 5 }, { type: 'score', target: 15000 }], scarab: 5, scarabHp: 2, boss: true, bombSpawn: 0.03, bombMax: 1, bombTimer: 12, clockSpawn: 0.05, clockMax: 2, layout: [
+    { /*86*/ fundo: 'templo_sol',  phase2: { storm: { every: 3, n: 2, cap: 14 } }, weak: true, moves: 14, colors: 6, goals: [{ type: 'boss', target: 5 }, { type: 'score', target: 15000 }], scarab: 5, scarabHp: 2, boss: true, bombSpawn: 0.03, bombMax: 1, bombTimer: 12, clockSpawn: 0.05, clockMax: 2, layout: [
       'm......m', '........', '........', '........', '........', '........', '........', 'm......m'] },
   ];
   // estrelas: [1, 2, 3] em pontos — calibradas pelo tools/simular.js (13/10/2026, 60 partidas por fase)
@@ -182,3 +182,4 @@
   root.LEVELS = LEVELS;
   if (typeof module !== 'undefined') module.exports = LEVELS;
 })(typeof window !== 'undefined' ? window : globalThis);
+

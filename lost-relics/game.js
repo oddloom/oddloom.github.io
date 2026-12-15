@@ -1192,11 +1192,43 @@
       if (list.length) await ln.schedule({ notifications: list });
     } catch (e) {}
   }
+  // fundo por fase (prévia v7): cada fase escolhe um dos 5 fundos; sem o pacote, fica o fundo de sempre
+  const FUNDOS_1_20 = { 1: 'selva', 2: 'selva', 3: 'cenote', 4: 'selva', 5: 'cenote', 6: 'floresta_nuvens', 7: 'cenote', 8: 'templo_sol', 9: 'floresta_nuvens', 10: 'templo_sol', 11: 'selva', 12: 'lagoa_lua', 13: 'cenote', 14: 'floresta_nuvens', 15: 'templo_sol', 16: 'selva', 17: 'lagoa_lua', 18: 'floresta_nuvens', 19: 'templo_sol', 20: 'lagoa_lua' };
+  function levelFundo(L) {
+    if (!L) return 'selva';
+    if (L.fundo) return L.fundo; // campo manual no levels.js tem prioridade
+    const id = Number.isInteger(L.id) ? L.id : 0;
+    if (L.boss || L.bossKind || L.scarab || L.hard || L.weekly) return id % 2 ? 'templo_sol' : 'lagoa_lua'; // difíceis e chefes: dramáticos
+    if (FUNDOS_1_20[id]) return FUNDOS_1_20[id];
+    if (id % 9 === 0) return 'lagoa_lua';
+    if (id % 5 === 0) return 'templo_sol';
+    return ['selva', 'cenote', 'floresta_nuvens'][id % 3];
+  }
+  function v7Backdrop(w, h, im) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0a0907'; g.fillRect(0, 0, w, h);
+    const iw = im.naturalWidth, ih = im.naturalHeight, s = Math.max(h / ih, w / iw); // escala pela altura, centralizado
+    g.drawImage(im, (w - iw * s) / 2, (h - ih * s) / 2, iw * s, ih * s);
+    // véu suave nas bordas: o meio (onde fica o tabuleiro) fica calmo
+    const veil = g.createRadialGradient(w / 2, h * 0.5, Math.min(w, h) * 0.25, w / 2, h * 0.5, Math.max(w, h) * 0.75);
+    veil.addColorStop(0, 'rgba(0,0,0,0.06)'); veil.addColorStop(1, 'rgba(0,0,0,0.5)');
+    g.fillStyle = veil; g.fillRect(0, 0, w, h);
+    return c;
+  }
+  function sceneBackdrop() {
+    if (scene === 'play' && level && V7.bg.selva) {
+      const im = V7.bg[levelFundo(level)] || V7.bg.selva;
+      if (im.complete && im.naturalWidth) return v7Backdrop(canvas.width, canvas.height, im);
+    }
+    return ART.drawBackdrop(canvas.width, canvas.height);
+  }
+  function refreshBackdrop() { backdrop = sceneBackdrop(); }
   function layout() {
     W = window.innerWidth; H = window.innerHeight;
     dpr = Math.min(window.devicePixelRatio || 1, APP ? 2 : 2.5);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    backdrop = ART.drawBackdrop(canvas.width, canvas.height);
+    backdrop = sceneBackdrop();
     // barras do sistema deixando pouca altura útil: telas altas (tutorial, recompensa, menu) usam a versão compacta
     const safeV = safeInset('top') + safeInset('bottom');
     document.documentElement.classList.toggle('lr-short', safeV > 0 && H - safeV < 570);
@@ -1220,7 +1252,15 @@
     const botRes = Math.max(safeInset('bottom'), adH > 0 ? adH + safeInset('bottom') + 10 : 0);
     const availH = H - top - 18 - botRes, availW = Math.min(W, 640) - 20;
     const G = window.ART_DATA && ART_DATA.boardGrid;
-    if (ART.board && G && state.W === 8 && state.H === 8) {
+    playTop = top;
+    const bossLvl = !!(level && (level.boss || level.scarab || level.bossKind));
+    if (V7.done && ART.nodeImg('v7_casaD') && !(level && level.hook && f1UmaOn())) {
+      // tabuleiro v7: moldura em peças (~0,45 casa de cada lado) + barra do chefe abaixo do topo
+      const barH = bossLvl && ART.nodeImg('v7_bossbar') ? 0.56 : 0;
+      cs = Math.max(20, Math.floor(Math.min(availW / (state.W + 1), availH / (state.H + 0.95 + barH), 82)));
+      ox = Math.round((W - cs * state.W) / 2);
+      oy = Math.round(top + 0.42 * cs + barH * cs + Math.max(0, (availH - (state.H + 0.95 + barH) * cs) * 0.3));
+    } else if (ART.board && G && state.W === 8 && state.H === 8) {
       // tabuleiro pintado: a moldura ocupa casas extras em volta da grade
       const px = G.w / 8, py = G.h / 8;
       const L = (G.x - G.visX0) / px, R = (G.visX1 - G.x - G.w) / px, T = (G.y - G.visY0) / py, B = (G.visY1 - G.y - G.h) / py;
@@ -1249,7 +1289,7 @@
   let runStartedAt = 0, runEnded = false, tutorialMove = null;
   let vis = new Map(), dying = [], parts = [], floats = [], glints = [];
   let shake = 0, hint = null, idle = 0, selected = null, drag = null, usedExtra = false, praiseLevel = 0, glintClock = 0;
-  const modalOpen = () => !$('modal').hidden || !!document.querySelector('.tk-ovl, #lr-ranking');
+  const modalOpen = () => !$('modal').hidden || !!document.querySelector('.tk-ovl, #lr-ranking, #winV7');
   const runMode = () => level && (level.rescue ? 'rescue' : level.weekly ? 'weekly' : level.hard ? 'hard' : 'normal');
   function finishRun(result, extra) {
     if (runEnded || !level || !state) return;
@@ -1319,7 +1359,13 @@
       ['hpbar', 'hpgreen', 'hpred', 'hpcrack', 'name_' + bossKindOf(level)].forEach(nodeImgObj);
     }
     hint = null; selected = null; drag = null; usedExtra = false; idle = 0; shake = 0;
+    KAI.blinkAt = now + 2 + Math.random() * 2; KAI.happyUntil = 0; KAI.seqUntil = 0; KAI.img = ''; // prévia v7: rosto do Kai recomeça
     scene = 'play';
+    // prévia v7: a tela da fase nova espera o pacote da arte carregar (com a logo de espera, se demorar)
+    await withSpin(v7Ready());
+    if (level !== Ld || scene !== 'play' || !state) return;
+    refreshBackdrop();
+    paintV7HUD();
     $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; tutState.open = false; $('hud').hidden = false;
     buildGoalChips();
     if (level.weekly || level.rescue) { $('goals').innerHTML = ''; chipEls = []; }
@@ -1685,6 +1731,7 @@
       v.s = 0;
       later(ev.waves * WAVE + 0.05, () => { tween(v, { s: 1 }, 0.32, 'back'); ring(c.x, c.y, 'rgba(255,220,120,0.9)', 1.1); Sound.play('create'); if (c.piece.special === 'beetle') beetleGlow(c.x, c.y, 0.7); });
     }
+    if ((ev.created || []).length) kaiHappy(); // prévia v7: Kai fica feliz quando nasce uma especial
     if (ev.score > 0 && ev.removed.length && !level.rescue) {
       let sx = 0, sy = 0; const colorCount = {};
       for (const r of ev.removed) { sx += r.x; sy += r.y; if (r.piece.color != null) colorCount[r.piece.color] = (colorCount[r.piece.color] || 0) + 1; }
@@ -1981,16 +2028,36 @@
   // Vários chefes (escaravelhos) = soma das vidas. Canal e medalhão em px da moldura (926x211).
   const HPB = { w: 926, h: 211, cx0: 205, cx1: 872, cy0: 66, cy1: 136, mx: 112, my: 100, mr: 58 };
   let barShown = null, barHp = null, barHitT = -9;
-  const hasBossBar = () => !!(nodeImgObj('hpbar') && nodeImgObj('hpgreen'));
+  const hasBossBar = () => !!((V7.done && nodeImgObj('v7_bossbar')) || (nodeImgObj('hpbar') && nodeImgObj('hpgreen')));
   function drawBossBar() {
+    const v7f = V7.done && nodeImgObj('v7_bossbar');
     const frame = nodeImgObj('hpbar'), green = nodeImgObj('hpgreen'), red = nodeImgObj('hpred'), crack = nodeImgObj('hpcrack');
-    if (!frame || !green || !state.bosses.length) return;
+    if (!state.bosses.length) return;
+    if (!v7f && (!frame || !green)) return;
     const max = state.bosses.reduce((a, b) => a + b.max, 0), hp = state.bosses.reduce((a, b) => a + Math.max(0, b.hp), 0);
     if (barHp != null && hp < barHp) barHitT = now;
     barHp = hp;
     const target = max ? hp / max : 0;
     barShown = barShown == null ? target : barShown + (target - barShown) * Math.min(1, lastDt * 6);
     const hitQ = Math.max(0, 1 - (now - barHitT) / 0.6);
+    if (v7f) {
+      // prévia v7: moldura + preenchimento logo abaixo do topo (largura do tabuleiro, igual à prévia)
+      const fill = nodeImgObj('v7_bossfill');
+      const bw = Math.min(W - 14, cs * state.W + cs * 0.55), bh = Math.max(28, bw * 152 / 1500);
+      const bx = (W - bw) / 2 + (hitQ ? (Math.random() - 0.5) * cs * 0.1 * hitQ : 0), by = playTop + 2;
+      ctx.drawImage(v7f, bx, by, bw, bh);
+      if (fill) {
+        const inX = bw * 0.042, inY = bh * 0.24, inW = bw * 0.916, inH = bh * 0.5;
+        ctx.save(); ctx.beginPath(); ctx.rect(bx + inX, by + inY, inW * barShown, inH); ctx.clip();
+        ctx.drawImage(fill, bx + inX, by + inY, inW, inH);
+        const sx = bx + inX + ((now * 0.35) % 1.4 - 0.2) * inW, gl = ctx.createLinearGradient(sx - inH, 0, sx + inH, 0);
+        gl.addColorStop(0, 'rgba(255,255,255,0)'); gl.addColorStop(0.5, 'rgba(255,250,220,0.3)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = gl; ctx.fillRect(bx + inX, by + inY, inW * Math.max(0.02, barShown), inH);
+        ctx.restore();
+      }
+      drawBossName(state.bosses[0].kind || 'scarab', bx + bw / 2, by + bh * 1.12, Math.max(12, bh * 0.58), bw * 0.86);
+      return;
+    }
     const bw = cs * 5.6, bh = bw * HPB.h / HPB.w, k = bw / HPB.w;
     const bx = ox + cs * 4 - bw / 2 + (hitQ ? (Math.random() - 0.5) * cs * 0.12 * hitQ : 0), by = oy - bh - cs * 0.02;
     // canal: ouro líquido cortado na largura da vida
@@ -2349,17 +2416,55 @@
 
   function comboFx(start) {
     const [ax, ay] = start.at;
+    kaiHappy(); // prévia v7: combo sai, Kai comemora
+    // prévia v7: TODO combo de duas especiais começa com a fusão; as animações vêm do pacote (07_animacoes/combos)
     if (start.combo.startsWith('idol')) {
       Sound.play('idol');
+      if (start.combo === 'idol+idol' && v7Anim('v7c_eclipse', 12, cellX(ax), cellY(ay), { w0: cs * 2.4, w1: Math.max(state.W, state.H) * cs * 1.12 })) {
+        // sol + sol: o eclipse cresce e limpa o tabuleiro (a mais bonita do jogo)
+        v7SolDark(1.5); parts.push({ type: 'flash', life: 0, max: 0.4 }); addShake(0.8); praise(3);
+        return;
+      }
+      if (start.combo !== 'idol+idol' && ART.fx('v7c_soltransforma_01')) {
+        // sol + raio/dinamite/besouro: fusão -> sol transforma -> raios nas joias; sol + joia: sol direto
+        const isTwo = start.combo !== 'idol+gem';
+        const d0 = isTwo && v7Anim('v7c_fusao', 4, cellX(ax), cellY(ay), { w0: cs * 1.6 }) ? 4 / 24 : 0;
+        later(d0, () => v7Anim('v7c_soltransforma', 8, cellX(ax), cellY(ay), { w0: cs * 2.3 }));
+        v7SolDark(1.4); addShake(0.3);
+        const tgts = (start.converted || start.hits || []).map((h) => Array.isArray(h) ? h : [h.x, h.y]).filter(([x, y]) => x !== ax || y !== ay);
+        tgts.forEach(([x, y], k) => later(d0 + 0.22 + k * 0.04, () => {
+          parts.push({ type: 'v7ray', key: 'v7a_sol', x1: cellX(ax), y1: cellY(ay), x2: cellX(x), y2: cellY(y), life: 0, max: 0.16 });
+          v7Anim('v7a_sol', 8, cellX(x), cellY(y), { w0: cs * 1.35, idx0: 8, life: 0, max: 0.2 });
+        }));
+        praise(isTwo ? 3 : 2);
+        return;
+      }
       for (const h of start.hits) if (h.x !== ax || h.y !== ay) parts.push({ type: 'bolt', x1: cellX(ax), y1: cellY(ay), x2: cellX(h.x), y2: cellY(h.y), life: 0, max: 0.4 });
       parts.push({ type: 'flash', life: 0, max: 0.35 });
       addShake(0.35);
       praise(start.combo === 'idol+gem' ? 2 : 3);
     } else if (start.combo === 'line+line') {
       Sound.play('line');
+      if (v7Anim('v7c_fusao', 4, cellX(ax), cellY(ay), { w0: cs * 1.6 })) {
+        later(4 / 24, () => {
+          v7Anim('v7c_cruz', 4, cellX(ax), cellY(ay), { w0: cs * 2.7 });
+          parts.push({ type: 'v7beam', key: 'v7a_raio', n: 8, from: 5, h: true, at: ay, life: 0, max: 0.3 });
+          parts.push({ type: 'v7beam', key: 'v7a_raio', n: 8, from: 5, h: false, at: ax, life: 0, max: 0.3 });
+        });
+        addShake(0.25); praise(1);
+        return;
+      }
       beam('h', ay); beam('v', ax); addShake(0.25); praise(1);
     } else if (start.combo === 'line+barrel') {
       Sound.play('line'); Sound.play('barrel');
+      if (v7Anim('v7c_fusao', 4, cellX(ax), cellY(ay), { w0: cs * 1.6 })) {
+        later(4 / 24, () => {
+          parts.push({ type: 'v7beam', key: 'v7c_raiogrosso', n: 4, from: 1, h: true, at: ay, th: cs * 3.1, life: 0, max: 0.32 });
+          parts.push({ type: 'v7beam', key: 'v7c_raiogrosso', n: 4, from: 1, h: false, at: ax, th: cs * 3.1, life: 0, max: 0.32 });
+        });
+        addShake(0.5); praise(2);
+        return;
+      }
       for (let d = -1; d <= 1; d++) { beam('h', ay + d); beam('v', ax + d); }
       addShake(0.5); praise(2);
     } else if (start.combo === 'nova+x') {
@@ -2368,10 +2473,32 @@
       ring(ax, ay, 'rgba(255,130,40,0.95)', 3.2); fire(ax, ay, 44); addShake(0.7); praise(3);
     } else if (start.combo === 'barrel+barrel') {
       Sound.play('barrel');
+      if (v7Anim('v7c_fusao', 4, cellX(ax), cellY(ay), { w0: cs * 1.6 })) {
+        later(4 / 24, () => v7Anim('v7c_megabomba', 8, cellX(ax), cellY(ay), { w0: cs * 5.1 }));
+        fire(ax, ay, 30); addShake(0.7); praise(2);
+        return;
+      }
       ring(ax, ay, 'rgba(255,140,40,0.9)', 2.8); fire(ax, ay, 40); addShake(0.6); praise(2);
     } else if (start.combo.startsWith('beetle')) {
       // escaravelho trocado: sozinho só acende; com flecha/selo leva o poder no voo; com outro escaravelho saem 3
-      Sound.play('create'); beetleGlow(ax, ay, 0.5);
+      Sound.play('create');
+      if (start.combo === 'beetle+line' || start.combo === 'beetle+barrel') {
+        // fusão -> besouro abre asas (01) -> voa com carga (02 raio / 03 dinamite) -> solta (04) no alvo
+        if (v7Anim('v7c_fusao', 4, cellX(ax), cellY(ay), { w0: cs * 1.6 })) {
+          later(4 / 24, () => v7Anim('v7c_besourocarrega', 4, cellX(ax), cellY(ay), { w0: cs * 1.5, idx0: 1, max: 0.14 }));
+          beetleGlow(ax, ay, 0.5); addShake(0.2); praise(1); return;
+        }
+      } else if (start.combo === 'beetle+beetle') {
+        if (v7Anim('v7c_fusao', 4, cellX(ax), cellY(ay), { w0: cs * 1.6 })) {
+          later(4 / 24, () => v7Anim('v7c_enxame', 12, cellX(ax), cellY(ay), { w0: cs * 3 }));
+          beetleGlow(ax, ay, 0.5); addShake(0.3); praise(2);
+          return;
+        }
+      } else if (v7Anim('v7a_besouro', 4, cellX(ax), cellY(ay), { w0: cs * 1.35 })) {
+        beetleGlow(ax, ay, 0.5);
+        return;
+      }
+      beetleGlow(ax, ay, 0.5);
       ring(ax, ay, 'rgba(255,215,110,0.95)', start.combo === 'beetle' ? 1.2 : 2.2);
       if (start.combo !== 'beetle') { sparks(ax, ay, 16, '#ffd36a'); addShake(0.25); praise(start.combo === 'beetle+beetle' ? 2 : 1); }
     }
@@ -2379,13 +2506,23 @@
 
   function blastFx(b) {
     if (b.special === 'lineH' || b.special === 'lineV') {
-      Sound.play('line'); beam(b.special === 'lineH' ? 'h' : 'v', b.special === 'lineH' ? b.y : b.x); addShake(0.15);
-      // dardo do templo: sai da moldura e atravessa a fileira (os dois sentidos)
-      if (ART.fx('dart')) for (const dir of [1, -1]) parts.push({ type: 'dart', h: b.special === 'lineH', at: b.special === 'lineH' ? b.y : b.x, dir, life: 0, max: 0.42 });
+      const v = b.special === 'lineH';
+      Sound.play('line'); addShake(0.15);
+      // prévia v7: a bolinha de obsidiana estoura na casa (01-04) e o feixe dourado corre a fileira (05-08)
+      if (v7Anim('v7a_raio', 4, cellX(b.x), cellY(b.y), { w0: cs * 1.35 })) {
+        later(4 / 24, () => parts.push({ type: 'v7beam', key: 'v7a_raio', n: 8, from: 5, h: v, at: v ? b.y : b.x, life: 0, max: 4 / 24 + 0.18 }));
+      } else {
+        beam(v ? 'h' : 'v', v ? b.y : b.x);
+        // dardo do templo: sai da moldura e atravessa a fileira (os dois sentidos)
+        if (ART.fx('dart')) for (const dir of [1, -1]) parts.push({ type: 'dart', h: v, at: v ? b.y : b.x, dir, life: 0, max: 0.42 });
+      }
     } else if (b.special === 'barrel') {
       Sound.play('barrel'); addShake(0.35);
-      if (ART.fx('shock')) { parts.push({ type: 'fxsprite', key: 'shock', x: cellX(b.x), y: cellY(b.y), s0: 0.6, s1: 3.6, life: 0, max: 0.55 }); sparks(b.x, b.y, 14, '#7ff3ea'); }
-      else { ring(b.x, b.y, 'rgba(255,150,50,0.95)', 1.7); fire(b.x, b.y, 22); }
+      // prévia v7: dinamite amarrada com cipó: pavio, estouro e poeira sobre a área 3x3
+      if (!v7Anim('v7a_dinamite', 8, cellX(b.x), cellY(b.y), { w0: cs * 3.15 })) {
+        if (ART.fx('shock')) { parts.push({ type: 'fxsprite', key: 'shock', x: cellX(b.x), y: cellY(b.y), s0: 0.6, s1: 3.6, life: 0, max: 0.55 }); sparks(b.x, b.y, 14, '#7ff3ea'); }
+        else { ring(b.x, b.y, 'rgba(255,150,50,0.95)', 1.7); fire(b.x, b.y, 22); }
+      } else fire(b.x, b.y, 14);
     } else if (b.special === 'nova') {
       Sound.play('barrel'); Sound.play('line');
       beam('h', b.y); beam('v', b.x); ring(b.x, b.y, 'rgba(255,130,40,0.95)', 2.6); fire(b.x, b.y, 34); addShake(0.55);
@@ -2393,22 +2530,46 @@
       if (ART.fx('novacross')) parts.push({ type: 'fxsprite', key: 'novacross', x: cellX(b.x), y: cellY(b.y), s0: 4, s1: 12, life: 0, max: 0.55 });
     } else if (b.special === 'idol') {
       Sound.play('idol');
-      if (ART.fx('sunbeam')) { b.area.forEach(([x, y], k) => parts.push({ type: 'fxsprite', key: 'sunbeam', x: cellX(x), y: cellY(y) - cs * 1.4, s0: 1, s1: 1, tall: true, life: -k * 0.02, max: 0.6 })); parts.push({ type: 'fxsprite', key: 'flare2', x: cellX(b.x), y: cellY(b.y), s0: 1, s1: 2.6, life: 0, max: 0.5 }); }
+      // prévia v7: sol de ouro carrega e gira (01-06), dispara um raio fino até cada joia da cor (07) e ela estoura (08)
+      if (v7Anim('v7a_sol', 6, cellX(b.x), cellY(b.y), { w0: cs * 1.5 })) {
+        v7SolDark(1.1 + (b.area || []).length * 0.045);
+        addShake(0.25);
+        (b.area || []).forEach(([x, y], k) => later(0.24 + k * 0.045, () => {
+          parts.push({ type: 'v7ray', key: 'v7a_sol', x1: cellX(b.x), y1: cellY(b.y), x2: cellX(x), y2: cellY(y), life: 0, max: 0.16 });
+          v7Anim('v7a_sol', 8, cellX(x), cellY(y), { w0: cs * 1.35, idx0: 8, life: 0, max: 0.2 });
+          sparks(x, y, 8, '#ffe9a8');
+        }));
+      } else if (ART.fx('sunbeam')) { b.area.forEach(([x, y], k) => parts.push({ type: 'fxsprite', key: 'sunbeam', x: cellX(x), y: cellY(y) - cs * 1.4, s0: 1, s1: 1, tall: true, life: -k * 0.02, max: 0.6 })); parts.push({ type: 'fxsprite', key: 'flare2', x: cellX(b.x), y: cellY(b.y), s0: 1, s1: 2.6, life: 0, max: 0.5 }); }
       else for (const [x, y] of b.area) parts.push({ type: 'bolt', x1: cellX(b.x), y1: cellY(b.y), x2: cellX(x), y2: cellY(y), life: 0, max: 0.4 });
-      addShake(0.25);
+      if (!ART.fx('v7a_sol_01')) addShake(0.25);
     } else if (b.special === 'beetle') {
       // Escaravelho Dourado: estoura a cruz e levanta voo; o pouso (e o golpe no alvo) acontece LR.BEETLE_FLY ondas depois
       Sound.play('create'); addShake(0.15);
-      ring(b.x, b.y, 'rgba(255,215,110,0.95)', 1.5); sparks(b.x, b.y, 10, '#ffd36a'); beetleGlow(b.x, b.y, 0.5);
+      // prévia v7: besouro de jade acorda e abre asas na casa (01-04)
+      if (!v7Anim('v7a_besouro', 4, cellX(b.x), cellY(b.y), { w0: cs * 1.35 })) { ring(b.x, b.y, 'rgba(255,215,110,0.95)', 1.5); }
+      sparks(b.x, b.y, 10, '#ffd36a'); beetleGlow(b.x, b.y, 0.5);
       for (const [x, y] of b.area) if (x !== b.x || y !== b.y) sparks(x, y, 3, '#ffe39a');
       for (const f of b.fly || []) {
         const dur = LR.BEETLE_FLY * WAVE, delay = Math.max(0, (f.wave - b.wave) * WAVE - dur);
         parts.push({ type: 'beetle', x0: b.x, y0: b.y, x1: f.x, y1: f.y, color: b.color, carry: f.carry, life: -delay, max: dur });
-        later(delay + dur, () => { ring(f.x, f.y, 'rgba(255,215,110,0.95)', 1.3); sparks(f.x, f.y, 12, '#ffd36a'); beetleGlow(f.x, f.y, 0.45); Sound.play('glass', 1); addShake(0.12); });
+        later(delay + dur, () => {
+          ring(f.x, f.y, 'rgba(255,215,110,0.95)', 1.3); sparks(f.x, f.y, 12, '#ffd36a'); beetleGlow(f.x, f.y, 0.45); Sound.play('glass', 1); addShake(0.12);
+          // prévia v7: se carregava especial solta carga (04), senão impacto verde (11-12)
+          if (f.carry && ART.fx('v7c_besourocarrega_04')) v7Anim('v7c_besourocarrega', 4, cellX(f.x), cellY(f.y), { w0: cs * 1.45, idx0: 4, max: 0.14 });
+          else v7Anim('v7a_besouro', 12, cellX(f.x), cellY(f.y), { w0: cs * 1.4, idx0: 11, max: 0.16 });
+        });
       }
     }
   }
   function beetleGlow(x, y, dur) { parts.push({ type: 'bglow', x: cellX(x), y: cellY(y), life: 0, max: dur }); }
+  // prévia v7: toca uma sequência de quadros do pacote como partícula (~24/s); false se a arte não chegou
+  function v7Anim(key, n, x, y, opt) {
+    if (!ART.fx(key + '_01')) return false;
+    parts.push(Object.assign({ type: 'v7anim', key, n, x, y, life: 0, max: Math.max(0.12, n / 24) }, opt || {}));
+    return true;
+  }
+  // o sol de ouro escurece o fundo enquanto age
+  const v7SolDark = (dur) => { V7.darkUntil = now + dur; };
   // escaravelho em voo: arco suave para cima, acelera no meio; devolve [x, y, ângulo do movimento, altura 0..1]
   function beetlePos(p, q) {
     const e = EASE.inout(q), x0 = cellX(p.x0), y0 = cellY(p.y0), x1 = cellX(p.x1), y1 = cellY(p.y1);
@@ -3226,16 +3387,90 @@
   }
 
   // camada do tabuleiro: pedra, filete de ouro e casas fundas (redesenha só quando muda tamanho ou fase)
-  let boardLayer = null, boardLayerX = 0, boardLayerY = 0;
+  let boardLayer = null, boardLayerX = 0, boardLayerY = 0, playTop = 12;
   // blocos de ruína (folha: ruin1 calendário, ruin2 musgo, ruin3 runa acesa, ruin4 raízes).
   // Escolha dele (15/10): todas as casas com o mesmo bloco, o de musgo (misturado ficou bagunçado)
   const RUIN_KEYS = ['ruin2'];
   const ruinPick = () => 0;
   function buildBoardLayer() {
     const G = window.ART_DATA && ART_DATA.boardGrid;
+    if (V7.done && ART.nodeImg('v7_casaD') && !(level && level.hook && f1UmaOn())) return buildV7Board();
     if (save.skins.board === 'forest' && FOREST.frame && FOREST.tile) return buildForestBoard();
     if (ART.board && G && state.W === 8 && state.H === 8) return buildPaintedBoard(G);
     buildCodeBoard();
+  }
+  // ---------- tabuleiro v7 (prévia 14/12): casas alternadas + moldura em peças seguindo o formato da fase ----------
+  // borda-reta girada conforme o lado, canto-externo nas pontas, canto-interno nos recortes, rebite nas junções.
+  function buildV7Board() {
+    const BW = state.W, BH = state.H, M = Math.round(cs * 0.5), t = cs * 0.22;
+    const cv = document.createElement('canvas');
+    cv.width = Math.round((BW * cs + M * 2) * dpr); cv.height = Math.round((BH * cs + M * 2) * dpr);
+    const g = cv.getContext('2d'); g.scale(dpr, dpr); g.imageSmoothingQuality = 'high';
+    const cell = (x, y) => x >= 0 && y >= 0 && x < BW && y < BH && !!state.mask[y][x];
+    const casaD = v7Node('v7_casaD'), casaL = v7Node('v7_casaL'), borda = v7Node('v7_borda');
+    const cext = v7Node('v7_cext'), cint = v7Node('v7_cint'), reb = v7Node('v7_rebite');
+    // sombra projetada do conjunto das casas (sem bloco de ruína fora do formato recortado)
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.82)'; g.shadowBlur = cs * 0.45; g.shadowOffsetY = cs * 0.14;
+    g.fillStyle = '#120d08';
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) if (cell(x, y)) g.fillRect(M + x * cs - t * 0.6, M + y * cs - t * 0.6, cs + t * 1.2, cs + t * 1.2);
+    g.restore();
+    // casas alternadas escura/clara
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      if (!cell(x, y)) continue;
+      const X = M + x * cs, Y = M + y * cs, im = (x + y) % 2 ? casaL : casaD;
+      if (im) g.drawImage(im, X, Y, cs, cs);
+      else { g.fillStyle = (x + y) % 2 ? '#41392c' : '#2f2a20'; g.fillRect(X + 1, Y + 1, cs - 2, cs - 2); }
+    }
+    // passe 1: bordas retas contínuas ao redor do formato da fase
+    const strip = (px, py, rot) => {
+      if (!borda) return;
+      g.save(); g.translate(px, py); g.rotate(rot);
+      g.drawImage(borda, -cs * 0.53, -t / 2, cs * 1.06, t);
+      g.restore();
+    };
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      if (!cell(x, y)) continue;
+      const T = !cell(x, y - 1), B = !cell(x, y + 1), L = !cell(x - 1, y), R = !cell(x + 1, y);
+      const cx = M + x * cs, cy = M + y * cs;
+      if (T) strip(cx + cs / 2, cy - t / 2, 0);
+      if (B) strip(cx + cs / 2, cy + cs + t / 2, 0);
+      if (L) strip(cx - t / 2, cy + cs / 2, Math.PI / 2);
+      if (R) strip(cx + cs + t / 2, cy + cs / 2, Math.PI / 2);
+    }
+    // passe 2: cantos externos e internos alinhados aos eixos das bordas retas
+    const csz = t * 2.85;
+    const drawExt = (px, py, rot) => {
+      if (!cext) return;
+      g.save(); g.translate(px, py); g.rotate(rot);
+      g.drawImage(cext, -csz * 0.25, -csz * 0.25, csz, csz);
+      g.restore();
+    };
+    const drawInt = (px, py, rot) => {
+      if (!cint) return;
+      const iw = t * 2.35, ih = iw * (cint.height / cint.width);
+      g.save(); g.translate(px, py); g.rotate(rot);
+      g.drawImage(cint, -iw * 0.22, -ih * 0.22, iw, ih);
+      g.restore();
+      if (reb) { const rs = t * 1.1; g.drawImage(reb, px - rs / 2, py - rs / 2, rs, rs); }
+    };
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      if (!cell(x, y)) continue;
+      const T = !cell(x, y - 1), B = !cell(x, y + 1), L = !cell(x - 1, y), R = !cell(x + 1, y);
+      const cx = M + x * cs, cy = M + y * cs;
+      if (T && L) drawExt(cx - t / 2, cy - t / 2, 0);
+      if (T && R) drawExt(cx + cs + t / 2, cy - t / 2, Math.PI / 2);
+      if (B && R) drawExt(cx + cs + t / 2, cy + cs + t / 2, Math.PI);
+      if (B && L) drawExt(cx - t / 2, cy + cs + t / 2, -Math.PI / 2);
+      if (!T && !L && !cell(x - 1, y - 1)) drawInt(cx - t / 2, cy - t / 2, Math.PI);
+      if (!T && !R && !cell(x + 1, y - 1)) drawInt(cx + cs + t / 2, cy - t / 2, -Math.PI / 2);
+      if (!B && !R && !cell(x + 1, y + 1)) drawInt(cx + cs + t / 2, cy + cs + t / 2, 0);
+      if (!B && !L && !cell(x - 1, y + 1)) drawInt(cx - t / 2, cy + cs + t / 2, Math.PI / 2);
+    }
+    // arte ainda não carregada: refaz a camada quando qualquer peça da moldura terminar de decodificar
+    if (!casaD || !casaL || !borda || !cext || !cint || !reb) ['v7_casaD', 'v7_casaL', 'v7_borda', 'v7_cext', 'v7_cint', 'v7_rebite'].forEach((k) => {
+      const im = nodeImgs[k]; if (im && !im.complete) im.addEventListener('load', () => { if (state && scene === 'play') buildBoardLayer(); }, { once: true });
+    });
+    boardLayer = cv; boardLayerX = ox - M; boardLayerY = oy - M;
   }
   // Tabuleiro da Floresta: mesmas casas e mesmo espaço do padrão. A moldura é recortada para nunca cobrir uma casa;
   // areia, obstáculos, chefes e barra continuam desenhados por cima, como no tabuleiro padrão.
@@ -3418,6 +3653,10 @@
     if (f1 && f1.uma && scene === 'play') return; // o tabuleiro do módulo cobre a tela: nada a desenhar por baixo
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (backdrop) ctx.drawImage(backdrop, 0, 0);
+    // prévia v7: o sol de ouro escurece o fundo enquanto age
+    if (V7.darkUntil > now) V7.darkA = Math.min(0.4, V7.darkA + lastDt * 3);
+    else V7.darkA = Math.max(0, V7.darkA - lastDt * 1.5);
+    if (V7.darkA > 0.005) { ctx.fillStyle = 'rgba(2,2,14,' + V7.darkA + ')'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!LITE) drawEmbers(lastDt);
     if (scene === 'play' && state && !(f1 && f1.uma)) { drawBoard(); drawIntro(); }
@@ -3544,11 +3783,28 @@
       }
     }
     if (selected) {
-      ctx.save();
-      ctx.shadowColor = 'rgba(255,220,120,0.9)'; ctx.shadowBlur = cs * 0.3;
-      ctx.strokeStyle = 'rgba(255,230,150,0.95)'; ctx.lineWidth = Math.max(2, cs * 0.05);
-      ART.roundRect(ctx, ox + selected[0] * cs + 2, oy + selected[1] * cs + 2, cs - 4, cs - 4, cs * 0.14); ctx.stroke();
-      ctx.restore();
+      const selIm = V7.done && nodeImgObj('v7_selecao');
+      if (selIm) ctx.drawImage(selIm, ox + selected[0] * cs, oy + selected[1] * cs, cs, cs);
+      else {
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,220,120,0.9)'; ctx.shadowBlur = cs * 0.3;
+        ctx.strokeStyle = 'rgba(255,230,150,0.95)'; ctx.lineWidth = Math.max(2, cs * 0.05);
+        ART.roundRect(ctx, ox + selected[0] * cs + 2, oy + selected[1] * cs + 2, cs - 4, cs - 4, cs * 0.14); ctx.stroke();
+        ctx.restore();
+      }
+    }
+    // brilho da dica (prévia v7): pulsa por baixo das joias da jogada sugerida, 100%->106%->100% em ~0,9 s
+    const hintPh = () => 0.5 - 0.5 * Math.cos(now * Math.PI * 2 / 0.9);
+    const hintGlow = V7.done && hint && !level.rescue && ART.fx('v7_dicabrilho');
+    if (hintGlow) {
+      const ph = hintPh();
+      for (const [hx, hy] of hint) {
+        if (!state.mask[hy] || !state.mask[hy][hx]) continue;
+        const sz = cs * (1.12 + 0.2 * ph);
+        ctx.save(); ctx.globalAlpha = 0.4 + 0.6 * ph;
+        ctx.drawImage(hintGlow, ox + (hx + 0.5) * cs - sz / 2, oy + (hy + 0.5) * cs - sz / 2, sz, sz);
+        ctx.restore();
+      }
     }
     // peças (cortadas no topo pra as novas entrarem por cima)
     ctx.save();
@@ -3559,7 +3815,7 @@
       if (!p) continue;
       const v = V(p, x, y);
       let extra = 1;
-      if (hint && ((hint[0][0] === x && hint[0][1] === y) || (hint[1][0] === x && hint[1][1] === y))) extra = 1 + 0.09 * Math.sin(now * 9);
+      if (hint && ((hint[0][0] === x && hint[0][1] === y) || (hint[1][0] === x && hint[1][1] === y))) extra = 1 + 0.06 * (0.5 - 0.5 * Math.cos(now * Math.PI * 2 / 0.9));
       if (selected && selected[0] === x && selected[1] === y) extra = 1.08;
       drawPiece(p, v, extra, glintMap.get(p.id));
     }
@@ -3572,7 +3828,21 @@
       const v = Object.assign({}, d.v);
       if (d.kind === 'collect') { v.y = d.v.y - q * 0.8; v.s = 1 + q * 0.4; v.a = 1 - q; }
       else if (d.kind === 'drain') { v.y = d.v.y + q * q * 0.7; v.s = 1 - q * 0.5; v.a = 1 - q; }
-      else { v.s = d.v.s * (q < 0.3 ? 1 + q * 0.8 : 1.24 * (1 - (q - 0.3) / 0.7)); v.a = 1 - q * q; }
+      else {
+        // prévia v7: joia normal sumindo nos quadros do pacote (01-06, ~24 por segundo, na casa da joia)
+        const gk = d.p.kind === 'gem' && !d.p.special && d.p.color != null && !d.p.vine && !d.p.claw && !d.p.bomb && ART.GEMS[d.p.color] ? ART.GEMS[d.p.color].key : null;
+        const f1 = gk && ART.fx('sumir_' + gk + '_01');
+        if (f1) {
+          const idx = Math.max(1, Math.min(6, Math.ceil(q * 6)));
+          const im = ART.fx('sumir_' + gk + '_0' + idx) || f1;
+          const w2 = cs * 1.20 * (d.v.s || 1), h2 = w2 * im.height / im.width;
+          ctx.save(); ctx.globalAlpha = d.v.a;
+          ctx.drawImage(im, ox + (d.v.x + 0.5) * cs - w2 / 2, oy + (d.v.y + 0.5) * cs - h2 / 2 + (cs * (d.v.sq || 0)) / 2, w2, h2);
+          ctx.restore();
+          continue;
+        }
+        v.s = d.v.s * (q < 0.3 ? 1 + q * 0.8 : 1.24 * (1 - (q - 0.3) / 0.7)); v.a = 1 - q * q;
+      }
       drawPiece(d.p, v, 1);
     }
     if (state.bosses && state.bosses.length) drawBosses();
@@ -3653,6 +3923,23 @@
       ctx.drawImage(auraSprite(p.color), cx - r, cy - r, r * 2, r * 2);
       ctx.restore();
     }
+    // peças especiais v7 (prévia 14/12): raio, dinamite, besouro de jade e sol de ouro do pacote, uma casa cada
+    const v7SpKey = (p.kind === 'gem' && p.special && !p.vine && !p.claw && !p.lump && !p.cocoon && !p.skull) ?
+      ({ lineH: 'v7_raioH', lineV: 'v7_raioV', barrel: 'v7_dinamite', beetle: 'v7_besouro', idol: 'v7_sol' })[p.special] : null;
+    const v7Sp = v7SpKey && V7.done ? nodeImgObj(v7SpKey) : null;
+    if (v7Sp) {
+      if (p.special === 'idol') { // sol de ouro: gira devagar ocupando exatamente 1 casa
+        ctx.save(); ctx.translate(cx, cy + (cs * v.sq) / 2); ctx.rotate(now * 0.5);
+        ctx.drawImage(v7Sp, -w * 0.5, -h * 0.5, w, h);
+        ctx.restore();
+      } else ctx.drawImage(v7Sp, cx - w * 0.51, cy - h * 0.51 + (cs * v.sq) / 2, w * 1.02, h * 1.02);
+      if (p.armed) { // dinamite armada: continua avisando que vai explodir de novo
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cs * 0.6);
+        g.addColorStop(0, 'rgba(255,90,40,' + (0.4 + 0.25 * Math.sin(now * 20)) + ')'); g.addColorStop(1, 'rgba(255,90,40,0)');
+        ctx.fillStyle = g; ctx.fillRect(cx - cs * 0.6, cy - cs * 0.6, cs * 1.2, cs * 1.2);
+      }
+      ctx.globalAlpha = 1; return;
+    }
     if (p.special === 'idol') {
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(now * 0.8);
       ctx.globalCompositeOperation = 'lighter';
@@ -3683,14 +3970,19 @@
     const NF = !ART.hasAI && window.GEM3D && GEM3D.ready ? GEM3D.FRAMES : 1;
     if (NF > 1 && p.kind === 'gem' && !p.special) { const k = Math.floor(now * 5 + (p.id * 2.37) % 14) % (NF * 2 - 2); fr = k < NF ? k : NF * 2 - 2 - k; }
     const spr = ART.pieceSprite(p, S, fr);
-    const isSel = selected && v === vis.get(p.id) && state && state.grid[selected[1]] && state.grid[selected[1]][selected[0]] === p;
+    const selC = selected || (drag && drag.c);
+    const isSel = selC && v === vis.get(p.id) && state && state.grid[selC[1]] && state.grid[selC[1]][selC[0]] === p;
+    // prévia v7: joia selecionada usa a arte clara do pacote (mesmo centro); solta, volta à normal
+    const selIm = isSel && p.kind === 'gem' && !p.special && p.color != null && ART.GEMS[p.color] ? ART.fx('sel_' + ART.GEMS[p.color].key) : null;
     // joia parada e nítida; a cada ~7 s uma faixa de luz atravessa as facetas (cada joia no seu momento)
     const sweepU = ((now + p.id * 1.37) % 7) / 0.9;
-    if (p.kind === 'gem' && !p.special && ART.hasAI && !REDUCED && !LITE && (sweepU < 1 || isSel)) {
-      const im = sweepU < 1 ? sweepFrame(spr, Math.min(SWEEP_N - 1, Math.floor(sweepU * SWEEP_N))) : spr;
+    if (selIm) {
+      const k = 1 + 0.025 * Math.sin(now * 4);
+      ctx.drawImage(selIm, cx - w * k / 2, cy - h * k / 2 + (cs * v.sq) / 2, w * k, h * k);
+    } else if (p.kind === 'gem' && !p.special && ART.hasAI && !REDUCED && !LITE && sweepU < 1) {
+      const im = sweepFrame(spr, Math.min(SWEEP_N - 1, Math.floor(sweepU * SWEEP_N)));
       ctx.save();
       ctx.translate(cx, cy + (cs * v.sq) / 2);
-      if (isSel) { const k = Math.sin(now * 4); ctx.transform(Math.cos(k * 0.35), 0.03 * k, 0, 1, 0, 0); }   // selecionada: inclina e respira
       ctx.drawImage(im, -w / 2, -h / 2, w, h);
       ctx.restore()
     } else if (flap) {
@@ -3877,6 +4169,40 @@
           const peak = { sunbeam: 0.42, flare2: 0.6, shock: 0.8 }[p.key] || 0.8;
           ctx.globalAlpha = peak * (1 - q) * (q < 0.15 ? q / 0.15 : 1); ctx.drawImage(im, p.x - w0 / 2, p.y - h0 / 2, w0, h0);
         }
+      } else if (p.type === 'v7anim' && p.life >= 0) {
+        // prévia v7: sequência de quadros do pacote (~24/s), centrada em p.x/p.y; idx0 fixa um quadro só
+        const idx = p.idx0 || Math.max(1, Math.min(p.n, 1 + Math.floor((p.life / p.max) * p.n)));
+        const im = ART.fx(p.key + '_' + (idx < 10 ? '0' + idx : idx));
+        if (im) {
+          let w0 = p.w0 != null ? p.w0 : cs * 1.35;
+          if (p.w1 != null) w0 = p.w0 + (p.w1 - p.w0) * ((idx - 1) / Math.max(1, p.n - 1));
+          const h0 = w0 * im.height / im.width;
+          ctx.globalAlpha = (p.a != null ? p.a : 1) * (1 - q * q);
+          if (p.rot != null) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.drawImage(im, -w0 / 2, -h0 / 2, w0, h0); ctx.restore(); }
+          else ctx.drawImage(im, p.x - w0 / 2, p.y - h0 / 2, w0, h0);
+        }
+      } else if (p.type === 'v7beam' && p.life >= 0) {
+        // feixe do raio esticado ao longo da fileira inteira (quadros finais da animação do raio)
+        const idx = Math.max(p.from, Math.min(p.n, p.from + Math.floor((p.life / p.max) * (p.n - p.from + 1))));
+        const im = ART.fx(p.key + '_' + (idx < 10 ? '0' + idx : idx));
+        if (im) {
+          ctx.globalAlpha = 1 - q * q;
+          const th = p.th || cs * 1.5;
+          ctx.save();
+          if (p.h) ctx.drawImage(im, ox - cs * 0.45, cellY(p.at) - th / 2, cs * (state.W + 0.9), th);
+          else { ctx.translate(cellX(p.at), oy - cs * 0.45); ctx.rotate(Math.PI / 2); ctx.drawImage(im, 0, -th / 2, cs * (state.H + 0.9), th); }
+          ctx.restore();
+        }
+      } else if (p.type === 'v7ray' && p.life >= 0) {
+        // raio fino do sol de ouro até a joia atingida (quadro 07 da animação do sol)
+        const im = ART.fx(p.key + '_07');
+        if (im) {
+          const ang = Math.atan2(p.y2 - p.y1, p.x2 - p.x1), len = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) + cs * 0.8, th = cs * 1.15;
+          ctx.save(); ctx.translate(p.x1, p.y1); ctx.rotate(ang);
+          ctx.globalAlpha = 1 - q;
+          ctx.drawImage(im, -cs * 0.4, -th / 2, len, th);
+          ctx.restore();
+        }
       } else if (p.type === 'bglow' && p.life >= 0) {
         const im = ART.beetle && ART.beetle.img.glow, sz = cs * (1.3 + 0.9 * EASE.out(q));
         ctx.globalAlpha = 0.85 * (1 - q) * (q < 0.12 ? q / 0.12 : 1);
@@ -3895,14 +4221,26 @@
     ctx.restore();
     // Escaravelho Dourado em voo: asas batendo (quadros a/b a cada 70 ms), virado para onde vai, sombra no tabuleiro
     for (const p of parts) {
-      if (p.type !== 'beetle' || p.life < 0 || !ART.beetle) continue;
+      if (p.type !== 'beetle' || p.life < 0) continue;
       const q = p.life / p.max, [x, y, ang, h] = beetlePos(p, q), e = EASE.inout(q);
       const gx = cellX(p.x0) + (cellX(p.x1) - cellX(p.x0)) * e, gy = cellY(p.y0) + (cellY(p.y1) - cellY(p.y0)) * e;
       ctx.save(); ctx.fillStyle = 'rgba(0,0,0,' + (0.28 * (1 - h * 0.4)) + ')'; ctx.beginPath(); ctx.ellipse(gx, gy + cs * 0.3, cs * 0.34 * (1 - h * 0.25), cs * 0.12, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       let rot = ang + Math.PI / 2; rot = Math.atan2(Math.sin(rot), Math.cos(rot)); rot *= Math.min(1, q / 0.2);
-      const im = ART.beetle.frame(p.color, Math.floor(now / 0.07) % 2 ? 'a' : 'b', S), sz = cs * (im.width / S) * (1 + 0.18 * h);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -sz / 2, -sz / 2, sz, sz); ctx.restore();
+      // prévia v7: voo do besouro de jade em quadros; carregando a obsidiana (02) ou a dinamite (03) do combo
+      const v7fl = V7.done && ART.fx('v7a_besouro_10');
+      let im, sz, v7carry = false;
+      if (v7fl) {
+        const ck = p.carry === 'barrel' ? 'v7c_besourocarrega_03' : p.carry ? 'v7c_besourocarrega_02' : null;
+        im = (ck && ART.fx(ck)) || ART.fx('v7a_besouro_' + (Math.min(10, 5 + Math.floor(q * 6)) < 10 ? '0' + Math.min(10, 5 + Math.floor(q * 6)) : String(Math.min(10, 5 + Math.floor(q * 6)))));
+        v7carry = !!(ck && im);
+        sz = cs * 1.42 * (1 + 0.18 * h);
+      } else {
+        if (!ART.beetle) continue;
+        im = ART.beetle.frame(p.color, Math.floor(now / 0.07) % 2 ? 'a' : 'b', S); sz = cs * (im.width / S) * (1 + 0.18 * h);
+      }
+      if (im) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -sz / 2, -sz / 2, sz, sz * im.height / im.width); ctx.restore(); }
       // levando a flecha ou o selo: a marca do poder vai junto, por cima do escaravelho
+      if (v7carry) continue; // os quadros v7 já trazem a carga pintada
       const mk = p.carry === 'barrel' ? ART.fx('runering') : p.carry ? ART.fx('arrowmark') : null;
       if (mk) { const k = cs * (p.carry === 'barrel' ? 1.25 : 1) / mk.width; ctx.save(); ctx.translate(x, y); ctx.rotate(p.carry === 'barrel' ? now * 3 : p.carry === 'lineV' ? Math.PI / 2 : 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95; ctx.drawImage(mk, -mk.width * k / 2, -mk.height * k / 2, mk.width * k, mk.height * k); ctx.restore(); }
       else if (p.carry) { ctx.save(); ctx.strokeStyle = 'rgba(255,240,200,0.95)'; ctx.lineWidth = cs * 0.08; ctx.beginPath(); if (p.carry === 'barrel') ctx.arc(x, y, cs * 0.5, 0, Math.PI * 2); else if (p.carry === 'lineV') { ctx.moveTo(x, y - cs * 0.5); ctx.lineTo(x, y + cs * 0.5); } else { ctx.moveTo(x - cs * 0.5, y); ctx.lineTo(x + cs * 0.5, y); } ctx.stroke(); ctx.restore(); }
@@ -3962,8 +4300,10 @@
   const bossKindOf = (L) => (L && (L.bossKind || (L.scarab ? 'scarab' : null))) || 'scarab';
   // musgo e Pedido do Sacerdote usam a arte pintada (bloco de musgo, ícones da loja)
   const MAKE_ART = { line: 'ixarrow', barrel: 'ixseal', idol: 'ixorb', nova: 'ixorb' };
+  const MAKE_V7 = { line: 'v7_raioH', lineH: 'v7_raioH', lineV: 'v7_raioV', barrel: 'v7_dinamite', beetle: 'v7_besouro', idol: 'v7_sol' }; // prévia v7: ícones das metas "crie uma especial"
   const goalIcon = (g, size, L) => (g.type === 'boss' && ART.nodeImg(BOSS_SPR[bossKindOf(L || level)].idle)) ||
-    (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && g.special === 'beetle' && BEETLE_ICON) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
+    (g.type === 'score' && (ART.nodeImg('v7_vestrela') || ART.nodeImg('vstar'))) ||
+    (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && g.special !== 'nova' && ART.nodeImg(MAKE_V7[g.special])) || (g.type === 'make' && g.special === 'beetle' && BEETLE_ICON) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
   const goalIconKey = (g) => (g.type === 'score' ? 'star' : g.type === 'collect' ? 'gem' + g.color : g.type === 'sand' ? 'sand' : g.type === 'rock' ? 'rock' : g.type === 'vine' ? 'vine' : g.type === 'ritual' ? 'gem' + g.order[0] : g.type === 'plate' ? 'sand' : g.type === 'light' ? 'idol' : 'chest');
   function goalLeft(g) {
     if (g.f1) return f1Left(); // fase 1: quanto falta da coluna, em %
@@ -3974,18 +4314,29 @@
     return Math.max(0, g.target - g.count);
   }
   let chipEls = [], lastLeft = [];
+  // topo v7 (prévia 14/12): liga as imagens pintadas do pacote (moldura do Kai, medalhão, painel, pílulas, selo, pausa)
+  function paintV7HUD() {
+    if (!V7.done || !ART.nodeImg('v7_moldura')) return;
+    document.documentElement.classList.add('lr-v7');
+    const hud = $('hud');
+    const vars = { '--kai-frame': 'v7_moldura', '--moves-medal': 'v7_medalha', '--goals-panel': 'v7_painel', '--pill': 'v7_pilula', '--check': 'v7_check', '--pause-btn': 'v7_pausa' };
+    for (const v in vars) hud.style.setProperty(v, 'url(' + (ART.nodeImg(vars[v]) || '') + ')');
+    const rosto = ART.nodeImg('v7_rosto1');
+    if (rosto) $('kaiImg').src = rosto;
+  }
   function buildGoalChips() {
     const box = $('goals');
     box.innerHTML = '';
+    box.classList.toggle('many', state.goals.length >= 4);
     chipEls = state.goals.map((g) => {
       const el = document.createElement('div');
       el.className = 'chip';
-      el.innerHTML = '<img alt="" src="' + goalIcon(g, 64) + '"><b></b>';
+      // prévia v7: ícone do objetivo + pílula com o que falta; quando completa, o selo de check entra no lugar
+      el.innerHTML = '<img alt="" src="' + goalIcon(g, 64) + '"><span class="pill"><b></b></span><i class="ok" aria-hidden="true"></i>';
       box.appendChild(el);
       return el;
     });
     lastLeft = state.goals.map(() => null);
-    for (const k of ['mk1', 'mk2', 'mk3']) { $(k).classList.remove('on'); $(k).style.opacity = ''; $(k).src = paintedBar() ? ART.nodeImg('vstar') : ART.icon('star0', 48); }
   }
   // dígitos Solar sem halo como imagem, pra desenhar no canvas (pontos que sobem do tabuleiro)
   const nodeImgs = {};
@@ -4042,24 +4393,7 @@
     const mv = $('moves');
     setNum('moves', state.moves);
     mv.classList.toggle('low', state.moves <= 5 && state.moves > 0 && !LR.isWon(state));
-    if (ART.nodeImg('n0') && ART.uiImages().coinbar) setNum('score', coinsOf(state.score));
-    else { lastShown.score = null; $('score').innerHTML = '<img class="coin" alt="" src="' + COIN_IMG + '">' + fmtNum(coinsOf(state.score)); }
     updateHammerBtn();
-    const top = level.stars[2];
-    if (paintedBar()) {
-      // o ouro sai do 1º encaixe e chega em cada encaixe exatamente na pontuação daquela estrela
-      const [s1, s2, s3] = level.stars, sc = state.score;
-      const w = sc <= s1 ? 0 : sc <= s2 ? (sc - s1) / (s2 - s1) * (SOCK[1] - SOCK[0]) : (SOCK[1] - SOCK[0]) + Math.min(1, (sc - s2) / (s3 - s2)) * (SOCK[2] - SOCK[1]);
-      $('starfill').style.width = w + '%';
-    } else $('starfill').style.width = Math.min(100, (state.score / top) * 100) + '%';
-    level.stars.forEach((v, i) => {
-      const el = $('mk' + (i + 1));
-      el.style.left = paintedBar() ? SOCK[i] + '%' : Math.min(100, (v / top) * 100) - (i === 2 ? 4 : 0) + '%';
-      const on = state.score >= v;
-      // antes da 1ª estrela a barra não anda: a estrela do 1º encaixe vai aparecendo aos poucos
-      if (paintedBar() && i === 0 && !on) el.style.opacity = (0.5 * state.score / v).toFixed(2);
-      if (on !== el.classList.contains('on')) { el.classList.toggle('on', on); if (on) el.style.opacity = ''; if (!paintedBar()) el.src = ART.icon(on ? 'star' : 'star0', 48); if (on && scene === 'play') Sound.play('star', i); }
-    });
     state.goals.forEach((g, i) => {
       const left = goalLeft(g), el = chipEls[i];
       if (!el) return;
@@ -4071,6 +4405,126 @@
       if (lastLeft[i] != null && left !== lastLeft[i]) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
       lastLeft[i] = left;
     });
+  }
+
+  // ---------- rosto do Kai no topo (prévia v7, 14/12) ----------
+  // Parado pisca a cada 3-5 s; feliz ~1 s quando nasce especial ou sai combo; preocupado nas últimas 3 jogadas;
+  // ao vencer: 05 a 08 (~0,15 s cada) com a moldura dando um pulinho, antes da tela de parabéns.
+  const KAI = { blinkAt: 2, blinkUntil: 0, happyUntil: 0, seqUntil: 0, img: '' };
+  function kaiHappy() { KAI.happyUntil = Math.max(KAI.happyUntil, now + 1); }
+  function kaiFace() {
+    if (!V7.done || !ART.nodeImg('v7_rosto1') || scene !== 'play' || $('hud').hidden || (level && level.rescue)) return;
+    let k = 'v7_rosto1';
+    if (KAI.seqUntil > now) k = 'v7_rosto' + Math.max(5, Math.min(8, 9 - Math.ceil((KAI.seqUntil - now) / 0.15)));
+    else if (now < KAI.happyUntil) k = 'v7_rosto3';
+    else if (state && state.moves <= 3 && state.moves > 0 && !LR.isWon(state)) k = 'v7_rosto4';
+    else {
+      if (now > KAI.blinkAt) { KAI.blinkUntil = now + 0.1; KAI.blinkAt = now + 3 + Math.random() * 2; }
+      if (now < KAI.blinkUntil) k = 'v7_rosto2';
+    }
+    if (k !== KAI.img) { KAI.img = k; const src = ART.nodeImg(k); if (src) $('kaiImg').src = src; }
+  }
+
+  // ---------- tela de parabéns v7 (prévia 14/12) ----------
+  // Festa maia: painel desce com quique, faixa abre com o título do jogo, estrelas entram nos encaixes,
+  // contadores sobem nos espaços de moeda e gema, Kai comemora embaixo à esquerda; confete, fogos, bandeirolas,
+  // tambores e tochas. Botões e fluxo de sempre (mNext/mMap/mDouble), só a moldura é nova.
+  let wvTimers = [], wvIvs = [];
+  const wvT = (fn, ms) => wvTimers.push(setTimeout(fn, ms));
+  function closeWinV7() {
+    wvTimers.forEach(clearTimeout); wvTimers = [];
+    wvIvs.forEach(clearInterval); wvIvs = [];
+    const el = $('winV7'); if (el) el.remove();
+  }
+  function openWinV7(o) {
+    closeWinV7();
+    const ni = (k) => ART.nodeImg(k) || '';
+    const loc = ({ pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', id: 'id-ID', ja: 'ja-JP', hi: 'hi-IN' })[I18N.lang] || 'pt-BR';
+    const fmt = (n) => Math.round(+n || 0).toLocaleString(loc);
+    const el = document.createElement('div');
+    el.id = 'winV7';
+    let html =
+      '<div class="wv-dim"></div>' +
+      '<img class="wv-band" alt="" aria-hidden="true" src="' + ni('v7_vbandeiras') + '">' +
+      '<img class="wv-tambor tl" alt="" aria-hidden="true" src="' + ni('v7_vtambor') + '"><img class="wv-tambor tr" alt="" aria-hidden="true" src="' + ni('v7_vtambor') + '">' +
+      '<img class="wv-tocha l" alt="" aria-hidden="true" src="' + ni('v7_vtocha') + '"><img class="wv-tocha r" alt="" aria-hidden="true" src="' + ni('v7_vtocha') + '">' +
+      '<div class="wv-conf" aria-hidden="true"></div>' +
+      '<div class="wv-fogos" aria-hidden="true"></div>' +
+      '<div class="wv-stage">' +
+        '<div class="wv-panel">' +
+          '<div class="stars-big wv-stars"><img alt=""><img alt=""><img alt=""></div>' +
+          '<div class="wv-faixa"><h2 class="wv-title"><span>' + T('win.title') + '</span></h2></div>' +
+          '<div class="wv-body">' +
+            '<div class="wv-counts">' +
+              '<div class="wv-slot wv-coin"><span class="wv-slot-ico"><img alt="" src="' + COIN_IMG + '"></span><span class="wv-slot-pill"><b id="mScore">+0</b></span></div>' +
+              (o.blueGot ? '<div class="wv-slot wv-gem"><span class="wv-slot-ico"><img alt="" src="' + BLUE_IMG + '"></span><span class="wv-slot-pill"><b id="mBlueGot">+' + fmt(o.blueGot) + '</b></span></div>' : '') +
+            '</div>' +
+            '<div class="wv-meta">' +
+              '<div class="wv-pts"><span class="lbl">' + T('records.points') + '</span><b id="mScorePts">0</b></div>' +
+              '<div class="best' + (o.isNew ? ' new' : '') + '">' + (o.isNew ? T('win.new') + ' · ' : '') + walletHTML() + '</div>' +
+              (o.sealNew ? '<div class="seal-line on">' + T('seal.done', { c: SEAL_COINS }) + '</div>' : (o.firstWin ? '' : '<div class="moves-line streak-up">' + T('streak.up', { n: save.streak }) + '</div>')) +
+              (o.last ? '<p>' + T('map.soon') + '</p>' : '') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<img class="wv-kai" alt="" aria-hidden="true" src="' + ni('v7_kcorpo1') + '">' +
+      '</div>';
+    el.innerHTML = html;
+    document.body.appendChild(el);
+    const st = el.style;
+    st.setProperty('--wv-panel', 'url(' + ni('v7_vpainel') + ')');
+    st.setProperty('--wv-faixa', 'url(' + ni('v7_vfaixa') + ')');
+    st.setProperty('--wv-pill', 'url(' + ni('v7_pilula') + ')');
+    if (ni('v7_vconfete')) st.setProperty('--wv-conf', 'url(' + ni('v7_vconfete') + ')');
+    if (ni('v7_vfogos')) st.setProperty('--wv-fogos', 'url(' + ni('v7_vfogos') + ')');
+    const cIco = el.querySelector('.wv-coin .wv-slot-ico'), gIco = el.querySelector('.wv-gem .wv-slot-ico');
+    if (cIco) cIco.style.setProperty('--slot-bg', 'url(' + ni('v7_vmoeda') + ')');
+    if (gIco) gIco.style.setProperty('--slot-bg', 'url(' + ni('v7_vgema') + ')');
+    const card = el.querySelector('.wv-panel');
+    const fitWinLabels = () => {
+      if (!card.isConnected) return;
+      const sp = card.querySelector('.wv-title span');
+      if (!sp) return;
+      sp.style.fontSize = '';
+      fitText(sp, 10);
+    };
+    requestAnimationFrame(fitWinLabels);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitWinLabels);
+    // pontinhos: sobem junto com as moedas
+    const sp = { v: 0 }, ptsEl = el.querySelector('#mScorePts');
+    tween(sp, { v: o.score }, 1.15, 'out');
+    const ivp = setInterval(() => { const v = Math.round(sp.v); ptsEl.textContent = fmt(v); if (sp.v >= o.score) clearInterval(ivp); }, 40);
+    wvIvs.push(ivp);
+    // Kai embaixo à esquerda: pula uma vez (01-04) e alterna 05/06 em loop lento
+    const kaiImg = el.querySelector('.wv-kai');
+    let ph = 0, tick = 0;
+    const ivk = setInterval(() => {
+      tick++;
+      let f;
+      if (ph < 4) f = 1 + ph++;
+      else f = tick % 4 ? 5 : 6;
+      const src = ni('v7_kcorpo' + f); if (src) kaiImg.src = src;
+    }, 180);
+    wvIvs.push(ivk);
+    // confete de pétalas e penas caindo (cópias girando em velocidades diferentes)
+    const conf = el.querySelector('.wv-conf');
+    if (conf && ni('v7_vconfete')) for (let i = 0; i < 14; i++) {
+      const c = document.createElement('i');
+      c.style.cssText = 'left:' + (4 + Math.random() * 92) + '%;animation-duration:' + (2.6 + Math.random() * 2.8) + 's;animation-delay:' + (-Math.random() * 3).toFixed(2) + 's;transform:scale(' + (0.5 + Math.random() * 0.7).toFixed(2) + ')';
+      conf.appendChild(c);
+    }
+    // fogos dourados estourando no céu, em momentos diferentes
+    const fogos = el.querySelector('.wv-fogos');
+    if (fogos && ni('v7_vfogos')) {
+      const ivf = setInterval(() => {
+        const f = document.createElement('i');
+        f.style.cssText = 'left:' + (12 + Math.random() * 76) + '%;top:' + (6 + Math.random() * 22) + '%;transform:scale(' + (0.6 + Math.random() * 0.8).toFixed(2) + ')';
+        fogos.appendChild(f);
+        setTimeout(() => f.remove(), 900);
+      }, 650);
+      wvIvs.push(ivf);
+    }
+    return { card, el };
   }
 
   // ---------- janelas ----------
@@ -4101,6 +4555,7 @@
   // 24/11: ao fechar, uma cópia sem toque da janela some em 170 ms (escala .98 + fade, estilo transitions.dev "Modal").
   // Se outra janela abre logo em seguida, ela nasce por cima e a antiga some por baixo (troca suave). A lógica do jogo não espera a cópia.
   function closeModal() {
+    closeWinV7(); // tela de parabéns v7: sai junto com qualquer janela que abrir no lugar
     const m = $('modal');
     if (!m.hidden && m.animate && !(REDUCED || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches))) {
       try {
@@ -4266,17 +4721,28 @@
     if (!hardMode && level.boss) { maybeReview(); if (window.LRSantuario) LRSantuario.bossWin(bossKindOf(level)); }
     Sound.play('win'); buzz([30, 60, 30, 60, 90]);
     setTimeout(() => Sound.voice('win', I18N.lang), 350);
-    if (firstWin && runStats.tutorial) {
-      // Sem cartão nem "Continuar": comemora no tabuleiro e volta sozinho; as moedas voam na Home.
-      const wonState = state;
-      $('hud').hidden = true;
-      winBurst(10 + stars * 6);
-      await gainFrames(1500);
-      if (scene === 'play' && state === wonState) wipe(openMap);
-      return;
+    // prévia v7: comemoração rápida (~4 s no total) sem botões e volta automática à Home em todas as fases (Moa 15/12)
+    const WIN_AUTO_MS = 4000;
+    const wonState = state;
+    const winStartedAt = Date.now();
+    // rosto do Kai comemora (05 a 08) com a moldura dando um pulinho e soltando pó dourado
+    // (o typeof mantém o trecho rodando sozinho nos testes que extraem o showWin)
+    const kaiV7 = typeof V7 !== 'undefined' && !hardMode && V7.done && ART.nodeImg('v7_rosto5');
+    if (kaiV7) {
+      KAI.seqUntil = now + 0.62; KAI.happyUntil = 0; KAI.img = '';
+      const kb = $('kaiBox');
+      if (kb) { kb.classList.add('v7-cheer'); setTimeout(() => kb.classList.remove('v7-cheer'), 950); }
+      await wait(0.72);
+      if (scene !== 'play' || state !== wonState) return;
     }
     const last = id === LEVELS.length;
-    const card = openModal(
+    // prévia v7: tela de parabéns nova sem botões (modo normal); no difícil segue o cartão de ranking, também sem botões
+    let winV7 = null;
+    let card;
+    if (!hardMode && typeof V7 !== 'undefined' && V7.done && ART.nodeImg('v7_vpainel')) {
+      winV7 = openWinV7({ stars, isNew, blueGot, sealNew, earned, last, firstWin, ticketWin, score: state.score });
+      card = winV7.card;
+    } else card = openModal(
       '<h2 class="win-plate"><span>' + T('win.title') + '</span></h2>' +
       '<div class="stars-big"><img alt=""><img alt=""><img alt=""></div>' +
       // moedas ganhas: mesma placa de moeda pintada do placar, número em dígitos Solar
@@ -4287,16 +4753,15 @@
       (hardMode ? '<div class="weekly-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' : firstWin ? '' : '<div class="moves-line streak-up">' + T('streak.up', { n: save.streak }) + '</div>') +
       (blueGot ? '<div class="blue-got" aria-label="' + T('blue.name') + ' +' + blueGot + '"><img alt="" src="' + BLUE_IMG + '"><b>+' + blueGot + '</b></div>' : '') +
       (sealNew ? '<div class="seal-line on">' + T('seal.done', { c: SEAL_COINS }) + '</div>' : '') +
-      (last ? '<p>' + T('map.soon') + '</p>' : '') +
-      '<div class="btns">' + (!hardMode && earned > 0 ? '<button class="btn stack" id="mDouble" type="button" hidden>' + T('win.double', { n: earned }) + '<span class="sub">' + T('win.doubleAd') + '</span></button>' : '') + (last || hardMode ? '' : '<button class="btn" id="mNext" type="button">' + T('next') + '</button>') +
-      (hardMode ? '<button class="btn" id="mShare" type="button">' + T('records.share') + '</button>' : '') +
-      '<button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
+      (last ? '<p>' + T('map.soon') + '</p>' : ''));
     if (firstWin) card.classList.add('first-win-card');
     fitText(card.querySelector('.win-plate span'), 10);
     winBurst(hardMode ? 14 : 10 + stars * 6);
     const imgs = card.querySelectorAll('.stars-big img');
     // estrelas pintadas: começa no encaixe de pedra vazio e troca pela estrela Solar ao acender
-    const vOn = ART.nodeImg('vstar'), vOff = ART.nodeImg('vstar0');
+    // prévia v7: encaixe e estrela do pacote da festa maia
+    const v7w = !!winV7;
+    const vOn = v7w ? ART.nodeImg('v7_vestrela') : ART.nodeImg('vstar'), vOff = v7w ? ART.nodeImg('v7_vencaixe') : ART.nodeImg('vstar0');
     imgs.forEach((im) => { im.src = vOff || vOn || ART.icon('star', 128); });
     if (vOn) card.querySelector('.stars-big').classList.add('painted');
     if (vOn && vOff) card.querySelector('.stars-big').classList.add('slots');
@@ -4306,42 +4771,9 @@
     const scoreEl = card.querySelector('#mScore');
     const paintedScore = scoreEl.classList.contains('digits');
     let shownScore = -1;
-    const showScore = (n) => { if (n === shownScore) return; shownScore = n; if (paintedScore) scoreEl.innerHTML = digitsHTML(n); else scoreEl.textContent = fmtNum(n); };
+    const showScore = (n) => { if (n === shownScore) return; shownScore = n; if (paintedScore) scoreEl.innerHTML = digitsHTML(n); else scoreEl.textContent = (v7w ? '+' : '') + fmtNum(n); };
     showScore(0);
     const iv = setInterval(() => { showScore(Math.round(sc.v)); if (sc.v >= target) clearInterval(iv); }, 40);
-    const next = card.querySelector('#mNext');
-    if (firstWin || ticketWin) next.textContent = T('tk.go');
-    if (firstHome) {
-      card.querySelector('#mMap').hidden = true;
-      setTimeout(() => {
-        if (next.isConnected && modalOpen() && scene === 'play') next.click();
-      }, 3200);
-    }
-    let doubled = false;
-    if (!hardMode && id > 1 && earned > 0) {
-      Ads.offerReward({
-        level: id,
-        placement: 'win_double_coins',
-        anchor: card.querySelector('#mDouble'),
-        onAvailable(show) {
-          const b = card.querySelector('#mDouble');
-          if (!b || doubled) return;
-          b.hidden = false;
-          b.onclick = () => { if (doubled) return; Sound.play('click'); b.disabled = true; show(); };
-        },
-        onReward() {
-          if (doubled) return;
-          doubled = true;
-          save.coins += earned; homeGain.coins += earned; persist(); paintWallet();
-          const b = card.querySelector('#mDouble'); if (b) b.remove();
-          clearInterval(iv); showScore(earned * 2);
-          const bestEl = card.querySelector('.best');
-          if (bestEl) bestEl.innerHTML = (isNew ? T('win.new') + ' · ' : '') + walletHTML();
-          showPraise(T('win.doubled', { n: earned }), 'info');
-        },
-        onSkip() { const b = card.querySelector('#mDouble'); if (b && !doubled) b.disabled = false; },
-      });
-    }
     // 29/11: o convite de login saiu da fase 3 (bem no começo) para depois do 1º chefe; continua sendo uma vez só
     const loginDue = !hardMode && id >= LOGIN_PROMPT_LEVEL && APP && CLOUD_ON && !MESA_ACCOUNT && !cloud && !save.loginPrompted && !lsGet('lr.loginAsked');
     const fbDue = !ticketWin && !hardMode && (save.matches || 0) >= 3 && !save.fbPrompted && !save.fbTip && !save.feedbackRewarded;
@@ -4367,51 +4799,28 @@
       if (adDue(id)) { Ads.interstitial(after, { level: id, placement }); return; } // anúncio como antes; o aviso espera o próximo fim
       after();
     };
-    if (next) next.onclick = () => {
-      Sound.play('click'); closeModal();
-      if (firstWin) return wipe(openMap);
-      runPostWin(() => (ticketWin || level?.hook ? wipe(openMap) : openPre(id + 1)), 'win_next');
-    };
-    const share = card.querySelector('#mShare');
-    if (share) share.onclick = async () => {
-      Sound.play('click');
-      const n = fmtNum(state.score);
-      try {
-        const r = await ShareCard.share({
-          kind: 'hard', level: id, score: n,
-          title: T('records.shareTitle', { n: id }), subtitle: T('records.shareSubtitle'),
-          scoreLabel: T('records.points'), call: T('records.shareCall'),
-          text: T('records.shareText', { level: id, score: n }), copyHint: T('share.copyHint'),
-        });
-        shareDone(share, r);
-        track('share_result', { mode: 'hard', level: id, result: r === 'shared' ? 'ok' : r, score: state.score });
-      } catch (e) { track('share_result', { mode: 'hard', level: id, result: 'cancel' }); }
-    };
-    card.querySelector('#mMap').onclick = () => {
-      Sound.play('click'); closeModal();
-      runPostWin(() => wipe(openMap), 'win_map');
-    };
     if (hardMode) {
-      // envio ao ranking com aviso do resultado: ✓ no ranking, ou "não enviado" com botão de tentar de novo
+      // envio ao ranking em segundo plano durante a comemoração
       const runWeek = level.week, replay = weeklyReplay.slice(), score = state.score;
       const statusEl = document.createElement('div');
-      statusEl.className = 'rank-status'; statusEl.setAttribute('role', 'status'); // leitor de tela anuncia "No ranking" / "Não enviado"
+      statusEl.className = 'rank-status'; statusEl.setAttribute('role', 'status');
       card.querySelector('.weekly-list').after(statusEl);
-      const send = () => {
-        statusEl.className = 'rank-status'; statusEl.textContent = T('rank.sending');
-        loadLevelBoards(card, id, Records.submitLevel(id, score, { week: runWeek, replay, onStatus: (s) => {
-          track('score_submit', { mode: 'hard', level: id, result: s });
-          if (!statusEl.isConnected) return;
-          statusEl.className = 'rank-status ' + s;
-          if (s === 'fail') {
-            statusEl.innerHTML = T('rank.fail') + ' <button type="button" class="rank-retry">' + T('rank.retry') + '</button>';
-            statusEl.querySelector('.rank-retry').onclick = () => { Sound.play('click'); send(); };
-          } else statusEl.textContent = s === 'ok' ? T('rank.ok') : s === 'name' ? T('rank.name') : '';
-        } }), runWeek);
-      };
-      send();
+      statusEl.textContent = T('rank.sending');
+      loadLevelBoards(card, id, Records.submitLevel(id, score, { week: runWeek, replay, onStatus: (s) => {
+        track('score_submit', { mode: 'hard', level: id, result: s });
+        if (!statusEl.isConnected) return;
+        statusEl.className = 'rank-status ' + s;
+        statusEl.textContent = s === 'ok' ? T('rank.ok') : s === 'name' ? T('rank.name') : s === 'fail' ? T('rank.fail') : '';
+      } }), runWeek);
     }
-    for (let i = 0; i < stars; i++) { await wait(0.35); lightStar(imgs[i]); Sound.play('star', i); }
+    for (let i = 0; i < stars; i++) { await wait(0.35); if (scene !== 'play' || state !== wonState) { clearInterval(iv); return; } lightStar(imgs[i]); Sound.play('star', i); }
+    const restMs = Math.max(0, WIN_AUTO_MS - (Date.now() - winStartedAt));
+    if (restMs > 0) await gainFrames(restMs);
+    clearInterval(iv);
+    if (scene !== 'play' || state !== wonState) return;
+    closeModal();
+    if (firstWin) return wipe(openMap);
+    runPostWin(() => wipe(openMap), 'win_auto');
   }
 
   // 04/12 (Moa): avisos de marco, uma vez, ao passar a fase 3 (o que vem pela frente) e a do Templo
@@ -4701,7 +5110,12 @@
     const n = save.items.hammer || 0, hc = $('hammerCount');
     b.classList.toggle('empty', !n);
     paintBoostBar();
-    if (b.classList.contains('painted')) {
+    const barV7 = $('boostBar') && $('boostBar').classList.contains('v7');
+    if (barV7 && ART.nodeImg('v7_ic_hammer')) {
+      $('hammerIc').src = ART.nodeImg('v7_ic_hammer');
+      if (ART.nodeImg('s0')) { hc.innerHTML = digitsHTML(n); hc.classList.add('digits'); }
+      else { hc.classList.remove('digits'); hc.textContent = String(n); }
+    } else if (b.classList.contains('painted')) {
       $('hammerIc').src = ART.nodeImg(hammerMode ? 'hhamon' : 'hham');
       hc.innerHTML = digitsHTML(n); hc.classList.add('digits');
     } else hc.textContent = '×' + n;
@@ -4751,6 +5165,24 @@
       bar.style.setProperty('--h-btn', 'url(' + ART.nodeImg('hbtn') + ')');
       bar.style.setProperty('--h-badge', 'url(' + ART.nodeImg('hbadge') + ')');
       bar.querySelectorAll('.bb-slot').forEach((b) => b.classList.add('painted'));
+    }
+    // prateleira v7 (prévia 14/12): botões pintados, selo de quantidade (ou "+"), cadeado novo
+    if (V7.done && ART.nodeImg('v7_prateleira') && !bar.classList.contains('v7')) {
+      bar.classList.add('v7');
+      bar.style.setProperty('--v7-shelf', 'url(' + ART.nodeImg('v7_prateleira') + ')');
+      bar.style.setProperty('--v7-btn', 'url(' + (ART.nodeImg('v7_bbtn') || '') + ')');
+      bar.style.setProperty('--v7-badge', 'url(' + (ART.nodeImg('v7_seloq') || '') + ')');
+      bar.style.setProperty('--v7-mais', 'url(' + (ART.nodeImg('v7_selomais') || '') + ')');
+      bar.style.setProperty('--v7-lock', 'url(' + (ART.nodeImg('v7_cadeado') || '') + ')');
+      bar.querySelectorAll('.bb-slot').forEach((b) => {
+        const k = b.dataset.k, ic = b.querySelector('.bb-ic');
+        if (k !== 'hammer' && ic && ART.nodeImg('v7_ic_' + k)) ic.src = ART.nodeImg('v7_ic_' + k);
+        const lk = b.querySelector('.bb-lock');
+        if (lk && ART.nodeImg('v7_cadeado')) lk.src = ART.nodeImg('v7_cadeado');
+      });
+      if (ART.nodeImg('v7_ic_hammer')) { $('hammerIc').src = ART.nodeImg('v7_ic_hammer'); nodeImgObj('v7_ic_hammer'); }
+      const hlk = $('btnHammer') && $('btnHammer').querySelector('.bb-lock');
+      if (hlk && ART.nodeImg('v7_cadeado')) hlk.src = ART.nodeImg('v7_cadeado');
     }
     bar.querySelectorAll('.bb-slot').forEach((b) => {
       const k = b.dataset.k, open = boostOpen(k) && !giftFlying.has(k), n = save.items[k] || 0, nEl = b.querySelector('.bb-n');
@@ -4950,7 +5382,10 @@
     try {
       if (cloud) { await cloudPush(true); await Records.identity(); }
       await Records.syncAvatar(save.avatar);
-      if (Records.syncPf) await Records.syncPf(PF_AVS.includes(+pfData().av) ? +pfData().av : 7);
+      if (Records.syncPf) {
+        const pf = pfData();
+        if (pf.avSet || (PF_AVS.includes(+pf.av) && +pf.av !== 7)) await Records.syncPf(+pf.av);
+      }
       // A conta pode ter sido vinculada por identity() depois do primeiro envio do save.
       if (!window.LR_TESTE) Records.worldRanking(save, { progressOnly: true }).catch(() => {});
     } catch (e) {}
@@ -5177,11 +5612,42 @@
   // ---------- Etapa 1 (E): perfil (avatar, nome e estatísticas) ----------
   // save.pf = { av: 1-8, first: vitórias de primeira, boss: chefes derrotados, att: { fase: tentativas até a 1ª vitória }, nameAsked }
   // Os avatares ficam só no perfil (o servidor do ranking ainda só aceita as joias). Saves antigos: chefes = relíquias já ganhas
-  const PF_NAME_AT = 8, PF_AVS = [1, 2, 3, 4, 5, 6, 7, 8];
+  // Catálogo unificado (1..10): 1..8 do Perfil + 9=Preguiça e 10=Sapo do Ranking (sem repetir personagem).
+  const PF_NAME_AT = 8, PF_AVS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const ANIMAL_PF = { arara: 2, macaco: 3, tucano: 4, preguica: 9, sapo: 10 };
+  function adoptRankAvatar(info) {
+    const pf = pfData();
+    if (pf.avSet || (PF_AVS.includes(+pf.av) && +pf.av !== 7)) return pf.av;
+    const srvPf = info && PF_AVS.includes(+info.pf) ? +info.pf : 0;
+    const srvAnim = info && info.animal ? (ANIMAL_PF[info.animal] || 0) : 0;
+    const autoAnim = Records.getAutoAnimal ? (ANIMAL_PF[Records.getAutoAnimal()] || 0) : 0;
+    const picked = srvPf || srvAnim || autoAnim;
+    if (picked && pf.av !== picked) {
+      pf.av = picked;
+      persist();
+      if (window.LRHome) LRHome.paint();
+    }
+    return pf.av;
+  }
   function pfData() {
     if (!save.pf || typeof save.pf !== 'object') save.pf = { av: 7, first: 0, boss: LEVELS.filter((L) => L.boss && save.stars[L.id] > 0).length, att: {}, nameAsked: 0 };
     if (!save.pf.att) save.pf.att = {};
+    if (!save.pf.avSet && save.pf.av === 7 && typeof Records !== 'undefined' && Records.getAutoAnimal) {
+      const autoPf = ANIMAL_PF[Records.getAutoAnimal()];
+      if (autoPf) save.pf.av = autoPf;
+    }
     return save.pf;
+  }
+  function chooseProfileAvatar(n, silent) {
+    n = +n;
+    if (!PF_AVS.includes(n)) return false;
+    const pf = pfData();
+    const changed = pf.av !== n || !pf.avSet;
+    pf.av = n; pf.avSet = 1; persist();
+    if (Records.setPf) Records.setPf(n);
+    if (window.LRHome) LRHome.paint();
+    if (changed && !silent) { Sound.play('create'); track('profile_avatar', { av: n }); }
+    return changed;
   }
   // conta as tentativas de cada fase da campanha até a primeira vitória (repetir depois de perder conta de novo)
   function pfAttempt(id, L) {
@@ -5194,7 +5660,12 @@
     if (L && L.boss) pf.boss = (pf.boss || 0) + 1;
   }
   const pfNameDue = (L) => Number.isInteger(L.id) && L.id >= PF_NAME_AT && !L.hard && !L.run && !Records.getName() && !pfData().nameAsked;
-  const pfSrc = (n, big) => 'assets/ui-lr/perfil/avatar-0' + n + '-' + (big ? 256 : 128) + '.webp';
+  const pfSrc = (n, big) => {
+    const id = PF_AVS.includes(+n) ? +n : 7;
+    if (id === 9) return 'assets/ranking/preguica.webp';
+    if (id === 10) return 'assets/ranking/sapo.webp';
+    return 'assets/ui-lr/perfil/avatar-0' + id + '-' + (big ? 256 : 128) + '.webp';
+  };
   const pfFace = (n, cls) => '<span class="pf-face' + (cls ? ' ' + cls : '') + '"><img class="pf-pic" alt="" src="' + pfSrc(n, cls === 'big') + '"><img class="pf-frame" alt="" src="assets/ui-lr/perfil/moldura.webp"></span>';
   function askProfileName(done) {
     const pf = pfData(); pf.nameAsked = 1; persist();
@@ -5237,27 +5708,26 @@
   function openProfile() {
     const pf = pfData();
     // 11/12 (Moa): perfil sem status e sem rolagem: só foto, nome e escolha do avatar.
+    // 15/12 (Moa): sem botão Campeões; 10 avatares unificados (Perfil + Ranking).
     const card = openModal(
       '<h2 class="plaque-title">' + T('pf.title') + '</h2><div class="orn"><i></i></div>' +
       '<div class="pf-head">' + pfFace(pf.av, 'big') + '<div class="pf-who"><b>' + esc(Records.getName() || T('pf.noname')) + '</b>' +
       '<button type="button" class="pf-rename" id="pfRename">' + T('pf.rename') + '</button></div></div>' +
       '<h3 class="sp-sec">' + T('pf.avatar') + '</h3><div class="pf-grid">' +
       PF_AVS.map((n) => '<button type="button" class="pf-pick' + (n === pf.av ? ' on' : '') + '" data-av="' + n + '" aria-pressed="' + (n === pf.av) + '" aria-label="' + T('pf.av', { n }) + '">' + pfFace(n) + '</button>').join('') + '</div>' +
-      '<div class="btns"><button class="btn small" id="pfChampions" type="button">' + T('champ.title') + '</button>' +
-      '<button class="btn dark small" id="pfClose" type="button">' + T('close') + '</button></div>');
+      '<div class="btns"><button class="btn dark small" id="pfClose" type="button">' + T('close') + '</button></div>');
     card.classList.add('pf-card');
-    // 11/12 (Moa): joias e iniciais como foto saíram do perfil; a foto é só o avatar novo (pf.av). Compras de joias seguem na Loja (visual do tabuleiro).
+    // 11/12 (Moa): joias e iniciais como foto saíram do perfil; a foto é só o avatar unificado (pf.av).
     card.querySelectorAll('.pf-pick').forEach((b) => {
       b.onclick = () => {
-        const n = +b.dataset.av; if (n === pf.av) return;
-        pf.av = n; persist(); Sound.play('create'); track('profile_avatar', { av: n }); if (Records.setPf) Records.setPf(n);
+        const n = +b.dataset.av;
+        if (!chooseProfileAvatar(n)) return;
         card.querySelectorAll('.pf-pick').forEach((o) => { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); });
         card.querySelector('.pf-head .pf-pic').src = pfSrc(n, true);
-        if (window.LRHome) LRHome.paint(); showPraise(T('pf.av.set'), 'info');
+        showPraise(T('pf.av.set'), 'info');
       };
     });
     card.querySelector('#pfRename').onclick = () => { Sound.play('click'); closeModal(); askProfileName(openProfile); };
-    card.querySelector('#pfChampions').onclick = () => { Sound.play('click'); closeModal(); openChampions(); };
     card.querySelector('#pfClose').onclick = () => { Sound.play('click'); closeModal(); };
   }
   // ---------- Campeões (28/11, no lugar de Recordes) ----------
@@ -6058,6 +6528,10 @@
       track('leaderboard_open', { mode: 'world' });
       LRRanking.open({
         state: homeState, T, sound: Sound, name: Records.getName, avatar: myAv,
+        avatarSrc: (n) => pfSrc(n, false),
+        avatarSet: () => { const pf = pfData(); return !!pf.avSet || (PF_AVS.includes(+pf.av) && +pf.av !== 7); },
+        setAvatar: (n) => chooseProfileAvatar(n),
+        onMe: (me) => adoptRankAvatar(me),
         fetchBoard: (opts) => Records.worldRanking(save, opts),
         blocked: blockedNav, navigate: (key) => key === 'shop' ? openShop(() => HOME_OPEN.champions()) : HOME_OPEN[key](), // o X da loja volta para o Ranking
         close: () => { paintMenu(); queueTicket(); showHomeLesson(); },
@@ -6143,6 +6617,34 @@
       go(); cacheExtra(new URL(url, location.href).href);
     });
   }
+  // ---------- pacote da tela da fase v7 + joias novas (prévia 14/12) ----------
+  // Carrega em paralelo com o art-extra, depois do menu. gems substituem as joias de fábrica,
+  // fx traz a joia selecionada, o sumir, o brilho da dica e as animações; nodes o resto da tela.
+  // fundos (opacos) viram Images próprias. A fase espera o pacote (v7Ready) antes de montar o HUD.
+  const V7 = { done: false, wait: [], bg: {}, darkA: 0, darkUntil: 0 };
+  const v7Ready = () => (V7.done ? Promise.resolve() : new Promise((r) => V7.wait.push(r)));
+  const v7Node = (k) => nodeImgObj(k);
+  function loadV7() {
+    const finish = () => {
+      if (V7.done) return;
+      V7.done = true;
+      V7.wait.splice(0).forEach((r) => r());
+      if (scene === 'play' && state) { paintV7HUD(); paintBoostBar(); fitBoard(); }
+    };
+    const merge = () => {
+      const P = window.ART_V7;
+      if (!P) return finish();
+      for (const k in P.fundos || {}) {
+        const im = new Image();
+        im.onload = () => { V7.bg[k] = im; if (scene === 'play' && level) { layout(); } };
+        im.src = P.fundos[k];
+      }
+      ART.loadExtra(P, finish, () => {});
+    };
+    if (window.ART_V7) return merge();
+    const url = 'art-v7.js' + (window.LR_VER && LR_VER['art-v7.js'] ? '?v=' + LR_VER['art-v7.js'] : '');
+    LRCarga.baixar(url, (window.LR_BYTES && LR_BYTES.v7) || 2e7, () => {}).then((ok) => { if (!ok) return finish(); merge(); });
+  }
 
   // ---------- laço principal ----------
   let last = performance.now(), lastDt = 0.016;
@@ -6152,6 +6654,7 @@
     last = t; lastDt = dt;
     stepTime(dt);
     update(dt);
+    kaiFace(); // prévia v7: rosto do Kai reage no topo
     if (f1 && f1.uma && (scene !== 'play' || level !== f1.L)) f1Close(); // saiu da fase: tira o tabuleiro do módulo
     draw();
     probeGfx(dt);
@@ -6269,6 +6772,7 @@
     function loadAfterIntro() {
       if (introDone || $('loading') || ticketSyncPending) return setTimeout(loadAfterIntro, 500);
       loadExtra();
+      loadV7();
       setTimeout(loadWords, 300);
     }
     setTimeout(loadAfterIntro, 900);
@@ -6280,6 +6784,79 @@
     else if (m && LEVELS[+m[1] - 1]) { openMap(); openPre(+m[1]); }
     else if (/^#jogar\d+$/.test(route) && (window.LR_TESTE || +route.slice(6) === nextLevel())) startLevel(+route.slice(6));
     else if (route === '#fxdemo') { startLevel(5); setTimeout(() => { state.grid[3][2].special = 'lineH'; state.grid[5][5].special = 'barrel'; state.grid[6][1] = { id: 9997, kind: 'gem', color: null, special: 'idol', armed: false, vine: false }; setInterval(() => { if (Math.random() < 0.34) blastFx({ special: 'lineH', x: 2, y: 3, area: [] }); else if (Math.random() < 0.5) blastFx({ special: 'barrel', x: 5, y: 5, area: [] }); else blastFx({ special: 'idol', x: 1, y: 6, area: [[0, 0], [3, 1], [6, 2], [4, 7]] }); }, 1400); if (0) setInterval(() => { blastFx({ special: 'lineH', x: 2, y: 3, area: [] }); blastFx({ special: 'barrel', x: 5, y: 5, area: [] }); blastFx({ special: 'idol', x: 1, y: 6, area: [[0, 0], [3, 1], [6, 2], [4, 7]] }); }, 900); }, 1500); }
+    else if (route === '#combodemo') { // prévia v7: os 10 combos das especiais, um a cada ~5 s (vídeo da prévia)
+      startLevel(3);
+      const V7_PAIRS = [['lineH', 'lineH'], ['lineH', 'barrel'], ['beetle', 'lineH'], ['lineH', 'idol'], ['barrel', 'barrel'], ['beetle', 'barrel'], ['barrel', 'idol'], ['beetle', 'beetle'], ['beetle', 'idol'], ['idol', 'idol']];
+      let vi = 0;
+      const v7Step = () => {
+        if (scene !== 'play' || !state || vi >= V7_PAIRS.length) return;
+        const [a, b] = V7_PAIRS[vi++];
+        const put = (sp, x, y) => { const p = state.grid[y][x]; if (!p) return; p.special = sp; p.color = sp === 'idol' ? null : (p.color == null ? 0 : p.color); p.armed = false; p.carry = null; };
+        put(a, 3, 3); put(b, 4, 3);
+        state.score = 0; state.moves = Math.max(state.moves, 12); renderHUD();
+        trySwap([3, 3], [4, 3]);
+        setTimeout(v7Step, 5200);
+      };
+      setTimeout(v7Step, 1600);
+    }
+    else if (route === '#winv7demo') { // prévia v7: tela de parabéns sem esperar a vitória de verdade
+      startLevel(6);
+      const ivWv = setInterval(() => {
+        if (!state || scene !== 'play' || !V7.done || !ART.nodeImg('v7_vpainel')) return;
+        clearInterval(ivWv);
+        state.score = 4800; state.moves = 3; renderHUD();
+        Promise.resolve(showWin()).catch((e) => console.error('winv7demo', e));
+      }, 250);
+    }
+    else if (route === '#quatrodemo') { // prévia v7: painel de objetivos com 4 metas (nenhuma fase usa 4 hoje)
+      startLevel(3);
+      const ivQ = setInterval(() => {
+        if (!state || scene !== 'play' || !V7.done) return;
+        clearInterval(ivQ);
+        state.goals.push({ type: 'score', target: 9999, count: 0 }, { type: 'rock', target: 3, count: 0 }, { type: 'vine', target: 4, count: 0 });
+        state.goals[0].target = 30; state.goals[0].count = 0;
+        buildGoalChips(); renderHUD();
+      }, 250);
+    }
+    else if (route === '#perdedemo') { // prévia v7: tela de derrota (cartão de sempre) com as metas novas
+      startLevel(3);
+      const ivL = setInterval(() => {
+        if (!state || scene !== 'play' || !V7.done) return;
+        clearInterval(ivL);
+        state.moves = 0; renderHUD(); showLose();
+      }, 250);
+    }
+    else if (route === '#previa2demo') { // prévia v7 completa (vídeo curto: paradas, selecionada, dica, 5 cores sumindo, combos, Kai e vitória)
+      startLevel(3);
+      const ivP = setInterval(() => {
+        if (!state || scene !== 'play' || !V7.done || !ART.nodeImg('v7_vpainel') || !boardLayer) return;
+        clearInterval(ivP);
+        const setGem = (x, y, c) => { const p = state.grid[y][x]; if (p) { p.kind = 'gem'; p.color = c; p.special = null; p.armed = false; p.vine = false; p.carry = null; } };
+        const setSp = (x, y, sp, c) => { const p = state.grid[y][x]; if (p) { p.kind = 'gem'; p.special = sp; p.color = sp === 'idol' ? null : (c ?? 0); p.armed = false; p.vine = false; p.carry = null; } };
+        // garante roxa (3) em (3,3) pra seleção limpa e impede vitória antecipada antes do fim da sequência
+        state.goals[0].target = 99999; renderHUD();
+        setGem(3, 3, 3);
+        const seq = [
+          // 1) selecionada (roxa triângulo)
+          [2000, () => { selected = [3, 3]; }],
+          [3800, () => { selected = null; hint = [[2, 2], [3, 2]]; }],
+          // 2) dica pulsando ~2,6 s, depois combinações das 5 cores (0..4) sumindo
+          [6400, () => { hint = null; setGem(1, 3, 0); setGem(2, 3, 0); setGem(3, 4, 0); setGem(3, 3, 1); trySwap([3, 4], [3, 3]); }],
+          [8200, () => { setGem(1, 4, 1); setGem(2, 4, 1); setGem(3, 5, 1); setGem(3, 4, 2); trySwap([3, 5], [3, 4]); }],
+          [10000, () => { setGem(4, 3, 2); setGem(5, 3, 2); setGem(6, 4, 2); setGem(6, 3, 3); trySwap([6, 4], [6, 3]); }],
+          [11800, () => { setGem(1, 2, 3); setGem(2, 2, 3); setGem(3, 3, 3); setGem(3, 2, 4); trySwap([3, 3], [3, 2]); }],
+          [13600, () => { setGem(4, 5, 4); setGem(5, 5, 4); setGem(6, 6, 4); setGem(6, 5, 0); trySwap([6, 6], [6, 5]); }],
+          // 3) especiais + combos marcantes (raio+dinamite, besouro+besouro, dinamite+dinamite, sol+sol) + Kai reagindo
+          [15800, () => { state.moves = 12; renderHUD(); setSp(3, 3, 'lineH', 0); setSp(4, 3, 'barrel', 1); trySwap([3, 3], [4, 3]); }],
+          [19200, () => { state.moves = 10; renderHUD(); setSp(3, 4, 'beetle', 2); setSp(4, 4, 'beetle', 3); trySwap([3, 4], [4, 4]); }],
+          [23200, () => { state.moves = 3; renderHUD(); setSp(3, 3, 'barrel', 0); setSp(4, 3, 'barrel', 4); trySwap([3, 3], [4, 3]); }],
+          [26800, () => { state.moves = 2; renderHUD(); setSp(3, 3, 'idol', null); setSp(4, 3, 'idol', null); trySwap([3, 3], [4, 3]); }],
+          // 4) vitória com Kai comemorando (05->08) e tela de parabéns v7
+          [31200, () => { state.goals[0].target = 5000; state.score = 6400; state.moves = 2; renderHUD(); Promise.resolve(showWin()).catch((e) => console.error('previa2demo win', e)); }],
+        ];
+        seq.forEach(([ms, fn]) => setTimeout(() => { if (scene === 'play' && state) fn(); }, ms));
+      }, 250);
+    }
     else if (/^#evento-/.test(route)) { if (route === '#evento-anton') document.documentElement.classList.add('ev-anton'); startLevel(3); setTimeout(() => { const p3 = I18N.lang === 'pt' && ART.nodeImg('p3'); showPraise(T('praise.3'), p3 ? 'art p3' : '', p3); const b = document.createElement('div'); const ra = I18N.lang === 'pt' && ART.nodeImg('rush'); b.className = 'praise ' + (ra ? 'art rush' : 'banner'); if (ra) b.innerHTML = '<img alt="" src="' + ra + '">'; else b.textContent = T('rush'); b.style.top = '62%'; b.style.animation = 'none'; b.style.transform = 'translate(-50%,-50%)'; document.body.appendChild(b); const a = document.querySelector('.praise:not(.banner)'); if (a) { a.style.animation = 'none'; a.style.transform = 'translate(-50%,-50%)'; a.style.opacity = '1'; a.style.top = '40%'; setTimeout(() => document.body.appendChild(a), 1); } }, 2600); }
     else if (route === '#mapa') openMap();
     else if (/^#tutorial(\d*)$/.test(route)) { const pm = /^#tutorial(\d+)$/.exec(route); openTutorial(pm ? Math.max(0, Math.min(TUT_FULL - 1, +pm[1] - 1)) : 0, true); }
@@ -6331,7 +6908,7 @@
     else if (route === '#chefedemo') { startLevel(20); setTimeout(() => { vis = new Map(); state.bosses[0].hp = 0; state.bosses[1].hp = 1; state.goals[0].count = 1; renderHUD(); }, 1500); }
     else if (route === '#derrotademo') { startLevel(1); setTimeout(() => { showLose(); const x = document.getElementById('mExtra'); if (x) x.hidden = false; }, 900); }
     else if (route === '#pontosdemo') { startLevel(1); setTimeout(() => { state.score = 1290; renderHUD(); floats.push({ x: cellX(3), y: cellY(4), text: '+90', num: 90, color: '#ffe08a', t: 0, hold: true }); }, 900); }
-    else if (route === '#vitoriademo') { startLevel(1); setTimeout(() => { state.score = 16900; showWin(); }, 1200); setTimeout(() => document.querySelectorAll('.stars-big img').forEach((im, i) => { if (i < 2) { im.src = ART.nodeImg('vstar') || im.src; im.classList.add('on'); } }), 2600); }
+    else if (route === '#vitoriademo') { startLevel(1); const ivVd = setInterval(() => { if (state && scene === 'play' && !busy) { clearInterval(ivVd); state.score = 16900; showWin(); } }, 200); setTimeout(() => document.querySelectorAll('#modalCard .stars-big img').forEach((im, i) => { if (i < 2) { im.src = ART.nodeImg('vstar') || im.src; im.classList.add('on'); } }), 2600); }
     else {
       if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data);
       ticketSyncPending = !!cloud;
