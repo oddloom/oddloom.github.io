@@ -4486,9 +4486,9 @@ html.lr-v7 #hud:not(.rg) .chip.done .ok {
   html.lr-v7 #hud:not(.rg) #btnPause { width: 38px; }
 }
 
-/* ---------- tela de parabéns v7 (prévia 14/12): festa maia ---------- */
-#winV7 { position: fixed; inset: 0; z-index: 25; overflow: hidden; display: grid; place-items: center; }
-#winV7 .wv-dim { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(6,8,12,.68), rgba(4,4,10,.86)); animation: wvFade .4s ease both; }
+/* ---------- tela de parabéns v7 (simplificada: só fundo de festa + ganho de diamante, sem popup/estrelas/tigre) ---------- */
+#winV7 { position: fixed; inset: 0; z-index: 25; overflow: hidden; display: grid; place-items: center; pointer-events: none; }
+#winV7 .wv-dim { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(6,10,14,.46), rgba(4,4,10,.78)); animation: wvFade .35s ease both; }
 @keyframes wvFade { from { opacity: 0; } }
 #winV7 .wv-band { position: absolute; top: max(-4px, var(--safe-top)); left: 50%; width: min(100vw, 560px); transform: translateX(-50%); animation: wvSway 3.2s ease-in-out infinite; transform-origin: 50% -8px; pointer-events: none; z-index: 2; }
 @keyframes wvSway { 0%, 100% { transform: translateX(-50%) rotate(-1.2deg); } 50% { transform: translateX(-50%) rotate(1.2deg); } }
@@ -4502,272 +4502,55 @@ html.lr-v7 #hud:not(.rg) .chip.done .ok {
 #winV7 .wv-tocha.r { right: max(6px, calc(50% - 215px)); animation-delay: .45s; }
 @keyframes wvTorch { 0%, 100% { transform: rotate(-2deg) scaleY(1); } 50% { transform: rotate(2deg) scaleY(1.05); } }
 #winV7 .wv-conf { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
-#winV7 .wv-conf i { position: absolute; top: -60px; width: 40px; height: 25px; background: var(--wv-conf) center / contain no-repeat; animation: wvFall linear infinite; opacity: .9; }
+#winV7 .wv-conf i { position: absolute; top: -60px; width: 40px; height: 25px; background: var(--wv-conf) center / contain no-repeat; animation: wvFall linear infinite; opacity: .92; }
 @keyframes wvFall { from { transform: translateY(-8vh) rotate(0deg); } to { transform: translateY(112vh) rotate(320deg); } }
 #winV7 .wv-fogos { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
-#winV7 .wv-fogos i { position: absolute; width: 84px; height: 82px; background: var(--wv-fogos) center / contain no-repeat; animation: wvFogo .95s ease-out both; }
+#winV7 .wv-fogos i { position: absolute; width: 88px; height: 86px; background: var(--wv-fogos) center / contain no-repeat; animation: wvFogo .95s ease-out both; }
 @keyframes wvFogo { 0% { opacity: 0; transform: scale(.2); } 18% { opacity: 1; } 100% { opacity: 0; transform: scale(1.55); } }
 
-#winV7 .wv-stage {
+/* Destaque central limpo do ganho de diamante (sem popup, janela ou card) */
+#winV7 .wv-diamond {
   position: relative;
-  width: min(90vw, 376px);
-  margin-top: 28px;
-  z-index: 5;
-  animation: wvDrop .62s cubic-bezier(.22, 1.4, .36, 1) both;
-}
-@keyframes wvDrop { from { transform: translateY(-110vh); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-
-#winV7 .wv-panel {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 577 / 656;
-  background: var(--wv-panel) center / 100% 100% no-repeat;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 25% 15.5% 13.5%;
-  box-sizing: border-box;
-  filter: drop-shadow(0 14px 28px rgba(0,0,0,.75));
-}
-/* miolo verde-escuro sutil para leitura cristalina, igual à prévia */
-#winV7 .wv-panel::before {
-  content: '';
-  position: absolute;
-  left: 16.5%;
-  right: 16.5%;
-  top: 25.5%;
-  bottom: 14.5%;
-  border-radius: 10px;
-  background: radial-gradient(ellipse at 50% 25%, rgba(16, 48, 38, .82), rgba(10, 32, 26, .9));
-  box-shadow: inset 0 2px 10px rgba(0,0,0,.45);
-  z-index: 0;
-  pointer-events: none;
-}
-#winV7 .wv-panel > * { position: relative; z-index: 1; }
-
-/* 3 estrelas em arco no topo do painel, sem nunca achatar */
-#winV7 .stars-big,
-#winV7 .stars-big.painted {
-  position: absolute;
-  left: 50%;
-  top: -10%;
-  transform: translateX(-50%);
-  width: 78%;
-  height: auto;
-  margin: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2%;
-  filter: drop-shadow(0 4px 6px rgba(0,0,0,.65));
-  z-index: 3;
-}
-#winV7 .stars-big img,
-#winV7 .stars-big.painted img,
-#winV7 .stars-big.painted.slots img {
-  width: 30%;
-  height: auto;
-  aspect-ratio: 215 / 200;
-  object-fit: contain;
-  margin: 0;
-  opacity: 1;
-  filter: none;
-  transform: scale(1);
-  transition: transform .25s cubic-bezier(.2, 1.6, .4, 1);
-}
-#winV7 .stars-big img:nth-child(1),
-#winV7 .stars-big.painted img:nth-child(1) { transform: rotate(-10deg) translateY(4px); }
-#winV7 .stars-big img:nth-child(2),
-#winV7 .stars-big.painted img:nth-child(2) { width: 37%; height: auto; transform: translateY(-6px); }
-#winV7 .stars-big img:nth-child(3),
-#winV7 .stars-big.painted img:nth-child(3) { transform: rotate(10deg) translateY(4px); }
-#winV7 .stars-big.painted.slots img:not(.on) { opacity: .92; filter: brightness(.85); }
-#winV7 .stars-big img.on:nth-child(1) { transform: rotate(-10deg) translateY(4px) scale(1.08); filter: drop-shadow(0 0 12px rgba(255,222,120,.95)); animation: wvStarIn .35s cubic-bezier(.2, 1.6, .4, 1); }
-#winV7 .stars-big img.on:nth-child(2) { transform: translateY(-6px) scale(1.1); filter: drop-shadow(0 0 14px rgba(255,222,120,.95)); animation: wvStarIn .35s cubic-bezier(.2, 1.6, .4, 1); }
-#winV7 .stars-big img.on:nth-child(3) { transform: rotate(10deg) translateY(4px) scale(1.08); filter: drop-shadow(0 0 12px rgba(255,222,120,.95)); animation: wvStarIn .35s cubic-bezier(.2, 1.6, .4, 1); }
-@keyframes wvStarIn { 0% { transform: scale(.3) rotate(-20deg); } }
-
-/* faixa do título encaixada logo abaixo das estrelas, abraçando o painel */
-#winV7 .wv-faixa {
-  position: absolute;
-  left: 50%;
-  top: 7.5%;
-  transform: translateX(-50%);
-  width: 108%;
-  aspect-ratio: 800 / 215;
-  background: var(--wv-faixa) center / contain no-repeat;
-  display: grid;
-  place-items: center;
-  padding: 0 21% 2%;
-  box-sizing: border-box;
-  z-index: 4;
-  animation: wvOpen .45s .3s cubic-bezier(.2, 1.2, .4, 1) both;
-}
-@keyframes wvOpen { from { transform: translateX(-50%) scaleX(.15); opacity: 0; } to { transform: translateX(-50%) scaleX(1); opacity: 1; } }
-#winV7 .wv-title {
-  margin: 0;
-  width: 100%;
-  text-align: center;
-  line-height: 1;
-}
-#winV7 .wv-title span {
-  display: inline-block;
-  max-width: 100%;
-  white-space: nowrap;
-  font-family: var(--f-display);
-  font-weight: 900;
-  font-size: clamp(18px, 5.4vw, 24px);
-  letter-spacing: .02em;
-  color: #3a1d06;
-  text-shadow: 0 1px 0 rgba(255, 240, 190, .85), 0 0 8px rgba(255, 235, 175, .45);
-}
-
-/* espaços de moeda e gema (medalhão + pílula de número; sem botões, centralizado no painel) */
-#winV7 .wv-body {
-  width: 100%;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 14% 4% 12%;
-  box-sizing: border-box;
-  gap: 12px;
-}
-#winV7 .wv-counts {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  align-items: center;
-  width: 100%;
-}
-#winV7 .wv-slot {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex: 1 1 0;
-  max-width: 118px;
-  height: 36px;
-}
-#winV7 .wv-slot-ico {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  z-index: 2;
-  background: var(--slot-bg) center / contain no-repeat;
-  filter: drop-shadow(0 2px 3px rgba(0,0,0,.6));
-}
-#winV7 .wv-slot-ico img { width: 64%; height: 64%; object-fit: contain; }
-#winV7 .wv-slot-pill {
-  flex: 1;
-  min-width: 52px;
-  height: 28px;
-  margin-left: -10px;
-  padding: 0 8px 0 14px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--wv-pill) center / 100% 100% no-repeat;
-  z-index: 1;
-}
-#winV7 .wv-slot-pill b {
-  font-family: var(--f-display);
-  font-weight: 900;
-  font-size: 14px;
-  line-height: 1;
-  color: #fff8df;
-  text-shadow: 0 1px 2px rgba(0,0,0,.95);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-#winV7 .wv-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  width: 100%;
-  text-align: center;
-}
-#winV7 .wv-pts {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  color: rgba(255, 240, 200, .82);
-}
-#winV7 .wv-pts .lbl { display: inline; font-size: 9px; letter-spacing: .16em; color: rgba(255, 232, 182, .78); }
-#winV7 .wv-pts b { font-family: var(--f-display); font-weight: 900; font-size: 14px; color: #ffe7a4; text-shadow: 0 1px 2px rgba(0,0,0,.85); font-variant-numeric: tabular-nums; }
-#winV7 .best { margin: 0; font-size: 11px; color: rgba(255, 244, 218, .86); display: inline-flex; align-items: center; gap: 4px; }
-#winV7 .best .coin { width: 13px; height: 13px; }
-#winV7 .moves-line, #winV7 .seal-line, #winV7 .wv-meta > p { margin: 0; font-size: 10.5px; line-height: 1.2; color: #b7f5d2; text-shadow: 0 1px 2px rgba(0,0,0,.85); }
-#winV7 .seal-line { color: #ffe08a; }
-
-/* botões empilhados dentro do painel (verde grande em cima, turquesa menor embaixo) */
-#winV7 .wv-btns {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  margin-top: 2px;
-  padding-left: 14%;
-  box-sizing: border-box;
-  animation: wvBtnIn .4s 1.2s ease both;
-}
-@keyframes wvBtnIn { from { opacity: 0; transform: translateY(10px); } }
-#winV7 .wv-btn {
-  position: relative;
-  border: 0;
-  padding: 0 15%;
-  box-sizing: border-box;
-  background: var(--wv-btn) center / 100% 100% no-repeat;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  filter: drop-shadow(0 4px 6px rgba(0,0,0,.6));
-  transition: transform .12s;
-  cursor: pointer;
-}
-#winV7 .wv-btn:active { transform: scale(.94); }
-#winV7 .wv-btn.wv-green { --wv-btn: var(--btn-verde); width: 94%; max-width: 214px; aspect-ratio: 530 / 155; }
-#winV7 .wv-btn.wv-turq { --wv-btn: var(--btn-turq); width: 82%; max-width: 186px; aspect-ratio: 330 / 128; }
-#winV7 .wv-btn span {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  overflow: hidden;
-  text-align: center;
-  white-space: nowrap;
-  font-family: var(--f-display);
-  font-weight: 900;
-  font-size: clamp(11px, 3.4vw, 14px);
-  line-height: 1;
-  color: #fff9e3;
-  text-shadow: 0 2px 3px rgba(10, 32, 12, .95);
-  letter-spacing: .02em;
-}
-#winV7 .wv-btn.wv-turq span { font-size: clamp(10px, 2.9vw, 12.5px); }
-#winV7 .wv-double { width: 92%; max-width: 208px; padding: 5px 10px; font-size: 11px; margin: 0; }
-#winV7 .wv-double .sub { font-size: 9px; }
-
-/* Kai comemorando embaixo à esquerda, sobrepondo o canto do painel como na prévia */
-#winV7 .wv-kai {
-  position: absolute;
-  left: -7%;
-  bottom: -9%;
-  width: 44%;
-  max-width: 166px;
-  pointer-events: none;
   z-index: 6;
-  filter: drop-shadow(0 6px 10px rgba(0,0,0,.65));
-  animation: wvKaiIn .5s .5s ease both;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 24px;
+  animation: wvDiaIn .55s cubic-bezier(.2, 1.55, .36, 1) both;
 }
-@keyframes wvKaiIn { from { opacity: 0; transform: translateY(28px); } }
+@keyframes wvDiaIn {
+  0% { opacity: 0; transform: scale(.35) translateY(20px); }
+  65% { opacity: 1; transform: scale(1.08) translateY(-4px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+#winV7 .wv-diamond-glow {
+  position: absolute;
+  inset: -44px -56px;
+  background: radial-gradient(circle, rgba(120, 224, 255, .58) 0%, rgba(255, 222, 118, .28) 42%, transparent 72%);
+  pointer-events: none;
+  z-index: -1;
+  animation: wvDiaPulse 1.6s ease-in-out infinite;
+}
+@keyframes wvDiaPulse { 0%, 100% { transform: scale(.94); opacity: .78; } 50% { transform: scale(1.12); opacity: 1; } }
+#winV7 .wv-diamond img {
+  width: clamp(72px, 21vw, 98px);
+  height: clamp(72px, 21vw, 98px);
+  object-fit: contain;
+  filter: drop-shadow(0 8px 14px rgba(0, 22, 42, .8)) drop-shadow(0 0 18px rgba(105, 220, 255, .65));
+}
+#winV7 .wv-diamond b {
+  font: 400 clamp(46px, 13vw, 64px)/1 var(--f-amount, 'Anton', sans-serif);
+  letter-spacing: .02em;
+  color: #e9fcff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 6px #072642;
+  text-shadow: 0 5px 0 #072642, 0 0 18px rgba(96, 216, 255, .85);
+}
+
+.energy-card .en-big b.is-inf {
+  font: 900 54px/0.9 var(--f-body, 'Switzer', sans-serif);
+}
 
 /* rosto do Kai no topo: pulinho e pó dourado quando a fase é vencida */
 .v7-kai.v7-cheer { animation: v7Hop .45s cubic-bezier(.2, 1.6, .4, 1) 2; }

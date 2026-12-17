@@ -291,6 +291,11 @@
   const energyFullAt = () => (energyNow() >= maxEnergy() ? 0 : save.energy.t + (maxEnergy() - save.energy.n) * E_REGEN);
   const energyCost = (id, hard) => ENERGY_ON && Number.isInteger(id) && id > E_FREE_UNTIL && !hard && !window.LR_TESTE;
   const clock = (ms) => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  const energyClock = (ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    if (s >= 3600) return Math.floor(s / 3600) + 'h' + String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  };
   function addEnergy(k) { energyNow(); save.energy.n += k; persist(); paintEnergy(); scheduleNotes(); }
   // cobra 1 energia (se a fase cobra) e segue com go(cobrou?); sem energia abre a janela de energia
   function payEnergy(id, hard, go, back) {
@@ -501,8 +506,10 @@
     const paint = () => {
       if (!card.isConnected || $('modal').hidden || !card.querySelector('#enCount')) return clearInterval(iv);
       const n = energyNow(), cap = maxEnergy(), inf = INFINITE_ON ? energiaInfinita.restante(save) : 0;
-      card.querySelector('#enCount').textContent = inf > 0 ? '∞' : n + '/' + cap;
-      card.querySelector('#enNext').textContent = inf > 0 ? T('energy.infinite') + ' · ' + clock(inf) : n >= cap ? T('energy.full') : T('energy.next', { t: clock(energyNextIn()) });
+      const enCount = card.querySelector('#enCount');
+      enCount.textContent = inf > 0 ? '∞' : n + '/' + cap;
+      enCount.classList.toggle('is-inf', inf > 0);
+      card.querySelector('#enNext').textContent = inf > 0 ? T('energy.infinite') + ' · ' + energyClock(inf) : n >= cap ? T('energy.full') : T('energy.next', { t: energyClock(energyNextIn()) });
       if (n > 0 && startN === 0) { clearInterval(iv); closeModal(); onReady(); }
     };
     // 02/12: aberto pelo mapa com energia (ex. 5/5) o popup ficava aberto só 1 s e fechava sozinho; só fecha sozinho se abriu zerado
@@ -3972,16 +3979,18 @@
       ctx.drawImage(auraSprite(p.color), cx - r, cy - r, r * 2, r * 2);
       ctx.restore();
     }
-    // peças especiais v7 (prévia 14/12): raio, dinamite, besouro de jade e sol de ouro do pacote, uma casa cada
+    // peças especiais v7: raio, dinamite, besouro de jade e sol de ouro preenchendo bem a casa com o mesmo peso das joias comuns
     const v7SpKey = (p.kind === 'gem' && p.special && !p.vine && !p.claw && !p.lump && !p.cocoon && !p.skull) ?
       ({ lineH: 'v7_raioH', lineV: 'v7_raioV', barrel: 'v7_dinamite', beetle: 'v7_besouro', idol: 'v7_sol' })[p.special] : null;
     const v7Sp = v7SpKey && V7.done ? nodeImgObj(v7SpKey) : null;
     if (v7Sp) {
-      if (p.special === 'idol') { // sol de ouro: gira devagar ocupando exatamente 1 casa
+      const spScale = p.special === 'idol' ? 1.06 : (p.special === 'lineH' || p.special === 'lineV') ? 1.14 : 1.1;
+      const sw = w * spScale, sh = h * spScale;
+      if (p.special === 'idol') { // sol de ouro: gira devagar preenchendo a casa
         ctx.save(); ctx.translate(cx, cy + (cs * v.sq) / 2); ctx.rotate(now * 0.5);
-        ctx.drawImage(v7Sp, -w * 0.5, -h * 0.5, w, h);
+        ctx.drawImage(v7Sp, -sw * 0.5, -sh * 0.5, sw, sh);
         ctx.restore();
-      } else ctx.drawImage(v7Sp, cx - w * 0.51, cy - h * 0.51 + (cs * v.sq) / 2, w * 1.02, h * 1.02);
+      } else ctx.drawImage(v7Sp, cx - sw * 0.5, cy - sh * 0.5 + (cs * v.sq) / 2, sw, sh);
       if (p.armed) { // dinamite armada: continua avisando que vai explodir de novo
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cs * 0.6);
         g.addColorStop(0, 'rgba(255,90,40,' + (0.4 + 0.25 * Math.sin(now * 20)) + ')'); g.addColorStop(1, 'rgba(255,90,40,0)');
@@ -4474,10 +4483,7 @@
     if (k !== KAI.img) { KAI.img = k; const src = ART.nodeImg(k); if (src) $('kaiImg').src = src; }
   }
 
-  // ---------- tela de parabéns v7 (prévia 14/12) ----------
-  // Festa maia: painel desce com quique, faixa abre com o título do jogo, estrelas entram nos encaixes,
-  // contadores sobem nos espaços de moeda e gema, Kai comemora embaixo à esquerda; confete, fogos, bandeirolas,
-  // tambores e tochas. Botões e fluxo de sempre (mNext/mMap/mDouble), só a moldura é nova.
+  // ---------- tela de parabéns v7 (simplificada: só fundo de festa + ganho de diamante, sem popup/estrelas/tigre) ----------
   let wvTimers = [], wvIvs = [];
   const wvT = (fn, ms) => wvTimers.push(setTimeout(fn, ms));
   function closeWinV7() {
@@ -4490,90 +4496,48 @@
     const ni = (k) => ART.nodeImg(k) || '';
     const loc = ({ pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', id: 'id-ID', ja: 'ja-JP', hi: 'hi-IN' })[I18N.lang] || 'pt-BR';
     const fmt = (n) => Math.round(+n || 0).toLocaleString(loc);
+    const band = ni('v7_vbandeiras'), tambor = ni('v7_vtambor'), tocha = ni('v7_vtocha');
     const el = document.createElement('div');
     el.id = 'winV7';
-    let html =
+    el.innerHTML =
       '<div class="wv-dim"></div>' +
-      '<img class="wv-band" alt="" aria-hidden="true" src="' + ni('v7_vbandeiras') + '">' +
-      '<img class="wv-tambor tl" alt="" aria-hidden="true" src="' + ni('v7_vtambor') + '"><img class="wv-tambor tr" alt="" aria-hidden="true" src="' + ni('v7_vtambor') + '">' +
-      '<img class="wv-tocha l" alt="" aria-hidden="true" src="' + ni('v7_vtocha') + '"><img class="wv-tocha r" alt="" aria-hidden="true" src="' + ni('v7_vtocha') + '">' +
+      (band ? '<img class="wv-band" alt="" aria-hidden="true" src="' + band + '">' : '') +
+      (tambor ? '<img class="wv-tambor tl" alt="" aria-hidden="true" src="' + tambor + '"><img class="wv-tambor tr" alt="" aria-hidden="true" src="' + tambor + '">' : '') +
+      (tocha ? '<img class="wv-tocha l" alt="" aria-hidden="true" src="' + tocha + '"><img class="wv-tocha r" alt="" aria-hidden="true" src="' + tocha + '">' : '') +
       '<div class="wv-conf" aria-hidden="true"></div>' +
       '<div class="wv-fogos" aria-hidden="true"></div>' +
-      '<div class="wv-stage">' +
-        '<div class="wv-panel">' +
-          '<div class="stars-big wv-stars"><img alt=""><img alt=""><img alt=""></div>' +
-          '<div class="wv-faixa"><h2 class="wv-title"><span>' + T('win.title') + '</span></h2></div>' +
-          '<div class="wv-body">' +
-            '<div class="wv-counts">' +
-              '<div class="wv-slot wv-coin"><span class="wv-slot-ico"><img alt="" src="' + COIN_IMG + '"></span><span class="wv-slot-pill"><b id="mScore">+0</b></span></div>' +
-              (o.blueGot ? '<div class="wv-slot wv-gem"><span class="wv-slot-ico"><img alt="" src="' + BLUE_IMG + '"></span><span class="wv-slot-pill"><b id="mBlueGot">+' + fmt(o.blueGot) + '</b></span></div>' : '') +
-            '</div>' +
-            '<div class="wv-meta">' +
-              '<div class="wv-pts"><span class="lbl">' + T('records.points') + '</span><b id="mScorePts">0</b></div>' +
-              '<div class="best' + (o.isNew ? ' new' : '') + '">' + (o.isNew ? T('win.new') + ' · ' : '') + walletHTML() + '</div>' +
-              (o.sealNew ? '<div class="seal-line on">' + T('seal.done', { c: SEAL_COINS }) + '</div>' : (o.firstWin ? '' : '<div class="moves-line streak-up">' + T('streak.up', { n: save.streak }) + '</div>')) +
-              (o.last ? '<p>' + T('map.soon') + '</p>' : '') +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<img class="wv-kai" alt="" aria-hidden="true" src="' + ni('v7_kcorpo1') + '">' +
-      '</div>';
-    el.innerHTML = html;
+      (o && o.blueGot > 0
+        ? '<div class="wv-diamond" role="status" aria-label="' + T('blue.name') + ' +' + fmt(o.blueGot) + '">' +
+            '<span class="wv-diamond-glow" aria-hidden="true"></span>' +
+            '<img alt="" src="' + BLUE_IMG + '">' +
+            '<b id="mBlueGot">+' + fmt(o.blueGot) + '</b>' +
+          '</div>'
+        : '');
     document.body.appendChild(el);
     const st = el.style;
-    st.setProperty('--wv-panel', 'url(' + ni('v7_vpainel') + ')');
-    st.setProperty('--wv-faixa', 'url(' + ni('v7_vfaixa') + ')');
-    st.setProperty('--wv-pill', 'url(' + ni('v7_pilula') + ')');
     if (ni('v7_vconfete')) st.setProperty('--wv-conf', 'url(' + ni('v7_vconfete') + ')');
     if (ni('v7_vfogos')) st.setProperty('--wv-fogos', 'url(' + ni('v7_vfogos') + ')');
-    const cIco = el.querySelector('.wv-coin .wv-slot-ico'), gIco = el.querySelector('.wv-gem .wv-slot-ico');
-    if (cIco) cIco.style.setProperty('--slot-bg', 'url(' + ni('v7_vmoeda') + ')');
-    if (gIco) gIco.style.setProperty('--slot-bg', 'url(' + ni('v7_vgema') + ')');
-    const card = el.querySelector('.wv-panel');
-    const fitWinLabels = () => {
-      if (!card.isConnected) return;
-      const sp = card.querySelector('.wv-title span');
-      if (!sp) return;
-      sp.style.fontSize = '';
-      fitText(sp, 10);
-    };
-    requestAnimationFrame(fitWinLabels);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitWinLabels);
-    // pontinhos: sobem junto com as moedas
-    const sp = { v: 0 }, ptsEl = el.querySelector('#mScorePts');
-    tween(sp, { v: o.score }, 1.15, 'out');
-    const ivp = setInterval(() => { const v = Math.round(sp.v); ptsEl.textContent = fmt(v); if (sp.v >= o.score) clearInterval(ivp); }, 40);
-    wvIvs.push(ivp);
-    // Kai embaixo à esquerda: pula uma vez (01-04) e alterna 05/06 em loop lento
-    const kaiImg = el.querySelector('.wv-kai');
-    let ph = 0, tick = 0;
-    const ivk = setInterval(() => {
-      tick++;
-      let f;
-      if (ph < 4) f = 1 + ph++;
-      else f = tick % 4 ? 5 : 6;
-      const src = ni('v7_kcorpo' + f); if (src) kaiImg.src = src;
-    }, 180);
-    wvIvs.push(ivk);
     // confete de pétalas e penas caindo (cópias girando em velocidades diferentes)
     const conf = el.querySelector('.wv-conf');
-    if (conf && ni('v7_vconfete')) for (let i = 0; i < 14; i++) {
+    if (conf && ni('v7_vconfete')) for (let i = 0; i < 16; i++) {
       const c = document.createElement('i');
-      c.style.cssText = 'left:' + (4 + Math.random() * 92) + '%;animation-duration:' + (2.6 + Math.random() * 2.8) + 's;animation-delay:' + (-Math.random() * 3).toFixed(2) + 's;transform:scale(' + (0.5 + Math.random() * 0.7).toFixed(2) + ')';
+      c.style.cssText = 'left:' + (4 + Math.random() * 92) + '%;animation-duration:' + (2.4 + Math.random() * 2.6) + 's;animation-delay:' + (-Math.random() * 3).toFixed(2) + 's;transform:scale(' + (0.55 + Math.random() * 0.7).toFixed(2) + ')';
       conf.appendChild(c);
     }
     // fogos dourados estourando no céu, em momentos diferentes
     const fogos = el.querySelector('.wv-fogos');
     if (fogos && ni('v7_vfogos')) {
-      const ivf = setInterval(() => {
+      const spawnFogo = () => {
         const f = document.createElement('i');
-        f.style.cssText = 'left:' + (12 + Math.random() * 76) + '%;top:' + (6 + Math.random() * 22) + '%;transform:scale(' + (0.6 + Math.random() * 0.8).toFixed(2) + ')';
+        f.style.cssText = 'left:' + (12 + Math.random() * 76) + '%;top:' + (8 + Math.random() * 28) + '%;transform:scale(' + (0.65 + Math.random() * 0.85).toFixed(2) + ')';
         fogos.appendChild(f);
         setTimeout(() => f.remove(), 900);
-      }, 650);
+      };
+      spawnFogo();
+      const ivf = setInterval(spawnFogo, 580);
       wvIvs.push(ivf);
     }
-    return { card, el };
+    return { card: el, el };
   }
 
   // ---------- janelas ----------
@@ -4770,59 +4734,16 @@
     if (!hardMode && level.boss) { maybeReview(); if (window.LRSantuario) LRSantuario.bossWin(bossKindOf(level)); }
     Sound.play('win'); buzz([30, 60, 30, 60, 90]);
     setTimeout(() => Sound.voice('win', I18N.lang), 350);
-    // prévia v7: comemoração rápida (~4 s no total) sem botões e volta automática à Home em todas as fases (Moa 15/12)
+    // comemoração rápida (~4 s), automática, sem botões, sem popup/estrelas/tigre: só fundo de festa e ganho de diamante (todos os modos)
     const WIN_AUTO_MS = 4000;
     const wonState = state;
     const winStartedAt = Date.now();
-    // rosto do Kai comemora (05 a 08) com a moldura dando um pulinho e soltando pó dourado
-    // (o typeof mantém o trecho rodando sozinho nos testes que extraem o showWin)
-    const kaiV7 = typeof V7 !== 'undefined' && !hardMode && V7.done && ART.nodeImg('v7_rosto5');
-    if (kaiV7) {
-      KAI.seqUntil = now + 0.62; KAI.happyUntil = 0; KAI.img = '';
-      const kb = $('kaiBox');
-      if (kb) { kb.classList.add('v7-cheer'); setTimeout(() => kb.classList.remove('v7-cheer'), 950); }
-      await wait(0.72);
-      if (scene !== 'play' || state !== wonState) return;
+    if (typeof openWinV7 === 'function' && typeof document !== 'undefined') {
+      openWinV7({ blueGot });
+    } else {
+      openModal(blueGot ? '<div class="blue-got" aria-label="' + T('blue.name') + ' +' + blueGot + '"><img alt="" src="' + BLUE_IMG + '"><b>+' + blueGot + '</b></div>' : '');
     }
-    const last = id === LEVELS.length;
-    // prévia v7: tela de parabéns nova sem botões (modo normal); no difícil segue o cartão de ranking, também sem botões
-    let winV7 = null;
-    let card;
-    if (!hardMode && typeof V7 !== 'undefined' && V7.done && ART.nodeImg('v7_vpainel')) {
-      winV7 = openWinV7({ stars, isNew, blueGot, sealNew, earned, last, firstWin, ticketWin, score: state.score });
-      card = winV7.card;
-    } else card = openModal(
-      '<h2 class="win-plate"><span>' + T('win.title') + '</span></h2>' +
-      '<div class="stars-big"><img alt=""><img alt=""><img alt=""></div>' +
-      // moedas ganhas: mesma placa de moeda pintada do placar, número em dígitos Solar
-      (ART.uiImages().coinbar && ART.nodeImg('s0')
-        ? '<div class="final-score painted' + (hardMode ? '' : ' gain') + '"><span id="mScore" class="digits"></span></div>'
-        : '<div class="final-score"><img class="coin" alt="" src="' + COIN_IMG + '">+<span id="mScore">0</span></div>') +
-      '<div class="best' + (isNew ? ' new' : '') + '">' + (isNew ? T('win.new') + ' · ' : '') + (hardMode ? T('mode.hard.score', { n: fmtNum(state.score) }) : walletHTML()) + '</div>' +
-      (hardMode ? '<div class="weekly-list"><div class="weekly-status">' + SPIN + T('weekly.loading') + '</div></div>' : firstWin ? '' : '<div class="moves-line streak-up">' + T('streak.up', { n: save.streak }) + '</div>') +
-      (blueGot ? '<div class="blue-got" aria-label="' + T('blue.name') + ' +' + blueGot + '"><img alt="" src="' + BLUE_IMG + '"><b>+' + blueGot + '</b></div>' : '') +
-      (sealNew ? '<div class="seal-line on">' + T('seal.done', { c: SEAL_COINS }) + '</div>' : '') +
-      (last ? '<p>' + T('map.soon') + '</p>' : ''));
-    if (firstWin) card.classList.add('first-win-card');
-    fitText(card.querySelector('.win-plate span'), 10);
-    winBurst(hardMode ? 14 : 10 + stars * 6);
-    const imgs = card.querySelectorAll('.stars-big img');
-    // estrelas pintadas: começa no encaixe de pedra vazio e troca pela estrela Solar ao acender
-    // prévia v7: encaixe e estrela do pacote da festa maia
-    const v7w = !!winV7;
-    const vOn = v7w ? ART.nodeImg('v7_vestrela') : ART.nodeImg('vstar'), vOff = v7w ? ART.nodeImg('v7_vencaixe') : ART.nodeImg('vstar0');
-    imgs.forEach((im) => { im.src = vOff || vOn || ART.icon('star', 128); });
-    if (vOn) card.querySelector('.stars-big').classList.add('painted');
-    if (vOn && vOff) card.querySelector('.stars-big').classList.add('slots');
-    const lightStar = (im) => { if (vOn) im.src = vOn; im.classList.add('on'); };
-    const sc = { v: 0 }, target = hardMode ? state.score : earned;
-    tween(sc, { v: target }, 1, 'out').then(() => {});
-    const scoreEl = card.querySelector('#mScore');
-    const paintedScore = scoreEl.classList.contains('digits');
-    let shownScore = -1;
-    const showScore = (n) => { if (n === shownScore) return; shownScore = n; if (paintedScore) scoreEl.innerHTML = digitsHTML(n); else scoreEl.textContent = (v7w ? '+' : '') + fmtNum(n); };
-    showScore(0);
-    const iv = setInterval(() => { showScore(Math.round(sc.v)); if (sc.v >= target) clearInterval(iv); }, 40);
+    winBurst(hardMode ? 18 : 16 + stars * 4);
     // 29/11: o convite de login saiu da fase 3 (bem no começo) para depois do 1º chefe; continua sendo uma vez só
     const loginDue = !hardMode && id >= LOGIN_PROMPT_LEVEL && APP && CLOUD_ON && !MESA_ACCOUNT && !cloud && !save.loginPrompted && !lsGet('lr.loginAsked');
     const fbDue = !ticketWin && !hardMode && (save.matches || 0) >= 3 && !save.fbPrompted && !save.fbTip && !save.feedbackRewarded;
@@ -4848,24 +4769,15 @@
       if (adDue(id)) { Ads.interstitial(after, { level: id, placement }); return; } // anúncio como antes; o aviso espera o próximo fim
       after();
     };
-    if (hardMode) {
+    if (hardMode && typeof Records !== 'undefined' && Records.submitLevel) {
       // envio ao ranking em segundo plano durante a comemoração
       const runWeek = level.week, replay = weeklyReplay.slice(), score = state.score;
-      const statusEl = document.createElement('div');
-      statusEl.className = 'rank-status'; statusEl.setAttribute('role', 'status');
-      card.querySelector('.weekly-list').after(statusEl);
-      statusEl.textContent = T('rank.sending');
-      loadLevelBoards(card, id, Records.submitLevel(id, score, { week: runWeek, replay, onStatus: (s) => {
+      Records.submitLevel(id, score, { week: runWeek, replay, onStatus: (s) => {
         track('score_submit', { mode: 'hard', level: id, result: s });
-        if (!statusEl.isConnected) return;
-        statusEl.className = 'rank-status ' + s;
-        statusEl.textContent = s === 'ok' ? T('rank.ok') : s === 'name' ? T('rank.name') : s === 'fail' ? T('rank.fail') : '';
-      } }), runWeek);
+      } });
     }
-    for (let i = 0; i < stars; i++) { await wait(0.35); if (scene !== 'play' || state !== wonState) { clearInterval(iv); return; } lightStar(imgs[i]); Sound.play('star', i); }
     const restMs = Math.max(0, WIN_AUTO_MS - (Date.now() - winStartedAt));
     if (restMs > 0) await gainFrames(restMs);
-    clearInterval(iv);
     if (scene !== 'play' || state !== wonState) return;
     closeModal();
     if (firstWin) return wipe(openMap);
@@ -6638,10 +6550,12 @@
     };
   }
   function homeEnergy() {
-    if (!ENERGY_ON) return { n: '∞', t: '', off: true };
+    if (!ENERGY_ON) return { n: '∞', t: '', off: true, inf: true };
     const n = energyNow(), left = energyNextIn(), inf = INFINITE_ON ? energiaInfinita.restante(save) : 0;
     const waiting = INFINITE_ON && inf === null && (!!save.energiaInfinitaAte || Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate));
-    return { n: inf > 0 || waiting ? '∞' : n + '/' + maxEnergy(), t: inf > 0 ? clock(inf) : waiting ? '…' : left ? clock(left) : '' };
+    if (inf > 0) return { n: '∞', t: energyClock(inf), inf: true };
+    if (waiting) return { n: '∞', t: '…', inf: true };
+    return { n: n + '/' + maxEnergy(), t: left ? energyClock(left) : '', inf: false };
   }
   if (window.LRHome) LRHome.init({
     open: (name) => {

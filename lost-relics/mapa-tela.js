@@ -55,17 +55,25 @@
         '<div class="wm-beacon" hidden></div>' +
         '<div class="wm-beacon wm-beacon-b" hidden></div>' +
         '<div class="wm-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+        '<div class="wm-anchor" hidden></div>' +
       '</div></div>' +
-      '<div class="wm-header"><button class="sp-back" type="button"></button>' +
-      '<div class="wm-name"><small></small><strong></strong></div></div>' +
-      '<div class="wm-panel" hidden></div>' +
+      '<div class="wm-top-ui">' +
+        '<div class="wm-header">' +
+          '<button class="wm-back" type="button"></button>' +
+          '<div class="wm-name"><small></small><strong></strong></div>' +
+          '<div class="wm-blue-pill" aria-live="polite"><img alt="" draggable="false" src="' + (window.LR_RESTAURAR_DATA?.hud?.diamante?.src || 'assets/restaurar/hud/diamante.webp') + '"><b id="wmBlueN">0</b></div>' +
+        '</div>' +
+        '<div class="wm-panel" hidden></div>' +
+      '</div>' +
       '<div class="wm-toast" role="status" hidden></div>' +
       '<div class="wm-load"><img src="assets/ui-lr/carregamento/logo-branco.svg" alt="Lost Relics"></div>';
     const top = host.querySelector('#hmTop'), bottom = host.querySelector('#hmBot');
+    host.classList.add('mapa-open');
     host.insertBefore(board, top);
     const q = sel => board.querySelector(sel), view = q('.wm-view'), scene = q('.wm-scene');
     const piecesLayer = q('.wm-pieces'), fxCanvas = q('.wm-fx'), beacon = q('.wm-beacon'), beaconB = q('.wm-beacon-b'), dotsEl = q('.wm-dots');
-    const back = q('.sp-back'), tip = q('.wm-toast'), title = q('.wm-name strong'), panel = q('.wm-panel');
+    const anchorEl = q('.wm-anchor'), topUi = q('.wm-top-ui'), bluePill = q('.wm-blue-pill'), bluePillN = q('#wmBlueN');
+    const back = q('.wm-back'), tip = q('.wm-toast'), title = q('.wm-name strong'), panel = q('.wm-panel');
     let w, cam, pos, focus, notice, busy = true, inside = false, building = false, resize, disposed = false;
     let dirty = false, selectedArea = null, panelUi = null, shownDone = 0;
     let fxCtx = null, fxRaf = 0, fxLastT = 0, waterIv = 0, PS = [];
@@ -96,6 +104,7 @@
       if (fxRaf) { cancelAnimationFrame(fxRaf); fxRaf = 0; }
       resize?.disconnect();
       document.removeEventListener('keydown', escape);
+      host.classList.remove('mapa-open');
       board.remove();
       active = null;
       ctx.close?.();
@@ -139,8 +148,15 @@
       tip.hidden = false;
       notice = setTimeout(() => { tip.hidden = true; }, 2200);
     }
+    function syncBlueHud(val) {
+      const n = val == null ? whole(save().blue) : whole(val);
+      if (bluePillN) bluePillN.textContent = fmtNum(n);
+      if (bluePill) bluePill.setAttribute('aria-label', ctx.T('blue.name') + ': ' + n);
+    }
     function paint(next, animated = false) {
       pos = next;
+      const invS = Math.max(0.72, Math.min(1.6, 1 / Math.max(0.25, next.s)));
+      scene.style.setProperty('--wm-inv-s', invS.toFixed(4));
       scene.style.transition = animated && !calm() ? 'transform 460ms cubic-bezier(.25,.8,.25,1)' : 'none';
       scene.style.transform = 'translate3d(' + next.x + 'px,' + next.y + 'px,0) scale(' + next.s + ')';
     }
@@ -261,10 +277,16 @@
         const t0 = performance.now();
         for (const cfg of waterSources.values()) {
           if (cfg.id === 'fonte') {
-            const sx = cfg.centro[0], sy = cfg.caixa[1] + (cfg.caixa[3] - cfg.caixa[1]) * 0.66;
-            PS.push({ kind: 'drop', t0, life: rnd(380, 620), x: sx + rnd(-10, 10), y: sy, vx: rnd(-1.1, 1.1), vy: rnd(-2.2, -0.9), g: 0.16, r: rnd(2.2, 3.8), rot: 0, vr: 0, floor: sy + rnd(4, 12) });
+            const bw = cfg.caixa[2] - cfg.caixa[0], bh = cfg.caixa[3] - cfg.caixa[1];
+            const mx = cfg.caixa[0] + bw * 0.508;
+            const my = cfg.caixa[1] + bh * 0.46;
+            const sy = cfg.caixa[1] + bh * 0.755;
+            // Gota saindo da boca da onça até cair na superfície da bacia
+            PS.push({ kind: 'drop', t0, life: rnd(280, 420), x: mx + rnd(-2.5, 2.5), y: my + rnd(0, 4), vx: rnd(-0.2, 0.2), vy: rnd(0.8, 1.4), g: 0.14, r: rnd(1.8, 2.8), rot: 0, vr: 0, floor: sy });
+            // Respingo e anel exatamente no ponto de queda da bacia
+            PS.push({ kind: 'drop', t0, life: rnd(320, 520), x: mx + rnd(-6, 6), y: sy, vx: rnd(-0.85, 0.85), vy: rnd(-1.7, -0.7), g: 0.16, r: rnd(1.8, 3.0), rot: 0, vr: 0, floor: sy + rnd(1, 5) });
             if (Math.random() < 0.45) {
-              PS.push({ kind: 'ring', t0, life: 920, x: sx + rnd(-5, 5), y: sy + 6, vx: 0, vy: 0, g: 0, r: rnd(9, 14), rot: 0, vr: 0, floor: 1e9 });
+              PS.push({ kind: 'ring', t0, life: 920, x: mx + rnd(-3, 3), y: sy, vx: 0, vy: 0, g: 0, r: rnd(7, 11), rot: 0, vr: 0, floor: 1e9 });
             }
           } else if (cfg.id === 'lago') {
             const sx = cfg.centro[0], sy = cfg.centro[1];
@@ -352,12 +374,14 @@
       };
     }
     function spendBlueFx(cost, beforeBlue, afterBlue, targetPt) {
-      const blueBtn = document.getElementById('hmBlue');
-      const blueNum = document.getElementById('hmBlueN');
+      const blueBtn = bluePill || document.getElementById('hmBlue');
+      const blueNum = bluePillN || document.getElementById('hmBlueN');
       const br = blueBtn && blueBtn.getBoundingClientRect();
       const srcImg = hudArt().diamante.src;
       const finishHud = () => {
-        if (blueNum) blueNum.textContent = fmtNum(afterBlue);
+        syncBlueHud(afterBlue);
+        const hmN = document.getElementById('hmBlueN');
+        if (hmN) hmN.textContent = fmtNum(afterBlue);
         if (ctx.paintHud) ctx.paintHud();
       };
       if (!br || !br.width || calm()) {
@@ -368,7 +392,7 @@
       const tx = targetPt ? targetPt.x : window.innerWidth / 2;
       const ty = targetPt ? targetPt.y : window.innerHeight * 0.52;
       const layer = gainLayer();
-      // Chip "-N" abaixo do saldo azul no topo
+      // Chip "-N" abaixo do saldo azul no topo do mapa
       const chip = document.createElement('span');
       chip.className = 'gain-delta blue minus';
       chip.innerHTML = '<img alt="" src="' + srcImg + '"><b>−' + fmtNum(cost) + '</b>';
@@ -377,7 +401,7 @@
       layer.appendChild(chip);
       later(() => chip.remove(), 1450);
 
-      if (blueNum) blueNum.textContent = fmtNum(beforeBlue);
+      syncBlueHud(beforeBlue);
       if (blueBtn.animate) {
         blueBtn.animate([{ transform: 'scale(1)' }, { transform: 'scale(.91)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
       }
@@ -410,21 +434,37 @@
       later(finishHud, 950 + k * 65);
     }
 
-    // ---------- painel de melhoria sobre o mapa (sem tela separada) ----------
+    // ---------- painel compacto no topo + botão Restaurar ancorado acima da obra ----------
     function panelTopReserve() {
-      const topH = parseFloat(board.style.getPropertyValue('--wm-top')) || 0;
-      const h = panel.hidden ? 46 : (panel.offsetHeight || 160) + 46;
-      return topH + h;
+      return Math.max(58, (topUi?.offsetHeight || 96) + 8);
     }
     function focusAreaWithPanel(a, animated) {
-      // Aproxima na área deixando-a inteira e nítida abaixo do painel superior e acima da barra inferior.
+      // Enquadra a área e o espaço logo acima da próxima obra (onde o botão Restaurar fica ancorado), aproveitando ao máximo a tela.
       const vw = view.clientWidth || 360, vh = view.clientHeight || 640;
       const minScale = Math.max(vw / w.mapa.largura, vh / w.mapa.altura);
-      const areaW = a.caixa[2] - a.caixa[0];
-      const fitWidthZ = (vw * 0.94) / (areaW * minScale);
-      const capZ = areaW < 450 ? 1.85 : 1.55;
-      const wantZ = Math.max(1.22, Math.min(capZ, fitWidthZ));
-      paint(cam.focusBox(a.caixa, { top: panelTopReserve(), z: wantZ }), animated);
+      const st = window.LRRestaurar && a.templo ? window.LRRestaurar.status(save(), a.templo) : null;
+      const nextCfg = st && st.next >= 0 && a.mapa_unico ? a.mapa_unico.pecas[st.next] : null;
+      const topReserve = panelTopReserve();
+      const box = nextCfg
+        ? [
+            Math.min(a.caixa[0], nextCfg.caixa[0] - 40),
+            Math.max(0, Math.min(a.caixa[1], nextCfg.caixa[1] - 210)),
+            Math.max(a.caixa[2], nextCfg.caixa[2] + 40),
+            a.caixa[3],
+          ]
+        : a.caixa;
+      const areaW = box[2] - box[0];
+      const fitWidthZ = (vw * 0.95) / (areaW * minScale);
+      const capZ = areaW < 460 ? 1.75 : 1.5;
+      const wantZ = Math.max(1.18, Math.min(capZ, fitWidthZ));
+      paint(cam.focusBox(box, { top: topReserve, fill: 0.9, z: wantZ }), animated);
+    }
+    function positionAnchor(pieceCfg) {
+      if (!pieceCfg) return;
+      const cx = Math.max(110, Math.min(w.mapa.largura - 110, pieceCfg.centro[0]));
+      const topY = Math.max(90, pieceCfg.caixa[1] - 10);
+      anchorEl.style.left = cx + 'px';
+      anchorEl.style.top = topY + 'px';
     }
     function updateBeacon(a) {
       if (!a || !a.mapa_unico || building) { beacon.hidden = true; beaconB.hidden = true; return; }
@@ -453,51 +493,52 @@
       if (panelUi) return panelUi;
       const HUD = hudArt();
       const vw = Math.min(board.clientWidth || 360, 420);
-      const bw = Math.round(Math.min(164, Math.max(126, vw * 0.38)));
+      const bw = Math.round(Math.min(152, Math.max(124, vw * 0.36)));
       const bh = Math.round(bw * HUD.placa.size[1] / HUD.placa.size[0]);
-      const Wc = Math.round(Math.min(296, Math.max(224, vw * 0.72)));
-      const Ic = Math.round(Wc * 0.19);
+      const Wc = Math.round(Math.min(252, Math.max(198, vw * 0.64)));
+      const Ic = Math.round(Wc * 0.18);
       const Fw = Wc - Ic * 0.72, Fh = Fw * HUD.barra.size[1] / HUD.barra.size[0];
       const cx0 = Fw * 292 / 2172, cy0 = Fh * 290 / 724, cw = Fw * (1913 - 292) / 2172, ch = Fh * 131 / 724, pad = ch * 0.14;
 
       panel.innerHTML =
-        '<div class="wm-bar" style="width:' + Wc + 'px;height:' + Math.round(Fh) + 'px">' +
-          '<img alt="" draggable="false" src="' + HUD.barra.src + '" style="position:absolute;left:0;top:0;width:' + Fw + 'px;height:' + Fh + 'px;max-width:none">' +
-          '<div style="position:absolute;left:' + (cx0 + pad) + 'px;top:' + (cy0 + pad) + 'px;width:' + (cw - pad * 2) + 'px;height:' + (ch - pad * 2) + 'px;border-radius:999px;overflow:hidden"><div class="lrr-fill"></div></div>' +
-          '<div class="lrr-txt" style="left:' + cx0 + 'px;top:' + cy0 + 'px;width:' + cw + 'px;height:' + ch + 'px;font-size:' + (ch * 0.62).toFixed(1) + 'px">0/5</div>' +
-          '<div class="lrr-chest" style="top:' + (cy0 + ch / 2) + 'px;width:' + Ic + 'px;height:' + Ic + 'px"></div>' +
-        '</div>' +
-        '<div class="wm-panel-act">' +
-          '<div class="wm-part-row">' +
-            '<span class="wm-part-tag"></span>' +
-            '<span class="wm-done-tag" hidden></span>' +
-            '<button type="button" class="wm-panel-close" aria-label="' + ctx.T('close') + '">×</button>' +
+        '<div class="wm-bar-row">' +
+          '<div class="wm-bar" style="width:' + Wc + 'px;height:' + Math.round(Fh) + 'px">' +
+            '<img alt="" draggable="false" src="' + HUD.barra.src + '" style="position:absolute;left:0;top:0;width:' + Fw + 'px;height:' + Fh + 'px;max-width:none">' +
+            '<div style="position:absolute;left:' + (cx0 + pad) + 'px;top:' + (cy0 + pad) + 'px;width:' + (cw - pad * 2) + 'px;height:' + (ch - pad * 2) + 'px;border-radius:999px;overflow:hidden"><div class="lrr-fill"></div></div>' +
+            '<div class="lrr-txt" style="left:' + cx0 + 'px;top:' + cy0 + 'px;width:' + cw + 'px;height:' + ch + 'px;font-size:' + (ch * 0.62).toFixed(1) + 'px">0/5</div>' +
+            '<div class="lrr-chest" style="top:' + (cy0 + ch / 2) + 'px;width:' + Ic + 'px;height:' + Ic + 'px"></div>' +
           '</div>' +
-          '<button type="button" class="wm-plaque" style="width:' + bw + 'px;height:' + bh + 'px">' +
-            '<img class="wm-plaque-bg" alt="" draggable="false" src="' + HUD.placa.src + '">' +
-            '<span class="wm-go" style="top:' + (264 / 10.24) + '%;height:' + (257 / 10.24) + '%;font-size:' + (bw * 0.112).toFixed(1) + 'px"></span>' +
-            '<span class="wm-cost" style="left:' + (310 / 15.36) + '%;width:' + (900 / 15.36) + '%;top:' + (547 / 10.24) + '%;height:' + (188 / 10.24) + '%;gap:' + (bw * 0.025).toFixed(1) + 'px">' +
-              '<img alt="" draggable="false" src="' + HUD.diamante.src + '" style="height:' + (bh * 0.21).toFixed(1) + 'px">' +
-              '<b style="font-size:' + (bw * 0.115).toFixed(1) + 'px">0</b></span>' +
-            '<span class="wm-falta"><img alt="" draggable="false" src="' + HUD.diamante.src + '"><i></i></span>' +
-          '</button>' +
-        '</div>';
+          '<button type="button" class="wm-panel-close" aria-label="' + ctx.T('close') + '">×</button>' +
+        '</div>' +
+        '<span class="wm-done-tag" hidden></span>';
+
+      anchorEl.innerHTML =
+        '<span class="wm-part-tag"></span>' +
+        '<button type="button" class="wm-plaque" style="width:' + bw + 'px;height:' + bh + 'px">' +
+          '<img class="wm-plaque-bg" alt="" draggable="false" src="' + HUD.placa.src + '">' +
+          '<span class="wm-go" style="top:' + (264 / 10.24) + '%;height:' + (257 / 10.24) + '%;font-size:' + (bw * 0.112).toFixed(1) + 'px"></span>' +
+          '<span class="wm-cost" style="left:' + (310 / 15.36) + '%;width:' + (900 / 15.36) + '%;top:' + (547 / 10.24) + '%;height:' + (188 / 10.24) + '%;gap:' + (bw * 0.025).toFixed(1) + 'px">' +
+            '<img alt="" draggable="false" src="' + HUD.diamante.src + '" style="height:' + (bh * 0.21).toFixed(1) + 'px">' +
+            '<b style="font-size:' + (bw * 0.115).toFixed(1) + 'px">0</b></span>' +
+        '</button>' +
+        '<span class="wm-falta"><img alt="" draggable="false" src="' + HUD.diamante.src + '"><i></i></span>';
 
       const ui = {
         bw,
-        partTag: panel.querySelector('.wm-part-tag'),
+        partTag: anchorEl.querySelector('.wm-part-tag'),
         doneTag: panel.querySelector('.wm-done-tag'),
         closeBtn: panel.querySelector('.wm-panel-close'),
-        plaque: panel.querySelector('.wm-plaque'),
-        go: panel.querySelector('.wm-go'),
-        costB: panel.querySelector('.wm-cost b'),
-        faltaI: panel.querySelector('.wm-falta i'),
+        plaque: anchorEl.querySelector('.wm-plaque'),
+        go: anchorEl.querySelector('.wm-go'),
+        costB: anchorEl.querySelector('.wm-cost b'),
+        faltaI: anchorEl.querySelector('.wm-falta i'),
         fill: panel.querySelector('.lrr-fill'),
         txt: panel.querySelector('.lrr-txt'),
         chest: panel.querySelector('.lrr-chest'),
       };
       ui.closeBtn.onclick = () => { sound(); closePanel(true); };
-      ui.plaque.onclick = () => onBuyNext();
+      ui.plaque.onpointerdown = e => e.stopPropagation();
+      ui.plaque.onclick = e => { e.stopPropagation(); onBuyNext(); };
       panelUi = ui;
       return ui;
     }
@@ -511,6 +552,7 @@
       if (!a || !a.mapa_unico) return;
       const ui = ensurePanelDom();
       const s = save();
+      syncBlueHud(s.blue);
       const st = window.LRRestaurar.status(s, a.templo);
       shownDone = st.done;
       const nextCfg = st.next >= 0 ? a.mapa_unico.pecas[st.next] : null;
@@ -522,17 +564,20 @@
         ui.partTag.textContent = tr(nextCfg.nome_chave);
         ui.partTag.hidden = false;
         ui.doneTag.hidden = true;
-        ui.plaque.hidden = false;
         const falta = Math.max(0, st.cost - whole(s.blue));
         ui.costB.textContent = fmtNum(st.cost);
-        ui.plaque.classList.toggle('short', falta > 0);
+        anchorEl.classList.toggle('short', falta > 0);
         ui.faltaI.textContent = trR(falta === 1 ? 'falta1' : 'falta', { n: falta });
         ui.plaque.setAttribute('aria-label', trR(st.cost === 1 ? 'cost1' : 'cost', { n: st.cost }) +
           (falta ? ' · ' + trR(falta === 1 ? 'falta1' : 'falta', { n: falta }) : ''));
+        positionAnchor(nextCfg);
+        anchorEl.classList.remove('building');
+        anchorEl.hidden = false;
+        anchorEl.classList.add('on');
       } else {
-        ui.partTag.hidden = true;
         ui.doneTag.hidden = false;
-        ui.plaque.hidden = true;
+        anchorEl.classList.remove('on', 'building', 'short');
+        anchorEl.hidden = true;
       }
       mountChest(a, ui.chest, () => ({ done: shownDone, busy: building }), txt => message(txt, a));
       paintBar(shownDone, a.construcoes, false);
@@ -540,8 +585,8 @@
       panel.classList.remove('building');
       panel.hidden = false;
       panel.classList.add('on');
+      board.classList.add('area-open');
       if (nextCfg) fitText(ui.go, ui.bw * 0.112);
-      board.style.setProperty('--wm-panel-h', (panel.offsetHeight || 156) + 'px');
       updateBeacon(a);
     }
     function closePanel(recenter) {
@@ -549,8 +594,11 @@
       selectedArea = null;
       beacon.hidden = true;
       beaconB.hidden = true;
+      anchorEl.classList.remove('on', 'building', 'short');
+      anchorEl.hidden = true;
       panel.classList.remove('on', 'building');
       panel.hidden = true;
+      board.classList.remove('area-open');
       if (recenter && focus && cam) {
         name(focus);
         paint(cam.focus(focus, false), true);
@@ -603,6 +651,7 @@
       building = true;
       beacon.hidden = true;
       beaconB.hidden = true;
+      anchorEl.classList.add('building');
       panel.classList.add('building');
       tip.hidden = true;
       preloadPiece(a.id, pieceIdx);
@@ -611,9 +660,7 @@
       // Enquadra suavemente a peça no mapa com respiro ao redor (sem faixas verdes).
       const padX = Math.max(130, bw * 0.42), padY = Math.max(120, bh * 0.45);
       const focusRect = [Math.max(0, x1 - padX), Math.max(0, y1 - padY), Math.min(w.mapa.largura, x2 + padX), Math.min(w.mapa.altura, y2 + padY)];
-      const topH = parseFloat(board.style.getPropertyValue('--wm-top')) || 0;
-      const barH = (panelUi?.fill?.closest('.wm-bar')?.offsetHeight || 54) + topH + 54;
-      paint(cam.focusBox(focusRect, { top: barH, fill: 0.9, maxZ: 1.95 }), true);
+      paint(cam.focusBox(focusRect, { top: panelTopReserve(), fill: 0.9, maxZ: 1.95 }), true);
 
       // Mostra 5 pontinhos de etapa logo abaixo da peça
       const dotEls = [...dotsEl.children];
@@ -691,9 +738,10 @@
         fxBurst('spark', 26, { x: cx, y: cy, dx: bw * 0.5, dy: bh * 0.45, s0: 0.6, s1: 2.2, a0: 0, a1: 6.28, g: -0.02, l0: 750, l1: 1250, r0: 6, r1: 12 });
         if (cfg.id === 'fonte' || cfg.id === 'lago') {
           snd?.splash?.();
-          const wy = cfg.id === 'fonte' ? y1 + bh * 0.66 : cy;
-          fxBurst('drop', 22, { x: cx, y: wy, dx: Math.max(18, bw * 0.28), dy: 8, s0: 1.1, s1: 3.5, a0: 3.5, a1: 5.9, g: 0.22, l0: 500, l1: 900, r0: 2.2, r1: 4.5, floor: wy + 14 });
-          for (let r = 0; r < 3; r++) later(() => fxPush({ kind: 'ring', t0: performance.now(), life: 960, x: cx, y: wy + 4, vx: 0, vy: 0, g: 0, r: 15, rot: 0, vr: 0, floor: 1e9 }), r * 170);
+          const wx = cfg.id === 'fonte' ? x1 + bw * 0.508 : cx;
+          const wy = cfg.id === 'fonte' ? y1 + bh * 0.755 : cy;
+          fxBurst('drop', 22, { x: wx, y: wy, dx: cfg.id === 'fonte' ? 12 : Math.max(18, bw * 0.28), dy: 6, s0: 1.0, s1: 3.0, a0: 3.5, a1: 5.9, g: 0.22, l0: 460, l1: 860, r0: 2.0, r1: 3.8, floor: wy + 8 });
+          for (let r = 0; r < 3; r++) later(() => fxPush({ kind: 'ring', t0: performance.now(), life: 960, x: wx, y: wy, vx: 0, vy: 0, g: 0, r: 12, rot: 0, vr: 0, floor: 1e9 }), r * 170);
           startWaterFx(a.id, cfg);
         }
         await wait(780);
@@ -775,16 +823,13 @@
     function layout() {
       pointers.clear();
       const box = board.getBoundingClientRect();
-      const topH = Math.max(0, Math.round(top.getBoundingClientRect().bottom - box.top));
       const botH = Math.max(0, Math.round(box.bottom - bottom.getBoundingClientRect().top));
-      board.style.setProperty('--wm-top', topH + 'px');
       board.style.setProperty('--wm-bottom', botH + 'px');
       if (!w || !view.clientWidth || !view.clientHeight) return;
-      const headH = q('.wm-header')?.offsetHeight || 54;
-      cam = M.camera(w, view.clientWidth, view.clientHeight, { top: topH + headH, bottom: botH });
+      const topH = Math.max(58, (topUi?.offsetHeight || 64) + 4);
+      cam = M.camera(w, view.clientWidth, view.clientHeight, { top: topH, bottom: botH });
       name(selectedArea || focus);
       if (selectedArea && selectedArea.mapa_unico) {
-        board.style.setProperty('--wm-panel-h', (panel.offsetHeight || 156) + 'px');
         focusAreaWithPanel(selectedArea, false);
       } else {
         paint(cam.focus(focus, false));
@@ -814,6 +859,7 @@
       dirty = false;
       busy = true;
       const s = save(), key = id + ':seen';
+      syncBlueHud(s.blue);
       if (M.migrate(s, w)) ctx.persist();
       syncPieces();
       focus = M.current(s, w);
@@ -840,8 +886,11 @@
             selectedArea = null;
             beacon.hidden = true;
             beaconB.hidden = true;
+            anchorEl.classList.remove('on', 'building', 'short');
+            anchorEl.hidden = true;
             panel.classList.remove('on', 'building');
             panel.hidden = true;
+            board.classList.remove('area-open');
           }
           name(a);
           paint(cam.focus(a, false), true);
@@ -981,6 +1030,7 @@
       if (disposed) return false;
       if (w.mundo !== id) throw Error('mundo');
       if (M.migrate(save(), w)) ctx.persist();
+      syncBlueHud();
       focus = M.current(save(), w);
       board.style.backgroundColor = w.mapa.cor_fora_do_mapa;
       q('.wm-name small').textContent = tr(w.nome_chave);

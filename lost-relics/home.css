@@ -18,9 +18,18 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .home #hmAvatar { left: 46px; top: 39px; width: 122px; height: 122px; border-radius: 50%; }
 .home #hmAvatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .home #hmEnergy { left: 208px; top: 62px; width: 198px; height: 80px; }
-.home #hmEnergy .hm-val { position: absolute; left: 85px; width: 102px; top: 45%; transform: translateY(-50%); }
+.home #hmEnergy .hm-val { position: absolute; left: 82px; width: 108px; top: 45%; transform: translateY(-50%); }
 .home #hmEnergyN { font: 400 40px/1.2 var(--f-amount); text-shadow: 0 4px 0 #391211, 0 0 6px #1e0706; }
 .home #hmEnergy small { display: block; font-size: 20px; font-weight: 800; text-align: center; line-height: 1; text-shadow: 0 2px 0 #2a1a08; }
+/* Vidas infinitas: ∞ bem maior e legível; quando há prazo, contagem regressiva ao lado em linha única sem cortar */
+.home #hmEnergy.is-inf .hm-val { left: 74px; width: 116px; top: 48%; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.home #hmEnergy.is-inf #hmEnergyN { flex: 0 0 auto; font: 900 72px/0.82 var(--f-body, 'Switzer', sans-serif); color: #fff8de;
+  text-shadow: 0 4px 0 #391211, 2px 0 0 #391211, -2px 0 0 #391211, 0 -2px 0 #391211, 0 0 8px #1e0706; overflow: visible; }
+.home #hmEnergy.is-inf:not(.has-timer) #hmEnergyT { display: none; }
+.home #hmEnergy.is-inf.has-timer #hmEnergyN { font-size: 66px; line-height: 0.8; transform: scaleY(1.22); margin-right: -2px; }
+.home #hmEnergy.is-inf.has-timer #hmEnergyT { display: block; min-width: 0; font: 400 30px/1 var(--f-amount); letter-spacing: .015em;
+  color: #fff5cc; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden;
+  text-shadow: 0 3px 0 #391211, 1.5px 0 0 #391211, -1.5px 0 0 #391211, 0 0 5px #1e0706; }
 .home #hmCoins { left: 414px; top: 62px; width: 188px; height: 80px; }
 .home #hmBlue { left: 614px; top: 62px; width: 196px; height: 80px; }
 .home #hmCoinsN, .home #hmBlueN { position: absolute; left: 79px; top: 45%; transform: translateY(-50%); width: 101px; font: 400 42px/1.35 var(--f-amount); letter-spacing: .025em; color: #fff7c2; text-shadow: 0 4px 0 #291407, 0 0 6px #120902; }
@@ -36,7 +45,7 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .home #hmTicket { left: 732px; top: 177px; width: 204px; }
 .home #hmStarter { left: 731px; top: 418px; width: 202px; }
 .home #hmTicket[hidden], .home #hmStarter[hidden], .home #hmBuilt[hidden] { display: none; }
-.home .hm-plaque { position: absolute; left: 24px; width: 132px; top: 178px; line-height: 44px; font-size: 27px; }
+.home .hm-plaque, .home .hm-tab { display: none; }
 .home .hm-offer .hm-plaque { font-family: var(--f-body); overflow: visible; white-space: pre; pointer-events: none; transform: translate(-50%,-50%); }
 .home #hmTicket .hm-plaque { left: 49%; top: 84%; width: 121px; line-height: 34px; }
 .home #hmStarter .hm-plaque { left: 50%; top: 84.4%; width: 124px; font: 400 26px/36px var(--f-amount);

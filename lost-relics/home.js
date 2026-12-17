@@ -90,9 +90,20 @@
     btn.hidden = !e;
     if (!e) return;
     btn.disabled = !!e.off;
-    $('hmEnergyN').textContent = e.n;
-    $('hmEnergyT').textContent = e.t;
-    fit($('hmEnergyN'), e.t ? 34 : 40);
+    const isInf = !!e.inf || e.n === '∞';
+    const hasTimer = !!e.t;
+    btn.classList.toggle('is-inf', isInf);
+    btn.classList.toggle('has-timer', hasTimer);
+    const nEl = $('hmEnergyN'), tEl = $('hmEnergyT');
+    nEl.textContent = e.n;
+    tEl.textContent = e.t;
+    if (isInf) {
+      nEl.style.fontSize = '';
+      if (hasTimer) fit(tEl, 30); else tEl.style.fontSize = '';
+    } else {
+      tEl.style.fontSize = '';
+      fit(nEl, hasTimer ? 34 : 40);
+    }
   }
 
   function slot(id, label, badge, locked) {
@@ -100,16 +111,15 @@
     b.classList.toggle('locked', !!locked);
     b.setAttribute('aria-label', locked ? label + ': ' + locked : label);
     if (locked) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
-    t.textContent = label; fit(t, 27);
+    if (t) t.textContent = '';
     const dot = b.querySelector('.hm-dot');
     if (dot) dot.hidden = !badge || !!locked;
   }
 
-  function offer(id, label, size) {
+  function offer(id, label) {
     const b = $(id), text = b.querySelector('.hm-plaque');
     b.setAttribute('aria-label', label.replace('\n', ''));
-    text.textContent = label;
-    fit(text, size);
+    if (text) text.textContent = '';
   }
 
   // A contagem acompanha a área em andamento na ordem (Área 1 -> Área 2 -> Mundo atual desbloqueado).
@@ -144,9 +154,9 @@
     slot('hmHarvest', s.labels.harvest, false, s.locks.temple);
     slot('btnTemple', s.labels.sanctuary, false, s.locks.temple);
     $('hmTicket').hidden = !s.showTicket;
-    if (s.showTicket) offer('hmTicket', s.labels.ticket, 29);
+    if (s.showTicket) offer('hmTicket', s.labels.ticket);
     $('hmStarter').hidden = !s.showStarter;
-    if (s.showStarter) offer('hmStarter', s.labels.starter, s.labels.starter.includes('\n') ? 22 : 26);
+    if (s.showStarter) offer('hmStarter', s.labels.starter);
     const built = $('hmBuilt');
     built.textContent = s.templeProgress || '';
     built.hidden = !s.templeProgress;
@@ -156,7 +166,8 @@
     for (const [id, label, badge] of [['btnShop', s.labels.shop, false], ['btnMissions', s.labels.missions, s.badges.missions], ['btnRestore', s.labels.challenges, s.badges.chal],
       ['btnWeekly', root.LRRanking.title(), false], ['btnChallenges', s.labels.guild, false]]) {
       const b = $(id), t = b.querySelector('.hm-tab');
-      b.setAttribute('aria-label', id === 'btnMissions' && s.templeProgress ? label + ' ' + s.templeProgress : label); t.textContent = label; fit(t, 26);
+      b.setAttribute('aria-label', id === 'btnMissions' && s.templeProgress ? label + ' ' + s.templeProgress : label);
+      if (t) t.textContent = '';
       b.querySelector('.hm-dot').hidden = !badge;
     }
     $('btnRestore').setAttribute('aria-disabled', String(s.locks.challenges));

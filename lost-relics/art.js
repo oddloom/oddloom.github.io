@@ -665,7 +665,7 @@
     const o = AI.fx.nova;
     if (o) {
       // arte pintada (Gemini, 18/10): disco de ouro com runas e sol de fogo; a cor da joia aparece como um brilho pequeno no meio
-      const k = S * 1.12 / Math.max(o.width, o.height);
+      const k = S * 1.22 / Math.max(o.width, o.height);
       ctx.shadowColor = 'rgba(255,120,30,0.9)'; ctx.shadowBlur = S * 0.14;
       ctx.drawImage(o, -o.width * k / 2, -o.height * k / 2, o.width * k, o.height * k);
       ctx.shadowBlur = 0; ctx.save(); ctx.scale(0.3, 0.3); paintGem(ctx, GEMS[color], S * 0.4, 0); ctx.restore();
@@ -683,7 +683,7 @@
   // arte do Design (assets/escaravelho): corpo de ouro com engaste vazio; a joia da cor (com a skin em uso) é pintada por cima
   const BEETLE = { piece: null, a: null, b: null, glow: null, trail: null, started: false };
   const BEETLE_SRC = { piece: 'pecas/escaravelho-vazio', a: 'voo/escaravelho-voo-a-vazio', b: 'voo/escaravelho-voo-b-vazio', glow: 'fx/brilho-dourado', trail: 'fx/rastro-dourado' };
-  const BEETLE_K = 1.13; // peça de 384 a 1,13 casa (joias: 1,2): o corpo (maior joia x 1,06) ocupa a casa sem cortar
+  const BEETLE_K = 1.2; // peça de 384 a 1,2 casa (mesmo peso das joias comuns)
   const BEETLE_R = 0.194; // R do paintGem (casa = 1): joia com 4,4 x o raio do engaste (36,7 px na peça de 384)
   function loadBeetle() {
     if (BEETLE.started || typeof Image === 'undefined') return;
@@ -728,11 +728,11 @@
         return sprite('al' + p.color + (v ? 'v' : 'h'), S, (ctx) => {
           paintGem(ctx, GEMS[p.color], S * 0.4, 0);
           const m = AI.fx.arrowmark;
-          if (m) { ctx.save(); ctx.rotate(v ? Math.PI / 2 : 0); const k = S * 0.92 / m.width; ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = S * 0.06; ctx.drawImage(m, -m.width * k / 2, -m.height * k / 2, m.width * k, m.height * k); ctx.restore(); }
+          if (m) { ctx.save(); ctx.rotate(v ? Math.PI / 2 : 0); const k = S * 1.06 / m.width; ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = S * 0.06; ctx.drawImage(m, -m.width * k / 2, -m.height * k / 2, m.width * k, m.height * k); ctx.restore(); }
           else { drawAIPiece(ctx, 'dynamite', S, 1.18, (v ? Math.PI / 2 : 0) - 0.35); }
         });
       }
-      if (p.special === 'barrel') return sprite('ab' + p.color, S, (ctx) => { if (AI.fx.runering) { ctx.scale(0.86, 0.86); paintGem(ctx, GEMS[p.color], S * 0.4, 0); } else { drawAIPiece(ctx, 'barrel', S, 1.1); ctx.translate(0, S * 0.06); ctx.scale(0.5, 0.5); paintGem(ctx, GEMS[p.color], S * 0.4, 0); } });
+      if (p.special === 'barrel') return sprite('ab' + p.color, S, (ctx) => { if (AI.fx.runering) { ctx.scale(0.98, 0.98); paintGem(ctx, GEMS[p.color], S * 0.4, 0); } else { drawAIPiece(ctx, 'barrel', S, 1.18); ctx.translate(0, S * 0.06); ctx.scale(0.5, 0.5); paintGem(ctx, GEMS[p.color], S * 0.4, 0); } });
     }    if (p.kind === 'rock') return sprite('r' + p.hp, S, (ctx) => drawRock(ctx, S, p.hp));
     if (p.kind === 'artifact') return sprite('chest', S, (ctx) => drawChest(ctx, S));
     if (p.special === 'idol' || p.color == null) return sprite('idol', S, (ctx) => drawIdol(ctx, S)); // ídolo já usado numa combinação perde o "special" mas continua sendo ídolo
