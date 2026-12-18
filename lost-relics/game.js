@@ -679,7 +679,8 @@
   function flushHomeGain() {
     if (homeFlight || !(homeGain.coins || homeGain.blue) || !popFree() || ticketOpen() ||
       window.LRRanking?.isOpen?.() || window.LRRestaurar?.isOpen?.() || window.LRTemple?.isOpen?.()) return;
-    const from = rectOf($('btnPlay'));
+    // nasce no meio da tela, não no botão de fase (Moa 18/12)
+    const from = { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
     const flight = (kind, wait) => {
       const n = Math.min(homeGain[kind], gainBal(kind));
       homeGain[kind] = 0;
