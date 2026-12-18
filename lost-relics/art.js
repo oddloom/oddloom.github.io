@@ -665,7 +665,7 @@
     const o = AI.fx.nova;
     if (o) {
       // arte pintada (Gemini, 18/10): disco de ouro com runas e sol de fogo; a cor da joia aparece como um brilho pequeno no meio
-      const k = S * 1.22 / Math.max(o.width, o.height);
+      const k = S * 0.96 / Math.max(o.width, o.height);
       ctx.shadowColor = 'rgba(255,120,30,0.9)'; ctx.shadowBlur = S * 0.14;
       ctx.drawImage(o, -o.width * k / 2, -o.height * k / 2, o.width * k, o.height * k);
       ctx.shadowBlur = 0; ctx.save(); ctx.scale(0.3, 0.3); paintGem(ctx, GEMS[color], S * 0.4, 0); ctx.restore();

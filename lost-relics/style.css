@@ -4557,3 +4557,19 @@ html.lr-v7 #hud:not(.rg) .chip.done .ok {
 @keyframes v7Hop { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-7px) scale(1.08); } }
 .v7-kai.v7-cheer::before { content: ''; position: absolute; inset: -30%; background: radial-gradient(circle, rgba(255, 222, 120, .55), transparent 65%); animation: v7Gold .9s ease-out both; pointer-events: none; z-index: 0; }
 @keyframes v7Gold { from { opacity: 0; transform: scale(.4); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.7); } }
+
+/* Topo igual ao do Ranking (v84): saldo à esquerda, X de pedra à direita e, em Desafios, a faixa dourada com o nome.
+   Mesmas medidas da .lrw-head, em cqw do próprio topo. Usado em Desafios e no mapa do templo. */
+.rk-hud { position: relative; width: min(100%, 60vh, 580px); margin: 0 auto; aspect-ratio: 100 / 13.5; min-height: 48px; container-type: inline-size; flex: none; pointer-events: none; }
+.rk-hud.rk-fita { aspect-ratio: 100 / 30.4; left: 50%; width: min(100% + 22px, 60vh, 580px); margin: -9px 0 0; transform: translateX(-50%); }
+.rk-hud .rk-saldo { position: absolute; left: 4%; top: .65cqw; width: 27.6%; aspect-ratio: 443/187; background: url(assets/ranking/contador_moedas.webp) center/contain no-repeat; }
+.rk-hud .rk-blue { background-image: url(assets/ranking/contador_diamantes.webp); }
+.rk-hud .rk-saldo b { position: absolute; left: 36%; right: 8%; top: 50%; transform: translateY(-50%); text-align: center; white-space: nowrap; color: #fff5d0; font: 900 3.9cqw/1.2 var(--f-body), sans-serif; font-variant-numeric: tabular-nums lining-nums; text-shadow: 0 .35cqw 0 #45230a, 0 0 .6cqw #391900; }
+html .rk-hud button.rk-x, html.ui-kit .card .rk-hud button.rk-x { position: absolute; left: auto; right: 3%; top: 1.5cqw; width: 10.8%; min-width: 44px; height: auto; min-height: 0; aspect-ratio: 1; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; filter: none; background: url(assets/ranking/botao_fechar.webp) center/contain no-repeat; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+html .rk-hud button.rk-x:active, html.ui-kit .card .rk-hud button.rk-x:active { filter: brightness(.85); }
+html .rk-hud button.rk-x:focus-visible { outline: 2px solid #ffe68b; outline-offset: -2px; }
+html .rk-hud h2.rk-titulo, html.ui-kit .card .rk-hud h2.rk-titulo { position: absolute; left: 1%; top: 9.9cqw; width: 98%; max-width: none; height: auto; aspect-ratio: 940/192; margin: 0; padding: 0; border: 0; background: url(assets/ranking/faixa_titulo.webp) center/100% 100% no-repeat; }
+.rk-titulo svg { display: block; width: 100%; margin-top: .25cqw; overflow: visible; }
+.rk-titulo text { fill: #fff2be; font-family: var(--f-body), sans-serif; font-weight: 900; font-size: 60px; letter-spacing: 1px; paint-order: stroke; stroke: #643205; stroke-width: 5px; filter: drop-shadow(0 2px 1px #452007); }
+.rk-titulo:lang(ja) text { font-size: 52px; letter-spacing: normal; }
+.rk-titulo:lang(hi) text { font-family: "Noto Sans Devanagari", "Nirmala UI", sans-serif; font-size: 50px; letter-spacing: normal; transform: translateY(3px); stroke-width: 3.5px; }

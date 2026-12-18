@@ -79,7 +79,9 @@
     // só explosão de joia especial (Flecha, Selo, Orbe) machuca. Depois de cada golpe, escudo de runas por 1 jogada.
     { /*37*/ fundo: 'lagoa_lua',  moves: 16, colors: 5, goals: [{ type: 'boss', target: 1 }], bossKind: 'statue', bossHp: 3, statueAt: [3, 3], boss: true, tut: 'statue', layout: FULL },
     { /*38*/ fundo: 'templo_sol',  moves: 14, colors: 6, goals: [{ type: 'boss', target: 1 }], scarab: 1, scarabHp: 3, thief: 2, boss: true, tut: 'thief', layout: FULL },
-    { /*39*/ fundo: 'selva',  moves: 34, colors: 5, goals: [{ type: 'make', special: 'nova', target: 1 }], tut: 'nova', layout: FULL },
+    { /*39*/ fundo: 'selva',  moves: 34, colors: 5, goals: [{ type: 'make', special: 'nova', target: 1 }], tut: 'nova', layout: FULL,
+      // Normal da trilha (Moa, 18/12): o Sol Ardente travava a fase; Difícil e Worker seguem com a meta acima
+      campaign: { goals: [{ type: 'make', special: 'line', target: 4 }], tut: 'make' } },
     // fase 18 (15/10, ideia dele): MACACO. Monta numa joia (golpe = joia dele ou encostada, ele pula pra longe);
     // a cada 3 jogadas sem apanhar troca 2 joias de lugar perto dele. Antes: só 7.500 pontos.
     { /*40*/ fundo: 'lagoa_lua',  weak: true, moves: 31, colors: 6, goals: [{ type: 'boss', target: 1 }, { type: 'score', target: 7500 }], bossKind: 'frog', bossHp: 3, layout: [

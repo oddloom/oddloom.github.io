@@ -4,19 +4,19 @@
 (function (root) {
   'use strict';
   const BASE = 'assets/loja-nova/';
-  // conteúdo com null = o Moa ainda não definiu (o produto fica travado até preencher)
+  // valores de 17/12 (pedido do Moa); o preço em dinheiro é o cadastrado na Google Play
   const OFFERS = {
-    starter: { sku: 'starter_pack', once: 'pack.starter', web: true, coins: 1500, items: { dyn: 3, hammer: 3, orb: 2, moves: 2 } },
+    starter: { sku: 'starter_pack', once: 'pack.starter', coins: 1500, items: { dyn: 3, hammer: 3, orb: 2, moves: 2 } },
     packs: [
-      { sku: 'pack_1', icon: 'moedas_pequeno', coins: null, items: { dyn: null, hammer: null } },
-      { sku: 'pack_2', icon: 'moedas_medio', coins: null, items: { dyn: null, hammer: null, orb: null }, seal: 'selo_vermelho', tag: 'popular' },
-      { sku: 'pack_3', icon: 'moedas_bau', coins: null, items: { dyn: null, hammer: null, orb: null, moves: null }, seal: 'selo_dourado', tag: 'best' },
+      { sku: 'pack_1', icon: 'moedas_pequeno', coins: 1500, items: { dyn: 2, hammer: 2 } },
+      { sku: 'pack_2', icon: 'moedas_medio', coins: 3500, items: { dyn: 3, hammer: 3, orb: 3 }, seal: 'selo_vermelho', tag: 'popular' },
+      { sku: 'pack_3', icon: 'moedas_bau', coins: 8000, items: { dyn: 6, hammer: 6, orb: 6, moves: 6 }, seal: 'selo_dourado', tag: 'best' },
     ],
     coins: [
-      { sku: 'coins_t1', icon: 'moedas_pequeno', coins: null },
-      { sku: 'coins_t2', icon: 'moedas_medio', coins: null },
-      { sku: 'coins_4000', icon: 'moedas_saco', coins: 4000, web: true }, // produto que já existe na Play
-      { sku: 'coins_t4', icon: 'moedas_bau', coins: null },
+      { sku: 'coins_t1', icon: 'moedas_pequeno', coins: 1000 },
+      { sku: 'coins_t2', icon: 'moedas_medio', coins: 2400 },
+      { sku: 'coins_4000', icon: 'moedas_saco', coins: 4000 },
+      { sku: 'coins_t4', icon: 'moedas_bau', coins: 12000 },
     ],
   };
   // visual: own = id gravado em save.owned; value = skin aplicada (null = a de fábrica); free = já vem com o jogo
@@ -258,7 +258,7 @@
     const buyBtn = (o, label) => {
       const price = ctx.app && defined(o) ? ctx.price(o.sku) : '';
       if (price) return '<button type="button" class="lj-btn green" data-sku="' + o.sku + '" aria-label="' + label + ' ' + price + '"><span>' + price + '</span></button>';
-      return '<button type="button" class="lj-btn green off" disabled aria-label="' + label + '"><span>' + t(L, !ctx.app && o.web ? 'app' : 'soon') + '</span></button>';
+      return '<button type="button" class="lj-btn green off" disabled aria-label="' + label + '"><span>' + t(L, ctx.app ? 'soon' : 'app') + '</span></button>';
     };
     const section = (k, id) => {
       const label = t(L, k);
@@ -297,8 +297,9 @@
         section('effects') + '<div class="lj-grid">' + rest.map(tile).join('') + '</div>';
     }
 
+    const coins = ctx.coinsShown ? ctx.coinsShown() : save.coins;
     const card = ctx.openModal(
-      '<header class="sp-wallet lj-head"><div class="sp-coins">' + img('contador_moedas', 'lj-bg') + '<b style="--digits:' + nf(save.coins).length + '">' + nf(save.coins) + '</b></div>' +
+      '<header class="sp-wallet lj-head"><div class="sp-coins">' + img('contador_moedas', 'lj-bg') + '<b style="--digits:' + nf(coins).length + '">' + nf(coins) + '</b></div>' +
       '<button type="button" class="lj-x" id="mBack" aria-label="' + T('close') + '">' + img('botao_fechar') + '</button></header>' +
       (opts && opts.need ? '<p class="lj-need">' + T('shop.short.coins', { n: opts.need }) + '</p>' : '') +
       '<div class="lj-scroll">' + offers() + visual() + '</div>');

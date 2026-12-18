@@ -58,12 +58,8 @@
         '<div class="wm-anchor" hidden></div>' +
       '</div></div>' +
       '<div class="wm-top-ui">' +
-        '<div class="wm-header">' +
-          '<button class="wm-back" type="button"></button>' +
-          '<div class="wm-name"><small></small><strong></strong></div>' +
-          '<div class="wm-blue-pill" aria-live="polite"><img alt="" draggable="false" src="' + (window.LR_RESTAURAR_DATA?.hud?.diamante?.src || 'assets/restaurar/hud/diamante.webp') + '"><b id="wmBlueN">0</b></div>' +
-        '</div>' +
-        '<div class="wm-panel" hidden></div>' +
+        '<div class="rk-hud"><div class="rk-saldo rk-blue wm-blue-pill" role="status"><b id="wmBlueN">0</b></div>' +
+        '<button class="rk-x wm-close" type="button"></button></div>' +
       '</div>' +
       '<div class="wm-toast" role="status" hidden></div>' +
       '<div class="wm-load"><img src="assets/ui-lr/carregamento/logo-branco.svg" alt="Lost Relics"></div>';
@@ -73,7 +69,7 @@
     const q = sel => board.querySelector(sel), view = q('.wm-view'), scene = q('.wm-scene');
     const piecesLayer = q('.wm-pieces'), fxCanvas = q('.wm-fx'), beacon = q('.wm-beacon'), beaconB = q('.wm-beacon-b'), dotsEl = q('.wm-dots');
     const anchorEl = q('.wm-anchor'), topUi = q('.wm-top-ui'), bluePill = q('.wm-blue-pill'), bluePillN = q('#wmBlueN');
-    const back = q('.wm-back'), tip = q('.wm-toast'), title = q('.wm-name strong'), panel = q('.wm-panel');
+    const closeBtn = q('.wm-close'), tip = q('.wm-toast');
     let w, cam, pos, focus, notice, busy = true, inside = false, building = false, resize, disposed = false;
     let dirty = false, selectedArea = null, panelUi = null, shownDone = 0;
     let fxCtx = null, fxRaf = 0, fxLastT = 0, waterIv = 0, PS = [];
@@ -122,8 +118,8 @@
         handleBack();
       }
     }
-    back.setAttribute('aria-label', ctx.T('close'));
-    back.onclick = () => { sound(); handleBack(); };
+    closeBtn.setAttribute('aria-label', ctx.T('close'));
+    closeBtn.onclick = () => { sound(); handleBack(); };
     document.addEventListener('keydown', escape);
     active = {
       close, handleBack, refresh, openArea,
@@ -144,13 +140,19 @@
         tip.append(strong);
       }
       tip.append(text);
-      tip.classList.toggle('raised', !panel.hidden);
       tip.hidden = false;
       notice = setTimeout(() => { tip.hidden = true; }, 2200);
     }
+    function areaDone(a) {
+      message(M.doneText ? M.doneText(a, langOf()) : trR('done'), a);
+    }
     function syncBlueHud(val) {
       const n = val == null ? whole(save().blue) : whole(val);
-      if (bluePillN) bluePillN.textContent = fmtNum(n);
+      if (bluePillN) {
+        const txt = fmtNum(n);
+        bluePillN.textContent = txt;
+        bluePillN.style.fontSize = txt.length > 7 ? (27 / txt.length) + 'cqw' : '';
+      }
       if (bluePill) bluePill.setAttribute('aria-label', ctx.T('blue.name') + ': ' + n);
     }
     function paint(next, animated = false) {
@@ -159,17 +161,10 @@
       scene.style.setProperty('--wm-inv-s', invS.toFixed(4));
       scene.style.transition = animated && !calm() ? 'transform 460ms cubic-bezier(.25,.8,.25,1)' : 'none';
       scene.style.transform = 'translate3d(' + next.x + 'px,' + next.y + 'px,0) scale(' + next.s + ')';
+      // Se o WebView atrasar a pintura da camada ampliada, o fundo parado mostra a própria arte (nunca o verde vazio).
+      view.style.backgroundSize = (w.mapa.largura * next.s) + 'px ' + (w.mapa.altura * next.s) + 'px';
+      view.style.backgroundPosition = next.x + 'px ' + next.y + 'px';
     }
-    function name(a) {
-      title.textContent = tr(a.nome_chave);
-      title.style.fontSize = '';
-      let size = parseFloat(getComputedStyle(title).fontSize);
-      while (title.clientWidth && title.scrollWidth > title.clientWidth && size > 11) {
-        size -= .5;
-        title.style.fontSize = size + 'px';
-      }
-    }
-
     // ---------- partículas no canvas nativo 1024x1536 do mapa ----------
     function fxLoop() {
       fxRaf = 0;
@@ -235,6 +230,19 @@
           c.save(); c.globalCompositeOperation = 'lighter';
           c.fillStyle = gr; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill();
           c.restore();
+        } else if (p.kind === 'jet') {
+          // Acelera na queda; o traço acompanha a curva e engrossa junto com o fio.
+          const head = Math.pow(k, 1.55), tail = Math.max(0, head - 0.07 - 0.2 * k);
+          c.lineCap = 'round';
+          c.strokeStyle = 'rgba(255,255,255,' + (0.85 * Math.min(1, k / 0.12, (1 - k) / 0.1)) + ')';
+          c.lineWidth = p.r * (0.7 + head * 0.9);
+          c.beginPath();
+          for (let i = 0; i <= 4; i++) {
+            const v = tail + (head - tail) * i / 4;
+            const half = 1.5 + 2.5 * Math.pow(v, 1.1);
+            c.lineTo(jetX(v) + p.off * half, JET.y0 + (JET.y1 - JET.y0) * v);
+          }
+          c.stroke();
         } else if (p.kind === 'drop') {
           c.fillStyle = 'rgba(138,230,255,' + a + ')';
           c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill();
@@ -267,6 +275,9 @@
       }
       fxKick();
     }
+    // Fio d'água da fonte: sai da boca da onça e cai em arco na bacia (coordenadas do mapa, iguais às da arte fonte_5).
+    const JET = { x0: 475.8, y0: 1258.6, x1: 482.5, y1: 1294 };
+    const jetX = v => JET.x0 + (JET.x1 - JET.x0) * Math.pow(v, 0.62);
     function startWaterFx(areaId, pieceCfg) {
       if (calm() || !pieceCfg) return;
       const key = areaId + ':' + pieceCfg.id;
@@ -277,16 +288,12 @@
         const t0 = performance.now();
         for (const cfg of waterSources.values()) {
           if (cfg.id === 'fonte') {
-            const bw = cfg.caixa[2] - cfg.caixa[0], bh = cfg.caixa[3] - cfg.caixa[1];
-            const mx = cfg.caixa[0] + bw * 0.508;
-            const my = cfg.caixa[1] + bh * 0.46;
-            const sy = cfg.caixa[1] + bh * 0.755;
-            // Gota saindo da boca da onça até cair na superfície da bacia
-            PS.push({ kind: 'drop', t0, life: rnd(280, 420), x: mx + rnd(-2.5, 2.5), y: my + rnd(0, 4), vx: rnd(-0.2, 0.2), vy: rnd(0.8, 1.4), g: 0.14, r: rnd(1.8, 2.8), rot: 0, vr: 0, floor: sy });
-            // Respingo e anel exatamente no ponto de queda da bacia
-            PS.push({ kind: 'drop', t0, life: rnd(320, 520), x: mx + rnd(-6, 6), y: sy, vx: rnd(-0.85, 0.85), vy: rnd(-1.7, -0.7), g: 0.16, r: rnd(1.8, 3.0), rot: 0, vr: 0, floor: sy + rnd(1, 5) });
-            if (Math.random() < 0.45) {
-              PS.push({ kind: 'ring', t0, life: 920, x: mx + rnd(-3, 3), y: sy, vx: 0, vy: 0, g: 0, r: rnd(7, 11), rot: 0, vr: 0, floor: 1e9 });
+            // Brilhos que escorrem por dentro do fio, da boca até a bacia
+            for (let i = 0; i < 2; i++) PS.push({ kind: 'jet', t0: t0 + i * 120, life: 520, off: rnd(-0.55, 0.55), x: 0, y: 0, vx: 0, vy: 0, g: 0, r: rnd(0.75, 1.15) });
+            // Respingo baixo e anéis só onde o fio toca a água
+            PS.push({ kind: 'drop', t0, life: rnd(260, 380), x: JET.x1 + rnd(-3, 3), y: JET.y1, vx: rnd(-0.5, 0.5), vy: rnd(-0.75, -0.35), g: 0.09, r: rnd(0.9, 1.5), rot: 0, vr: 0, floor: JET.y1 + 1 });
+            if (Math.random() < 0.5) {
+              PS.push({ kind: 'ring', t0, life: 1000, x: JET.x1, y: JET.y1 + 1, vx: 0, vy: 0, g: 0, r: rnd(5, 8), rot: 0, vr: 0, floor: 1e9 });
             }
           } else if (cfg.id === 'lago') {
             const sx = cfg.centro[0], sy = cfg.centro[1];
@@ -434,7 +441,7 @@
       later(finishHud, 950 + k * 65);
     }
 
-    // ---------- painel compacto no topo + botão Restaurar ancorado acima da obra ----------
+    // ---------- botão Restaurar ancorado acima da obra ----------
     function panelTopReserve() {
       return Math.max(58, (topUi?.offsetHeight || 96) + 8);
     }
@@ -495,23 +502,6 @@
       const vw = Math.min(board.clientWidth || 360, 420);
       const bw = Math.round(Math.min(152, Math.max(124, vw * 0.36)));
       const bh = Math.round(bw * HUD.placa.size[1] / HUD.placa.size[0]);
-      const Wc = Math.round(Math.min(252, Math.max(198, vw * 0.64)));
-      const Ic = Math.round(Wc * 0.18);
-      const Fw = Wc - Ic * 0.72, Fh = Fw * HUD.barra.size[1] / HUD.barra.size[0];
-      const cx0 = Fw * 292 / 2172, cy0 = Fh * 290 / 724, cw = Fw * (1913 - 292) / 2172, ch = Fh * 131 / 724, pad = ch * 0.14;
-
-      panel.innerHTML =
-        '<div class="wm-bar-row">' +
-          '<div class="wm-bar" style="width:' + Wc + 'px;height:' + Math.round(Fh) + 'px">' +
-            '<img alt="" draggable="false" src="' + HUD.barra.src + '" style="position:absolute;left:0;top:0;width:' + Fw + 'px;height:' + Fh + 'px;max-width:none">' +
-            '<div style="position:absolute;left:' + (cx0 + pad) + 'px;top:' + (cy0 + pad) + 'px;width:' + (cw - pad * 2) + 'px;height:' + (ch - pad * 2) + 'px;border-radius:999px;overflow:hidden"><div class="lrr-fill"></div></div>' +
-            '<div class="lrr-txt" style="left:' + cx0 + 'px;top:' + cy0 + 'px;width:' + cw + 'px;height:' + ch + 'px;font-size:' + (ch * 0.62).toFixed(1) + 'px">0/5</div>' +
-            '<div class="lrr-chest" style="top:' + (cy0 + ch / 2) + 'px;width:' + Ic + 'px;height:' + Ic + 'px"></div>' +
-          '</div>' +
-          '<button type="button" class="wm-panel-close" aria-label="' + ctx.T('close') + '">×</button>' +
-        '</div>' +
-        '<span class="wm-done-tag" hidden></span>';
-
       anchorEl.innerHTML =
         '<span class="wm-part-tag"></span>' +
         '<button type="button" class="wm-plaque" style="width:' + bw + 'px;height:' + bh + 'px">' +
@@ -526,27 +516,15 @@
       const ui = {
         bw,
         partTag: anchorEl.querySelector('.wm-part-tag'),
-        doneTag: panel.querySelector('.wm-done-tag'),
-        closeBtn: panel.querySelector('.wm-panel-close'),
         plaque: anchorEl.querySelector('.wm-plaque'),
         go: anchorEl.querySelector('.wm-go'),
         costB: anchorEl.querySelector('.wm-cost b'),
         faltaI: anchorEl.querySelector('.wm-falta i'),
-        fill: panel.querySelector('.lrr-fill'),
-        txt: panel.querySelector('.lrr-txt'),
-        chest: panel.querySelector('.lrr-chest'),
       };
-      ui.closeBtn.onclick = () => { sound(); closePanel(true); };
       ui.plaque.onpointerdown = e => e.stopPropagation();
       ui.plaque.onclick = e => { e.stopPropagation(); onBuyNext(); };
       panelUi = ui;
       return ui;
-    }
-    function paintBar(done, total, anim) {
-      if (!panelUi) return;
-      panelUi.fill.style.transition = anim && !calm() ? 'width .55s ease' : 'none';
-      panelUi.fill.style.width = (done / Math.max(1, total) * 100) + '%';
-      panelUi.txt.textContent = done + '/' + total;
     }
     function renderPanel(a) {
       if (!a || !a.mapa_unico) return;
@@ -558,12 +536,10 @@
       const nextCfg = st.next >= 0 ? a.mapa_unico.pecas[st.next] : null;
 
       ui.go.textContent = trR('go');
-      ui.doneTag.textContent = M.doneText ? M.doneText(a, langOf()) : trR('done');
       if (nextCfg) {
         preloadPiece(a.id, st.next);
         ui.partTag.textContent = tr(nextCfg.nome_chave);
         ui.partTag.hidden = false;
-        ui.doneTag.hidden = true;
         const falta = Math.max(0, st.cost - whole(s.blue));
         ui.costB.textContent = fmtNum(st.cost);
         anchorEl.classList.toggle('short', falta > 0);
@@ -575,16 +551,9 @@
         anchorEl.hidden = false;
         anchorEl.classList.add('on');
       } else {
-        ui.doneTag.hidden = false;
         anchorEl.classList.remove('on', 'building', 'short');
         anchorEl.hidden = true;
       }
-      mountChest(a, ui.chest, () => ({ done: shownDone, busy: building }), txt => message(txt, a));
-      paintBar(shownDone, a.construcoes, false);
-
-      panel.classList.remove('building');
-      panel.hidden = false;
-      panel.classList.add('on');
       board.classList.add('area-open');
       if (nextCfg) fitText(ui.go, ui.bw * 0.112);
       updateBeacon(a);
@@ -596,11 +565,8 @@
       beaconB.hidden = true;
       anchorEl.classList.remove('on', 'building', 'short');
       anchorEl.hidden = true;
-      panel.classList.remove('on', 'building');
-      panel.hidden = true;
       board.classList.remove('area-open');
       if (recenter && focus && cam) {
-        name(focus);
         paint(cam.focus(focus, false), true);
       }
     }
@@ -652,7 +618,6 @@
       beacon.hidden = true;
       beaconB.hidden = true;
       anchorEl.classList.add('building');
-      panel.classList.add('building');
       tip.hidden = true;
       preloadPiece(a.id, pieceIdx);
       const decoded = Promise.all(item.imgs.map(im => (im.decode ? im.decode().catch(() => {}) : null)));
@@ -738,9 +703,9 @@
         fxBurst('spark', 26, { x: cx, y: cy, dx: bw * 0.5, dy: bh * 0.45, s0: 0.6, s1: 2.2, a0: 0, a1: 6.28, g: -0.02, l0: 750, l1: 1250, r0: 6, r1: 12 });
         if (cfg.id === 'fonte' || cfg.id === 'lago') {
           snd?.splash?.();
-          const wx = cfg.id === 'fonte' ? x1 + bw * 0.508 : cx;
-          const wy = cfg.id === 'fonte' ? y1 + bh * 0.755 : cy;
-          fxBurst('drop', 22, { x: wx, y: wy, dx: cfg.id === 'fonte' ? 12 : Math.max(18, bw * 0.28), dy: 6, s0: 1.0, s1: 3.0, a0: 3.5, a1: 5.9, g: 0.22, l0: 460, l1: 860, r0: 2.0, r1: 3.8, floor: wy + 8 });
+          const wx = cfg.id === 'fonte' ? JET.x1 : cx;
+          const wy = cfg.id === 'fonte' ? JET.y1 : cy;
+          fxBurst('drop', cfg.id === 'fonte' ? 10 : 22, { x: wx, y: wy, dx: cfg.id === 'fonte' ? 12 : Math.max(18, bw * 0.28), dy: 6, s0: cfg.id === 'fonte' ? 0.4 : 1.0, s1: cfg.id === 'fonte' ? 1.2 : 3.0, a0: 3.5, a1: 5.9, g: cfg.id === 'fonte' ? 0.1 : 0.22, l0: 460, l1: 860, r0: 2.0, r1: 3.8, floor: wy + 8 });
           for (let r = 0; r < 3; r++) later(() => fxPush({ kind: 'ring', t0: performance.now(), life: 960, x: wx, y: wy, vx: 0, vy: 0, g: 0, r: 12, rot: 0, vr: 0, floor: 1e9 }), r * 170);
           startWaterFx(a.id, cfg);
         }
@@ -759,12 +724,6 @@
 
       dotsEl.classList.remove('on');
       shownDone++;
-      paintBar(shownDone, a.construcoes, true);
-      panelUi?.chest?.animate?.([
-        { transform: 'translateY(-50%) scale(1)' },
-        { transform: 'translateY(-50%) scale(1.24) rotate(-8deg)' },
-        { transform: 'translateY(-50%) scale(1)' },
-      ], { duration: 480 });
       ctx.paintHud?.();
 
       const completedArea = shownDone >= a.construcoes;
@@ -777,6 +736,7 @@
         if (disposed) return;
         building = false;
         renderPanel(a);
+        areaDone(a);
         // Revela a Área 2 (dissipa nuvem e cadeado) mantendo a Área 1 restaurada visível!
         await refresh();
       } else {
@@ -828,7 +788,6 @@
       if (!w || !view.clientWidth || !view.clientHeight) return;
       const topH = Math.max(58, (topUi?.offsetHeight || 64) + 4);
       cam = M.camera(w, view.clientWidth, view.clientHeight, { top: topH, bottom: botH });
-      name(selectedArea || focus);
       if (selectedArea && selectedArea.mapa_unico) {
         focusAreaWithPanel(selectedArea, false);
       } else {
@@ -864,7 +823,6 @@
       syncPieces();
       focus = M.current(s, w);
       if (!selectedArea) {
-        name(focus);
         paint(cam.focus(focus, false), true);
       } else {
         renderPanel(selectedArea);
@@ -888,11 +846,8 @@
             beaconB.hidden = true;
             anchorEl.classList.remove('on', 'building', 'short');
             anchorEl.hidden = true;
-            panel.classList.remove('on', 'building');
-            panel.hidden = true;
             board.classList.remove('area-open');
           }
-          name(a);
           paint(cam.focus(a, false), true);
         }
         await delay(calm() ? 0 : 450);
@@ -904,31 +859,6 @@
       }
       busy = false;
       if (!disposed && (dirty || save() !== s || M.current(save(), w) !== focus)) refresh();
-    }
-
-    function mountChest(a, slot, progress, notify) {
-      const btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'wm-chest';
-      btn.setAttribute('aria-label', tr('chest'));
-      btn.append(image(base + w.icones.bau_area, ''));
-      slot.replaceChildren(btn);
-      if (save().areaProgress?.[a.key + ':chest']) btn.classList.add('claimed');
-      btn.onclick = () => {
-        const state = progress();
-        if (state.busy) return;
-        sound();
-        if (state.done < a.construcoes) return notify(state.done + '/' + a.construcoes);
-        if (save().areaProgress?.[a.key + ':chest']) return notify(tr('claimed'));
-        const award = M.claim(save(), w, a.id);
-        if (!award) return notify(tr('soon'));
-        btn.disabled = true;
-        btn.classList.add('claimed');
-        const from = btn.getBoundingClientRect();
-        ctx.persist();
-        if (!a.mapa_unico) ctx.closeArea?.();
-        if (award.coins) ctx.gain('coins', award.coins, from, 150);
-        if (award.blue) ctx.gain('blue', award.blue, from, award.coins ? 480 : 150);
-      };
     }
 
     async function openArea(areaId) {
@@ -946,22 +876,21 @@
       if (a.mapa_unico) {
         tip.hidden = true;
         selectedArea = a;
-        name(a);
         renderPanel(a);
+        if (window.LRRestaurar.status(save(), a.templo).next < 0) areaDone(a);
         focusAreaWithPanel(a, true);
         return true;
       }
       // Demais áreas (Área 3+ enquanto aguardam arte do Mapa Único): sem tela separada.
       if (selectedArea) closePanel(false);
       busy = true; tip.hidden = true;
-      name(a);
       paint(cam.focus(a, true), true);
       await delay(calm() ? 0 : 475);
       if (disposed) return false;
       message(tr('soon'), a);
       await delay(1000);
       if (disposed) return false;
-      name(focus); paint(cam.focus(focus, false), true);
+      paint(cam.focus(focus, false), true);
       await delay(calm() ? 0 : 465);
       busy = false;
       if (dirty) refresh();
@@ -1033,7 +962,6 @@
       syncBlueHud();
       focus = M.current(save(), w);
       board.style.backgroundColor = w.mapa.cor_fora_do_mapa;
-      q('.wm-name small').textContent = tr(w.nome_chave);
       scene.style.width = w.mapa.largura + 'px';
       scene.style.height = w.mapa.altura + 'px';
       fxCanvas.width = Math.round(w.mapa.largura / 2);
@@ -1041,6 +969,7 @@
       fxCtx = fxCanvas.getContext('2d');
       fxCtx?.scale(0.5, 0.5);
       scene.prepend(image(base + w.mapa.arquivo, 'wm-base'));
+      view.style.backgroundImage = 'url("' + base + w.mapa.arquivo + '")'; view.style.backgroundRepeat = 'no-repeat';
       buildPieceLayers();
       const pieceDecodes = syncPieces();
       const seen = save().areaProgress[id + ':seen'];
@@ -1058,7 +987,6 @@
         await new Promise(requestAnimationFrame);
       }
       if (disposed) return false;
-      document.fonts?.ready.then(() => { if (!disposed) name(selectedArea || focus); });
       layout();
       if (!cam) throw Error('viewport');
       let size = [board.clientWidth, board.clientHeight];

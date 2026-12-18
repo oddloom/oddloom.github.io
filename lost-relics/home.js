@@ -161,6 +161,7 @@
     built.textContent = s.templeProgress || '';
     built.hidden = !s.templeProgress;
     const play = $('btnPlay');
+    play.disabled = s.canPlay === false;
     play.innerHTML = '<span class="play-main">' + s.play + '</span>';
     fit(play.firstChild, 64);
     for (const [id, label, badge] of [['btnShop', s.labels.shop, false], ['btnMissions', s.labels.missions, s.badges.missions], ['btnRestore', s.labels.challenges, s.badges.chal],
@@ -204,6 +205,19 @@
     new MutationObserver(() => { if ($('screen-menu').hidden) hide(); }).observe($('screen-menu'), { attributes: true, attributeFilter: ['hidden'] });
   }
 
-  root.LRHome = { init, show, hide, paint, layout, guide, available, worldOf, templeProgress };
+  function screenNav(nav, labels, current, onSelect) {
+    for (const key of ['shop', 'missions', 'challenges', 'champions', 'guild']) {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'lrw-' + key;
+      tab.setAttribute('aria-label', labels[key]);
+      if (key === current) tab.setAttribute('aria-current', 'page');
+      if (key === 'guild') tab.setAttribute('aria-disabled', 'true');
+      tab.onclick = () => onSelect(key);
+      nav.append(tab);
+    }
+  }
+
+  root.LRHome = { init, show, hide, paint, layout, guide, available, worldOf, templeProgress, screenNav };
   if (typeof module !== 'undefined' && module.exports) module.exports = { worldOf, templeProgress };
 })(typeof window !== 'undefined' ? window : globalThis);

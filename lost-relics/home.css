@@ -2,11 +2,11 @@
 html #screen-menu.home { position: fixed; inset: 0; top: 0; bottom: 0; padding: 0; gap: 0; overflow: hidden; touch-action: manipulation; --hm-safe-top: var(--safe-top, 0px); --hm-safe-bottom: var(--safe-bottom, 0px); background: #0f2a1c; }
 html #screen-menu.home:not([hidden]) { display: block; }
 .home .hm-bg { position: absolute; inset: 0; background: center / cover no-repeat; }
-.home .hm-slice { position: absolute; left: 0; top: 0; width: 941px; transform-origin: 0 0; pointer-events: none; background: url(assets/inicio/interface.webp) no-repeat; }
+.home .hm-slice { position: absolute; left: 0; top: 0; width: 941px; transform-origin: 0 0; pointer-events: none; background: url(assets/inicio/interface.webp?v=84) no-repeat; }
 .home #hmTop { height: 200px; background-position: 0 0; }
 .home #hmMid { height: 1192px; background: none; }
 /* Só o fundo perde o presente e o cadeado antigos. As novas artes ficam inteiras. */
-.home #hmMid::before { content: ''; position: absolute; inset: 0; background: url(assets/inicio/interface.webp) no-repeat 0 -200px; clip-path: polygon(0 0,100% 0,100% 125px,710px 125px,710px 679px,100% 679px,100% 100%,0 100%); }
+.home #hmMid::before { content: ''; position: absolute; inset: 0; background: url(assets/inicio/interface.webp?v=84) no-repeat 0 -200px; clip-path: polygon(0 0,100% 0,100% 125px,710px 125px,710px 679px,100% 679px,100% 100%,0 100%); }
 .home #hmBot { height: 280px; background-position: 0 -1392px; }
 
 .home .hm-hit { position: absolute; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
@@ -23,7 +23,7 @@ html #screen-menu.home:not([hidden]) { display: block; }
 .home #hmEnergy small { display: block; font-size: 20px; font-weight: 800; text-align: center; line-height: 1; text-shadow: 0 2px 0 #2a1a08; }
 /* Vidas infinitas: ∞ bem maior e legível; quando há prazo, contagem regressiva ao lado em linha única sem cortar */
 .home #hmEnergy.is-inf .hm-val { left: 74px; width: 116px; top: 48%; display: flex; align-items: center; justify-content: center; gap: 4px; }
-.home #hmEnergy.is-inf #hmEnergyN { flex: 0 0 auto; font: 900 72px/0.82 var(--f-body, 'Switzer', sans-serif); color: #fff8de;
+.home #hmEnergy.is-inf #hmEnergyN { flex: 0 0 auto; font: 900 96px/0.7 var(--f-body, 'Switzer', sans-serif); color: #fff8de;
   text-shadow: 0 4px 0 #391211, 2px 0 0 #391211, -2px 0 0 #391211, 0 -2px 0 #391211, 0 0 8px #1e0706; overflow: visible; }
 .home #hmEnergy.is-inf:not(.has-timer) #hmEnergyT { display: none; }
 .home #hmEnergy.is-inf.has-timer #hmEnergyN { font-size: 66px; line-height: 0.8; transform: scaleY(1.22); margin-right: -2px; }
