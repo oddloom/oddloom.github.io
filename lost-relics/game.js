@@ -6689,6 +6689,7 @@
     if (scene === 'intro' && introDone) { last = t; requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (t - last) / 1000);
     last = t; lastDt = dt;
+    vigiarTelas();
     stepTime(dt);
     update(dt);
     kaiFace(); // prévia v7: rosto do Kai reage no topo
@@ -6701,6 +6702,24 @@
   }
 
   window.addEventListener('resize', () => { layout(); });
+  // 18/12: no Android o navegador pode perder as telas aceleradas (pouca memória de GPU). Imagens soltas voltam sozinhas,
+  // mas as telas guardadas (joias, tabuleiro, fundo) ficavam vazias para sempre e as joias comuns sumiam do tabuleiro.
+  // Ao perder e recuperar o contexto, todo cache de tela é refeito.
+  let telaPerdida = false, telasRefeitas = 0;
+  function refazerTelas() {
+    telasRefeitas++;
+    ART.clearCache();
+    for (const o of [pedraCache, v7Cheias, auraCache]) for (const k in o) delete o[k];
+    mossC = emberC = bandC = null;
+    layout();
+  }
+  const telaSemContexto = (c) => { try { const x = c && c.getContext('2d'); return !!(x && x.isContextLost && x.isContextLost()); } catch (e) { return false; } };
+  function vigiarTelas() {
+    if (telaSemContexto(canvas) || telaSemContexto(boardLayer) || telaSemContexto(backdrop)) telaPerdida = true;
+    else if (telaPerdida) { telaPerdida = false; refazerTelas(); }
+  }
+  canvas.addEventListener('contextlost', () => { telaPerdida = true; });
+  canvas.addEventListener('contextrestored', () => { telaPerdida = false; refazerTelas(); });
   // 23/11 (testador no Android): saiu do app na janela da Fase 4 pra mandar print e voltou no menu. O jogo não muda de tela
   // ao esconder; quem zera é o Android, que encerra o app em segundo plano e ao voltar a página recarrega do zero (boot abre
   // o menu). Agora guarda onde o jogador estava ao sair e o boot volta pro mapa / janela da fase se foi há menos de 30 min.
@@ -6752,6 +6771,7 @@
 
   // atalho de teste automático: avança o relógio do jogo sem depender da tela (aba escondida não anima)
   window.__lr = {
+    get telasRefeitas() { return telasRefeitas; },
     get canPrompt() { return canPrompt(); },
     async step(sec) {
       for (let t = 0; t < sec; t += 1 / 60) {
