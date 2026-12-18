@@ -173,7 +173,8 @@
     const base = LEVELS[id - 1];
     if (!hard) { // campaign: ajuste só da trilha no Normal (desafios, Difícil e Worker usam a fase base)
       const n = normalLevel(base), c = base.campaign;
-      if (c) Object.assign(n, c, { goals: c.goals.map((g) => Object.assign({}, g)) });
+      // campaign pode trocar só parte da fase (ex.: só o layout); listas viram cópia pra partida não mexer no levels.js
+      if (c) Object.assign(n, c, { goals: (c.goals || n.goals).map((g) => Object.assign({}, g)), layout: (c.layout || n.layout).slice(), stars: (c.stars || n.stars).slice() });
       return n;
     }
     const L = cloneLevel(base), week = Records.week();
@@ -675,7 +676,9 @@
   const homeGain = { coins: 0, blue: 0 };
   let homeFlight = null;
   const homePending = () => !!(homeFlight || homeGain.coins || homeGain.blue);
-  const homeShown = (kind) => Math.max(0, gainBal(kind) - homeGain[kind] - (gains[kind]?.hidden || 0));
+  // presente de boas-vindas: já está no saldo, mas só aparece quando as moedas voam (janela fechada)
+  let welcomeGift = 0;
+  const homeShown = (kind) => Math.max(0, gainBal(kind) - homeGain[kind] - (kind === 'coins' ? welcomeGift : 0) - (gains[kind]?.hidden || 0));
   function flushHomeGain() {
     if (homeFlight || !(homeGain.coins || homeGain.blue) || !popFree() || ticketOpen() ||
       window.LRRanking?.isOpen?.() || window.LRRestaurar?.isOpen?.() || window.LRTemple?.isOpen?.()) return;
@@ -768,12 +771,14 @@
     skinsReady().then(() => { applySkins(); });
   }
   function offerNewSet(set, then) {
-    const card = openModal('<h2 class="plaque-title">' + T('tk.set.new') + '</h2><div class="orn"><i></i></div><p>' + T('codex.gem.' + set) + '</p>' +
-      '<div class="tk-set">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" src="assets/skins-lr/' + set + '/' + k + '.webp">').join('') + '</div>' +
-      '<p class="info-line">' + T('tk.set.note') + '</p><div class="btns"><button class="btn" id="mUse" type="button">' + T('tk.set.use') + '</button><button class="btn dark small" id="mLater" type="button">' + T('tk.set.later') + '</button></div>');
+    const card = openModal('<h2 class="plaque-title">' + T('tk.set.new') + '</h2><div class="orn"><i></i></div><p class="set-name">' + T('codex.gem.' + set) + '</p>' +
+      '<div class="set-row">' + ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'].map((k) => '<img alt="" width="40" height="40" src="assets/skins-lr/' + set + '/' + k + '.webp">').join('') + '</div>' +
+      '<p class="info-line">' + T('tk.set.note') + '</p><div class="btns"><button class="chal-go" id="mUse" type="button">' + T('tk.set.use') + '</button><button class="btn dark small" id="mLater" type="button">' + T('tk.set.later') + '</button></div>');
+    card.classList.add('set-pop');
     const done = () => { closeModal(); if (then) then(); };
     card.querySelector('#mUse').onclick = () => { Sound.play('click'); useGemSkin(set); done(); };
     card.querySelector('#mLater').onclick = () => { Sound.play('click'); done(); };
+    card.querySelector('#mUse').focus({ preventScroll: true });
   }
   function openTicket(back) {
     if (!ticketUnlocked() || ticketSyncPending || !popFree() || ticketOpen() || !window.TicketAventura) return false;
@@ -810,7 +815,7 @@
   }
   const ticketAutoDue = () => ticketUnlocked() && !!window.TicketAventura && ticketShownDay !== drDayKey(new Date());
   const firstTicketDue = () => !save.ticket?.last && ticketAutoDue();
-  const ticketCanOpen = () => popFree() && !welcomeHold &&
+  const ticketCanOpen = () => save.gemChoice !== 1 && popFree() && !welcomeHold &&
     !homePending() && !ticketSyncPending && !ticketOpen() && !(window.LRTemple && LRTemple.isOpen()) &&
     !(window.LRRestaurar && LRRestaurar.isOpen()) && ticketAutoDue();
   function queueTicket() {
@@ -996,6 +1001,7 @@
     const merged = (join || LR.mergeSaves)(save, data), before = progressOf(save), coins = save.coins, blue = save.blue || 0;
     const hadStarter = LRShop.hasStarter(save);
     Object.assign(save, merged);
+    for (const k of ['chalRefunded', 'relicSettled', 'relicBasis', 'chalBasis']) if (!(k in merged)) delete save[k]; // a marca segue a carteira escolhida
     if (hadStarter !== LRShop.hasStarter(save)) { paintWallet(); if (shopOpen()) LRShop.refresh?.(); }
     // saldo de diamantes que veio da nuvem (ou de um app antigo) entra como moedas; o prêmio semanal tem aviso próprio
     { const c = LR.convertDiamonds(save) - LR.prizePending(save).diamonds * LR.DIAMOND_RATE; if (c > 0 && !save.dconvMsg) save.dconvShow = c; }
@@ -1005,6 +1011,7 @@
     window.LRMapa?.refresh();
     queuePrizeNotice();
     if ($('hmGuide') && !homeLesson()) LRHome.guide(null);
+    settleRemovedRewards(); // a nuvem pode trazer prêmios ainda não acertados (login em aparelho novo)
     if (progressOf(save) === before && save.coins === coins && (save.blue || 0) === blue) return;
     if (modalOpen()) return;
     if (scene === 'menu') { paintMenu(); showConversion(); queueTicket(); }
@@ -1302,6 +1309,7 @@
   let scene = 'loading', state = null, level = null, busy = false;
   let runStartedAt = 0, runEnded = false, tutorialMove = null;
   let vis = new Map(), dying = [], parts = [], floats = [], glints = [];
+  let hitPause = 0, hitShake = 0;
   let shake = 0, hint = null, idle = 0, selected = null, drag = null, usedExtra = false, praiseLevel = 0, glintClock = 0;
   const modalOpen = () => !$('modal').hidden || !!document.querySelector('.tk-ovl, #lr-ranking, #winV7');
   const runMode = () => level && (level.rescue ? 'rescue' : level.weekly ? 'weekly' : level.hard ? 'hard' : 'normal');
@@ -1337,7 +1345,13 @@
   const CONT_STEP = 300, CONT_MAX = 900;
   const contPrice = () => Math.min(CONT_MAX, CONT_STEP * (coinConts + 1));
   let rgEl = null, rgSeen = { open: 0 }, rgOver = '', rgAskIntro = false, rgNoteT = 0; // Resgate da Oncinha (tela)
+  let startingLevel = false; // entre o "Jogar" e a fase abrir: nenhum aviso da Home pode surgir por cima
   async function startLevel(id, boosts, hard, charged) {
+    startingLevel = true;
+    try { return await startLevelRun(id, boosts, hard, charged); } finally { startingLevel = false; }
+  }
+  async function startLevelRun(id, boosts, hard, charged) {
+    window.LREspeciais?.preload();
     loadWords(); // sem esperar: não atrasa a fase
     if (ART.whenReady) await withSpin(ART.whenReady(), ART.playProgress); // a animação só aparece se a espera passar de 300 ms
     if (FILE_GEM_SKINS.includes(save.skins.gem) || save.skins.board === 'forest') await withSpin(skinsReady());
@@ -1356,6 +1370,9 @@
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
     weeklyReplay = level.weekly || level.hard ? [] : weeklyReplay;
     state = level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : LR.createState(level, level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
+    // aula de mecânica: garante um tabuleiro que tenha a jogada a demonstrar (sorteia de novo, no máximo 30 vezes)
+    lessonKind = lessonKindOf(level);
+    for (let i = 0; lessonKind && i < 30 && !lessonMove(state, lessonKind); i++) state = LR.createState(level, ((Date.now() & 0x7fffffff) ^ ((i + 1) * 104729)) >>> 0);
     runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0, specials: 0 };
     pfAttempt(id, Ld);
     coinConts = 0;
@@ -1372,11 +1389,11 @@
       nodeImgObj('sshield'); nodeImgObj('jstone'); nodeImgObj('ostone'); nodeImgObj('alump');
       ['hpbar', 'hpgreen', 'hpred', 'hpcrack', 'name_' + bossKindOf(level)].forEach(nodeImgObj);
     }
-    hint = null; selected = null; drag = null; usedExtra = false; idle = 0; shake = 0;
+    hint = null; selected = null; drag = null; usedExtra = false; idle = 0; shake = hitPause = hitShake = 0;
     KAI.blinkAt = now + 2 + Math.random() * 2; KAI.happyUntil = 0; KAI.seqUntil = 0; KAI.img = ''; // prévia v7: rosto do Kai recomeça
     scene = 'play';
     // prévia v7: a tela da fase nova espera o pacote da arte carregar (com a logo de espera, se demorar)
-    await withSpin(v7Ready());
+    await withSpin(v7Ready(), () => V7.p); // 18/12: a logo enche pelos bytes (antes ficava parada em 0% e parecia travada)
     if (level !== Ld || scene !== 'play' || !state) return;
     refreshBackdrop();
     paintV7HUD();
@@ -1432,6 +1449,21 @@
       const brief = () => { if (scene === 'play' && level === Ld) briefLevel(level); };
       const next = () => { if (scene !== 'play' || level !== Ld) return; if (pfNameDue(Ld)) { busy = true; askProfileName(() => { if (level === Ld) busy = false; brief(); }); } else brief(); };
       if (level.id === 1 && !level.hard && !save.stars[1]) return brief();
+      const lm = lessonKind && lessonMove(state, lessonKind);
+      if (lm) { // a placa substitui o resumo (a janela da fase já abriu explicada); só a jogada mostrada vale
+        // 18/12 (Chefe): a aula só começa depois do voo do letreiro "FASE N" (antes a mão e a placa surgiam por baixo dele)
+        const espera = Math.max(0, (announcedAt || 0) + ANNOUNCE_MS - performance.now());
+        busy = true;
+        setTimeout(() => {
+          if (scene !== 'play' || level !== Ld || !lessonKind) return;
+          busy = false;
+          tutorialMove = lm; hint = lm;
+          track('tutorial_begin', { level: level.id, mode: 'normal' });
+          showTutorialTip(T('lesson.' + lessonKind), true);
+        }, espera);
+        return;
+      }
+      lessonKind = null;
       if (boostGiftNext()) showBoostGift(next);
       else next();
     }
@@ -1466,6 +1498,7 @@
 
   // dica do tutorial: fixa fora do tabuleiro (embaixo; em cima se não couber) até a primeira jogada
   let tutTip = null, announcedAt = 0;
+  const ANNOUNCE_MS = 2300; // tempo do letreiro "FASE N" na tela
   let firstTutorial = false;
   const firstLesson = () => level && level.id === 1 && !level.hard && !level.hook && !save.stars[1] && (firstTutorial || !save.tutorialDone);
   function placeTutorialTip() {
@@ -1485,6 +1518,29 @@
     placeTutorialTip();
   }
   function hideTutorialTip() { if (tutTip) { tutTip.remove(); tutTip = null; } }
+  // 18/12 (Crítico): flecha e areia estreiam com UMA jogada demonstrada (mão + casas destacadas + placa fora da grade), uma vez só
+  let lessonKind = null;
+  const lessonKindOf = (L) => {
+    if (!L || L.hard || L.weekly || L.rescue || L.run || L.puzzle || L.hook || L.boss || (save.stars && save.stars[L.id])) return null;
+    const k = L.tut === 'line' ? 'line' : (L.goals || []).some((g) => g.type === 'sand') ? 'sand' : null;
+    return k && !(save.tutSeen && save.tutSeen['lesson.' + k]) ? k : null;
+  };
+  // flecha: troca que alinha 4; areia: troca cuja combinação cobre mais casas de areia
+  function lessonMove(s, k) {
+    let best = null, top = 0;
+    for (const [a, b] of LR.allMoves(s)) {
+      const c = LR.cloneState(s), pa = c.grid[a[1]][a[0]], pb = c.grid[b[1]][b[0]];
+      if (!pa || !pb || pa.special || pb.special) continue;
+      c.grid[a[1]][a[0]] = pb; c.grid[b[1]][b[0]] = pa;
+      let v = 0;
+      for (const g of LR.findGroups(c)) {
+        if (k === 'line') { const sp = LR.groupSpecial(g); if (sp && (sp.type === 'lineH' || sp.type === 'lineV')) v = Math.max(v, 10); }
+        else for (const [x, y] of g.cells) if (c.sand[y] && c.sand[y][x] > 0) v++;
+      }
+      if (v > top) { top = v; best = [a, b]; }
+    }
+    return best;
+  }
 
   // encolhe a letra até o texto caber numa linha (títulos em línguas compridas)
   function fitText(el, min) {
@@ -1560,7 +1616,7 @@
     if (painted) centerAnnWord(el.querySelector('.ann-art'));
     // texto comprido em tela estreita: encolhe até caber na placa
     el.querySelectorAll('.an-title b, .an-sub').forEach((t) => { let px = parseFloat(getComputedStyle(t).fontSize); while (t.scrollWidth > t.clientWidth + 1 && px > 11) t.style.fontSize = (px -= 1) + 'px'; });
-    setTimeout(() => el.remove(), 2300);
+    setTimeout(() => el.remove(), ANNOUNCE_MS);
     Sound.play('announce');
     later(0.18, () => addShake(0.45));
     setTimeout(() => Sound.voice(L.id === LEVELS.length ? 'final' : L.boss ? 'boss' : 'fase' + L.id, I18N.lang), 200);
@@ -1624,6 +1680,13 @@
       track('tutorial_complete', { level: 1, mode: 'normal' });
     }
     if (level.hook) { f1Hand(false); if (tutorialMove) { tutorialMove = null; hideTutorialTip(); } hint = null; }
+    if (tutorialMove && lessonKind) {
+      tutorialMove = null; hint = null;
+      (save.tutSeen || (save.tutSeen = {}))['lesson.' + lessonKind] = 1; lessonKind = null; persist();
+      hideTutorialTip();
+      showPraise(T('tutorial.done'), 'info');
+      track('tutorial_complete', { level: level.id, mode: 'normal' });
+    }
     if (tutorialMove) {
       tutorialMove = null; hint = null; save.tutorialDone = 1; persist();
       hideTutorialTip();
@@ -1633,7 +1696,7 @@
     praiseLevel = 0;
     renderHUD();
     if (start.combo) comboFx(start);
-    await play(LR.resolve(state, start));
+    await play(LR.resolve(state, start), start);
     await beetleIntro();
     await afterMove();
   }
@@ -1731,9 +1794,14 @@
     });
   }
 
-  async function play(gen) { for (const ev of gen) await handle(ev); }
-  function handle(ev) {
-    if (ev.type === 'clear') { runStats.cascade = Math.max(runStats.cascade, ev.cascade || 0); runStats.specials += (ev.created || []).length; return onClear(ev); }
+  async function play(gen, start) {
+    for (const ev of gen) {
+      await handle(ev, start);
+      if (ev.type === 'clear') start = null;
+    }
+  }
+  function handle(ev, start) {
+    if (ev.type === 'clear') { runStats.cascade = Math.max(runStats.cascade, ev.cascade || 0); runStats.specials += (ev.created || []).length; return onClear(ev, start); }
     if (ev.type === 'gates') return onGates(ev);
     if (ev.type === 'phase2') return onPhase2();
     if (ev.type === 'revived') { Sound.play('barrel'); addShake(0.7); showPraise(T('boss.revived'), 'banner'); return wait(0.7); }
@@ -1765,14 +1833,35 @@
   }
 
   const WAVE = 0.085;
-  async function onClear(ev) {
+  function specialPulse(x,y,key,width) {
+    if (!calm() && window.LREspeciais?.sprite(key)) {
+      parts.push({ type:'pulso', key, width, x, y, life:0, max:LREspeciais.tempo.pulso });
+    }
+  }
+  async function onClear(ev, start) {
+    const fx = !calm() && window.LREspeciais;
+    const pair = start?.combo?.includes('+') && start.combo !== 'idol+gem';
+    const timing = fx && (ev.blasts.length || pair) ? fx.impactTimes(ev,WAVE,pair && start.at) : null;
+    if (timing) {
+      hitPause = fx.tempo.pausa * (pair ? 2 : 1);
+      hitShake = fx.tempo.tremor;
+      shake = 0;
+    }
+    let lastHit = 0;
     if (ev.kind !== 'armed') Sound.play('match', ev.cascade);
     if (ev.removed.length) Sound.play('glass', Math.min(3, 1 + Math.floor(ev.removed.length / 6) + (ev.blasts.length ? 1 : 0)));
     buzz(ev.blasts.length ? 35 : 12);
     if (level.hook) later(0.1, () => f1Hit(ev.removed));
     for (const b of ev.blasts) later(b.wave * WAVE, () => blastFx(b));
     for (const r of ev.removed) {
-      const d = r.wave * WAVE;
+      const special = fx && r.src === 'blast';
+      const arrival = special ? timing?.get(r.x+','+r.y) : undefined;
+      // A onda logica seguinte recebe as casas do disparo anterior.
+      const d = arrival == null ? r.wave * WAVE : Math.max((r.wave - 1) * WAVE, arrival);
+      if (special) {
+        lastHit = Math.max(lastHit,d);
+        parts.push({ type:'impacto', x:r.x, y:r.y, life:-d, max:fx.tempo.impacto });
+      }
       const v = vis.get(r.piece.id) || { x: r.x, y: r.y, s: 1, a: 1, sq: 0 };
       vis.delete(r.piece.id);
       dying.push({ p: r.piece, v: { x: r.x, y: r.y, s: v.s, a: 1, sq: 0 }, t: -d, dur: 0.26 });
@@ -1806,8 +1895,8 @@
     // ídolo: combinação comum ou golpe durante o escudo só faz o escudo de runas brilhar
     for (const im of ev.immune || []) { bossFlash[im.idx] = now; later(0.05, () => Sound.play('click')); }
     if (level.rescue) rgCombo(ev);
-    later(0.12, renderHUD);
-    await wait(0.2 + ev.waves * WAVE + ((ev.bosses || []).length ? 0.35 : 0));
+    later(Math.max(.12, lastHit + .06), renderHUD);
+    await wait(0.2 + Math.max(ev.waves * WAVE, lastHit) + ((ev.bosses || []).length ? 0.35 : 0));
   }
 
   // ---------- chefes (escaravelho, onça, ídolo, serpente) ----------
@@ -2476,8 +2565,18 @@
     await wait(0.07);
   }
 
+  // Todos os destinos são conhecidos nesta onda. Não enfileirar raios sobre a próxima queda.
+  function solarLinks(ax, ay, targets) {
+    const duration = window.LREspeciais?.tempo.raio || .16;
+    for (const [x,y] of targets) {
+      if (x === ax && y === ay) continue;
+      parts.push({ type:'v7ray', key:'v7a_sol', x1:cellX(ax), y1:cellY(ay), x2:cellX(x), y2:cellY(y), life:0, max:duration });
+    }
+  }
+
   function comboFx(start) {
     const [ax, ay] = start.at;
+    specialPulse(ax, ay, start.combo === 'nova+x' ? 'runering' : 'halo20', start.combo === 'nova+x' ? 5 : 2.8);
     kaiHappy(); // prévia v7: combo sai, Kai comemora
     // prévia v7: TODO combo de duas especiais começa com a fusão; as animações vêm do pacote (07_animacoes/combos)
     if (start.combo.startsWith('idol')) {
@@ -2494,10 +2593,7 @@
         later(d0, () => v7Anim('v7c_soltransforma', 8, cellX(ax), cellY(ay), { w0: cs * 2.3 }));
         v7SolDark(1.4); addShake(0.3);
         const tgts = (start.converted || start.hits || []).map((h) => Array.isArray(h) ? h : [h.x, h.y]).filter(([x, y]) => x !== ax || y !== ay);
-        tgts.forEach(([x, y], k) => later(d0 + 0.22 + k * 0.04, () => {
-          parts.push({ type: 'v7ray', key: 'v7a_sol', x1: cellX(ax), y1: cellY(ay), x2: cellX(x), y2: cellY(y), life: 0, max: 0.16 });
-          v7Anim('v7a_sol', 8, cellX(x), cellY(y), { w0: cs * 1.35, idx0: 8, life: 0, max: 0.2 });
-        }));
+        solarLinks(ax, ay, tgts);
         praise(isTwo ? 3 : 2);
         return;
       }
@@ -2567,9 +2663,20 @@
   }
 
   function blastFx(b) {
+    const fx = !calm() && window.LREspeciais;
+    if (fx && b.special !== 'lineH' && b.special !== 'lineV') {
+      const key = b.special === 'nova' ? 'runering' : b.special === 'beetle' ? 'halo19' : 'halo18';
+      specialPulse(b.x,b.y,key, b.special === 'nova' ? 4.8 : 3);
+    }
     if (b.special === 'lineH' || b.special === 'lineV') {
       const v = b.special === 'lineH';
       Sound.play('line'); addShake(0.15);
+      if (fx && fx.sprite('dart') && b.area?.length) {
+        const rays = fx.rays(b,state.W,state.H);
+        const max = (Math.max(0,...rays.map(r => r.length))+.6)*fx.tempo.casa;
+        parts.push({ type:'flecha', rays, x:b.x, y:b.y, life:0, max });
+        return;
+      }
       // prévia v7: a bolinha de obsidiana estoura na casa (01-04) e o feixe dourado corre a fileira (05-08)
       if (v7Anim('v7a_raio', 4, cellX(b.x), cellY(b.y), { w0: cs * 1.35 })) {
         later(4 / 24, () => parts.push({ type: 'v7beam', key: 'v7a_raio', n: 8, from: 5, h: v, at: v ? b.y : b.x, life: 0, max: 4 / 24 + 0.18 }));
@@ -2580,8 +2687,11 @@
       }
     } else if (b.special === 'barrel') {
       Sound.play('barrel'); addShake(0.35);
+      // urna: a explosão vem do pacote de especiais (LREspeciais.PACOTE); sem ele, a prévia v7 de antes
+      const urna = fx && fx.explosao?.(b);
+      if (urna) parts.push(urna);
       // prévia v7: dinamite amarrada com cipó: pavio, estouro e poeira sobre a área 3x3
-      if (!v7Anim('v7a_dinamite', 8, cellX(b.x), cellY(b.y), { w0: cs * 3.15 })) {
+      else if (!v7Anim('v7a_dinamite', 8, cellX(b.x), cellY(b.y), { w0: cs * 3.15 })) {
         if (ART.fx('shock')) { parts.push({ type: 'fxsprite', key: 'shock', x: cellX(b.x), y: cellY(b.y), s0: 0.6, s1: 3.6, life: 0, max: 0.55 }); sparks(b.x, b.y, 14, '#7ff3ea'); }
         else { ring(b.x, b.y, 'rgba(255,150,50,0.95)', 1.7); fire(b.x, b.y, 22); }
       } else fire(b.x, b.y, 14);
@@ -2594,13 +2704,9 @@
       Sound.play('idol');
       // prévia v7: sol de ouro carrega e gira (01-06), dispara um raio fino até cada joia da cor (07) e ela estoura (08)
       if (v7Anim('v7a_sol', 6, cellX(b.x), cellY(b.y), { w0: cs * 1.5 })) {
-        v7SolDark(1.1 + (b.area || []).length * 0.045);
+        v7SolDark(.4);
         addShake(0.25);
-        (b.area || []).forEach(([x, y], k) => later(0.24 + k * 0.045, () => {
-          parts.push({ type: 'v7ray', key: 'v7a_sol', x1: cellX(b.x), y1: cellY(b.y), x2: cellX(x), y2: cellY(y), life: 0, max: 0.16 });
-          v7Anim('v7a_sol', 8, cellX(x), cellY(y), { w0: cs * 1.35, idx0: 8, life: 0, max: 0.2 });
-          sparks(x, y, 8, '#ffe9a8');
-        }));
+        solarLinks(b.x,b.y,b.area || []);
       } else if (ART.fx('sunbeam')) { b.area.forEach(([x, y], k) => parts.push({ type: 'fxsprite', key: 'sunbeam', x: cellX(x), y: cellY(y) - cs * 1.4, s0: 1, s1: 1, tall: true, life: -k * 0.02, max: 0.6 })); parts.push({ type: 'fxsprite', key: 'flare2', x: cellX(b.x), y: cellY(b.y), s0: 1, s1: 2.6, life: 0, max: 0.5 }); }
       else for (const [x, y] of b.area) parts.push({ type: 'bolt', x1: cellX(b.x), y1: cellY(b.y), x2: cellX(x), y2: cellY(y), life: 0, max: 0.4 });
       if (!ART.fx('v7a_sol_01')) addShake(0.25);
@@ -3254,11 +3360,12 @@
     if (!tutorialMove || busy) return;
     const [a, b] = tutorialMove, x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), w = Math.abs(a[0] - b[0]) + 1, h = Math.abs(a[1] - b[1]) + 1;
     const X = ox + x0 * cs, Y = oy + y0 * cs;
-    ctx.fillStyle = 'rgba(4,8,6,.5)';
-    ctx.fillRect(ox, oy, cs * state.W, y0 * cs);
-    ctx.fillRect(ox, Y + h * cs, cs * state.W, (state.H - y0 - h) * cs);
-    ctx.fillRect(ox, Y, x0 * cs, h * cs);
-    ctx.fillRect(X + w * cs, Y, (state.W - x0 - w) * cs, h * cs);
+    // 18/12: escurece só as casas do tabuleiro (antes pintava também os cantos vazios de fora da moldura); mais leve
+    ctx.fillStyle = 'rgba(4,8,6,.4)';
+    for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
+      if (!LR.inside(state, x, y) || (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h)) continue;
+      ctx.fillRect(ox + x * cs, oy + y * cs, cs, cs);
+    }
     ctx.strokeStyle = 'rgba(255,226,140,' + (0.75 + 0.25 * Math.sin(now * 6)) + ')'; ctx.lineWidth = Math.max(2, cs * 0.07);
     ART.roundRect(ctx, X + 1, Y + 1, w * cs - 2, h * cs - 2, cs * 0.2); ctx.stroke();
   }
@@ -3266,7 +3373,8 @@
   let firstHand = null, firstHandKey = '';
   function firstHandTick() {
     const want = scene === 'play' && state && level && level.id === 1 && !level.hook && !level.hard && !level.weekly && !level.rescue && !level.puzzle &&
-      !busy && !drag && hint && !modalOpen() && (firstLesson() || idle > 8);
+      !busy && !drag && hint && !modalOpen() && (firstLesson() || idle > 8) ||
+      !!(lessonKind && tutorialMove && scene === 'play' && state && !busy && !drag && !modalOpen());
     const key = want ? [cs, ox, oy, hint].join() : '';
     if (key === firstHandKey) return;
     if (firstHand) { firstHand.remove(); firstHand = null; }
@@ -3349,7 +3457,7 @@
     const a = veil.animate([{ opacity: 0 }, { opacity: .94 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
     a.onfinish = () => {
       // passo 2: troca a tela. Com View Transitions a tela nova entra com zoom suave + brilho; sem suporte, o escuro só clareia.
-      const finish = () => { veil.getAnimations().forEach((x) => x.cancel()); el.style.pointerEvents = 'none'; wiping = false; };
+      const finish = () => { veil.getAnimations().forEach((x) => x.cancel()); el.style.pointerEvents = 'none'; wiping = false; if (homeVisible() && (homePending() || save.gemChoice === 1 || firstTicketDue())) menuPops(); };
       if (document.startViewTransition) {
         let vt = null;
         try {
@@ -3374,7 +3482,7 @@
   function buzz(p) { try { if (navigator.vibrate && Sound.sfx) navigator.vibrate(p); } catch (e) {} }
 
   // ---------- efeitos ----------
-  const addShake = (v) => { if (!REDUCED) shake = Math.max(shake, v); };
+  const addShake = (v) => { if (!REDUCED && !hitShake) shake = Math.max(shake, v); };
   function praise(n) {
     if (n <= praiseLevel) return;
     praiseLevel = n;
@@ -3476,12 +3584,25 @@
     g.fillStyle = '#120d08';
     for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) if (cell(x, y)) g.fillRect(M + x * cs - t * 0.6, M + y * cs - t * 0.6, cs + t * 1.2, cs + t * 1.2);
     g.restore();
-    // casas alternadas escura/clara
+    // pedido do Moa (18/12): casas azul-bebê translúcidas como nas referências; o cenário aparece de leve por trás.
+    // A sombra acima fica só do lado de fora: o miolo é limpo e recebe o vidro azul, com divisão suave entre casas.
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) if (cell(x, y)) g.clearRect(M + x * cs - 0.5, M + y * cs - 0.5, cs + 1, cs + 1);
     for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
       if (!cell(x, y)) continue;
-      const X = M + x * cs, Y = M + y * cs, im = (x + y) % 2 ? casaL : casaD;
-      if (im) g.drawImage(im, X, Y, cs, cs);
-      else { g.fillStyle = (x + y) % 2 ? '#41392c' : '#2f2a20'; g.fillRect(X + 1, Y + 1, cs - 2, cs - 2); }
+      const X = M + x * cs, Y = M + y * cs, claro = (x + y) % 2;
+      // Chefe/Moa (18/12, 2ª rodada): azul-céu ~#A8C8EC com 55–65% de opacidade, sem camada dupla, para o cenário aparecer
+      const v = g.createLinearGradient(0, Y, 0, Y + cs);
+      v.addColorStop(0, claro ? 'rgba(178,208,240,0.58)' : 'rgba(168,200,236,0.62)');
+      v.addColorStop(1, claro ? 'rgba(168,200,236,0.58)' : 'rgba(158,192,232,0.62)');
+      g.fillStyle = v; g.fillRect(X, Y, cs, cs);
+      g.strokeStyle = 'rgba(96,132,186,0.45)'; g.lineWidth = 1; g.strokeRect(X + 0.5, Y + 0.5, cs - 1, cs - 1); // fio entre casas
+      ART.roundRect(g, X + 1.6, Y + 1.6, cs - 3.2, cs - 3.2, cs * 0.12);
+      g.strokeStyle = 'rgba(240,248,255,0.30)'; g.stroke();
+    }
+    // buraco cercado de casas: o cenário escurecido aparece, bem diferente do vidro azul
+    for (let y = 1; y < BH - 1; y++) for (let x = 1; x < BW - 1; x++) {
+      if (cell(x, y) || !(cell(x - 1, y) && cell(x + 1, y) && cell(x, y - 1) && cell(x, y + 1))) continue;
+      g.fillStyle = 'rgba(14,20,34,0.55)'; g.fillRect(M + x * cs, M + y * cs, cs, cs);
     }
     // passe 1: bordas retas contínuas ao redor do formato da fase
     const strip = (px, py, rot) => {
@@ -3713,6 +3834,7 @@
   // ---------- desenho ----------
   function draw() {
     if (f1 && f1.uma && scene === 'play') return; // o tabuleiro do módulo cobre a tela: nada a desenhar por baixo
+    if (scene === 'play' && !V7.done) return; // 18/12: sem isto, ao pular a abertura aparecia um tabuleiro com joias antigas e sem HUD antes da espera
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (backdrop) ctx.drawImage(backdrop, 0, 0);
     // prévia v7: o sol de ouro escurece o fundo enquanto age
@@ -3822,7 +3944,9 @@
   }
   function drawBoard() {
     const sh = shake * cs * 0.22;
-    const sx = sh ? (Math.random() - 0.5) * sh : 0, sy = sh ? (Math.random() - 0.5) * sh : 0;
+    const kick = hitShake ? hitShake * 5 / window.LREspeciais.tempo.tremor : 0;
+    const sx = kick ? kick * Math.cos(hitShake * 125) : sh ? (Math.random() - 0.5) * sh : 0;
+    const sy = kick ? kick * Math.sin(hitShake * 125) : sh ? (Math.random() - 0.5) * sh : 0;
     ctx.save();
     ctx.translate(sx, sy);
     const BW = state.W, BH = state.H;
@@ -3911,29 +4035,13 @@
     drawHammerFx();
     drawParts();
     if (level.hook) { drawTutorialFocus(); drawGravel(); }
+    else if (lessonKind) drawTutorialFocus();
     ctx.restore();
     drawFloats();
   }
 
-  // Especiais no tabuleiro (v84): corpo do mesmo tamanho das joias comuns. Nos raios as setas compridas deixavam o disco
-  // pequeno; a mesma arte do pacote é remontada uma vez com o disco maior e as pontas das setas sobre a borda dele.
-  const V7_ESCALA = { lineH: 1.14, lineV: 1.14, barrel: 1.26, beetle: 1.16, idol: 1.16 }, v7Cheias = {};
-  function v7CasaCheia(key) {
-    const im = nodeImgObj(key);
-    if (!im || (key !== 'v7_raioH' && key !== 'v7_raioV')) return im;
-    if (v7Cheias[key]) return v7Cheias[key];
-    const N = im.naturalWidth, u = N / 320, K = 1.38, cut = 70 * u, tip = 12 * u, c = document.createElement('canvas'), x = c.getContext('2d');
-    c.width = c.height = N;
-    const put = (a, len, at) => { // faixa [a, a+len] da arte, começando em "at" no eixo da seta
-      const big = N * K, off = (N - big) / 2;
-      if (key === 'v7_raioH') x.drawImage(im, a, 0, len, N, at, off, len * K, big);
-      else x.drawImage(im, 0, a, N, len, off, at, big, len * K);
-    };
-    put(cut, N - cut * 2, (N - (N - cut * 2) * K) / 2);
-    put(tip, cut - tip, 0);
-    put(N - cut, cut - tip, N - (cut - tip) * K);
-    return (v7Cheias[key] = c);
-  }
+  // Especiais no tabuleiro (arte v4, 18/12): a pedra preta nova não tem setas; o sprite vai direto, centrado e cheio.
+  const v7CasaCheia = (key) => nodeImgObj(key);
 
   function drawPiece(p, v, extra, glintT) {
     if (p.kind === 'statue') return; // o ídolo inteiro (2x2) é desenhado em drawBoss
@@ -4007,16 +4115,32 @@
     }
     // peças especiais v7: raio, dinamite, besouro de jade e sol de ouro preenchendo bem a casa com o mesmo peso das joias comuns
     const v7SpKey = (p.kind === 'gem' && p.special && !p.vine && !p.claw && !p.lump && !p.cocoon && !p.skull) ?
-      ({ lineH: 'v7_raioH', lineV: 'v7_raioV', barrel: 'v7_dinamite', beetle: 'v7_besouro', idol: 'v7_sol' })[p.special] : null;
-    const v7Sp = v7SpKey && V7.done ? v7CasaCheia(v7SpKey) : null;
+      ({ lineH: 'v7_raioH', lineV: 'v7_raioV', barrel: 'v7_dinamite', beetle: 'v7_besouro', idol: 'v7_sol', nova: 'nova' })[p.special] : null;
+    const fxSp = window.LREspeciais;
+    const folha = v7SpKey && fxSp?.desenharRepouso?.(ctx, v7SpKey, cx, cy + cs*v.sq/2, w, h, calm() ? 0 : now);
+    const v7Sp = !folha && (v7SpKey === 'nova' ? fxSp?.sprite('nova') : v7SpKey && V7.done ? v7CasaCheia(v7SpKey) : null);
     if (v7Sp) {
-      const spScale = V7_ESCALA[p.special], dyn = p.special === 'barrel'; // na dinamite a faísca puxa a arte: recentra pelo feixe
+      const spScale = fxSp?.escala[p.special] ?? 1, offset = fxSp?.ajuste?.[p.special];
       const sw = w * spScale, sh = h * spScale;
+      const rc = realceEsp(p.special, v7Sp);
+      const hs = cs * s * 0.96; // halo atrás: raio 48% da casa, não passa para a vizinha
+      ctx.drawImage(haloEsp(), cx - hs / 2, cy - hs / 2 + (cs * v.sq) / 2, hs, hs);
+      if (!calm()) window.LREspeciais?.idle(ctx,p.special,cx,cy,cs*s,now);
+      // reflexo a cada 3,5 s (cada peça defasada pelo id), 0,5 s cruzando; fora no modo leve e no movimento reduzido
+      const tr = (now + (p.id % 7) * 0.5) % 3.5, sh0 = rc && !LITE && !calm() && tr < 0.5 ? rc.shine[Math.min(9, Math.floor(tr / 0.05))] : null;
+      const pic = rc ? rc.base : v7Sp;
       if (p.special === 'idol') { // sol de ouro: gira devagar preenchendo a casa
         ctx.save(); ctx.translate(cx, cy + (cs * v.sq) / 2); ctx.rotate(now * 0.5);
-        ctx.drawImage(v7Sp, -sw * 0.5, -sh * 0.5, sw, sh);
+        ctx.drawImage(pic, -sw * 0.5, -sh * 0.5, sw, sh);
         ctx.restore();
-      } else ctx.drawImage(v7Sp, cx - sw * 0.5 + (dyn ? w * 0.035 : 0), cy - sh * 0.5 + (cs * v.sq) / 2 - (dyn ? h * 0.045 : 0), sw, sh);
+        if (sh0) ctx.drawImage(sh0, cx - sw * 0.5, cy - sh * 0.5 + (cs * v.sq) / 2, sw, sh);
+      } else {
+        const dx = cx - sw * 0.5 + w * (offset?.x ?? 0), dy = cy - sh * 0.5 + (cs * v.sq) / 2 + h * (offset?.y ?? 0);
+        ctx.drawImage(pic, dx, dy, sw, sh);
+        if (sh0) ctx.drawImage(sh0, dx, dy, sw, sh);
+      }
+    }
+    if (folha || v7Sp) {
       if (p.armed) { // dinamite armada: continua avisando que vai explodir de novo
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cs * 0.6);
         g.addColorStop(0, 'rgba(255,90,40,' + (0.4 + 0.25 * Math.sin(now * 20)) + ')'); g.addColorStop(1, 'rgba(255,90,40,0)');
@@ -4149,6 +4273,57 @@
     x.fillStyle = au; x.fillRect(0, 0, 128, 128);
     return (auraCache[color] = c);
   }
+  // Especial parado (pedido do Crítico, 18/12): mesma arte, mas lida de longe como as joias. Pintado uma vez por peça
+  // numa casa de 160 px: recorte do vazio do PNG, maior lado em 94% da casa (raio esticado até 20% na espessura),
+  // contorno escuro e brilho extra (o Sol só ganha o contorno). Os quadros do reflexo também ficam prontos.
+  const REALCE = { lineH: 1.2, lineV: 1.2, barrel: 1.2, beetle: 1.2, idol: 1, nova: 1.08 };
+  const realceCache = {};
+  function realceEsp(sp, im) {
+    const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height;
+    if (!nw || !nh || (im.complete === false)) return null;
+    const k = sp + ':' + nw;
+    if (realceCache[k]) return realceCache[k];
+    const C = 160, c = document.createElement('canvas'); c.width = c.height = C;
+    const x = c.getContext('2d');
+    let bx = 0, by = 0, bw = nw, bh = nh;
+    try { // caixa do que é pintado (alfa > 24)
+      const t = document.createElement('canvas'); t.width = nw; t.height = nh; const tx = t.getContext('2d'); tx.drawImage(im, 0, 0);
+      const d = tx.getImageData(0, 0, nw, nh).data; let x0 = nw, y0 = nh, x1 = -1, y1 = -1;
+      for (let yy = 0; yy < nh; yy++) for (let xx = 0; xx < nw; xx++) if (d[(yy * nw + xx) * 4 + 3] > 24) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+      if (x1 > x0 && y1 > y0) { bx = x0; by = y0; bw = x1 - x0 + 1; bh = y1 - y0 + 1; }
+    } catch (e) {}
+    const big = C * 0.94, f = big / Math.max(bw, bh);
+    let dw = bw * f, dh = bh * f;
+    if (sp === 'lineH') dh = Math.min(dh * 1.2, Math.max(dh, C * 0.55));
+    if (sp === 'lineV') dw = Math.min(dw * 1.2, Math.max(dw, C * 0.55));
+    const px = (C - dw) / 2, py = (C - dh) / 2;
+    // silhueta escura em volta (~1,5 px na tela): 8 cópias deslocadas, tingidas
+    const sil = document.createElement('canvas'); sil.width = sil.height = C; const sx = sil.getContext('2d');
+    sx.drawImage(im, bx, by, bw, bh, px, py, dw, dh); sx.globalCompositeOperation = 'source-in'; sx.fillStyle = 'rgba(24,12,4,0.92)'; sx.fillRect(0, 0, C, C);
+    const o = 3;
+    for (let a = 0; a < 8; a++) x.drawImage(sil, Math.round(Math.cos(a * Math.PI / 4) * o), Math.round(Math.sin(a * Math.PI / 4) * o));
+    const br = REALCE[sp] || 1;
+    if (br !== 1 && 'filter' in x) x.filter = 'brightness(' + br + ')';
+    x.drawImage(im, bx, by, bw, bh, px, py, dw, dh); x.filter = 'none';
+    // reflexo: 10 quadros de uma faixa clara cruzando a peça, só onde há pintura
+    const shine = [];
+    for (let i = 0; i < 10; i++) {
+      const s = document.createElement('canvas'); s.width = s.height = C; const q = s.getContext('2d');
+      q.drawImage(im, bx, by, bw, bh, px, py, dw, dh); q.globalCompositeOperation = 'source-in';
+      const cxs = -C * 0.4 + (i / 9) * C * 1.8, g = q.createLinearGradient(cxs - C * 0.22, 0, cxs + C * 0.22, C * 0.5);
+      g.addColorStop(0, 'rgba(255,250,230,0)'); g.addColorStop(0.5, 'rgba(255,250,230,0.55)'); g.addColorStop(1, 'rgba(255,250,230,0)');
+      q.fillStyle = g; q.fillRect(0, 0, C, C); shine.push(s);
+    }
+    return (realceCache[k] = { base: c, shine });
+  }
+  let haloEspC = null;
+  function haloEsp() { // creme/dourado, alfa 0,46 no centro, some na borda (raio = 48% da casa quando desenhado em 0,96 cs)
+    if (haloEspC) return haloEspC;
+    const c = haloEspC = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,248,226,0.5)'); g.addColorStop(0.62, 'rgba(255,236,180,0.46)'); g.addColorStop(0.86, 'rgba(250,214,130,0.26)'); g.addColorStop(1, 'rgba(240,190,100,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128); return c;
+  }
   let bandC = null;
   function bandSprite(S) {
     if (bandC && bandC.height === S) return bandC;
@@ -4192,7 +4367,9 @@
 
   function drawParts() {    for (const p of parts) {
       const q = p.life / p.max;
-      if (p.type === 'shard') {
+      if (p.type === 'impacto' || p.type === 'pulso' || p.type === 'flecha' || p.type === 'explosao') {
+        if (p.life >= 0) LREspeciais.draw(ctx,p,cellX(p.x),cellY(p.y),cs);
+      } else if (p.type === 'shard') {
         ctx.save(); ctx.globalAlpha = 1 - q; ctx.translate(p.x, p.y); ctx.rotate(p.rot);
         ctx.fillStyle = p.color; ctx.beginPath(); ctx.moveTo(0, -p.size); ctx.lineTo(p.size * 0.8, p.size * 0.6); ctx.lineTo(-p.size * 0.8, p.size * 0.6); ctx.closePath(); ctx.fill();
         ctx.restore();
@@ -4308,6 +4485,9 @@
       if (p.type !== 'beetle' || p.life < 0) continue;
       const q = p.life / p.max, [x, y, ang, h] = beetlePos(p, q), e = EASE.inout(q);
       const gx = cellX(p.x0) + (cellX(p.x1) - cellX(p.x0)) * e, gy = cellY(p.y0) + (cellY(p.y1) - cellY(p.y0)) * e;
+      // pacote de especiais: rastro e escaravelho com a assinatura do par (sozinho, + flecha, + urna)
+      if (!calm() && window.LREspeciais?.voo?.(ctx, p.carry, { x: cellX(p.x0), y: cellY(p.y0) }, { x: cellX(p.x1), y: cellY(p.y1) }, q, cs)) continue;
+      if (!calm()) window.LREspeciais?.trail(ctx,p,beetlePos,cs);
       ctx.save(); ctx.fillStyle = 'rgba(0,0,0,' + (0.28 * (1 - h * 0.4)) + ')'; ctx.beginPath(); ctx.ellipse(gx, gy + cs * 0.3, cs * 0.34 * (1 - h * 0.25), cs * 0.12, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       let rot = ang + Math.PI / 2; rot = Math.atan2(Math.sin(rot), Math.cos(rot)); rot *= Math.min(1, q / 0.2);
       // prévia v7: voo do besouro de jade em quadros; carregando a obsidiana (02) ou a dinamite (03) do combo
@@ -4387,7 +4567,7 @@
   const MAKE_V7 = { line: 'v7_raioH', lineH: 'v7_raioH', lineV: 'v7_raioV', barrel: 'v7_dinamite', beetle: 'v7_besouro', idol: 'v7_sol' }; // prévia v7: ícones das metas "crie uma especial"
   const goalIcon = (g, size, L) => (g.type === 'boss' && ART.nodeImg(BOSS_SPR[bossKindOf(L || level)].idle)) ||
     (g.type === 'score' && (ART.nodeImg('v7_vestrela') || ART.nodeImg('vstar'))) ||
-    (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && g.special !== 'nova' && ART.nodeImg(MAKE_V7[g.special])) || (g.type === 'make' && g.special === 'beetle' && BEETLE_ICON) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
+    (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && g.special === 'nova' && 'assets/ui-lr/especiais-fx/nova.png') || (g.type === 'make' && ART.nodeImg(MAKE_V7[g.special])) || (g.type === 'make' && g.special === 'beetle' && BEETLE_ICON) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
   const goalIconKey = (g) => (g.type === 'score' ? 'star' : g.type === 'collect' ? 'gem' + g.color : g.type === 'sand' ? 'sand' : g.type === 'rock' ? 'rock' : g.type === 'vine' ? 'vine' : g.type === 'ritual' ? 'gem' + g.order[0] : g.type === 'plate' ? 'sand' : g.type === 'light' ? 'idol' : 'chest');
   function goalLeft(g) {
     if (g.f1) return f1Left(); // fase 1: quanto falta da coluna, em %
@@ -4405,7 +4585,7 @@
     const hud = $('hud');
     const vars = { '--kai-frame': 'v7_moldura', '--moves-medal': 'v7_medalha', '--goals-panel': 'v7_painel', '--pill': 'v7_pilula', '--check': 'v7_check', '--pause-btn': 'v7_pausa' };
     for (const v in vars) hud.style.setProperty(v, 'url(' + (ART.nodeImg(vars[v]) || '') + ')');
-    const rosto = ART.nodeImg('v7_rosto1');
+    const rosto = save.oncaPrize ? ART.nodeImg('v7_rosto1') : 'assets/loja-nova/booster_orbe_sol.webp';
     if (rosto) $('kaiImg').src = rosto;
   }
   function buildGoalChips() {
@@ -4497,6 +4677,7 @@
   const KAI = { blinkAt: 2, blinkUntil: 0, happyUntil: 0, seqUntil: 0, img: '' };
   function kaiHappy() { KAI.happyUntil = Math.max(KAI.happyUntil, now + 1); }
   function kaiFace() {
+    if (!save.oncaPrize) return;
     if (!V7.done || !ART.nodeImg('v7_rosto1') || scene !== 'play' || $('hud').hidden || (level && level.rescue)) return;
     let k = 'v7_rosto1';
     if (KAI.seqUntil > now) k = 'v7_rosto' + Math.max(5, Math.min(8, 9 - Math.ceil((KAI.seqUntil - now) / 0.15)));
@@ -4527,6 +4708,7 @@
     el.id = 'winV7';
     el.innerHTML =
       '<div class="wv-dim"></div>' +
+      '<div class="jewelWin">' + T('gem.win') + (o.coins ? '<br>+' + fmt(o.coins) + ' ' + T('shop.coins') : '') + '</div>' +
       (band ? '<img class="wv-band" alt="" aria-hidden="true" src="' + band + '">' : '') +
       (tambor ? '<img class="wv-tambor tl" alt="" aria-hidden="true" src="' + tambor + '"><img class="wv-tambor tr" alt="" aria-hidden="true" src="' + tambor + '">' : '') +
       (tocha ? '<img class="wv-tocha l" alt="" aria-hidden="true" src="' + tocha + '"><img class="wv-tocha r" alt="" aria-hidden="true" src="' + tocha + '">' : '') +
@@ -4634,11 +4816,16 @@
     return s.replace('baú(s)', g.target === 1 ? 'baú' : 'baús').replace('chest(s)', g.target === 1 ? 'chest' : 'chests');
   };
   const TUT_ART = { moss: 'ruin2', make: 'ixseal', bomb: 'ixorb', nova: 'ixorb', portal: 'ixorb', river: 'ixseal', puzzle: 'ixseal', clock: 'ixorb' }; // tutoriais das fases 21+ com arte pintada
+  // arte v4 dos especiais (18/12): a explicação da fase mostra a peça nova (pedra preta, urna A, besouro, sol, nova)
+  const TUT_V7 = { line: 'v7_raioH', barrel: 'v7_dinamite', beetle: 'v7_besouro', idol: 'v7_sol' };
+  const tutV7 = (t) => (t === 'nova' ? 'assets/ui-lr/especiais-fx/nova.png' : TUT_V7[t] && ART.nodeImg(TUT_V7[t])) || null;
   const TUT_ICON = { swap: 'gem3', collect: 'gem0', line: 'dynamite', sand: 'sand', barrel: 'barrel', artifact: 'chest', idol: 'idol', rock: 'rock', diamond: 'gem5', vine: 'vine', storm: 'sand', cavein: 'rock' };
 
   // explicação da fase em tópicos curtos (texto do i18n separado por |); fase com ponto fraco ganha a linha do selo
   const tutBullets = (key, L) => {
     // a regra do ponto fraco vem primeiro: é a que muda como se joga e não pode ficar escondida na rolagem
+    // 18/12 (Chefe): fase de areia sem areia escura (aula 4) não fala de "duas vezes"
+    if (key === 'tut.sand' && !/[SW]/.test((L.layout || []).join(''))) key = 'tut.sand1';
     const parts = (L.weak ? [T('weak.hint')] : []).concat(key ? T(key).split('|') : []);
     return parts.map((t, i) => '<li' + (L.weak && i === 0 ? ' class="weak"' : '') + '>' + t + '</li>').join('');
   };
@@ -4670,7 +4857,7 @@
     const tutKey = tutKeyOf(L);
     prePuzzle = !!L.puzzle;
     const rows = goalRowsHTML(L);
-    const tutImg = (L.tut === 'beetle' && BEETLE_ICON) || ((L.boss || L.tut === 'boa' || L.tut === 'monkey' || L.tut === 'frog' || L.tut === 'spider') && L.tut && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || (TUT_ART[L.tut] && ART.nodeImg(TUT_ART[L.tut])) || ART.icon(TUT_ICON[L.tut] || 'barrel', 108);
+    const tutImg = tutV7(L.tut) || (L.tut === 'beetle' && BEETLE_ICON) || ((L.boss || L.tut === 'boa' || L.tut === 'monkey' || L.tut === 'frog' || L.tut === 'spider') && L.tut && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || (TUT_ART[L.tut] && ART.nodeImg(TUT_ART[L.tut])) || ART.icon(TUT_ICON[L.tut] || 'barrel', 108);
     const infoHTML =
       (tutKey || L.weak ? '<div class="tut open"><img alt="" src="' + tutImg + '"><ul class="tut-list">' + tutBullets(tutKey, L) + '</ul></div>' : '') +
       (ART.nodeImg('ixarrow') ? streakHTML() : '');
@@ -4690,13 +4877,16 @@
       '<button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
     card.classList.add('pre');
     const tl = card.querySelector('.tut-list'), info = card.querySelector('#mInfo');
-    info.onclick = () => {
-      Sound.play('click');
-      const open = card.classList.toggle('info-open');
+    const showInfo = (open) => {
+      card.classList.toggle('info-open', open);
       info.setAttribute('aria-expanded', open);
       // se a explicação passar da caixa, mostra um degradê embaixo (só ela rola)
       if (open && tl) requestAnimationFrame(() => { tl.classList.toggle('more', tl.scrollHeight > tl.clientHeight + 2); tl.onscroll = () => tl.classList.toggle('more', tl.scrollTop + tl.clientHeight < tl.scrollHeight - 4); });
     };
+    info.onclick = () => { Sound.play('click'); showInfo(!card.classList.contains('info-open')); };
+    // 18/12: mecânica nova já abre explicada (uma vez, até a pessoa jogar); depois fica no "i" como antes
+    const isNew = !!tutKey && !(save.stars && save.stars[id]) && !(save.tutSeen && save.tutSeen[tutKey]);
+    if (isNew) showInfo(true);
     const picked = {};
     card.querySelectorAll('.boost').forEach((b) => { b.onclick = () => { const k = b.dataset.k; picked[k] = !picked[k]; b.classList.toggle('on', picked[k]); b.setAttribute('aria-pressed', picked[k]); Sound.play('click'); }; });
     const shopLink = card.querySelector('#mShop'); if (shopLink) shopLink.onclick = () => { Sound.play('click'); openShop(() => openPre(id, false)); };
@@ -4705,6 +4895,7 @@
       // A nuvem pode avançar a campanha enquanto a janela estiver aberta.
       if (!window.LR_TESTE && id !== nextLevel()) { closeModal(); return openMap(); }
       payEnergy(id, false, (c) => {
+        if (isNew) (save.tutSeen || (save.tutSeen = {}))[tutKey] = 1;
         for (const k in picked) if (picked[k] && save.items[k] > 0) save.items[k]--; else delete picked[k];
         persist(); closeModal(); wipe(() => startLevel(id, picked, false, c));
       }, () => openPre(id));
@@ -4754,6 +4945,7 @@
     const blueGot = firstClear && Number.isInteger(id) && !level.puzzle && !level.run
       ? (window.LRRestaurar && LRRestaurar.reward ? LRRestaurar.reward(save, id) : LR.blueWin(save, id)) || 0 : 0;
     if (firstHome) save.homeLesson = 1;
+    if (firstWin && !save.gemChoice && !save.skins?.gem) save.gemChoice = 1;
     persist();
     homeGain.coins += earned; homeGain.blue += blueGot; // voam quando voltar à Home
     if (firstClear && !window.LR_TESTE) syncWorldProgress();
@@ -4765,15 +4957,16 @@
     const wonState = state;
     const winStartedAt = Date.now();
     if (typeof openWinV7 === 'function' && typeof document !== 'undefined') {
-      openWinV7({ blueGot });
+      openWinV7({ blueGot, coins: earned });
     } else {
       openModal(blueGot ? '<div class="blue-got" aria-label="' + T('blue.name') + ' +' + blueGot + '"><img alt="" src="' + BLUE_IMG + '"><b>+' + blueGot + '</b></div>' : '');
     }
     winBurst(hardMode ? 18 : 16 + stars * 4);
     // 29/11: o convite de login saiu da fase 3 (bem no começo) para depois do 1º chefe; continua sendo uma vez só
     const loginDue = !hardMode && id >= LOGIN_PROMPT_LEVEL && APP && CLOUD_ON && !MESA_ACCOUNT && !cloud && !save.loginPrompted && !lsGet('lr.loginAsked');
-    const fbDue = !ticketWin && !hardMode && (save.matches || 0) >= 3 && !save.fbPrompted && !save.fbTip && !save.feedbackRewarded;
     let markDue = rescuedJaguar || (firstClear && (id === 3 || id === TEMPLE_AT) && !(save.marks || {})[id]);
+    // 18/12 (Crítico): a pesquisa não empilha com "Novos Caminhos" (fase 3) nem com outro marco; fica para a próxima vitória
+    const fbDue = !ticketWin && !hardMode && !markDue && (save.matches || 0) >= 3 && !save.fbPrompted && !save.fbTip && !save.feedbackRewarded;
     const runPostWin = (after, placement) => {
       if (markDue) {
         markDue = false;
@@ -5049,6 +5242,7 @@
   const BACK_CLOSERS = ['mBack', 'mDrX', 'mWelcomeX', 'rgBack', 'mResume', 'mFbBack', 'mEnBack', 'mFbnLater', 'mAcSkip', 'mUpdLater', 'mDrClose', 'mPrizeOk', 'mMap'];
   function androidBack() {
     if (document.hidden || document.getElementById('loading')) return 'ignorado';
+    if (!$('modal').hidden && $('modalCard').classList.contains('jewelCard')) { finishGemChoice(null); return 'jewels'; }
     if ($('hmGuide')) { finishHomeTour(); return 'tour'; }
     if (introDone) { introDone('back'); return 'abertura'; }
     if (window.LRRanking?.handleBack()) return 'ranking';
@@ -5114,7 +5308,8 @@
   // Ordem fixa: +3 movimentos, flecha, martelo (no meio), selo, orbe. Item que ainda não liberou aparece cinza com cadeado;
   // tocar mostra "Libera na fase X". Quem já tem unidades (comprou na loja) pode usar antes da fase, menos o martelo:
   // ele é o 1º a liberar (fase 3) e os martelos guardados antes disso (presente de lançamento, ticket, loja) só aparecem nessa hora.
-  const BOOST_AT = { hammer: 3, moves: 5, dyn: 8, seal: 12, orb: 16 };
+  // lote 1 (18/12, crítica): martelo sai da fase 3 (prática sem dica) pra 6 e o +3 movimentos sai da 5 pra 14
+  const BOOST_AT = { hammer: 6, moves: 14, dyn: 8, seal: 12, orb: 16 };
   const BAR_ORDER = ['moves', 'dyn', 'hammer', 'seal', 'orb'];
   const boostReached = (k) => reached() >= BOOST_AT[k];
   // saves antigos: quem já tinha passado da fase de um item não recebe o aviso de "reforço novo" dele (marca uma vez só)
@@ -5129,7 +5324,8 @@
     return save.boostGift;
   }
   const boostGiftDue = (k) => boostReached(k) && !boostGifts()[k];
-  const boostOpen = (k) => (k !== 'hammer' && (save.items[k] || 0) > 0) || (boostReached(k) && !boostGiftDue(k));
+  // quem já resgatou o presente de um reforço (save antigo) não perde o reforço quando a fase dele muda
+  const boostOpen = (k) => (k !== 'hammer' && (save.items[k] || 0) > 0) || !!boostGifts()[k] || (boostReached(k) && !boostGiftDue(k));
   const boostBarOff = () => scene !== 'play' || !level || !state || !!(level.weekly || level.hard || level.run || level.rescue || level.puzzle || (level.hook && f1UmaOn())) || document.documentElement.classList.contains('f1-ativa');
   function boostBar() {
     let bar = $('boostBar'); if (bar) return bar;
@@ -5442,7 +5638,7 @@
   const isNewPlayer = () => reached() <= 1 && !(save.stars || {})[1];
   const needsFirstEntry = () => nextLevel() === 1 && (!save.introSeen || isNewPlayer());
   const festaDue = () => LR.welcomeDue(save, localDay()) || (localDay() <= LR.WELCOME.until && !popHidden('festa'));
-  const homeVisible = () => scene === 'menu' && !$('screen-menu').hidden && !$('loading');
+  const homeVisible = () => scene === 'menu' && !startingLevel && !wiping && !$('screen-menu').hidden && !$('loading');
   const popFree = () => homeVisible() && !document.hidden && !modalOpen() && !window.LRMapa?.isOpen();
   const popX = '<button type="button" class="w-x" id="mWelcomeX" aria-label="{x}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 3 10 8.4 15.4 3 17 4.6 11.6 10 17 15.4 15.4 17 10 11.6 4.6 17 3 15.4 8.4 10 3 4.6z"/></svg></button>';
   const popBanner = (art, ribbon) => '<div class="pop-banner pop-' + art + '"><img alt="" src="assets/ui-lr/pop-' + art + '.webp">' + (ribbon ? '<span class="pop-ribbon">' + ribbon + '</span>' : '') + '</div>';
@@ -5480,7 +5676,7 @@
     popHide('festa'); // vista hoje
     const gift = LR.claimWelcome(save, Date.now()); // o presente continua o mesmo: uma vez só
     const novo = isNewPlayer();
-    if (gift) { keepSave(); cloudPush(true); paintWallet(); }
+    if (gift) { welcomeGift += LR.WELCOME.coins; keepSave(); cloudPush(true); paintWallet(); }
     track('welcome', { result: 'shown' });
     const hammer = SHOP.find((x) => x.id === 'hammer');
     const card = popOpen('pop-inaug',
@@ -5496,7 +5692,8 @@
     const leave = (how) => {
       const from = gift ? rectOf(card.querySelector('.w-gift span img')) : null;
       track('welcome', { result: how }); closeModal(); paintMenu();
-      if (gift) gainFx('coins', LR.WELCOME.coins, from, 120);
+      // passa o valor escondido para o voo no mesmo instante: o saldo sobe só quando as moedas chegam
+      if (gift && welcomeGift) { const n = welcomeGift; welcomeGift = 0; gainFx('coins', n, from, 120); }
     };
     const next = (how) => {
       leave(how);
@@ -5966,6 +6163,17 @@
     return 0;
   }
   const canRestore = () => !!availableTemple();
+  // Desafios saiu (Moa 18/12): paga o pendente e devolve os desbloqueios, uma vez; o ganho voa do meio até o saldo
+  function settleRemovedRewards() {
+    if (!homeVisible() || homeLesson()) return;
+    const chal = {};
+    for (const k in CHAL) chal[k] = CHAL[k].cost;
+    const checked = save.relicSettled;
+    const got = LR.settleRemoved(save, { bosses: relicLevels().map((L) => L.id), relic: RELIC_COINS, altarStars: ALTAR_STARS, altar: ALTAR_COINS, chal });
+    if (!got) { if (!checked) persist(); return; }
+    homeGain.coins += got; persist(); paintWallet(); flushHomeGain();
+    setTimeout(() => showPraise(T('rewards.settled', { c: got }), 'info'), 400);
+  }
   // arte da tela Desafios ("diário de expedição", 28/11): assets/ui-lr/dz-*.webp
   const dz = (n) => 'assets/ui-lr/dz-' + n + '.webp';
   const CHAL_ART = { curse: 'faixa-maldicao', exp: 'faixa-expedicao', rush: 'faixa-chefes' };
@@ -6310,6 +6518,7 @@
     flushHomeGain();
     showConversion();
     settleMissions();
+    settleRemovedRewards();
     if (!menuReadySent) { menuReadySent = true; track('menu_ready'); }
     menuPops();
   }
@@ -6329,7 +6538,8 @@
   function menuPops() {
     flushHomeGain();
     if (!popFree() || homePending() || ticketOpen() || welcomeHold) return;
-    if (homeLesson()) return showHomeLesson();
+    if (save.gemChoice === 1) return showGemChoice();
+    if (homeLesson()) return ticketAutoDue() ? queueTicket() : showHomeLesson();
     // Inclui quem voltou à Home já tendo vencido a fase, mas sem o primeiro carimbo.
     if (firstTicketDue()) return queueTicket();
     if (save.resetNotice && !save.resetSeen) return openResetNotice();
@@ -6365,8 +6575,42 @@
     if (save.resetNotice && !save.resetSeen) menuPops();
     showConversion();
     settleMissions();
+    settleRemovedRewards();
+  }
+  function finishGemChoice(value) {
+    if (save.gemChoice !== 1) return;
+    save.gemChoice = 2;
+    save.skins.gem = value;
+    persist(); applySkins(); closeModal(); menuPops();
+  }
+  let choiceLoading = false;
+  function showGemChoice() {
+    if (!V7.gemsReady) {
+      if (choiceLoading) return;
+      choiceLoading = true;
+      loadV7();
+      withSpin(gemsReady, () => V7.p).then(() => { choiceLoading = false; menuPops(); });
+      return;
+    }
+    const option = (key, label) => {
+      const gems = ART.GEMS.slice(0,6).map((_,i) => '<img alt="" src="' + (ART.skinGem(i,key) || '') + '">').join('');
+      return '<button type="button" class="jewelOption" aria-pressed="' + (key === 'classic') + '"><b>' + T(label) + '</b><span>' + gems + '</span></button>';
+    };
+    const card = openModal('<h2 class="plaque-title">' + T('gem.choose') + '</h2><div class="jewelRows">' +
+      option('classic','codex.gem.classic') + option('realista','gem.old') +
+      '</div><button type="button" class="jewelConfirm">' + T('gem.confirm') + '</button>');
+    card.classList.add('jewelCard');
+    const buttons = card.querySelectorAll('.jewelOption');
+    let value = null;
+    buttons.forEach((b,i) => { b.onclick = () => {
+      value = i ? 'realista' : null;
+      buttons.forEach(x => x.setAttribute('aria-pressed',String(x === b)));
+      Sound.play('click');
+    }; });
+    card.querySelector('.jewelConfirm').onclick = () => finishGemChoice(value);
   }
   function showHomeLesson() {
+    if (save.gemChoice === 1) return menuPops();
     flushHomeGain();
     if (!homeLesson() || homePending() || ticketFlight || !popFree() || ticketAutoDue() || ticketOpen() || window.LRRestaurar?.isOpen() || window.LRRanking?.isOpen?.()) return;
     const steps = [
@@ -6374,7 +6618,6 @@
       ['hmTicket', 'ticket', ticketUnlocked() && !!window.TicketAventura],
       ['btnShop', 'shop', !!window.LRShop],
       ['btnWeekly', 'rank', !!window.LRRanking],
-      ['btnRestore', 'challenges', chalUnlocked()],
       ['btnPlay', 'play', !!nextLevel()]
     ];
     const available = steps.map(([id, , enabled], i) => enabled && LRHome.available(id) ? i : -1).filter(i => i >= 0);
@@ -6432,7 +6675,8 @@
     audio.hidden = true;
     v.onplaying = () => { delete box.dataset.preparing; arm(); seen(); };
     v.onloadedmetadata = v.onloadeddata = arm;
-    v.ontimeupdate = () => { if (v.currentTime > lastTime) { lastTime = v.currentTime; arm(); } };
+    // 18/12: com 2 s de vídeo rodando (buffer cheio), a arte da fase 1 começa a baixar; prefetchV7 só age uma vez
+    v.ontimeupdate = () => { if (v.currentTime > lastTime) { lastTime = v.currentTime; arm(); } if (v.currentTime >= 2) prefetchV7(); };
     v.onended = () => end('ended');
     v.onerror = () => end('error');
     const introVer = !native && window.LR_VER && window.LR_VER['assets/abertura/abertura.mp4'];
@@ -6467,6 +6711,7 @@
   $('btnPlay').onclick = () => {
     Sound.init(); Sound.play('click');
     if (firstStarting) return;
+    if (save.gemChoice === 1) return menuPops();
     track('play_tap', { level: save.unlocked || 1 });
     if (isNewPlayer()) return wipe(playFirst);
     if (homeLesson()) finishHomeTour();
@@ -6564,10 +6809,10 @@
       });
     },
     guild: () => showPraise(T('home.soon'), 'info'),
-    challenges: () => { if (!chalUnlocked()) return showPraise(lockText('chal', CHAL_DOCK_AT), 'info'); openChallenges(); },
+    home: () => { LRHome.reset(); paintMenu(); queueTicket(); showHomeLesson(); },
   };
   function blockedNav(key) {
-    if (key !== 'guild' && !(key === 'challenges' && !chalUnlocked())) return false;
+    if (key !== 'guild') return false;
     HOME_OPEN[key]();
     return true;
   }
@@ -6581,9 +6826,9 @@
       play: T('level') + ' ' + (playable || level), canPlay: !!playable,
       labels: T2({ profile: 'home.profile', coins: 'shop.coins', blue: 'blue.name', energy: 'home.energy', settings: 'map.settings',
         harvest: 'home.harvest', sanctuary: 'home.sanctuary', ticket: 'home.ticket', starter: 'home.starter', shop: 'home.shop',
-        missions: 'home.missions', guild: 'home.guild', champions: 'home.champions', challenges: 'home.challenges' }),
-      badges: { temple: open && !!(window.LRTemple && LRTemple.hasAttention()), missions: canRestore(), chal: chalUnlocked() && relicPending().coins > 0 },
-      locks: { challenges: !chalUnlocked(), temple: open ? '' : lockText('temple', TEMPLE_AT) },
+        missions: 'home.missions', home: 'home.home', guild: 'home.guild', champions: 'home.champions' }),
+      badges: { temple: open && !!(window.LRTemple && LRTemple.hasAttention()), missions: canRestore() },
+      locks: { temple: open ? '' : lockText('temple', TEMPLE_AT) },
     };
   }
   function homeEnergy() {
@@ -6658,13 +6903,41 @@
   // Carrega em paralelo com o art-extra, depois do menu. gems substituem as joias de fábrica,
   // fx traz a joia selecionada, o sumir, o brilho da dica e as animações; nodes o resto da tela.
   // fundos (opacos) viram Images próprias. A fase espera o pacote (v7Ready) antes de montar o HUD.
-  const V7 = { done: false, wait: [], bg: {}, darkA: 0, darkUntil: 0 };
+  const V7 = { done: false, wait: [], bg: {}, darkA: 0, darkUntil: 0, p: 0, pre: null, started: false };
+  // A escolha precisa das joias, sem esperar os efeitos e as molduras do tabuleiro.
+  let resolveGems;
+  const gemsReady = new Promise(resolve => { resolveGems = resolve; });
+  function markGemsReady() { V7.gemsReady = true; resolveGems(); }
   const v7Ready = () => (V7.done ? Promise.resolve() : new Promise((r) => V7.wait.push(r)));
   const v7Node = (k) => nodeImgObj(k);
+  const v7Url = () => 'art-v7.js' + (window.LR_VER && LR_VER['art-v7.js'] ? '?v=' + LR_VER['art-v7.js'] : '');
+  const v7Bytes = () => (window.LR_BYTES && LR_BYTES.v7) || 2e7;
+  // 18/12 (funil: metade sai na fase 1): jogador novo esperava a abertura inteira e só então baixava a arte da fase,
+  // com a logo parada em 0%. Agora o arquivo só BAIXA durante a abertura (sem montar nem decodificar imagens, que é o que
+  // disputava com o vídeo); a montagem continua depois da abertura, em loadV7.
+  function prefetchV7() {
+    if (V7.pre || V7.started || V7.done || window.ART_V7 || !window.fetch || !window.ReadableStream) return;
+    V7.pre = fetch(v7Url()).then((r) => {
+      if (!r.ok || !r.body) return null;
+      const rd = r.body.getReader(), parts = []; let n = 0;
+      const read = () => rd.read().then((x) => {
+        if (x.done) return new Blob(parts, { type: 'text/javascript' });
+        parts.push(x.value); n += x.value.length; V7.p = Math.max(V7.p, Math.min(0.9, 0.9 * n / v7Bytes()));
+        return read();
+      });
+      return read();
+    }).catch(() => null);
+    // montagem: uma imagem por intervalo do navegador (ART.loadExtra), então pode seguir com o vídeo rodando
+    if (V7_MONTA_NA_ABERTURA) V7.pre.then((blob) => { if (blob) loadV7(); });
+  }
+  const V7_MONTA_NA_ABERTURA = true;
   function loadV7() {
+    if (V7.started) return;
+    V7.started = true;
     const finish = () => {
       if (V7.done) return;
       V7.done = true;
+      markGemsReady();
       V7.wait.splice(0).forEach((r) => r());
       if (scene === 'play' && state) { paintV7HUD(); paintBoostBar(); fitBoard(); }
     };
@@ -6676,18 +6949,32 @@
         im.onload = () => { V7.bg[k] = im; if (scene === 'play' && level) { layout(); } };
         im.src = P.fundos[k];
       }
-      ART.loadExtra(P, finish, () => {});
+      V7.p = Math.max(V7.p, 0.9);
+      ART.loadExtra(P, finish, (f) => { V7.p = Math.max(V7.p, 0.9 + 0.1 * (f || 0)); }, markGemsReady);
     };
     if (window.ART_V7) return merge();
-    const url = 'art-v7.js' + (window.LR_VER && LR_VER['art-v7.js'] ? '?v=' + LR_VER['art-v7.js'] : '');
-    LRCarga.baixar(url, (window.LR_BYTES && LR_BYTES.v7) || 2e7, () => {}).then((ok) => { if (!ok) return finish(); merge(); });
+    const comum = () => LRCarga.baixar(v7Url(), v7Bytes(), (f) => { V7.p = Math.max(V7.p, 0.9 * f); }).then((ok) => { if (!ok) return finish(); merge(); });
+    if (!V7.pre) return comum();
+    // já baixado (ou baixando) durante a abertura: só injeta; se falhou, baixa do jeito de sempre
+    V7.pre.then((blob) => {
+      if (!blob) return comum();
+      const u = URL.createObjectURL(blob), s = document.createElement('script');
+      s.onload = () => { URL.revokeObjectURL(u); merge(); };
+      s.onerror = () => { URL.revokeObjectURL(u); comum(); };
+      s.src = u; document.body.appendChild(s);
+    });
   }
 
   // ---------- laço principal ----------
   let last = performance.now(), lastDt = 0.016;
   function frame(t) {
     if (scene === 'intro' && introDone) { last = t; requestAnimationFrame(frame); return; }
-    const dt = Math.min(0.05, (t - last) / 1000);
+    const elapsed = Math.max(0, (t - last) / 1000);
+    if (scene !== 'play') hitPause = hitShake = 0;
+    const held = Math.min(elapsed, hitPause);
+    hitPause -= held;
+    hitShake = Math.max(0, hitShake - elapsed);
+    const dt = Math.min(.05, elapsed - held);
     last = t; lastDt = dt;
     vigiarTelas();
     stepTime(dt);
@@ -6695,7 +6982,7 @@
     kaiFace(); // prévia v7: rosto do Kai reage no topo
     if (f1 && f1.uma && (scene !== 'play' || level !== f1.L)) f1Close(); // saiu da fase: tira o tabuleiro do módulo
     draw();
-    probeGfx(dt);
+    probeGfx(Math.min(.05, elapsed));
     // a dica do tutorial some se o jogador sair da fase, e acompanha o tabuleiro se a tela mudar de tamanho
     if (tutTip) { if (scene !== 'play' || (!firstLesson() && !tutorialMove && !(f1 && tutTip.classList.contains('f1-tip')))) hideTutorialTip(); else placeTutorialTip(); }
     requestAnimationFrame(frame);
@@ -6825,12 +7112,16 @@
     } else $('hammerIc').src = ART.icon('hammer', 80);
     if (!window.ART_DATA) GEM3D.init();
     ART.clearCache();
+    if (save.gemChoice === 1) loadV7();
     const loadingDone = LRCarga.fim(); // 100% só com o jogo montado
     Ads.loading(false);
     // Não disputar o decodificador e a memória com as artes de outras fases durante a abertura.
+    const firstBoot = needsFirstEntry(); // jogador novo vai direto da abertura para a fase 1
     function loadAfterIntro() {
       if (introDone || $('loading') || ticketSyncPending) return setTimeout(loadAfterIntro, 500);
-      loadExtra();
+      // 18/12: a fase 1 não usa o pacote extra (chefes, bichos, mapa). Para o jogador novo ele vem depois da arte da fase,
+      // em vez de dividir a rede com ela; quem já joga continua baixando os dois juntos.
+      if (firstBoot) v7Ready().then(loadExtra); else loadExtra();
       loadV7();
       setTimeout(loadWords, 300);
     }
@@ -6924,8 +7215,6 @@
     else if (route === '#conta') openAccount();
     // #mapademoN: tela inicial com a fase N liberada (teste)
     else if (/^#mapademo\d*$/.test(route)) { const u = +route.slice(9) || 7; save.unlocked = u; for (let i = 1; i < u; i++) save.stars[i] = (i % 3) + 1; openMenu(); }
-    else if (route === '#reliquias') openRelics();
-    else if (route === '#desafios') openChallenges();
     else if (route === '#missoes') { openMap(); HOME_OPEN.missions(); }
     else if (/^#loja/.test(route)) { const m2 = /^#loja-(\w+)(?:-(\w+))?/.exec(route); if (m2 && m2[2]) { save.skins[{ gems: 'gem', words: 'word', trail: 'trail' }[m2[1]]] = m2[2]; applySkins(); } openMap(); openShop(null, m2 ? m2[1] : null); }
     // #pelesN: fase N com a skin de joia/rastro dada (#peles3-gold-fire), pra print

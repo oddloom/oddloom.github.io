@@ -1,6 +1,13 @@
 /* Tela inicial: três faixas da arte (topo, meio, abas) posicionadas pelo home.js em px da arte (941 de largura) */
 html #screen-menu.home { position: fixed; inset: 0; top: 0; bottom: 0; padding: 0; gap: 0; overflow: hidden; touch-action: manipulation; --hm-safe-top: var(--safe-top, 0px); --hm-safe-bottom: var(--safe-bottom, 0px); background: #0f2a1c; }
 html #screen-menu.home:not([hidden]) { display: block; }
+html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-select: none; }
+.home .hm-bg[hidden] { display: none; }
+/* um losango por cenário liberado (dourado = o que está na tela) */
+.home .hm-dots { position: absolute; left: 0; right: 0; top: 655px; display: flex; justify-content: center; gap: 24px; pointer-events: none; }
+.home .hm-dots[hidden] { display: none; }
+.home .hm-dots i { width: 18px; height: 18px; transform: rotate(45deg); background: #7a6a48; border: 4px solid #2a1a08; box-shadow: 0 3px 6px #000a; }
+.home .hm-dots i.on { background: #ffd968; box-shadow: 0 0 16px #ffd968, 0 3px 6px #000a; }
 .home .hm-bg { position: absolute; inset: 0; background: center / cover no-repeat; }
 .home .hm-slice { position: absolute; left: 0; top: 0; width: 941px; transform-origin: 0 0; pointer-events: none; background: url(assets/inicio/interface.webp?v=84) no-repeat; }
 .home #hmTop { height: 200px; background-position: 0 0; }
@@ -158,3 +165,36 @@ body .praise.info { z-index: 2100; }
 .home #hmGuide #hmNext { padding:4px 18px; border:2px solid #ffdb75; border-radius:22px; color:white; background:linear-gradient(#51ab32,#227622); text-shadow:0 1px 2px #15290d; box-shadow:inset 0 -3px #175219; }
 .home #hmGuide button:focus-visible { outline:2px solid white; }
 .intro button { position: absolute; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); min-height: 44px; padding: 0 20px; font: inherit; font-size: 17px; color: #fff; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.55); border-radius: 22px; cursor: pointer; }
+
+/* Guia da Home e seletor de avatar do Ranking */
+.lrw-picker .lrw-pick-card,.home #hmGuide .hm-tip{
+ background:none;border:solid transparent 12px;border-image:url(assets/santuario/ui/card-pedra.webp) 68 fill / 17px stretch;border-radius:0;box-shadow:none;filter:drop-shadow(0 5px 6px #000b);color:#fff6de;text-shadow:0 2px 2px #140d08}
+.lrw-picker .lrw-pick-card{padding:12px 6px}
+.home #hmGuide .hm-tip{padding:8px 10px 6px}
+.home #hmGuide .hm-tip::after{background:#36342a;border-color:#efc477;bottom:-15px}
+.home #hmGuide .hm-tip.below::after{top:-15px;bottom:auto}
+.lrw-pick-card>strong,.home #hmGuide .hm-heading strong{font:400 19px/1.25 'Uncial Antiqua',serif;color:#ffe6a0}
+.home #hmGuide #hmNext,.lrw .lrw-picker .lrw-small,.home #hmGuide #hmSkip{
+ background:none;border:solid transparent 0;border-image:url(assets/santuario/ui/btn-ouro.webp) 40 148 fill / 11px 23px stretch;box-shadow:none;border-radius:0;color:#fff0bd;text-shadow:0 2px 2px #160d05;min-height:44px;padding:6px 25px;font:400 15px/1.15 'Uncial Antiqua',serif}
+.home #hmGuide #hmSkip,.lrw .lrw-picker .lrw-small{border-image:url(assets/santuario/ui/btn-pedra.webp) 40 142 fill / 11px 22px stretch}
+
+
+.pf-card .pf-pick.on { background: url(assets/santuario/ui/card-pedra.webp) center/100% 100%; border-color:#ffe6a0; }
+
+/* Escolha após a primeira vitória */
+.ui-kit .card.jewelCard { width:min(96vw,410px); padding:76px 26px 35px; max-height:94dvh; }
+.jewelRows {display:flex;gap:6px;justify-content:center}
+.jewelOption,.jewelConfirm,.jewelWin {font-family:inherit;line-height:1.2;color:#fff4cf;text-shadow:0 2px 2px #241909;background:none;border:12px solid transparent;border-image:url(assets/santuario/ui/card-pedra.webp) 68 fill / 13px stretch}
+.jewelOption {flex:1;min-width:0;padding:4px 0;position:relative;font-size:16px}
+.jewelOption span {display:grid;grid-template-columns:repeat(2,1fr);justify-items:center}
+.jewelOption img {width:min(13vw,50px);max-width:100%;aspect-ratio:1;object-fit:contain}
+.jewelOption[aria-pressed=true] {filter:drop-shadow(0 0 4px #ffc03b);color:#ffe680}
+.jewelOption[aria-pressed=true]::after {content:'✓';position:absolute;right:-10px;top:-14px;color:#fff4af;font-size:22px;text-shadow:0 1px 4px #291000}
+.jewelConfirm,.jewelWin {display:block;margin:12px auto 0;border-image:url(assets/santuario/ui/btn-ouro.webp) 40 148 fill / 13px 28px stretch;padding:6px 22px;font-size:17px;font-weight:bold}
+#winV7 .jewelWin {position:absolute;z-index:5;top:14%;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;text-align:center}
+@media(max-width:359px), (max-height:620px) {
+ .jewelRows {flex-direction:column}
+ .jewelOption span {grid-template-columns:repeat(6,1fr)}
+ .jewelOption img {width:100%}
+ .jewelOption {flex:auto}
+}

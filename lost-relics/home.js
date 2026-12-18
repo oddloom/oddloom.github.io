@@ -10,6 +10,91 @@
   const $ = (id) => document.getElementById(id);
   let api = null, timer = 0, visible = false;
 
+  // Deslizar na Home revê os cenários já liberados. Só muda o fundo: a fase atual e o save ficam como estão.
+  let seen = 0, drag = null, sliding = 0;   // seen = mundo antigo em exibição (0 = o atual)
+  const bgOf = (w) => 'url(' + BASE + 'fundo-' + w + '.webp)';
+  const currentWorld = () => worldOf(api.state().level) + 1;
+  const shownWorld = (cur) => (seen && seen < cur ? seen : cur);
+  function setWorld(w, cur) {
+    const bg = $('hmBg');
+    if (bg.dataset.w !== String(w)) { bg.dataset.w = w; bg.style.backgroundImage = bgOf(w); }
+    const dots = $('hmDots');
+    dots.hidden = cur < 2;
+    if (dots.children.length !== cur) dots.innerHTML = '<i></i>'.repeat(cur);
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i + 1 === w));
+  }
+  // bg acompanha o dedo (x em px); o vizinho entra pelo lado oposto
+  function place2(x, side, ms) {
+    const bg = $('hmBg'), next = $('hmBgNext'), vw = $('screen-menu').clientWidth;
+    const move = ms ? 'transform ' + ms + 'ms cubic-bezier(.22,1,.36,1)' : 'none';
+    bg.style.transition = next.style.transition = move;
+    bg.style.transform = x ? 'translateX(' + x + 'px)' : '';
+    next.style.transform = 'translateX(' + (x - side * vw) + 'px)';
+  }
+  function settle() {
+    clearTimeout(sliding); sliding = 0; drag = null;
+    const bg = $('hmBg'), next = $('hmBgNext');
+    bg.style.transition = bg.style.transform = next.style.transition = next.style.transform = '';
+    next.hidden = true;
+  }
+  // side: 1 = o vizinho vem da esquerda (cenário anterior), -1 = vem da direita
+  function finish(target, side, x, commit, cur) {
+    const vw = $('screen-menu').clientWidth;
+    place2(x, side);
+    void $('hmBg').offsetWidth;
+    place2(commit ? side * vw : 0, side, 260);
+    sliding = setTimeout(() => {
+      if (commit) seen = target === cur ? 0 : target;
+      setWorld(shownWorld(cur), cur);
+      settle();
+    }, 270);
+  }
+  function neighbor(target) { const n = $('hmBgNext'); n.style.backgroundImage = bgOf(target); n.hidden = false; }
+  function swipeInit() {
+    const sc = $('screen-menu');
+    const next = document.createElement('div'); next.id = 'hmBgNext'; next.className = 'hm-bg'; next.hidden = true;
+    $('hmBg').after(next);
+    const dots = document.createElement('div'); dots.id = 'hmDots'; dots.className = 'hm-dots'; dots.hidden = true;
+    dots.setAttribute('aria-hidden', 'true');
+    $('hmMid').appendChild(dots);
+    sc.addEventListener('pointerdown', (e) => {
+      if (!visible || drag || sliding || !e.isPrimary || $('hmGuide') || e.target.closest('button') || currentWorld() < 2) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, on: false };
+    });
+    sc.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.on) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
+        drag.on = true;
+        try { sc.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      const cur = currentWorld(), side = dx > 0 ? 1 : -1, target = shownWorld(cur) - side;
+      if (target >= 1 && target <= cur) { neighbor(target); place2(dx, side); }
+      else { $('hmBgNext').hidden = true; place2(dx * 0.12, side); }   // ponta: sem cenário futuro
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag; drag = null;
+      if (!d.on) return;
+      const dx = e.clientX - d.x, cur = currentWorld(), side = dx > 0 ? 1 : -1, target = shownWorld(cur) - side;
+      const valid = target >= 1 && target <= cur;
+      const commit = valid && e.type === 'pointerup' && (Math.abs(dx) > sc.clientWidth * 0.22 || (Math.abs(dx) > 40 && e.timeStamp - d.at < 300));
+      if (valid) finish(target, side, dx, commit, cur);
+      else { place2(0, side, 200); sliding = setTimeout(settle, 210); }
+    };
+    sc.addEventListener('pointerup', end);
+    sc.addEventListener('pointercancel', end);
+  }
+  // botão Home já na Home: volta deslizando para o cenário atual
+  function backToCurrent() {
+    const cur = currentWorld();
+    if (sliding || drag || shownWorld(cur) === cur) return;
+    neighbor(cur);
+    finish(cur, -1, 0, true, cur);
+  }
+  function reset() { seen = 0; if (api && $('hmBgNext')) { settle(); paint(); } }
+
   // texto que encolhe até caber na largura da caixa
   function fit(el, size) {
     el.style.fontSize = size + 'px';
@@ -136,9 +221,8 @@
   function paint() {
     if (!api || !visible) return;
     const s = api.state();
-    const w = worldOf(s.level) + 1;
-    const bg = $('hmBg');
-    if (bg.dataset.w !== String(w)) { bg.dataset.w = w; bg.style.backgroundImage = 'url(' + BASE + 'fundo-' + w + '.webp)'; }
+    const cur = worldOf(s.level) + 1;
+    setWorld(shownWorld(cur), cur);
     const av = $('hmAvatar').firstChild;
     if (av.getAttribute('src') !== s.avatar) av.src = s.avatar;
     $('hmAvatar').setAttribute('aria-label', s.labels.profile);
@@ -164,25 +248,26 @@
     play.disabled = s.canPlay === false;
     play.innerHTML = '<span class="play-main">' + s.play + '</span>';
     fit(play.firstChild, 64);
-    for (const [id, label, badge] of [['btnShop', s.labels.shop, false], ['btnMissions', s.labels.missions, s.badges.missions], ['btnRestore', s.labels.challenges, s.badges.chal],
+    for (const [id, label, badge] of [['btnShop', s.labels.shop, false], ['btnMissions', s.labels.missions, s.badges.missions], ['btnRestore', s.labels.home, false],
       ['btnWeekly', root.LRRanking.title(), false], ['btnChallenges', s.labels.guild, false]]) {
       const b = $(id), t = b.querySelector('.hm-tab');
       b.setAttribute('aria-label', id === 'btnMissions' && s.templeProgress ? label + ' ' + s.templeProgress : label);
       if (t) t.textContent = '';
       b.querySelector('.hm-dot').hidden = !badge;
     }
-    $('btnRestore').setAttribute('aria-disabled', String(s.locks.challenges));
+    $('btnRestore').setAttribute('aria-current', 'page');
     $('btnChallenges').setAttribute('aria-disabled', 'true');
   }
 
   function show() {
+    if (seen || drag || sliding) { seen = 0; settle(); }
     visible = true;
     paint(); layout(); paint();
     if (document.fonts?.status === 'loading') document.fonts.ready.then(paint);
     clearInterval(timer);
     timer = setInterval(() => { if ($('screen-menu').hidden) return hide(); paintEnergy(); }, 1000);
   }
-  function hide() { visible = false; clearInterval(timer); timer = 0; guide(null); }
+  function hide() { if (drag || sliding) settle(); visible = false; clearInterval(timer); timer = 0; guide(null); }
 
   function init(a) {
     api = a;
@@ -197,7 +282,8 @@
     on('hmStarter', () => api.open('starter'));
     on('btnShop', () => api.open('shop'));
     on('btnMissions', () => api.open('missions'));
-    on('btnRestore', () => api.open('challenges'));
+    swipeInit();
+    on('btnRestore', () => backToCurrent());
     on('btnWeekly', () => api.open('champions'));
     on('btnChallenges', () => api.open('guild'));
     root.addEventListener('resize', layout);
@@ -206,7 +292,7 @@
   }
 
   function screenNav(nav, labels, current, onSelect) {
-    for (const key of ['shop', 'missions', 'challenges', 'champions', 'guild']) {
+    for (const key of ['shop', 'missions', 'home', 'champions', 'guild']) {
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.className = 'lrw-' + key;
@@ -218,6 +304,6 @@
     }
   }
 
-  root.LRHome = { init, show, hide, paint, layout, guide, available, worldOf, templeProgress, screenNav };
+  root.LRHome = { init, show, hide, paint, reset, layout, guide, available, worldOf, templeProgress, screenNav };
   if (typeof module !== 'undefined' && module.exports) module.exports = { worldOf, templeProgress };
 })(typeof window !== 'undefined' ? window : globalThis);

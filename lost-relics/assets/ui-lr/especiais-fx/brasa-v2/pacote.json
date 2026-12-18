@@ -1,0 +1,11 @@
+{
+  "nome": "FX-Brasa-v2",
+  "origem": "Shared/lost-relics-joias-fx17/FX-Brasa-v2/Motor (atlas.json e impactos.mjs sem mudança; PNG -> WebP sem perda)",
+  "origemArte": "18/12: urna A (Urna-A/urna.webp) e pedra preta v4 (Proposta-especiais/sprites-v4) nas cargas do voo; repouso animado antigo removido",
+  "atlas": "atlas.json",
+  "desenho": "desenho.js",
+  "imagens": { "impactos": "impactos.webp", "urna": "urna.webp", "voo": "escaravelho.webp", "carga:urna": "urna-a.webp", "carga:flecha": "raio-v.webp" },
+  "explosao": { "barrel": "v7_dinamite" },
+  "passo_ms": 53.3,
+  "voo": { "barrel": "v7_besouro+v7_dinamite", "lineH": "v7_besouro+v7_raioH", "lineV": "v7_besouro+v7_raioH", "": "v7_besouro" }
+}

@@ -22,6 +22,7 @@
   // visual: own = id gravado em save.owned; value = skin aplicada (null = a de fábrica); free = já vem com o jogo
   const VISUAL = [
     { id: 'joias_classica', slot: 'gem', own: 'gem.classic', value: null, free: true, name: 'codex.gem.classic' },
+    { id: 'joias_realista', slot: 'gem', own: 'gem.realista', value: 'realista', free: true, name: 'gem.old' },
     { id: 'joias_resgate', slot: 'gem', own: 'gem.resgate', value: 'resgate', free: true, name: 'codex.gem.resgate' },
     { id: 'joias_obsidiana_runica', slot: 'gem', own: 'gem.obsidian', value: 'obsidian', sku: 'skin_obsidian', name: 'codex.gem.obsidian' },
     { id: 'joias_reliquias_ouro', slot: 'gem', own: 'gem.gold', value: 'gold', sku: 'skin_gold', name: 'codex.gem.gold' },
@@ -283,7 +284,7 @@
 
     function visual() {
       const list = VISUAL.concat(LEGACY.filter(owns));
-      const artOf = (v) => (v.art ? (v.art.startsWith('assets/') ? v.art : ctx.art(v.art)) : BASE + v.id + '.webp');
+      const artOf = (v) => v.value === 'realista' ? ART.skinGem(0, 'realista') : (v.art ? (v.art.startsWith('assets/') ? v.art : ctx.art(v.art)) : BASE + v.id + '.webp');
       const action = (v) => {
         if (inUse(v)) return '<button type="button" class="lj-btn plate" data-off="' + v.id + '" aria-label="' + t(L, 'equipped') + '">' + img('placa_equipado') + '</button>';
         if (owns(v)) return '<button type="button" class="lj-btn gold" data-equip="' + v.id + '"><span>' + t(L, 'equip') + '</span></button>';

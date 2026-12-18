@@ -1,0 +1,243 @@
+{
+  "fps": 30,
+  "size": 104,
+  "frames": 8,
+  "rows": {
+    "v7_raioV": {
+      "row": 0,
+      "color": "#29dcff",
+      "duration": 13
+    },
+    "v7_raioH": {
+      "row": 1,
+      "color": "#29dcff",
+      "duration": 13
+    },
+    "v7_dinamite": {
+      "row": 2,
+      "color": "#ff5814",
+      "duration": 15
+    },
+    "v7_besouro": {
+      "row": 3,
+      "color": "#28f791",
+      "duration": 22
+    },
+    "v7_sol": {
+      "row": 4,
+      "color": "#c08aff",
+      "duration": 15
+    },
+    "nova": {
+      "row": 5,
+      "color": "#ff4078",
+      "duration": 17
+    },
+    "v7_raioH+v7_raioH": {
+      "row": 6,
+      "color": "#4f91ff",
+      "duration": 13
+    },
+    "v7_raioH+v7_dinamite": {
+      "row": 7,
+      "color": "#ff8126",
+      "duration": 13
+    },
+    "v7_besouro+v7_raioH": {
+      "row": 8,
+      "color": "#24eacc",
+      "duration": 27
+    },
+    "v7_raioH+v7_sol": {
+      "row": 9,
+      "color": "#73baff",
+      "duration": 30
+    },
+    "v7_dinamite+v7_dinamite": {
+      "row": 10,
+      "color": "#ff3315",
+      "duration": 15
+    },
+    "v7_besouro+v7_dinamite": {
+      "row": 11,
+      "color": "#ff9931",
+      "duration": 22
+    },
+    "v7_dinamite+v7_sol": {
+      "row": 12,
+      "color": "#ed67ff",
+      "duration": 33
+    },
+    "v7_besouro+v7_besouro": {
+      "row": 13,
+      "color": "#64fc65",
+      "duration": 26
+    },
+    "v7_besouro+v7_sol": {
+      "row": 14,
+      "color": "#59ecaf",
+      "duration": 34
+    },
+    "v7_sol+v7_sol": {
+      "row": 15,
+      "color": "#ac61ff",
+      "duration": 21
+    },
+    "nova+v7_raioH": {
+      "row": 16,
+      "color": "#55ceff",
+      "duration": 17
+    },
+    "nova+v7_dinamite": {
+      "row": 17,
+      "color": "#ff6324",
+      "duration": 17
+    },
+    "nova+v7_besouro": {
+      "row": 18,
+      "color": "#31ef90",
+      "duration": 17
+    },
+    "nova+v7_sol": {
+      "row": 19,
+      "color": "#db80ff",
+      "duration": 23
+    },
+    "nova+nova": {
+      "row": 20,
+      "color": "#ff2368",
+      "duration": 23
+    }
+  },
+  "urn": {
+    "size": 156,
+    "columns": 7,
+    "frames": 21,
+    "charge": 6,
+    "cobre": "3x3 a partir da origem",
+    "fps": 30
+  },
+  "blend": "source-over",
+  "idle": {
+    "file": "especiais.png",
+    "rows": [
+      "v7_raioH",
+      "v7_raioV",
+      "v7_dinamite",
+      "v7_besouro",
+      "v7_sol",
+      "nova"
+    ],
+    "frameSize": 156,
+    "columns": 12,
+    "fps": 10
+  },
+  "stripsPerRow": 2,
+  "voo": {
+    "file": "escaravelho.png",
+    "size": 104,
+    "frames": 8,
+    "escala": 2,
+    "fps": 30,
+    "linhas": {
+      "besouro_jade": 0,
+      "besouro_flecha": 1,
+      "besouro": 2,
+      "urna_pendurada": 3
+    },
+    "estilos": {
+      "v7_besouro": {
+        "estilo": "jade",
+        "arco": 0.24,
+        "rastro": 0.42,
+        "cores": [
+          "#0e1e16",
+          "#28dc78",
+          "#c8ffdc"
+        ],
+        "larguras": [
+          0.52,
+          0.23,
+          0.07
+        ],
+        "sprite": "besouro_jade",
+        "tamanho": 0.5
+      },
+      "v7_besouro+v7_besouro": {
+        "estilo": "jade",
+        "arco": 0.24,
+        "rastro": 0.42,
+        "cores": [
+          "#0e1e16",
+          "#28dc78",
+          "#c8ffdc"
+        ],
+        "larguras": [
+          0.52,
+          0.23,
+          0.07
+        ],
+        "sprite": "besouro_jade",
+        "tamanho": 0.5
+      },
+      "v7_besouro+v7_sol": {
+        "estilo": "jade",
+        "arco": 0.24,
+        "rastro": 0.42,
+        "cores": [
+          "#0e1e16",
+          "#28dc78",
+          "#c8ffdc"
+        ],
+        "larguras": [
+          0.29,
+          0.13,
+          0.04
+        ],
+        "sprite": "besouro_jade",
+        "tamanho": 0.28
+      },
+      "v7_besouro+v7_raioH": {
+        "estilo": "flecha",
+        "arco": 0,
+        "rastro": 0.5,
+        "cores": [
+          "#0e0a22",
+          "#29dcff",
+          "#ecfcff"
+        ],
+        "larguras": [
+          0.27,
+          0.15,
+          0.06
+        ],
+        "paralelas": 0.13,
+        "divisas": 5,
+        "sprite": "besouro_flecha",
+        "tamanho": 0.5
+      },
+      "v7_besouro+v7_dinamite": {
+        "estilo": "urna",
+        "arco": -0.42,
+        "arcoMax": 1.5,
+        "rastro": 0.3,
+        "cores": [
+          "#300a0a",
+          "#ff6e14",
+          "#fff0b4"
+        ],
+        "larguras": [
+          0.58,
+          0.35,
+          0.12
+        ],
+        "brasas": 7,
+        "sprite": "besouro",
+        "tamanho": 0.5,
+        "carga": "urna_pendurada",
+        "cargaTamanho": 0.5,
+        "cargaDy": 0.37
+      }
+    }
+  }
+}

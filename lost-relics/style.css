@@ -1722,7 +1722,7 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
 .chal-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding-left: 3px; }
 .chal-foot small { flex: 1; min-width: 0; font: 700 12px/1.35 var(--f-body); color: #9ff0dd; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
 .chal-foot small .gem-ic { width: 16px; height: 16px; vertical-align: -3px; }
-.ui-kit .card.exp-page button.chal-go, .exp-page button.chal-go { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 126px; max-width: 54%; min-height: 46px; margin: 0; padding: 0 2px; border: 10px solid transparent; border-width: 8px 20px; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 9px 26px stretch; background: none; color: #fff1b8; font: 900 14px var(--f-display); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 2px 3px #000; cursor: pointer; }
+.ui-kit .card.exp-page button.chal-go, .exp-page button.chal-go, .ui-kit .card.set-pop button.chal-go, .set-pop button.chal-go { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 126px; max-width: 54%; min-height: 46px; margin: 0; padding: 0 2px; border: 10px solid transparent; border-width: 8px 20px; border-image: url('assets/ui-lr/placa-ouro.webp') 30 104 fill / 9px 26px stretch; background: none; color: #fff1b8; font: 900 14px var(--f-display); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 2px 3px #000; cursor: pointer; }
 .ui-kit .card.exp-page button.chal-go.buy, .exp-page button.chal-go.buy { border-image-source: url('assets/ui-lr/placa-pedra.webp'); }
 .fit { display: inline-block; white-space: nowrap; }
 .ui-kit .card.exp-page button.chal-go, .exp-page button.chal-go { padding: 0 11px; max-width: 62%; }
@@ -2750,13 +2750,18 @@ html .first-session-menu .menu-buttons .btn#btnPlay {
   font-size: clamp(18px, 5vw, 22px);
 }
 .tut-tip.first-swap-tip {
+  /* 18/12: placa de pedra pintada do jogo (antes era um painel verde liso em CSS) */
+  box-sizing: border-box;
   max-width: min(calc(100vw - 24px), 340px);
-  padding: 8px 12px;
-  background: #142019;
-  color: #fff6d6;
-  border: 1px solid #ddb866;
-  font-size: 14px;
+  padding: 0 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 12px 30px;
+  border-image: url('assets/ui-lr/placa-pedra.webp') 30 104 fill / 12px 36px stretch;
+  color: #ffe6a0;
+  font-size: 15px;
   line-height: 1.25;
+  text-shadow: 0 2px 2px #000;
 }
 .card.first-win-card .btns #mNext {
   min-height: 48px;
@@ -4573,3 +4578,27 @@ html .rk-hud h2.rk-titulo, html.ui-kit .card .rk-hud h2.rk-titulo { position: ab
 .rk-titulo text { fill: #fff2be; font-family: var(--f-body), sans-serif; font-weight: 900; font-size: 60px; letter-spacing: 1px; paint-order: stroke; stroke: #643205; stroke-width: 5px; filter: drop-shadow(0 2px 1px #452007); }
 .rk-titulo:lang(ja) text { font-size: 52px; letter-spacing: normal; }
 .rk-titulo:lang(hi) text { font-family: "Noto Sans Devanagari", "Nirmala UI", sans-serif; font-size: 50px; letter-spacing: normal; transform: translateY(3px); stroke-width: 3.5px; }
+
+/* Aviso curto de joias novas (7º dia do Ticket): uma linha de joias e o botão dourado dos Desafios */
+.set-pop .set-name { margin: 0; }
+.set-pop .set-row { display: flex; justify-content: center; align-items: center; gap: 2px; margin: 2px 0; }
+.set-pop .set-row img { flex: 0 1 40px; min-width: 0; width: 40px; height: auto; aspect-ratio: 1; }
+.set-pop .info-line { margin: 0; font-size: 13px; line-height: 1.35; text-align: center; }
+.ui-kit .card.set-pop .btns button.chal-go, .set-pop .btns button.chal-go { align-self: center; min-width: 160px; max-width: 100%; }
+/* mesma moldura pintada, em escala menor (72%): sobra largura pras joias de ~40px numa linha */
+.ui-kit .modal:has(.card.set-pop) { padding-inline: 10px; }
+.ui-kit .card.set-pop { --cw: min(400px, calc(100vw - 20px)); gap: 12px;
+  border-image-width: calc(var(--cw) * .2026) calc(var(--cw) * .144) calc(var(--cw) * .2507) calc(var(--cw) * .144);
+  padding: calc(var(--cw) * .165 + 6px) calc(var(--cw) * .11) calc(var(--cw) * .137 + 6px); }
+.ui-kit .card.set-pop > h2.plaque-title { left: calc(var(--cw) * .23); right: calc(var(--cw) * .23); top: calc(var(--cw) * .085); }
+.ui-kit .card.set-pop .btns button.chal-go, .set-pop .btns button.chal-go { padding: 0 14px; font-size: 13px; letter-spacing: .03em; white-space: nowrap; }
+/* mesma moldura do aviso de marco (antes só existia no map3.css, que o jogo não carrega) */
+#modalCard.mk-pop h2 { font-size: min(23px, 5.8vw); padding: 0 24px; line-height: 1.15; }
+.set-pop .set-row { gap: 0; padding: 0 6px; }
+.ui-kit .card.set-pop .btns { margin-inline: 0; }
+
+/* 18/12: a mão do tutorial vivia no map3.css, que saiu do index.html junto com o mapa antigo; sem isto a mão da fase 1 não aparecia */
+.f1-hand { position: fixed; z-index: 60; width: 54px; height: 54px; margin: -6px 0 0 -14px; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); animation: f1hand 1.6s ease-in-out infinite; }
+.f1-hand svg { width: 100%; height: 100%; }
+@keyframes f1hand { 0%, 12% { transform: translate(0, 0) scale(1); opacity: 0; } 20% { opacity: 1; transform: translate(0, 0) scale(.88); } 62% { transform: translate(var(--dx), var(--dy)) scale(.88); opacity: 1; } 78%, 100% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .f1-hand { animation-duration: 2.6s; } }

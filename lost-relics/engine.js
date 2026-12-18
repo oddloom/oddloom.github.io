@@ -1745,6 +1745,50 @@
     return ea < eb ? [low, b] : [a, low];
   }
 
+  // 18/12 (Moa: "pagar e devolver"): Desafios saiu do jogo. Paga uma vez o que estava pendente de relíquias/altar
+  // e devolve o que foi gasto para desbloquear desafios. Devolve quantas moedas entraram.
+  const SETTLE_UNTIL = Date.UTC(2027, 0, 1); // conta criada depois disso nunca teve relíquias para receber
+  // 18/12 (Crítico): base congelada da carteira = chefes vencidos que ela ainda não resgatou + altares que ela já pagou.
+  // relicsPaid e altarPaid são juntados pelo maior valor dos dois aparelhos, mas as moedas vêm de uma carteira só.
+  function relicBasisOf(wallet) {
+    const st = wallet.stars || {}, paid = wallet.relicsPaid || {};
+    return { ids: Object.keys(st).filter((k) => st[k] && !paid[k]).map(Number), total: Object.values(st).reduce((a, n) => a + (+n || 0), 0), altarPaid: Math.max(0, Math.floor(+wallet.altarPaid || 0)), own: 1 };
+  }
+  function settleRemoved(save, rules) {
+    let coins = 0;
+    for (const k in rules.chal) {
+      if (!save.chalBasis) save.chalBasis = Object.assign({}, save.chalBought); // congela o que foi comprado até o 1º acerto
+      if (!save.chalBasis[k] || (save.chalRefunded || {})[k]) continue;
+      coins += rules.chal[k];
+      save.chalRefunded = Object.assign({}, save.chalRefunded, { [k]: 1 });
+    }
+    const firstCheck = !save.relicSettled;
+    save.relicSettled = 1; // mesmo sem pendência, não pagar conquistas futuras
+    if (firstCheck && (+save.adSince || 0) < SETTLE_UNTIL) {
+      const paid = save.relicsPaid || {};
+      const eligible = save.relicBasis || (save.relicBasis = relicBasisOf(save));
+      // base "own": já leva o que ESTA carteira resgatou à mão (relicsPaid/altarPaid juntados do outro aparelho não contam)
+      const ids = rules.bosses.filter(id => eligible.ids.includes(id) && (eligible.own || !paid[id]));
+      const total = eligible.total;
+      const altars = Math.max(0, Math.floor(total / rules.altarStars) - (eligible.own ? (+eligible.altarPaid || 0) : (save.altarPaid || 0)));
+      const due = ids.length * rules.relic + altars * rules.altar;
+      if (due) {
+        // Só resgates manuais entram nos mapas globais. A quitação automática
+        // acompanha a carteira em walletMarks, inclusive ao trocar de aparelho.
+        coins += due;
+      }
+    }
+    if (coins) save.coins = Math.max(0, +save.coins || 0) + coins;
+    return coins;
+  }
+  // as marcas do acerto andam junto com as moedas: se o outro save ganhar a carteira, ela ainda recebe
+  function walletMarks(out, wallet) {
+    for (const k of ['chalRefunded', 'relicSettled', 'relicBasis', 'chalBasis']) { if (wallet[k] != null) out[k] = wallet[k]; else delete out[k]; }
+    // carteira que ainda não acertou leva a própria base (não herda a do outro aparelho)
+    if (!wallet.relicSettled && !wallet.relicBasis) out.relicBasis = relicBasisOf(wallet);
+    if (!wallet.chalBasis) out.chalBasis = Object.assign({}, wallet.chalBought);
+  }
+
   function mergeSaves(a, b) {
     if (!a) return b; if (!b) return a;
     [a, b] = sameEra(a, b);
@@ -1756,8 +1800,10 @@
     if (a.resetNotice || b.resetNotice) out.resetNotice = 1;
     const maxMap = (k) => { const m = Object.assign({}, older[k]); for (const i in newer[k] || {}) m[i] = Math.max(+m[i] || 0, +newer[k][i] || 0); out[k] = m; };
     ['stars', 'best', 'hardBest', 'seals', 'relicsPaid', 'chalBought', 'areaProgress'].forEach((k) => { if (older[k] || newer[k]) maxMap(k); });
+    walletMarks(out, newer);
     ['unlocked', 'peak', 'era', 'wins', 'altarPaid', 'expBest', 'rushBest', 'fogShown', 'tutorialDone', 'feedbackRewarded', 'beetleTut', 'introSeen'].forEach((k) => { if (older[k] != null || newer[k] != null) out[k] = Math.max(+older[k] || 0, +newer[k] || 0); });
     out.owned = [...new Set([...(older.owned || []), ...(newer.owned || [])])];
+    if (a.gemChoice || b.gemChoice) out.gemChoice = Math.max(+a.gemChoice || 0, +b.gemChoice || 0);
     if (older.skins || newer.skins) out.skins = Object.assign({}, older.skins, newer.skins);
     if (older.iapDone || newer.iapDone) out.iapDone = Object.assign({}, older.iapDone, newer.iapDone);
     mergeWallet(out, older, newer);
@@ -1866,6 +1912,7 @@
 
     // O guia pertence à conta. Uma troca de titular não deve importar as etapas do anterior.
     if (owner === 'other') {
+      out.gemChoice = +account.gemChoice || 0;
       for (const k of ['introSeen', 'homeLesson', 'homeTourStep', 'tutorialDone', 'resetSeen']) out[k] = +account[k] || 0;
     }
 
@@ -1882,6 +1929,7 @@
     out.diamonds = whole(account.diamonds) + Math.min(bought, mine);
 
     if (keepAccount) {
+      walletMarks(out, account);
       // o que foi resgatado no aparelho foi descartado junto com as moedas: vale o estado da conta (nada é pago duas vezes)
       out.dailyReward = Object.assign({}, account.dailyReward || { day: 0, last: 0, streak: 0 });
       out.missions = account.missions || null;
@@ -1891,6 +1939,7 @@
       if (account.oncaPrize) out.oncaPrize = 1; else delete out.oncaPrize;
     } else {
       if (account.coins != null || device.coins != null) out.coins = Math.max(whole(out.coins), whole(device.coins));
+      walletMarks(out, whole(device.coins) > whole(account.coins) ? device : account);
       const items = Object.assign({}, out.items);
       for (const k in device.items || {}) items[k] = Math.max(whole(items[k]), whole(device.items[k]));
       out.items = items;
@@ -1957,7 +2006,7 @@
 
   const api = {
     DIAMOND_RATE, convertDiamonds, blueWin, ERA, resetProgress, TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
-    mergeSaves, mergeBlue, loginMerge, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
+    mergeSaves, mergeBlue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, collectPebbles, doSwap, activateSpecial, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isSpecial, flooded, isExit, bossPos, bossCells, countKind, countCocoons,
     specialArea, matchThrough, beetleTarget, BEETLE_FLY,

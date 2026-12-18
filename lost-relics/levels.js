@@ -10,13 +10,27 @@
   const LEVELS = [
     // ---- Mundo 1 = AMAZÔNIA (18/10, pedido dele): fases 1-21, introdutórias, com todos os tutoriais e os bichos da floresta ----
     // (jiboia, sapo e aranha). As fases que eram 1-51 andaram +15 (save.v3 no game.js migra o progresso).
-    { /*1*/ fundo: 'selva',  moves: 15, colors: 5, goals: [{ type: 'score', target: 1500 }], tut: 'swap', layout: FULL },
-    { /*2*/ fundo: 'selva',  moves: 18, colors: 5, goals: [{ type: 'collect', color: 0, target: 25 }], tut: 'collect', layout: FULL },
-    { /*3*/ fundo: 'cenote',  moves: 14, colors: 5, goals: [{ type: 'score', target: 5000 }], tut: 'line', layout: FULL },
+    { /*1*/ fundo: 'selva',  moves: 15, colors: 5, goals: [{ type: 'score', target: 1500 }], tut: 'swap', layout: FULL,
+      // lote 1 (Moa, 18/12): só a TROCA, meta de juntar joias (sem meta de pontos). Difícil e Worker seguem a base.
+      campaign: { noSquare: true, moves: 18, stars: [5500, 19000, 31000], goals: [{ type: 'collect', color: 0, target: 24 }] } },
+    { /*2*/ fundo: 'selva',  moves: 18, colors: 5, goals: [{ type: 'collect', color: 0, target: 25 }], tut: 'collect', layout: FULL,
+      // lote 1: a FLECHA logo depois da troca, num tabuleiro de cantos cortados
+      campaign: { noSquare: true, moves: 16, stars: [4500, 14000, 19500], tut: 'line', goals: [{ type: 'make', special: 'line', target: 3 }], layout: [
+        'xx....xx', 'x......x', '........', '........', '........', '........', 'x......x', 'xx....xx'] } },
+    { /*3*/ fundo: 'cenote',  moves: 14, colors: 5, goals: [{ type: 'score', target: 5000 }], tut: 'line', layout: FULL,
+      // lote 1: PRÁTICA sem dica (crítica 18/12): nada novo, treina troca + flecha antes da areia
+      campaign: { noSquare: true, moves: 18, stars: [4500, 13000, 19500], tut: null, goals: [{ type: 'collect', color: 1, target: 24 }, { type: 'make', special: 'line', target: 2 }], layout: [
+        '........', '........', '..x..x..', '........', '........', '..x..x..', '........', '........'] } },
     { /*4*/ fundo: 'selva',  moves: 15, colors: 5, goals: [{ type: 'sand' }], tut: 'sand', layout: [
-      '........', '........', '........', '...ss...', '..ssss..', '...ss...', '........', '........'] },
+      '........', '........', '........', '...ss...', '..ssss..', '...ss...', '........', '........'],
+      // lote 1: AREIA de uma camada, faixa no meio
+      campaign: { noSquare: true, moves: 16, stars: [4500, 18500, 30500], layout: [
+        '........', '........', '.ssssss.', '.ssssss.', '.ssssss.', '........', '........', '........'] } },
     { /*5*/ fundo: 'cenote',  moves: 18, colors: 5, goals: [{ type: 'sand' }], tut: 'barrel', layout: [
-      '........', '.ss..ss.', '.ss..ss.', '........', '........', '.ss..ss.', '.ss..ss.', '........'] },
+      '........', '.ss..ss.', '.ss..ss.', '........', '........', '.ss..ss.', '.ss..ss.', '........'],
+      // lote 1: PRÁTICA da areia sem dica (o Selo foi adiado pela crítica de 18/12)
+      campaign: { noSquare: true, moves: 18, stars: [5500, 18000, 26500], tut: null, goals: [{ type: 'sand' }], layout: [
+        '........', '.ss..ss.', '.ss..ss.', '..s..s..', '..s..s..', '.ss..ss.', '.ss..ss.', '........'] } },
     // fase 6: desafio introdutório de rubis (a onça foi removida)
     { /*6*/ fundo: 'floresta_nuvens',  moves: 16, colors: 5, goals: [{ type: 'collect', color: 0, target: 22 }], layout: FULL },
     { /*7*/ fundo: 'cenote',  moves: 16, colors: 5, goals: [{ type: 'artifact', target: 1 }], artifacts: 1, artifactMax: 1, tut: 'artifact', layout: [

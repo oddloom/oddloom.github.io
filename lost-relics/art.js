@@ -266,7 +266,7 @@
     };
     const load = (src, set) => { left++; loadSrc(src, set, done); };
     if (D.bg) load(D.bg, (im) => { AI.bg = im; });
-    for (const k in D.gems) load(D.gems[k], (im) => { AI.gems[k] = im; });
+    for (const k in D.gems) load(D.gems[k], (im) => { AI.gems[k + '@realista'] = im; if (!AI.gems[k]) AI.gems[k] = im; });
     for (const k in D.ui || {}) {
       left++;
       loadSrc(D.ui[k], (im) => {
@@ -287,11 +287,12 @@
   }
   // pacote extra (art-extra.js, 15/10): chefes, bichos e barra de vida montados depois da abertura,
   // um por vez nos intervalos do navegador, sem converter para PNG dataURL sincrono na main thread
-  function loadExtra(E, onReady, onStep) {
+  function loadExtra(E, onReady, onStep, onGemsReady) {
     const keys = [];
     for (const set of ['gems', 'fx', 'nodes']) for (const k in (E && E[set]) || {}) keys.push([set, k]);
     let i = 0;
     const next = () => {
+      if (onGemsReady && (!keys[i] || keys[i][0] !== 'gems')) { onGemsReady(); onGemsReady = null; }
       if (onStep && keys.length) onStep(i / keys.length);
       if (i >= keys.length) { if (onReady) onReady(); return; }
       const [set, k] = keys[i++];
@@ -299,7 +300,7 @@
         if (set === 'nodes') {
           AI.nodeCanvas[k] = im;
           canvasToUrl(im, (u) => { if (u) { AI.nodes[k] = u; delete AI.nodeCanvas[k]; } });
-        } else { AI[set][k] = im; cache = new Map(); cacheSize = 0; if (set === 'gems') for (const ik in iconCache) delete iconCache[ik]; }
+        } else { AI[set][k] = im; if (set === 'gems') delete skinGemUrls[k]; cache = new Map(); cacheSize = 0; if (set === 'gems') for (const ik in iconCache) delete iconCache[ik]; }
       }, () => setTimeout(next, 16));
     };
     next();
