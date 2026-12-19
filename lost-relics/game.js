@@ -613,7 +613,7 @@
       requestAnimationFrame(frame);
     });
   }
-  function gainFx(kind, n, from, wait) {
+  function gainFx(kind, n, from, wait, noPop) {
     n = Math.floor(+n || 0);
     if (n <= 0) return;
     if (kind !== 'coins' && kind !== 'blue') GAIN_IMG[kind] = LRShop.boostIcon(kind);
@@ -638,7 +638,7 @@
       // Medir depois da entrada do cartão, já na posição final.
       const src = from && Number.isFinite(from.left) ? from : rectOf(from);
       const sx = src ? src.left + src.width / 2 : window.innerWidth / 2, sy = src ? src.top + src.height / 2 : window.innerHeight * 0.55;
-      if (!quiet) gainChip('gain-pop', kind, n, sx, Math.max(40, sy) + (kind === 'blue' && gains.coins ? 40 : 0));
+      if (!quiet && !noPop) gainChip('gain-pop', kind, n, sx, Math.max(40, sy) + (kind === 'blue' && gains.coins ? 40 : 0));
       const k = quiet ? 1 : Math.min(kind === 'coins' ? 9 : 6, n);
       const dst = rectOf(gainSpot(kind, g).icon);
       const tx = dst ? dst.left + dst.width / 2 : sx, ty = dst ? dst.top + dst.height / 2 : 24;
@@ -680,6 +680,7 @@
   let welcomeGift = 0;
   const homeShown = (kind) => Math.max(0, gainBal(kind) - homeGain[kind] - (kind === 'coins' ? welcomeGift : 0) - (gains[kind]?.hidden || 0));
   function flushHomeGain() {
+    if (typeof maybeCena === 'function' && maybeCena()) return;
     if (homeFlight || !(homeGain.coins || homeGain.blue) || !popFree() || ticketOpen() ||
       window.LRRanking?.isOpen?.() || window.LRRestaurar?.isOpen?.() || window.LRTemple?.isOpen?.()) return;
     // nasce no meio da tela, não no botão de fase (Moa 18/12)
@@ -687,7 +688,7 @@
     const flight = (kind, wait) => {
       const n = Math.min(homeGain[kind], gainBal(kind));
       homeGain[kind] = 0;
-      return gainFx(kind, n, from, wait);
+      return gainFx(kind, n, from, wait, true); // vitória: o "+valor" só na chegada ao saldo (Moa 19/12)
     };
     homeFlight = Promise.all([flight('coins', 500), flight('blue', 850)]).then(() => { homeFlight = null; paintWallet(); menuPops(); });
   }
@@ -744,7 +745,7 @@
     return out;
   }
   // carimbo + prêmio gravados de uma vez, na batida; se o app fechar antes, o carimbo continua esperando
-  function ticketGrant(rect) {
+  function ticketGrant() {
     if (!ticketUnlocked()) return;
     const r = LR.ticketStamp(save, Date.now());
     if (!r) return;
@@ -761,7 +762,7 @@
     track('chest_open', { streak: r.day });
     if (p.diamonds || p.egg || p.jewelSet) cloudPush(true);
     if (p.jewelSet && !p.dupe) ticketNewSet = p.jewelSet;
-    ticketFlight = gainFx('coins', save.coins - c0, rect, 120);
+    homeGain.coins += Math.max(0, save.coins - c0); // voa quando o ticket fecha: atrás dele ninguém vê (19/12)
   }
   let ticketFlight = null;
   let ticketShownDay = 0, ticketShowTimer = 0, ticketSyncPending = false;
@@ -801,6 +802,7 @@
       aoFechar: () => {
         const set = ticketNewSet, next = async () => {
           if (scene === 'menu') paintMenu();
+          flushHomeGain(); ticketFlight = homeFlight;
           const flight = ticketFlight;
           await flight;
           if (ticketFlight !== flight) return;
@@ -1368,16 +1370,18 @@
     level = Ld;
     if (ART.beetle && !Ld.noSquare) ART.beetle.load(); // Escaravelho Dourado: arte só baixa quando a fase pode criar o quadrado 2x2
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
-    weeklyReplay = level.weekly || level.hard ? [] : weeklyReplay;
-    state = level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : LR.createState(level, level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
+    weeklyReplay = [];
+    proof = { seed: 0, items: [], boosts: [], plus5: 0, clocks: 0, open: true };
+    state = level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : LR.createState(level, proof.seed = level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
     // aula de mecânica: garante um tabuleiro que tenha a jogada a demonstrar (sorteia de novo, no máximo 30 vezes)
     lessonKind = lessonKindOf(level);
-    for (let i = 0; lessonKind && i < 30 && !lessonMove(state, lessonKind); i++) state = LR.createState(level, ((Date.now() & 0x7fffffff) ^ ((i + 1) * 104729)) >>> 0);
+    for (let i = 0; lessonKind && i < 30 && !lessonMove(state, lessonKind); i++) state = LR.createState(level, proof.seed = ((Date.now() & 0x7fffffff) ^ ((i + 1) * 104729)) >>> 0);
     runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0, specials: 0 };
     pfAttempt(id, Ld);
     coinConts = 0;
     if (level.run) applyBoosts(boosts || {}); // desafio: só o poder escolhido entre as etapas
     else if (!level.rescue && !level.weekly && !level.hard && !level.puzzle && !(level.hook && f1UmaOn())) { applyBoosts(boosts || {}); applyStreak(); applyRelicPower(); } // modos competitivos são iguais pra todos: sem loja nem trilha
+    proof.open = false; // daqui em diante, poder usado conta como item
     hammerMode = false;
     RUIN_KEYS.forEach(nodeImgObj);
     if (level.portals) { nodeImgObj('portal0'); nodeImgObj('portal1'); }
@@ -1453,6 +1457,7 @@
       if (lm) { // a placa substitui o resumo (a janela da fase já abriu explicada); só a jogada mostrada vale
         // 18/12 (Chefe): a aula só começa depois do voo do letreiro "FASE N" (antes a mão e a placa surgiam por baixo dele)
         const espera = Math.max(0, (announcedAt || 0) + ANNOUNCE_MS - performance.now());
+        const teach = () => {
         busy = true;
         setTimeout(() => {
           if (scene !== 'play' || level !== Ld || !lessonKind) return;
@@ -1461,6 +1466,8 @@
           track('tutorial_begin', { level: level.id, mode: 'normal' });
           showTutorialTip(T('lesson.' + lessonKind), true);
         }, espera);
+        };
+        if (boostGiftNext()) showBoostGift(teach); else teach();
         return;
       }
       lessonKind = null;
@@ -1490,6 +1497,7 @@
   // vantagens da loja aplicadas no começo da fase
   function applyBoosts(b) {
     if (b.moves) state.moves += 3;
+    if (proof.open) proof.boosts.push(...['moves', 'dyn', 'seal', 'orb'].filter((k) => b[k]));
     const plain = () => { const out = []; for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) { const p = state.grid[y][x]; if (p && p.kind === 'gem' && !p.special && !p.vine) out.push(p); } return out; };
     if (b.dyn) { const l = plain(); for (let k = 0; k < 2 && l.length; k++) { const p = l.splice(Math.floor(Math.random() * l.length), 1)[0]; p.special = Math.random() < 0.5 ? 'lineH' : 'lineV'; } }
     if (b.seal) { const l = plain(); for (let k = 0; k < 2 && l.length; k++) l.splice(Math.floor(Math.random() * l.length), 1)[0].special = 'barrel'; }
@@ -1522,7 +1530,8 @@
   let lessonKind = null;
   const lessonKindOf = (L) => {
     if (!L || L.hard || L.weekly || L.rescue || L.run || L.puzzle || L.hook || L.boss || (save.stars && save.stars[L.id])) return null;
-    const k = L.tut === 'line' ? 'line' : (L.goals || []).some((g) => g.type === 'sand') ? 'sand' : null;
+    if (L.campo && !['barrel','moss','vine'].includes(L.tut)) return null;
+    const k = L.campo ? L.tut : L.tut === 'line' ? 'line' : (L.goals || []).some((g) => g.type === 'sand') ? 'sand' : null;
     return k && !(save.tutSeen && save.tutSeen['lesson.' + k]) ? k : null;
   };
   // flecha: troca que alinha 4; areia: troca cuja combinação cobre mais casas de areia
@@ -1535,7 +1544,13 @@
       let v = 0;
       for (const g of LR.findGroups(c)) {
         if (k === 'line') { const sp = LR.groupSpecial(g); if (sp && (sp.type === 'lineH' || sp.type === 'lineV')) v = Math.max(v, 10); }
-        else for (const [x, y] of g.cells) if (c.sand[y] && c.sand[y][x] > 0) v++;
+        else if (k === 'barrel') { if (LR.groupSpecial(g)?.type === 'barrel') v++; }
+        else if (k === 'moss') {
+          for (const [x,y] of g.cells) for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])
+            if (c.grid[y+dy]?.[x+dx]?.kind === 'moss') v++;
+        } else if (k === 'vine') {
+          for (const [x,y] of g.cells) if (c.grid[y][x]?.vine) v++;
+        } else for (const [x, y] of g.cells) if (c.sand[y] && c.sand[y][x] > 0) v++;
       }
       if (v > top) { top = v; best = [a, b]; }
     }
@@ -1681,6 +1696,7 @@
     }
     if (level.hook) { f1Hand(false); if (tutorialMove) { tutorialMove = null; hideTutorialTip(); } hint = null; }
     if (tutorialMove && lessonKind) {
+      if (lessonKind === 'beetle') save.beetleTut = 1;
       tutorialMove = null; hint = null;
       (save.tutSeen || (save.tutSeen = {}))['lesson.' + lessonKind] = 1; lessonKind = null; persist();
       hideTutorialTip();
@@ -1704,7 +1720,7 @@
   async function tryActivateSpecial(a, dirCell) {
     const pa = state && state.grid[a[1]] && state.grid[a[1]][a[0]];
     if (!LR.isSpecial(pa) || !LR.swappable(pa)) return;
-    if (tutorialMove) {
+    if (tutorialMove && !(lessonKind === 'beetle' && pa.special === 'beetle')) {
       hint = tutorialMove;
       nudge(pa, a);
       showTutorialTip();
@@ -1729,7 +1745,7 @@
       va.s = 1.14;
       await tween(va, { s: 1 }, 0.07);
     }
-    if (level.weekly || level.hard) weeklyReplay.push([a[0], a[1], a[0], a[1]]);
+    weeklyReplay.push([a[0], a[1], a[0], a[1]]);
     await finishPlayMove(start);
   }
 
@@ -1766,7 +1782,7 @@
       await Promise.all([tween(va, { x: a[0], y: a[1] }, 0.17, 'back'), tween(vb, { x: b[0], y: b[1] }, 0.17, 'back')]);
       busy = false; return;
     }
-    if (level.weekly || level.hard) weeklyReplay.push([a[0], a[1], b[0], b[1]]);
+    weeklyReplay.push([a[0], a[1], b[0], b[1]]);
     await finishPlayMove(start);
   }
 
@@ -1777,21 +1793,13 @@
     // O guia da primeira partida tem prioridade. O escaravelho continua pendente.
     if (level?.id === 1 && !level.hard && !save.stars[1]) return Promise.resolve();
     if (save.beetleTut || !state || !level || level.hook || level.rescue || state.cursed || state.moves <= 0 || LR.isWon(state)) return Promise.resolve();
-    let on = false;
-    for (const row of state.grid) for (const p of row) if (p && p.special === 'beetle') on = true;
-    if (!on) return Promise.resolve();
-    save.beetleTut = 1; persist();
-    return new Promise((done) => {
-      const card = openModal('<h2 class="metal">' + T('beetle.name') + '</h2><div class="orn"><i></i></div>' +
-        '<img class="bt-img" alt="" src="' + BEETLE_PAGE + '">' +
-        '<ul class="tut-list">' + T('tut.beetle').split('|').map((t) => '<li>' + t + '</li>').join('') + '</ul>' +
-        '<div class="btns"><button class="btn" id="mBeetleOk" type="button">' + T('beetle.ok') + '</button></div>');
-      card.classList.add('beetle-tut');
-      let iv = 0;
-      const end = () => { clearInterval(iv); done(); };
-      card.querySelector('#mBeetleOk').onclick = () => { Sound.play('click'); closeModal(); end(); };
-      iv = setInterval(() => { if ($('modal').hidden || !card.querySelector('#mBeetleOk')) end(); }, 250);
-    });
+    const move = LR.allMoves(state).find(pair => pair.some(([x,y]) => state.grid[y][x]?.special === 'beetle'));
+    if (move && !level.hard && !level.weekly && !level.run && !level.puzzle) {
+      if (state.grid[move[1][1]][move[1][0]]?.special === 'beetle') move.reverse();
+      lessonKind = 'beetle'; tutorialMove = hint = move;
+      showTutorialTip(T('lesson.beetle'), true);
+    }
+    return Promise.resolve();
   }
 
   async function play(gen, start) {
@@ -1871,10 +1879,11 @@
     for (const r of ev.rocks) later(r.wave * WAVE, () => {
       dust(r.x, r.y);
       if (!rockSnd) { rockSnd = true; Sound.play('rock'); }
-      if (r.dead) { vis.delete(r.p.id); dying.push({ p: Object.assign({}, r.p, { hp: 1 }), v: { x: r.x, y: r.y, s: 1, a: 1, sq: 0 }, t: 0, dur: 0.25 }); }
+      if (r.dead) { vis.delete(r.p.id); dying.push({ p: Object.assign({}, r.p, { hp: 1 }), v: { x: r.x, y: r.y, s: 1, a: 1, sq: 0 }, t: 0, dur: 0.25 }); if (r.p.house) freeBird(r.x, r.y); }
       else { const v = V(r.p, r.x, r.y); v.s = 1.15; tween(v, { s: 1 }, 0.22, 'back'); }
     });
     for (const s of ev.sand) later(s.wave * WAVE + 0.04, () => { sandPuff(s.x, s.y); if (!sandSnd) { sandSnd = true; Sound.play('sand'); } });
+    proof.clocks += (ev.clocks || []).length;
     for (const c of ev.clocks || []) later(0.05, () => { floats.push({ x: cellX(c.x), y: cellY(c.y), text: '+2', num: 2, color: '#8ff3ea', t: 0 }); sparks(c.x, c.y, 14, '#7ff3ea'); Sound.play('star', 2); later(0.15, renderHUD); });
     for (const s of ev.vines) later(s.wave * WAVE, () => { leaves(s.x, s.y); if (!vineSnd) { vineSnd = true; Sound.play('vine'); } });
     for (const c of ev.created) {
@@ -3042,7 +3051,7 @@
   function f1Level(L) { return Object.assign({}, L, F1_NIVEL, { hook: true, tut: null, goals: [{ type: 'pebble', f1: true }], stars: [200, 400, 600] }); }
   function campaignLevel(id, hard) {
     const base = levelMode(id, hard);
-    if (id !== TEMPLE_AT || hard || !f1UmaOn() || !RESGATE_ONCA) return base;
+    if (base.campo || id !== TEMPLE_AT || hard || !f1UmaOn() || !RESGATE_ONCA) return base;
     return { ...f1Level(base), dificil: true, boss: false, bossKind: null };
   }
   const f1Frac = () => { const g = state && state.goals[0]; return g && g.target ? Math.min(1, g.count / g.target) : 0; };
@@ -3469,6 +3478,8 @@
         } catch (e) { vt = null; }
         if (vt) {
           vt.updateCallbackDone.catch((e) => { try { console.error(e); } catch (x) {} });
+          vt.ready.catch(() => {}); // celular lento: o navegador aborta a transição por tempo; a tela nova já entrou, só não anima
+
           vt.finished.catch(() => {}).then(() => { delete root.dataset.vt; finish(); });
           return;
         }
@@ -3510,6 +3521,28 @@
         size: cs * (0.07 + Math.random() * 0.07), color: g ? ART.hsl(g.h, g.s, g.l + Math.random() * 30) : '#f5c94f', life: 0, max: 0.55 + Math.random() * 0.3 });
     }
     sparks(x, y, APP || LITE ? 3 : 5, g ? ART.hsl(g.h, 60, 85) : '#fff3b0');
+  }
+  // 18/12 (Chefe): o segundo golpe na casinha solta a ararinha, que voa para fora da tela (arte do santuário, 3 quadros: pousada + 2 de asa)
+  function freeBird(x, y) {
+    const cr = canvas.getBoundingClientRect(), sx = cr.left + ox + (x + 0.5) * cs, sy = cr.top + oy + (y + 0.5) * cs;
+    const size = cs * 1.6, b = document.createElement('div'), dir = x < state.grid[0].length / 2 ? -1 : 1; // sai pelo lado mais perto
+    b.className = 'lr-bird-free';
+    b.style.cssText = 'position:fixed;left:0;top:0;width:' + size + 'px;height:' + size + 'px;pointer-events:none;z-index:60;' +
+      'background:url(assets/santuario/arara-filhote.webp) 0 0/300% 100% no-repeat;will-change:transform;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5));';
+    document.body.appendChild(b);
+    const dur = REDUCED ? 800 : 2000, t0 = performance.now(), ex = dir * (innerWidth * 0.6), ey = -(sy + size * 1.5);
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur), e = k * k * (3 - 2 * k), hop = k < 0.22 ? Math.sin(k / 0.22 * Math.PI) * size * 0.25 : 0;
+      const frame = k < 0.22 ? 0 : 1 + (Math.floor(now / 90) % 2);
+      const px = sx - size / 2 + ex * e * e, py = sy - size / 2 - hop + (k < 0.22 ? 0 : ey * ((k - 0.22) / 0.78) ** 1.4);
+      b.style.backgroundPosition = (frame * 50) + '% 0';
+      b.style.transform = 'translate(' + px + 'px,' + py + 'px) scale(' + dir + ',1) scale(' + (1 + 0.2 * e) + ')';
+      b.style.opacity = k > 0.85 ? String((1 - k) / 0.15) : '1';
+      if (k < 1) requestAnimationFrame(step); else b.remove();
+    };
+    requestAnimationFrame(step);
+    sparks(x, y, 10, '#ffd36b');
+    later(0.12, () => Sound.play('star', 1));
   }
   function sparks(x, y, n, color) {
     const px = cellX(x), py = cellY(y);
@@ -3603,6 +3636,11 @@
     for (let y = 1; y < BH - 1; y++) for (let x = 1; x < BW - 1; x++) {
       if (cell(x, y) || !(cell(x - 1, y) && cell(x + 1, y) && cell(x, y - 1) && cell(x, y + 1))) continue;
       g.fillStyle = 'rgba(14,20,34,0.55)'; g.fillRect(M + x * cs, M + y * cs, cs, cs);
+    }
+    // buraco cercado de casas: pedra apagada em vez de poço preto (o contraste puxava o olho para fora das joias)
+    if (casaD) for (let y = 1; y < BH - 1; y++) for (let x = 1; x < BW - 1; x++) {
+      if (cell(x, y) || !(cell(x - 1, y) && cell(x + 1, y) && cell(x, y - 1) && cell(x, y + 1))) continue;
+      g.save(); g.globalAlpha = 0.5; g.drawImage(casaD, M + x * cs, M + y * cs, cs, cs); g.restore();
     }
     // passe 1: bordas retas contínuas ao redor do formato da fase
     const strip = (px, py, rot) => {
@@ -4207,12 +4245,20 @@
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cs * 0.7 * s);
       g.addColorStop(0, 'rgba(255,40,60,' + ((urgent ? 0.45 : 0.25) + 0.25 * pulse + 0.4 * tick) * v.a + ')'); g.addColorStop(1, 'rgba(160,0,60,0)');
       ctx.fillStyle = g; ctx.fillRect(cx - cs, cy - cs, cs * 2, cs * 2); ctx.restore();
+      // 18/12 (Chefe): o ídolo tem cara própria (máscara dourada de olhos vermelhos) no meio da joia, pequena o bastante para a cor da joia seguir legível
+      const idol = assetImg('assets/pecas/idol.png');
+      if (idol) {
+        const iw = cs * s * (0.56 + 0.06 * tick + (urgent ? 0.03 * pulse : 0));
+        ctx.save(); ctx.globalAlpha = v.a; ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = cs * 0.08;
+        ctx.drawImage(idol, cx - iw / 2, cy - cs * s * 0.08 - iw / 2, iw, iw); ctx.restore();
+      }
       const ds = String(p.bomb).split('').map((d) => nodeImgObj('n' + d)).filter(Boolean);
       if (ds.length) {
-        const dh = cs * s * (0.5 + 0.15 * tick), dw = ds.map((im) => dh * im.naturalWidth / im.naturalHeight * 0.8);
+        const dh = cs * s * ((idol ? 0.36 : 0.5) + 0.15 * tick), dw = ds.map((im) => dh * im.naturalWidth / im.naturalHeight * 0.8);
+        const dy = idol ? cy + cs * s * 0.27 : cy; // com o ídolo, a contagem fica no queixo, sem tapar o rosto
         let x0 = cx - dw.reduce((a, b) => a + b, 0) / 2;
         ctx.save(); ctx.globalAlpha = v.a; ctx.shadowColor = urgent ? 'rgba(255,40,40,0.95)' : 'rgba(0,0,0,0.9)'; ctx.shadowBlur = cs * 0.15;
-        ds.forEach((im, i) => { ctx.drawImage(im, x0, cy - dh / 2, dw[i], dh); x0 += dw[i]; });
+        ds.forEach((im, i) => { ctx.drawImage(im, x0, dy - dh / 2, dw[i], dh); x0 += dw[i]; });
         ctx.restore();
       }
     }
@@ -4629,6 +4675,13 @@
     return im.complete && im.naturalWidth ? im : null;
   }
   const digitImg = (d) => nodeImgObj('s' + d);
+  // imagem avulsa de assets/ (carrega na primeira chamada; null até ficar pronta)
+  const assetImgs = {};
+  function assetImg(src) {
+    let im = assetImgs[src];
+    if (!im) { im = assetImgs[src] = new Image(); im.src = src; }
+    return im.complete && im.naturalWidth ? im : null;
+  }
   // placar v2 pintado: barra com 3 encaixes fixos e números em dígitos Solar
   const paintedBar = () => !!(ART.uiImages().bar && ART.uiImages().barfill && ART.nodeImg('vstar'));
   const SOCK = [12.1, 51.6, 87.7]; // centro dos encaixes na arte da barra (% da largura)
@@ -4708,7 +4761,7 @@
     el.id = 'winV7';
     el.innerHTML =
       '<div class="wv-dim"></div>' +
-      '<div class="jewelWin">' + T('gem.win') + (o.coins ? '<br>+' + fmt(o.coins) + ' ' + T('shop.coins') : '') + '</div>' +
+      '<div class="jewelWin">' + T('gem.win') + '</div>' +
       (band ? '<img class="wv-band" alt="" aria-hidden="true" src="' + band + '">' : '') +
       (tambor ? '<img class="wv-tambor tl" alt="" aria-hidden="true" src="' + tambor + '"><img class="wv-tambor tr" alt="" aria-hidden="true" src="' + tambor + '">' : '') +
       (tocha ? '<img class="wv-tocha l" alt="" aria-hidden="true" src="' + tocha + '"><img class="wv-tocha r" alt="" aria-hidden="true" src="' + tocha + '">' : '') +
@@ -4886,7 +4939,7 @@
     info.onclick = () => { Sound.play('click'); showInfo(!card.classList.contains('info-open')); };
     // 18/12: mecânica nova já abre explicada (uma vez, até a pessoa jogar); depois fica no "i" como antes
     const isNew = !!tutKey && !(save.stars && save.stars[id]) && !(save.tutSeen && save.tutSeen[tutKey]);
-    if (isNew) showInfo(true);
+    if (isNew && !(L.campo && lessonKindOf(L))) showInfo(true);
     const picked = {};
     card.querySelectorAll('.boost').forEach((b) => { b.onclick = () => { const k = b.dataset.k; picked[k] = !picked[k]; b.classList.toggle('on', picked[k]); b.setAttribute('aria-pressed', picked[k]); Sound.play('click'); }; });
     const shopLink = card.querySelector('#mShop'); if (shopLink) shopLink.onclick = () => { Sound.play('click'); openShop(() => openPre(id, false)); };
@@ -4928,6 +4981,7 @@
       save.unlocked = Math.max(prevUnlocked, Math.min(LEVELS.length, id + 1));
       const world = LRHome.worldOf(save.unlocked);
       if (world > LRHome.worldOf(prevUnlocked)) track('map_unlock', { map: world + 1 });
+      sendLevelWin(id);
       save.wins = (save.wins || 0) + 1;
       const streakAntes = save.streak || 0;
       save.streak = Math.min(3, streakAntes + 1);
@@ -4935,7 +4989,7 @@
       pfWin(id, firstClear, level);
     }
     const sealNew = !hardMode && sealCheck(level);
-    const baseEarned = (hardMode ? 0 : coinsOf(state.score) + stars * 10) + (sealNew ? SEAL_COINS : 0);
+    const baseEarned = (hardMode ? 0 : (level.campo || level.id <= 5 ? Math.min(90, Math.floor(state.score / 400)) : coinsOf(state.score)) + stars * 10) + (sealNew ? SEAL_COINS : 0);
     const petBonusPct = !hardMode && window.LRTemple ? (LRTemple.bonuses().winCoinsPct || 0) : 0;
     const earned = petBonusPct ? Math.round(baseEarned * (1 + petBonusPct / 100)) : baseEarned;
     if (!hardMode) track('win_coins', { level: Number.isInteger(id) ? id : 0, coins: earned, continues: coinConts });
@@ -4943,7 +4997,7 @@
     const rescuedJaguar = !hardMode && id === TEMPLE_AT && level.hook && !!sanctuary()?.claimJaguarRescue(TEMPLE_AT);
     // diamante azul do templo: 1 por fase, só na primeira vitória (o módulo Restaurar pode assumir a regra)
     const blueGot = firstClear && Number.isInteger(id) && !level.puzzle && !level.run
-      ? (window.LRRestaurar && LRRestaurar.reward ? LRRestaurar.reward(save, id) : LR.blueWin(save, id)) || 0 : 0;
+      ? (window.LRRestaurar && LRRestaurar.reward ? LRRestaurar.reward(save, id, level.blueBonus) : LR.blueWin(save, id)) || 0 : 0;
     if (firstHome) save.homeLesson = 1;
     if (firstWin && !save.gemChoice && !save.skins?.gem) save.gemChoice = 1;
     persist();
@@ -4957,7 +5011,7 @@
     const wonState = state;
     const winStartedAt = Date.now();
     if (typeof openWinV7 === 'function' && typeof document !== 'undefined') {
-      openWinV7({ blueGot, coins: earned });
+      openWinV7({ blueGot });
     } else {
       openModal(blueGot ? '<div class="blue-got" aria-label="' + T('blue.name') + ' +' + blueGot + '"><img alt="" src="' + BLUE_IMG + '"><b>+' + blueGot + '</b></div>' : '');
     }
@@ -5062,7 +5116,7 @@
         openShop(() => { if (scene === 'play' && level && level.id === id && state && state.moves <= 0 && !LR.isWon(state)) showLose(true); }, 'coins', p - have);
         return;
       }
-      save.coins = have - p; coinConts++; persist();
+      save.coins = have - p; coinConts++; proof.plus5++; persist();
       track('continue_coins', { level: id, price: p, n: coinConts });
       Sound.play('create');
       state.moves += 5;
@@ -5094,7 +5148,7 @@
           b.onclick = () => { Sound.play('click'); show(); };
         },
         onReward() {
-          usedExtra = true;
+          usedExtra = true; proof.plus5++;
           state.moves += 5;
           closeModal(); renderHUD();
           Ads.gameplay(true);
@@ -5150,9 +5204,9 @@
       '<button class="btn dark small" id="sAcct" type="button" hidden></button>' +
       '<button class="btn dark small" id="sGuide" type="button">' + T('guide.btn') + '</button>' +
       '<button class="btn dark small" id="sFb" type="button">' + T('fb.btn') + '</button>' +
-      '<button class="btn dark small" id="sCred" type="button">' + T('credits.btn') + '</button>' +
       '<button class="btn" id="sClose" type="button">' + T('close') + '</button></div>' +
-      '<div class="set-links"></div>');
+      '<div class="set-links"></div>' +
+      '<button class="set-cred" id="sCred" type="button">' + T('credits.btn') + '</button>');
     { const tpl = $('tplLinks'); if (tpl) card.querySelector('.set-links').appendChild(tpl.content.cloneNode(true)); }
     { const store = card.querySelector('[data-store]'); if (store) store.hidden = APP; }
     const priv = $('adPrivacy');
@@ -5199,7 +5253,8 @@
       '<p class="credits"><b>' + T('credits.music') + '</b><br>“' + m.title + '” — ' + m.source + '<br>' +
       (m.licenseUrl ? '<a href="' + m.licenseUrl + '" target="_blank" rel="noopener">' + mLic + '</a>' : mLic) + '<br><br>' +
       '<b>' + T('credits.sfx') + '</b><br>' + s.source + '<br>' +
-      (s.licenseUrl ? '<a href="' + s.licenseUrl + '" target="_blank" rel="noopener">' + sLic + '</a>' : sLic) + '</p>' +
+      (s.licenseUrl ? '<a href="' + s.licenseUrl + '" target="_blank" rel="noopener">' + sLic + '</a>' : sLic) + '<br><br>' +
+      '<b>Twemoji</b><br><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>' +
       '<div class="btns"><button class="btn" id="mBack" type="button">' + T('close') + '</button></div>');
     card.querySelector('#mBack').onclick = () => { Sound.play('click'); closeModal(); openSettings(); };
   }
@@ -5391,6 +5446,7 @@
     if (k === 'hammer') { hammerMode = !hammerMode; updateHammerBtn(); return; }
     hammerMode = false;
     save.items[k]--; runStats.items = true; persist();
+    proof.items.push({ k, at: weeklyReplay.length });
     if (k === 'moves') state.moves += 3;
     else {
       const had = new Set();
@@ -5408,7 +5464,7 @@
     hammerMode = false; updateHammerBtn();
     const card = openModal(
       '<h2 class="plaque-title">' + LRShop.t(I18N.lang, 'buy') + '</h2><div class="orn"><i></i></div>' +
-      '<div class="bb-buy-art"><img alt="" src="' + itemImg(it, 128) + '"><b>×1</b></div>' +
+      '<div class="bb-buy-art"><img alt="" src="' + boostImg(it, 128) + '"><b>×1</b></div>' +
       '<div class="moves-line">' + T('item.' + k) + '</div>' +
       '<div class="wallet"><img class="coin" alt="" src="' + COIN_IMG + '"><b>' + nf(save.coins) + '</b></div>' +
       '<div class="btns"><button class="btn stack" id="mBuyBoost" type="button" aria-label="' + T('shop.buy') + ' ' + it.price + ' ' + T('shop.coins') + '">' + T('shop.buy') +
@@ -5423,7 +5479,7 @@
       track('boost_buy', { item: k, level: Number.isInteger(level && level.id) ? level.id : 0 });
       const src = rectOf(card.querySelector('.bb-buy-art img'));
       closeModal(); Sound.play('chest'); renderHUD();
-      flyToSlot(k, itemImg(it, 80), src, 1, () => { giftFlying.delete(k); if (k === 'hammer') updateHammerBtn(); else paintBoostBar(); Sound.play('star'); });
+      flyToSlot(k, boostImg(it, 80), src, 1, () => { giftFlying.delete(k); if (k === 'hammer') updateHammerBtn(); else paintBoostBar(); Sound.play('star'); });
     };
   }
   // ---------- Etapa 1 (B): "Novo reforço desbloqueado!" ----------
@@ -5431,17 +5487,22 @@
   // 3 unidades grátis, que voam até o espaço do item na barra (o espaço só destrava quando elas chegam).
   const BOOST_GIFT = 3, giftFlying = new Set();
   const boostGiftNext = () => (boostBarOff() ? null : BAR_ORDER.find((k) => boostGiftDue(k)) || null);
+  // 19/12 (Crítico): um card só com todos os reforços devidos, e só antes da 1ª jogada da fase.
+  // A arte é a mesma da barra (v7, com alpha); a ix* tem fundo preto e virava um quadrado voando sobre o tabuleiro.
+  const boostImg = (it, size) => (V7.done && ART.nodeImg('v7_ic_' + it.id)) || itemImg(it, size);
   function showBoostGift(done) {
-    const k = boostGiftNext();
-    if (!k) { if (done) done(); return; }
-    const it = SHOP.find((x) => x.id === k), wasBusy = busy;
+    const ks = boostGiftNext() && !(state.moves < level.moves) ? BAR_ORDER.filter(boostGiftDue) : [];
+    if (!ks.length) { if (done) done(); return; }
+    if (document.querySelector('.bg-ovl')) return;
+    const its = ks.map((k) => SHOP.find((x) => x.id === k)), wasBusy = busy;
     busy = true;
     const ovl = document.createElement('div');
     ovl.className = 'bg-ovl'; ovl.setAttribute('role', 'dialog'); ovl.setAttribute('aria-modal', 'true'); ovl.setAttribute('aria-label', T('boost.new'));
     ovl.innerHTML = '<h2 class="bg-title">' + T('boost.new') + '</h2>' +
       '<div class="bg-stage"><img class="bg-rays" alt="" src="assets/ui-lr/reforco/popup-raios-1024.webp"><img class="bg-panel" alt="" src="assets/ui-lr/reforco/popup-painel-ouro.webp">' +
-      '<img class="bg-item" alt="" src="' + itemImg(it, 128) + '"><b class="bg-x">x' + BOOST_GIFT + '</b></div>' +
-      '<p class="bg-name">' + T('item.' + k) + '</p>' +
+      (its.length > 1 ? '<div class="bg-many">' + its.map((it) => '<span><img class="bg-item" alt="" src="' + boostImg(it, 128) + '"><b>x' + BOOST_GIFT + '</b></span>').join('') + '</div></div>'
+        : '<img class="bg-item" alt="" src="' + boostImg(its[0], 128) + '"><b class="bg-x">x' + BOOST_GIFT + '</b></div>') +
+      '<p class="bg-name">' + ks.map((k) => T('item.' + k)).join(' · ') + '</p>' +
       '<button type="button" class="btn bg-claim">' + T('boost.claim') + '</button>';
     document.body.appendChild(ovl);
     Sound.play('chest');
@@ -5451,21 +5512,26 @@
       if (claimed) return; claimed = true;
       Sound.play('click');
       // grava já (não perde o prêmio se o app fechar no meio do voo); o espaço continua travado até os itens chegarem
-      giftFlying.add(k);
-      save.items[k] = (save.items[k] || 0) + BOOST_GIFT; boostGifts()[k] = 1; persist();
-      track('boost_unlock', { item: k, level: Number.isInteger(level && level.id) ? level.id : 0 });
-      const src = rectOf(ovl.querySelector('.bg-item'));
-      const finish = () => {
+      for (const k of ks) {
+        giftFlying.add(k);
+        save.items[k] = (save.items[k] || 0) + BOOST_GIFT; boostGifts()[k] = 1;
+        track('boost_unlock', { item: k, level: Number.isInteger(level && level.id) ? level.id : 0 });
+      }
+      persist();
+      const srcs = [...ovl.querySelectorAll('.bg-item')].map(rectOf);
+      let left = ks.length;
+      const finish = (k) => () => {
         giftFlying.delete(k); if (k === 'hammer') updateHammerBtn(); else paintBoostBar(); // martelo: o contador mora no próprio botão
         const slot = boostSlotEl(k);
         if (slot && slot.animate && !calm()) slot.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.34,1.5,.64,1)' });
         Sound.play('star');
+        if (--left) return;
         busy = wasBusy;
-        if (boostGiftNext()) setTimeout(() => showBoostGift(done), 350); else if (done) done();
+        if (done) done();
       };
       if (ovl.animate && !calm()) ovl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => ovl.remove();
       else ovl.remove();
-      flyToSlot(k, itemImg(it, 80), src, BOOST_GIFT, finish);
+      ks.forEach((k, i) => flyToSlot(k, boostImg(its[i], 80), srcs[i], BOOST_GIFT, finish(k)));
     };
   }
   const boostSlotEl = (k) => (k === 'hammer' ? $('btnHammer') : document.querySelector('#boostBar [data-k="' + k + '"]'));
@@ -5490,6 +5556,7 @@
     }
   }
   async function useHammer(c) {
+    proof.items.push({ k: 'hammer', at: weeklyReplay.length, c: [c[0], c[1]] });
     hammerMode = false; save.items.hammer--; runStats.items = true; persist(); updateHammerBtn();
     busy = true; praiseLevel = 0;
     // marretada: o martelo aceso ergue, desce na joia e racha (o golpe acontece no impacto)
@@ -5513,6 +5580,19 @@
   // skins continuam porque são apenas visuais. O backend usa o mesmo week id e mantém só o melhor placar de cada jogador.
   const weeklyCache = {};
   let weeklyReplay = [];
+  let proof = { seed: 0, items: [], boosts: [], plus5: 0, clocks: 0, open: false };
+  // 1.84: avisa o ranking de cada fase vencida no Normal (o envio fica na fila se estiver sem rede)
+  function sendLevelWin(id) {
+    if (window.LR_TESTE || !Number.isInteger(id) || level.rescue || level.run || level.weekly || !Records.levelWin) return;
+    const moves = weeklyReplay.slice(0, 400);
+    const plus3 = proof.boosts.filter((k) => k === 'moves').length + proof.items.filter((i) => i.k === 'moves').length;
+    Records.levelWin({
+      level: id, era: save.era, seed: proof.seed, moves,
+      hookMoves: moves.length ? undefined : Math.max(1, Math.min(80, level.moves + 3 * plus3 + 5 * proof.plus5 - (runStats.left || 0))),
+      items: proof.items.slice(0, 60), boosts: proof.boosts.slice(0, 8),
+      extras: { plus3, plus5: proof.plus5, clocks: Math.min(60, proof.clocks) },
+    });
+  }
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function weeklySeed(key) {
     let h = 2166136261;
@@ -5567,6 +5647,7 @@
     try {
       if (cloud) { await cloudPush(true); await Records.identity(); }
       await Records.syncAvatar(save.avatar);
+      Records.flushWins?.();
       if (Records.syncPf) {
         const pf = pfData();
         if (pf.avSet || (PF_AVS.includes(+pf.av) && +pf.av !== 7)) await Records.syncPf(+pf.av);
@@ -5587,7 +5668,7 @@
     // e só a lista troca. Assim a chegada do ranking Total não refaz a animação da lista Semanal.
     box.innerHTML = '<div class="rank-tabs" data-on="week" role="tablist"><span class="rk-pill" aria-hidden="true"></span>' +
       '<button type="button" role="tab" data-tab="week" class="on" aria-selected="true">' + T('records.tabWeek') + '</button>' +
-      '<button type="button" role="tab" data-tab="all" aria-selected="false">' + T('records.tabAll') + '</button></div><p class="rk-prize" hidden></p><div class="rk-body"></div>';
+      '<button type="button" role="tab" data-tab="all" aria-selected="false">' + T('records.tabAll') + '</button></div><div class="rk-body"></div>';
     const tabsEl = box.querySelector('.rank-tabs'), body = box.querySelector('.rk-body');
     let shown = '';
     const render = () => {
@@ -5599,7 +5680,6 @@
       shown = key;
       // 24/11: a linha "Recordista da fase" saiu; o 1º lugar agora já é a linha dourada com medalha, no topo da lista
       const holder = '';
-      paintPrizeRule(box.querySelector('.rk-prize'), tab === 'week' && !!(r && r.prize) && shownWeek === Records.week(), shownWeek);
       body.scrollTop = 0;
       body.innerHTML = r ? holder + weeklyRowsHTML(r, tab === 'all' ? 'records.allEmpty' : 'weekly.empty') : '<div class="weekly-status">' + SPIN + T('weekly.loading') + '</div>';
     };
@@ -5611,12 +5691,6 @@
       .catch(() => []).then((r) => { rows.all = r || []; render(); });
   }
   // ---------- prêmio semanal: regra junto do ranking e aviso quando os diamantes chegam ----------
-  function paintPrizeRule(el, on, week) {
-    if (!el) return;
-    el.hidden = !(on && CLOUD_ON);
-    if (el.hidden) return;
-    el.textContent = prizeText(week);
-  }
   // a semana fecha na segunda 00:00 UTC; o texto mostra no horário do aparelho (domingo 21:00 em Brasília)
   function prizeText(week) {
     const close = new Date(Date.parse(week + 'T00:00:00Z') + 7 * 86400000);
@@ -6045,7 +6119,7 @@
     if (!templeOpen()) { if (!save.templeLockSeen) { save.templeLockSeen = true; persist(); } }
     else if (!save.templeFreed) {
       const seen = save.templeLockSeen; save.templeFreed = true; persist();
-      if (seen && scene === 'menu') showPraise(T('temple.unlocked'), 'info');
+      if (seen && scene === 'menu' && !(save.marks || {})[TEMPLE_AT]) showPraise(T('temple.unlocked'), 'info'); // quem já viu o popup não recebe de novo
     }
     if (window.LRHome) LRHome.paint();
   }
@@ -6639,12 +6713,29 @@
   }
   // vídeo de abertura: só antes da primeira fase 1; se não der para tocar, a fase começa direto
   let introDone = null;
-  function playIntro(then) {
+  // vídeos de chegada (Moa 19/12): um por mundo, uma vez. save.cena = maior mundo já resolvido.
+  function cenaDue() {
+    const nivel = save.unlocked || 1, w = LRHome.worldOf(nivel) + 1;
+    // quem já estava no meio de um mundo quando isto chegou não revê; só vê quem está na 1ª fase dele
+    if (save.cena == null) { save.cena = nivel === 1 || LRHome.worldOf(nivel - 1) + 1 < w ? w - 1 : w; persist(); }
+    return w >= 2 && save.cena < w ? w : 0; // o mundo 1 toca antes da primeira fase (playFirst)
+  }
+  function maybeCena() {
+    if (!window.LRHome || !popFree() || ticketOpen() || window.LRRanking?.isOpen?.() || window.LRRestaurar?.isOpen?.() || window.LRTemple?.isOpen?.()) return false;
+    const w = cenaDue();
+    if (!w) return false;
+    playIntro(openMenu, w);
+    return true;
+  }
+  // sem "cena" é o vídeo de abertura; com "cena" é o vídeo de chegada daquele mundo
+  function playIntro(then, cena) {
     if (introDone) return;
     const box = $('intro'), v = $('introVideo'), skip = $('introSkip'), audio = $('introAudio');
     const native = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); // no app o arquivo vai junto
-    if (save.introSeen) return then();
-    const seen = () => { if (!save.introSeen) { save.introSeen = 1; persist(); } };
+    const vista = () => (cena ? (save.cena || 0) >= cena : save.introSeen);
+    if (vista()) return then();
+    const seen = () => { if (vista()) return; if (cena) save.cena = cena; else save.introSeen = 1; persist(); };
+    const src = cena ? 'assets/cenas/mundo' + cena + '.mp4' : 'assets/abertura/abertura.mp4';
     if (!box || !v || !v.canPlayType || !v.canPlayType('video/mp4') || (!native && navigator.onLine === false)) { seen(); return then(); }
     let timer = 0;
     // Android: o primeiro quadro pode demorar enquanto o WebView inicializa o decodificador.
@@ -6662,7 +6753,7 @@
       document.removeEventListener('visibilitychange', visibility);
       v.pause(); v.removeAttribute('src'); v.load();
       box.hidden = true; delete box.dataset.preparing; Sound.resume();
-      track('intro_end', { how });
+      if (!cena) track('intro_end', { how });
       then();
     };
     introDone = end;
@@ -6670,6 +6761,7 @@
     skip.textContent = T('intro.skip'); skip.onclick = () => { end('skip'); Sound.play('click'); };
     // O WebView mostra seu próprio ícone de reprodução antes de decodificar o vídeo.
     box.dataset.preparing = '1';
+    if (cena) box.dataset.cena = '1'; else delete box.dataset.cena;
     box.hidden = false; Sound.pause();
     v.muted = !Sound.sfx && !Sound.music;
     audio.hidden = true;
@@ -6679,8 +6771,8 @@
     v.ontimeupdate = () => { if (v.currentTime > lastTime) { lastTime = v.currentTime; arm(); } if (v.currentTime >= 2) prefetchV7(); };
     v.onended = () => end('ended');
     v.onerror = () => end('error');
-    const introVer = !native && window.LR_VER && window.LR_VER['assets/abertura/abertura.mp4'];
-    v.src = 'assets/abertura/abertura.mp4' + (introVer ? '?v=' + introVer : '');
+    const introVer = !native && window.LR_VER && window.LR_VER[src];
+    v.src = src + (introVer ? '?v=' + introVer : '');
     // Sem gesto inicial, alguns navegadores permitem apenas vídeo silencioso.
     const play = async () => {
       arm();
@@ -6703,6 +6795,7 @@
   }
   function playFirst() {
     if (firstStarting) return;
+    if (!(save.cena >= 1)) return playIntro(playFirst, 1); // chegada ao mundo 1
     payEnergy(1, false, (charged) => {
       persist(); firstStarting = true;
       Promise.resolve(startLevel(1, {}, false, charged)).finally(() => { firstStarting = false; });
@@ -7060,6 +7153,7 @@
   window.__lr = {
     get telasRefeitas() { return telasRefeitas; },
     get canPrompt() { return canPrompt(); },
+    get creditPending() { return !!(ticketSyncPending || ticketFlight || homePending() || ticketOpen()); },
     async step(sec) {
       for (let t = 0; t < sec; t += 1 / 60) {
         stepTime(1 / 60); update(1 / 60);

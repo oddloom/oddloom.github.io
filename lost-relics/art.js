@@ -718,6 +718,21 @@
     return c;
   }
   function pieceSprite(p, S, f) {
+    if (p.house) return sprite('nest'+p.hp,S,ctx=>{
+      ctx.save();
+      ctx.scale(S/100,S/100);
+      const wood = ctx.createLinearGradient(-32,0,32,0);
+      wood.addColorStop(0,'#935025'); wood.addColorStop(.45,'#ffdc85'); wood.addColorStop(1,'#ac6022');
+      ctx.strokeStyle='#422017'; ctx.lineWidth=5; ctx.lineJoin='round';
+      ctx.fillStyle=wood;
+      ctx.fillRect(-31,-15,62,54); ctx.strokeRect(-31,-15,62,54);
+      ctx.beginPath(); ctx.moveTo(-43,-12); ctx.lineTo(0,-44); ctx.lineTo(43,-12); ctx.closePath();
+      ctx.fillStyle=p.hp===2?'#16877b':'#e48736'; ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.arc(0,7,13,0,2*Math.PI);ctx.fillStyle='#39201a';ctx.fill();
+      ctx.fillStyle='#ffe7a3';ctx.fillRect(-13,24,26,5);
+      if(p.hp===1){ctx.beginPath();ctx.moveTo(20,39);ctx.lineTo(15,28);ctx.lineTo(22,17);ctx.stroke();}
+      ctx.restore();
+    });
     if (p.special === 'beetle' && p.color != null) return sprite('be' + p.color + (BEETLE.piece ? 'i' : 'f'), S, (ctx) => drawBeetle(ctx, S, p.color, null));
     if (p.special === 'nova' && p.color != null) return sprite('nova' + p.color, S, (ctx) => drawNova(ctx, S, p.color));
     if (AI.pieces.chest) {

@@ -195,6 +195,49 @@
   // vale como comparação): fase 5 vence 100% sobrando 18 jogadas (ele testou e aprovou), 10 = 98%/12,
   // 15 = 92%/9, 20 = 88%/9. Cada chefe um pouco mais apertado que o anterior.
   LEVELS.forEach((l, i) => { l.id = i + 1; l.stars = STARS[i]; });
+  // Trilha Normal. Cada linha parcial come?a na coordenada y indicada.
+  function etapa(id, moves, goals, tut, rows = {}, extra = {}) {
+    LEVELS[id-1].campaign = {
+      moves, goals, tut, layout: Object.assign(FULL.slice(),rows), colors:5,
+      boss:false, bossKind:null, scarab:0, artifacts:0, portals:[], cavein:null,
+      campo:true, ...extra
+    };
+  }
+  const alvo = (type,target=1) => ({type,target});
+  const areia = [{type:'sand'}], chefe = [alvo('boss')];
+  const bau = {artifacts:1,artifactMax:1};
+  // 18/12 (Crítico): baú e chefe dão +3 diamantes na 1ª vitória (fora o 1 de toda fase), para sobrar margem no mapa
+  // Margem ?nica de tr?s diamantes ao liberar o Templo.
+  const criar = (special,target) => [{type:'make',special,target}];
+  const coleta = (color,target) => [{type:'collect',color,target}];
+  etapa(6,18,areia,null,{2:'..ssss..',3:'..ssss..',4:'..ssss..'});
+  etapa(7,18,[alvo('artifact')],'artifact',{0:'...a....'},bau);
+  etapa(8,19,[alvo('vine',8)],'vine',{2:'v......v',3:'v......v',4:'v......v',5:'v......v'});
+  etapa(9,18,[alvo('rock',6)],'rock',{2:'.rr.....',3:'...rr...',4:'.....rr.'});
+  etapa(10,23,[alvo('artifact')],null,{0:'...a....',2:'..v.v...',3:'..r.r...',4:'..v.v...',5:'..r.r...'},{...bau,blueBonus:3});
+  // 18/12 (Chefe, revisão geral): 11, 12, 22-24, 26 e 27 venciam com folga ou repetiam meta
+  etapa(11,14,chefe,'boa',{}, {bossKind:'boa',bossHp:5});
+  etapa(12,15,[...criar('barrel',2),...coleta(3,24)],'barrel');
+  // 18/12 (Chefe): 13, 21 e 29 venciam cedo e repetiam a meta; agora misturam obstáculos e metas
+  etapa(13,12,[...criar('idol',3),alvo('vine',8),alvo('rock',4)],'idol',{2:'v......v',3:'v.r..r.v',5:'v.r..r.v',6:'v......v'}, {colors:4});
+  etapa(14,16,coleta(5,16),'diamond',{}, {colors:6});
+  etapa(15,13,chefe,'frog',{}, {bossKind:'frog',bossHp:8}); // difícil: robô fraco ~50%
+  // 18/12 (Chefe): 16-18 e 28-29 venciam com 4-5 jogadas; metas maiores, robô fraco ~85-90%
+  etapa(16,13,[alvo('rock',2),...coleta(2,32)],'nest',{3:'..R..R..'},{houses:true});
+  etapa(17,13,[{type:'moss'},...coleta(3,30)],'moss',{3:'...mm...',4:'...mm...'});
+  etapa(18,14,[{type:'moss'},...coleta(4,30)],null,{2:'.mm.....',5:'.....mm.'});
+  etapa(19,14,areia,'portal',{3:'.x....x.',5:'.ss..ss.',6:'.ss..ss.'},{portals:[[1,2,6,4],[6,2,1,4]]});
+  etapa(20,14,areia,null,{1:'.SS..SS.',3:'.xx..xx.',5:'S..SS.S.',6:'S..SS.S.'},{portals:[[1,2,6,4]]}); // difícil: areia dupla, robô fraco ~50%
+  etapa(21,14,[alvo('rock',8),...coleta(2,24)],'barrel',{3:'.RR..RR.',4:'.rr..rr.'},{starterSeal:true});
+  etapa(22,15,[...areia,...coleta(4,24)],'sand',{2:'..SSSS..',5:'..SSSS..'});
+  etapa(23,15,[alvo('rock',6),alvo('vine',4)],'rock',{2:'..R..R..',3:'v......v',4:'..R..R..',5:'v......v',6:'..R..R..'});
+  etapa(24,15,[...areia,alvo('rock',4),...coleta(0,20)],null,{2:'..RSSR..',5:'..RSSR..'});
+  etapa(25,13,chefe,'spider',Array(8).fill('x......x'),{bossKind:'spider',bossHp:8}); // difícil: robô fraco ~50%
+  etapa(26,17,chefe,'boss',{}, {scarab:1,scarabHp:6,starterLines:true});
+  etapa(27,16,[...areia,...coleta(2,24)],'river',{2:'..wwww..',5:'..wwww..'},{river:[{row:3,dir:1}]});
+  etapa(28,13,coleta(0,38),'timerIdol',{2:'..b.....'},{fixedSeed:1,bombTimer:10,clearTimers:true});
+  etapa(29,15,[alvo('rock',4),...coleta(1,30)],null,{2:'..b.....',4:'.R....R.',5:'.R....R.'},{fixedSeed:3,bombTimer:10,secondTimer:14,secondAt:[5,6],clearTimers:true}); // 18/12: sem aula; dois ídolos longe um do outro, nenhuma troca apaga os dois — o jogador escolhe qual salvar primeiro
+  etapa(30,13,[alvo('artifact',2)],'cavein',{0:'..a..a..',2:'..R..R..',4:'..R..R..',6:'..R..R..'},{artifacts:2,artifactMax:2,cavein:{every:4,n:2,cap:6}}); // difícil: pedras duplas sobre os baús, robô fraco ~55%
   root.LEVELS = LEVELS;
   if (typeof module !== 'undefined') module.exports = LEVELS;
 })(typeof window !== 'undefined' ? window : globalThis);

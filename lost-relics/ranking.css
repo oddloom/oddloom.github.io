@@ -61,8 +61,8 @@
 @font-face { font-family: "LR Flags"; src: url(assets/ranking/TwemojiCountryFlags.woff2) format("woff2"); unicode-range: U+1F1E6-1F1FF; font-display: swap; }
 .lrw-flag { left: 65.4%; display: grid; place-items: center; width: 7.1%; height: 52%; font-family: "LR Flags","Apple Color Emoji","Noto Color Emoji",sans-serif; font-size: 5.3cqw; font-weight: normal; }
 .lrw-podium .lrw-flag { left: 65.7%; }
-.lrw-pyramid { left: 77.5%; height: 46%; aspect-ratio: 302/223; background: url(assets/ranking/icone_fase.webp) center/contain no-repeat; }
-.lrw-level { left: 87%; font-size: 4.05cqw; }
+.lrw-flag:empty::before { content: ''; width: 62%; aspect-ratio: 1; background: url(assets/ranking/icone_aba_mundial.webp) center / contain no-repeat; }
+.lrw-level { left: 83%; font-size: 3.1cqw; white-space: nowrap; color: #ffe39a; font-family: Georgia, serif; text-shadow: 0 .3cqw 0 #5a3305, 0 0 .5cqw #06402f, 0 0 1.6cqw #19c79a; }
 .lrw .lrw-animal { left: 19.3%; width: 12%; height: 100%; }
 .lrw .lrw-profile { left: 43%; width: 35%; height: 100%; }
 .lrw-nav { position: absolute; inset: auto 0 0; height: var(--lrw-nav-h); background: url(assets/inicio/interface.webp?v=84) center bottom/100% auto no-repeat; pointer-events: none; }
@@ -85,5 +85,5 @@ html .card.exp-chal .lrw-nav button:focus-visible { outline: 2px solid #ffe68b; 
 .lrw-choices { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; margin: 5cqw 0; gap: 2cqw; }
 .lrw-choices .lrw-portrait { width: 14cqw; }
 .lrw-choices button[aria-pressed=true] { filter: drop-shadow(0 0 5px #ffdb4d); }
-.lrw .lrw-small { padding: .65em 1.35em; border-radius: 999px; border: 2px solid #ffd87c; background: #216449; font-size: 4cqw; }
+.lrw .lrw-small { min-height: 44px; padding: 6px 25px; background: none; border: solid transparent 0; border-radius: 0; border-image: url(assets/santuario/ui/btn-ouro.webp) 40 148 fill / 11px 23px stretch; color: #fff0bd; text-shadow: 0 2px 2px #160d05; font-size: 4cqw; }
 @media (max-aspect-ratio: 3/5) { .lrw-stage { width: 100%; max-width: 580px; } }

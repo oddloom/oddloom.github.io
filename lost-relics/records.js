@@ -191,7 +191,6 @@
     try {
       const r = await request('/level-leaderboard?week=' + encodeURIComponent(key) + '&level=' + id);
       const rows = r.rows || [];
-      rows.prize = r.prize === true; // o servidor diz se esta semana vale prêmio
       return rows;
     } catch (e) { return localLevelRows(key, id); }
   }
@@ -319,6 +318,30 @@
     } else status('local');
     return listLevel(id, w);
   }
+  // 1.84: fila das fases vencidas, enviadas uma a uma e em ordem.
+  let flushing = false;
+  async function flushWins() {
+    if (flushing || !API) return;
+    flushing = true;
+    try {
+      while (data.wins && data.wins.length) {
+        const session = getSession();
+        if (!session && !(await ensureIdentity())) break;
+        const auth = session ? { session } : { playerId: data.playerId, token: data.token };
+        try { await request('/level-win', { method: 'POST', body: JSON.stringify(Object.assign(auth, data.wins[0])) }); }
+        catch (e) {
+          if (e.status === 429) { setTimeout(flushWins, Math.min(120000, (e.body && e.body.retryMs) || 30000) + 500); break; }
+          if (e.status !== 400 && e.status !== 409) break; // sem rede ou sessão: tenta depois
+        }
+        data.wins.shift(); save();
+      }
+    } catch (e) {} finally { flushing = false; }
+  }
+  function levelWin(proof) {
+    data.wins = (data.wins || []).concat(proof).slice(-100);
+    save();
+    return flushWins();
+  }
   // O Mundial não usa os placares do Difícil. Não põe credenciais na URL nem guarda a lista no aparelho.
   async function worldRanking(saveState, { progressOnly, animal, pf, signal } = {}) {
     const session = getSession();
@@ -366,5 +389,5 @@
     if (result && result.me && result.me.animal && !data.animal) { data.animal = result.me.animal; save(); }
     return result;
   }
-  root.Records = { online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar, setPf, syncPf, getPf, getAutoAnimal, worldRanking };
+  root.Records = { levelWin, flushWins, online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar, setPf, syncPf, getPf, getAutoAnimal, worldRanking };
 })(window);

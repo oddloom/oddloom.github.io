@@ -3,9 +3,9 @@
  *
  * Contrato com o game.js:
  *   LRRestaurar.open({ getSave, persist, T, sound, close, world })  abre a tela (botão do templo / do diamante azul)
- *   LRRestaurar.reward(save, levelId) -> 0|1   +1 diamante azul só na 1ª vitória da fase. Só mexe no save (não grava nem anima).
+ *   LRRestaurar.reward(save, levelId, bonus) -> 0|1|4   Diamantes azuis só na 1ª vitória da fase. Só mexe no save (não grava nem anima).
  *   LRRestaurar.fly(n, from, { save, delay })   ganho voando até o saldo: elemento com [data-lr-blue] na tela (ou uma plaquinha no topo).
- *                                               Toda vez que reward() devolver 1, chame fly(1, <onde nasceu>, { save }).
+ *                                               Toda vez que reward() devolver n > 0, chame fly(n, <onde nasceu>, { save }).
  *   LRRestaurar.sync(save)                      arruma o save e recalcula save.blue (ex.: depois de carregar ou juntar saves)
  *   LRRestaurar.refresh()                       redesenha a tela aberta (ex.: depois de juntar com a nuvem)
  *   LRRestaurar.isOpen() / handleBack() / close()
@@ -99,7 +99,7 @@
     return n;
   }
 
-  function reward(save, levelId) {
+  function reward(save, levelId, bonus) {
     if (!obj(save)) return 0;
     const id = Number(levelId);
     if (!Number.isInteger(id) || id < 1) return 0;
@@ -107,9 +107,9 @@
     sync(save);
     const k = String(id);
     if (save.blueWins[k]) return 0;
-    save.blueWins[k] = 1;
+    save.blueWins[k] = bonus === 3 ? 4 : 1;
     sync(save);
-    return 1;
+    return save.blueWins[k];
   }
 
   // paga e grava a peça i do mundo w (só a próxima da ordem; sem saldo não debita nada)

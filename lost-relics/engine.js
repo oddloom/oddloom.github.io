@@ -57,6 +57,7 @@
         s.sandTotal += sand;
         let p = null;
         if (ch === 'r' || ch === 'R' || ch === 'T') p = { id: s.nextId++, kind: 'rock', hp: ch === 'r' ? 1 : ch === 'R' ? 2 : 3 };
+        if (level.houses && p?.kind === "rock") p.house = true;
         if (ch === 'a') { p = { id: s.nextId++, kind: 'artifact' }; s.artifactsLeft--; }
         if (ch === 'm') p = { id: s.nextId++, kind: 'moss', hp: 1 };
         if (ch === 'o') p = { id: s.nextId++, kind: 'pebble' };
@@ -117,6 +118,13 @@
         if (B.kind === 'serpent') placeSerpent(s, b, spots[i % spots.length], 0);
         if (level.thief) b.id = pickLowHost(s);
       }
+    }
+    if (level.secondTimer) { const [tx, ty] = level.secondAt || [5, 2]; s.grid[ty][tx].bomb = level.secondTimer; }
+    if (level.starterSeal) s.grid[3][3].special = 'barrel';
+    if (level.starterLines) {
+      const row = s.grid.find(r => r.slice(3,5).every(p => p && p.kind === 'gem' && !p.boss));
+      row[3].special = 'lineH';
+      row[4].special = 'lineV';
     }
     return s;
   }
@@ -469,7 +477,7 @@
     if (g.type === 'light') return darkLeft(s) === 0;
     return g.count >= g.target;
   }
-  function isWon(s) { return s.goals.every((g) => goalDone(s, g)); }
+  function isWon(s) { return (!s.level?.clearTimers || (!s.cursed && !countBombs(s))) && s.goals.every((g) => goalDone(s, g)); }
 
   // ---------- acertos (combinação, explosão) ----------
   // hits: [{x,y,src:'match'|'blast'}]. Cada casa leva no máximo 1 acerto por chamada.
@@ -1801,7 +1809,7 @@
     const maxMap = (k) => { const m = Object.assign({}, older[k]); for (const i in newer[k] || {}) m[i] = Math.max(+m[i] || 0, +newer[k][i] || 0); out[k] = m; };
     ['stars', 'best', 'hardBest', 'seals', 'relicsPaid', 'chalBought', 'areaProgress'].forEach((k) => { if (older[k] || newer[k]) maxMap(k); });
     walletMarks(out, newer);
-    ['unlocked', 'peak', 'era', 'wins', 'altarPaid', 'expBest', 'rushBest', 'fogShown', 'tutorialDone', 'feedbackRewarded', 'beetleTut', 'introSeen'].forEach((k) => { if (older[k] != null || newer[k] != null) out[k] = Math.max(+older[k] || 0, +newer[k] || 0); });
+    ['unlocked', 'peak', 'era', 'wins', 'altarPaid', 'expBest', 'rushBest', 'fogShown', 'tutorialDone', 'feedbackRewarded', 'beetleTut', 'introSeen', 'cena'].forEach((k) => { if (older[k] != null || newer[k] != null) out[k] = Math.max(+older[k] || 0, +newer[k] || 0); });
     out.owned = [...new Set([...(older.owned || []), ...(newer.owned || [])])];
     if (a.gemChoice || b.gemChoice) out.gemChoice = Math.max(+a.gemChoice || 0, +b.gemChoice || 0);
     if (older.skins || newer.skins) out.skins = Object.assign({}, older.skins, newer.skins);

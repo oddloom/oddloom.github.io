@@ -164,9 +164,10 @@
       const name = el('b','lrw-name',p.name);
       name.dir = 'auto';
       name.title = p.name;
-      const level = el('b','lrw-level',p.level);
-      level.setAttribute('aria-label',api.T('level') + ' ' + p.level);
-      item.append(number, face, name, flag(p.country), el('i','lrw-pyramid'), level);
+      // "Fase N" é sempre a fase atual (a do botão da Home); a ordem do ranking é pela fase vencida
+      const atual = self ? state.level : Math.min((p.won || 0) + 1, root.LEVELS?.length || Infinity);
+      const level = el('b','lrw-level', api.T('level') + ' ' + atual);
+      item.append(number, face, name, flag(p.country), level);
       if (self) {
         item.append(button('lrw-animal',mineData ? (api.T('pf.avatar') || s[6]) : s[7],pick), button('lrw-profile',s[7],()=>exit('profile')));
       }

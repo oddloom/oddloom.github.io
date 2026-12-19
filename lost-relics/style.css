@@ -1940,8 +1940,6 @@ html:lang(ja) .announce.plaque .an-title b, html:lang(ja) .announce.plaque .an-s
 .weekly-name[readonly] { opacity: .75; }
 .card p.weekly-rules, .ui-kit .card p.weekly-rules, .card p.name-error, .ui-kit .card p.name-error { font-size: 13px; line-height: 1.35; margin: 6px 0 0; letter-spacing: 0; }
 /* prêmio semanal do 1º lugar */
-.card p.rk-prize, .ui-kit .card p.rk-prize { margin: 6px 4px 4px; font-size: 12px; line-height: 1.35; letter-spacing: 0; text-align: center; color: #71ead8; }
-.card p.rk-prize[hidden], .ui-kit .card p.rk-prize[hidden] { display: none; }
 .card.prize-card h2.metal, .ui-kit .card.prize-card h2.metal { font-size: 21px; line-height: 1.2; hyphens: manual; }
 .card p.prize-got, .ui-kit .card p.prize-got { margin: 4px 0 12px; font-size: 22px; font-weight: 800; text-align: center; color: #71ead8; }
 /* anúncios: moedas por anúncio na loja e link para rever a escolha de privacidade */
@@ -4602,3 +4600,8 @@ html .rk-hud h2.rk-titulo, html.ui-kit .card .rk-hud h2.rk-titulo { position: ab
 .f1-hand svg { width: 100%; height: 100%; }
 @keyframes f1hand { 0%, 12% { transform: translate(0, 0) scale(1); opacity: 0; } 20% { opacity: 1; transform: translate(0, 0) scale(.88); } 62% { transform: translate(var(--dx), var(--dy)) scale(.88); opacity: 1; } 78%, 100% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .f1-hand { animation-duration: 2.6s; } }
+/* 19/12: vários reforços liberados juntos cabem num card só */
+.bg-many { position: absolute; inset: 12%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2% 4%; }
+.bg-many span { position: relative; width: 30%; aspect-ratio: 1; }
+.bg-many .bg-item { left: 50%; top: 50%; width: 100%; height: 100%; }
+.bg-many b { position: absolute; right: -2px; bottom: -4px; padding: 0 7px; border-radius: 999px; background: #1c1813; color: #ffe9a8; font: 900 14px var(--f-display); }

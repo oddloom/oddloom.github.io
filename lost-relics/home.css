@@ -88,6 +88,8 @@ html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-sel
 .set-links a { color: #ffe08a; }
 .credits { font-size: 14px; line-height: 1.6; text-align: center; overflow-wrap: anywhere; }
 .credits a { color: #ffe08a; }
+/* Créditos: só um link apagado no rodapé dos Ajustes (pedido do Moa) */
+.set-cred { align-self: center; border: 0; background: none; box-shadow: none; padding: 8px 14px; font: 400 10px var(--f-body); color: var(--bone-dim); opacity: .55; cursor: pointer; }
 
 /* diamante azul na janela de vitória */
 .blue-got { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 8px; font-size: 24px; font-weight: 900; color: #7fd6ff; }
@@ -149,6 +151,8 @@ html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-sel
 .intro video { width: 100%; height: 100%; object-fit: contain; }
 .intro[data-preparing] { background: #000 url(assets/ui-lr/carregamento/logo-branco.svg) center / min(60vw, 320px) auto no-repeat; }
 .intro[data-preparing] video { opacity: 0; }
+.intro[data-cena] video { object-fit: cover; }
+.intro[data-cena] #introSkip { border: solid transparent 0; border-image: url(assets/santuario/ui/btn-pedra.webp) 40 142 fill / 11px 22px stretch; background: none; border-radius: 0; min-width: 116px; padding: 6px 25px; font: 400 17px/1.15 'Uncial Antiqua', serif; color: #fff0bd; text-shadow: 0 2px 2px #160d05; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
 .intro #introAudio { left: 14px; right: auto; max-width: 52%; padding: 0 12px; }
 body .praise.info { z-index: 2100; }
 .home #hmGuide { position:absolute; inset:0; z-index:9; overflow:hidden; isolation:isolate; cursor:pointer; touch-action:manipulation; pointer-events:auto; }
