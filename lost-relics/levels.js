@@ -210,28 +210,100 @@
   // Margem ?nica de tr?s diamantes ao liberar o Templo.
   const criar = (special,target) => [{type:'make',special,target}];
   const coleta = (color,target) => [{type:'collect',color,target}];
-  etapa(6,18,areia,null,{2:'..ssss..',3:'..ssss..',4:'..ssss..'});
+  etapa(6,18,areia,null,[
+    'xx....xx',
+    'x......x',
+    '..ssss..',
+    '..ssss..',
+    '..ssss..',
+    '........',
+    'x......x',
+    'xx....xx'
+  ]);
   etapa(7,18,[alvo('artifact')],'artifact',{0:'...a....'},bau);
   etapa(8,19,[alvo('vine',8)],'vine',{2:'v......v',3:'v......v',4:'v......v',5:'v......v'});
-  etapa(9,18,[alvo('rock',6)],'rock',{2:'.rr.....',3:'...rr...',4:'.....rr.'});
-  etapa(10,23,[alvo('artifact')],null,{0:'...a....',2:'..v.v...',3:'..r.r...',4:'..v.v...',5:'..r.r...'},{...bau,blueBonus:3});
+  etapa(9,18,[alvo('rock',6)],'rock',[
+    '....xxxx',
+    '......xx',
+    '.rr.....',
+    '...rr...',
+    '.....rr.',
+    '........',
+    'xx......',
+    'xxxx....'
+  ]);
+  etapa(10,23,[alvo('artifact')],null,[
+    '...a....',
+    '........',
+    'x.v.v..x',
+    'x.r.r..x',
+    'x.v.v..x',
+    'x.r.r..x',
+    'x......x',
+    'xx....xx'
+  ],{...bau,blueBonus:3});
   // 18/12 (Chefe, revisão geral): 11, 12, 22-24, 26 e 27 venciam com folga ou repetiam meta
   etapa(11,14,chefe,'boa',{}, {bossKind:'boa',bossHp:5});
   etapa(12,15,[...criar('barrel',2),...coleta(3,24)],'barrel');
   // 18/12 (Chefe): 13, 21 e 29 venciam cedo e repetiam a meta; agora misturam obstáculos e metas
   etapa(13,12,[...criar('idol',3),alvo('vine',8),alvo('rock',4)],'idol',{2:'v......v',3:'v.r..r.v',5:'v.r..r.v',6:'v......v'}, {colors:4});
-  etapa(14,16,coleta(5,16),'diamond',{}, {colors:6});
+  etapa(14,18,coleta(5,16),'diamond',[
+    '...xx...',
+    '...xx...',
+    '........',
+    '........',
+    '........',
+    'x......x',
+    'xx....xx',
+    'xxx..xxx'
+  ], {colors:6});
   etapa(15,13,chefe,'frog',{}, {bossKind:'frog',bossHp:8}); // difícil: robô fraco ~50%
   // 18/12 (Chefe): 16-18 e 28-29 venciam com 4-5 jogadas; metas maiores, robô fraco ~85-90%
-  etapa(16,13,[alvo('rock',2),...coleta(2,32)],'nest',{3:'..R..R..'},{houses:true});
+  etapa(16,13,[alvo('bird',4),...coleta(2,32)],'nest',{3:'..R..R..'},{houses:true});
   etapa(17,13,[{type:'moss'},...coleta(3,30)],'moss',{3:'...mm...',4:'...mm...'});
   etapa(18,14,[{type:'moss'},...coleta(4,30)],null,{2:'.mm.....',5:'.....mm.'});
-  etapa(19,14,areia,'portal',{3:'.x....x.',5:'.ss..ss.',6:'.ss..ss.'},{portals:[[1,2,6,4],[6,2,1,4]]});
-  etapa(20,14,areia,null,{1:'.SS..SS.',3:'.xx..xx.',5:'S..SS.S.',6:'S..SS.S.'},{portals:[[1,2,6,4]]}); // difícil: areia dupla, robô fraco ~50%
-  etapa(21,14,[alvo('rock',8),...coleta(2,24)],'barrel',{3:'.RR..RR.',4:'.rr..rr.'},{starterSeal:true});
-  etapa(22,15,[...areia,...coleta(4,24)],'sand',{2:'..SSSS..',5:'..SSSS..'});
+  etapa(19,14,areia,'portal',[
+    '........',
+    '........',
+    '........',
+    '.xx..xx.',
+    '........',
+    '.ss..ss.',
+    '.ss..ss.',
+    '........'
+  ],{portals:[[1,2,6,4],[6,2,1,4]]});
+  etapa(20,20,areia,'doubleSand',[
+    '...xx...',
+    '.SSxxSS.',
+    '...xx...',
+    '.x.xx.x.',
+    '...xx...',
+    's.sxx.ss',
+    's.sxx.ss',
+    '...xx...'
+  ],{portals:[[1,2,6,4],[6,2,1,4]]}); // difícil: areia dupla, robô fraco ~50%
+  etapa(21,14,[alvo('cup',8),...coleta(2,24)],'cups',{3:'.RR..RR.',4:'.rr..rr.'},{starterSeal:true,cups:true});
+  etapa(22,20,[...areia,...coleta(4,24)],'sand',[
+    'xx....xx',
+    'x......x',
+    '..SSSS..',
+    '........',
+    '........',
+    '..SSSS..',
+    'x......x',
+    'xx....xx'
+  ]);
   etapa(23,15,[alvo('rock',6),alvo('vine',4)],'rock',{2:'..R..R..',3:'v......v',4:'..R..R..',5:'v......v',6:'..R..R..'});
-  etapa(24,15,[...areia,alvo('rock',4),...coleta(0,20)],null,{2:'..RSSR..',5:'..RSSR..'});
+  etapa(24,18,[...areia,alvo('rock',4),...coleta(0,20)],null,[
+    'x......x',
+    '........',
+    '..RSSR..',
+    '...xx...',
+    '...xx...',
+    '..RSSR..',
+    '........',
+    'x......x'
+  ]);
   etapa(25,13,chefe,'spider',Array(8).fill('x......x'),{bossKind:'spider',bossHp:8}); // difícil: robô fraco ~50%
   etapa(26,17,chefe,'boss',{}, {scarab:1,scarabHp:6,starterLines:true});
   etapa(27,16,[...areia,...coleta(2,24)],'river',{2:'..wwww..',5:'..wwww..'},{river:[{row:3,dir:1}]});

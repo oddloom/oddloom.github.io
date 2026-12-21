@@ -1785,7 +1785,9 @@
     const vb = V(pb, b[0], b[1]);
     Sound.play('swap');
     await Promise.all([tween(va, { x: b[0], y: b[1] }, 0.19, 'back'), tween(vb, { x: a[0], y: a[1] }, 0.19, 'back')]);
+    const partner = pa.special === 'nova' ? pb.special : pa.special;
     const start = LR.doSwap(state, a, b);
+    if (start?.combo === 'nova+x') start.visualPartner = /^line/.test(partner) ? 'line' : partner;
     if (!start) {
       Sound.play('bad'); buzz(10);
       await Promise.all([tween(va, { x: a[0], y: a[1] }, 0.17, 'back'), tween(vb, { x: b[0], y: b[1] }, 0.17, 'back')]);
@@ -1886,9 +1888,20 @@
     }
     let rockSnd = false, sandSnd = false, vineSnd = false;
     for (const r of ev.rocks) later(r.wave * WAVE, () => {
+
       dust(r.x, r.y);
       if (!rockSnd) { rockSnd = true; Sound.play('rock'); }
-      if (r.dead) { vis.delete(r.p.id); dying.push({ p: Object.assign({}, r.p, { hp: 1 }), v: { x: r.x, y: r.y, s: 1, a: 1, sq: 0 }, t: 0, dur: 0.25 }); if (r.p.house) freeBird(r.x, r.y); }
+      if (r.release === 'bird') animateHouse(r);
+      if (r.release === 'cup') {
+        ring(r.x,r.y,'#f7e2a1',1.25);
+        sparks(r.x,r.y,12,'#ffcf52');
+        const cup = document.createElement('img'), rect = canvas.getBoundingClientRect();
+        cup.src = 'assets/impacto/calice.svg';
+        cup.style.cssText = 'position:fixed;pointer-events:none;z-index:60;filter:drop-shadow(0 2px 2px #24100a);object-fit:contain;width:'+cs+'px;height:'+cs+'px;left:'+(rect.left+ox+r.x*cs)+'px;top:'+(rect.top+oy+r.y*cs)+'px';
+        document.body.appendChild(cup);
+        cup.animate([{transform:'scale(.6)'},{transform:'translateY(-45%) scale(1.2)'},{transform:'translateY(-90%)',opacity:0}],{duration:REDUCED?150:560}).onfinish=()=>cup.remove();
+      }
+      if (r.dead) { vis.delete(r.p.id); dying.push({ p: Object.assign({}, r.p, { hp: 1 }), v: { x: r.x, y: r.y, s: 1, a: 1, sq: 0 }, t: 0, dur: 0.25 }); }
       else { const v = V(r.p, r.x, r.y); v.s = 1.15; tween(v, { s: 1 }, 0.22, 'back'); }
     });
     for (const s of ev.sand) later(s.wave * WAVE + 0.04, () => { sandPuff(s.x, s.y); if (!sandSnd) { sandSnd = true; Sound.play('sand'); } });
@@ -2488,7 +2501,7 @@
       const n = e.pts.length - 1;
       proms.push(anim(n * CELL + 0.04, (q) => {
         const f = q * n, i = Math.min(n - 1, Math.floor(f)), fr = f - i, A = e.pts[i], B = e.pts[i + 1];
-        if (e.jumps && e.jumps.has(i)) { v.x = fr < 0.5 ? A[0] : B[0]; v.y = fr < 0.5 ? A[1] : B[1]; v.s = Math.abs(1 - 2 * fr); return; }
+        if (e.jumps && e.jumps.has(i)) { portalPulse.set(A[0]+","+A[1],performance.now()); v.x = fr < 0.5 ? A[0] : B[0]; v.y = fr < 0.5 ? A[1] : B[1]; v.s = Math.abs(1 - 2 * fr); return; }
         if (e.jumps) v.s = 1;
         v.x = A[0] + (B[0] - A[0]) * fr; v.y = A[1] + (B[1] - A[1]) * fr;
       }, 'fall', e.start * CELL).then(() => { v.sq = 0.17; tween(v, { sq: 0 }, 0.22, 'back'); }));
@@ -2592,7 +2605,30 @@
     }
   }
 
+
+  function origin89(x,y){
+    const bounds=canvas.getBoundingClientRect(), game=state
+    return {x:bounds.left+cellX(x),y:bounds.top+cellY(y),s:cs,live:()=>scene==='play'&&state===game}
+  }
+  const birdFlights = new WeakMap();
+  function animateHouse(r){
+    const board=state, hud=birdFlights.get(board);
+    if(!hud)return;
+    let resolve;
+    const flight=new Promise(done=>{resolve=done});
+    hud.pending.add(flight);
+    const finish=()=>{
+      if(!hud.pending.delete(flight))return;
+      hud.arrived++;
+      resolve();
+      if(board===state && scene==='play')renderHUD();
+    };
+    const target=chipEls[board.goals.findIndex(g=>g.type==='bird')]?.querySelector('img');
+    if(!target)return finish();
+    RelicsImpact.house(r,{...origin89(r.x,r.y),finish},target);
+  }
   function comboFx(start) {
+    RelicsImpact.combo(start,origin89(...start.at),state.mask);
     const [ax, ay] = start.at;
     specialPulse(ax, ay, start.combo === 'nova+x' ? 'runering' : 'halo20', start.combo === 'nova+x' ? 5 : 2.8);
     kaiHappy(); // prévia v7: combo sai, Kai comemora
@@ -2645,8 +2681,7 @@
       addShake(0.5); praise(2);
     } else if (start.combo === 'nova+x') {
       Sound.play('barrel'); Sound.play('line');
-      for (let d = -1; d <= 1; d++) { beam('h', ay + d); beam('v', ax + d); }
-      ring(ax, ay, 'rgba(255,130,40,0.95)', 3.2); fire(ax, ay, 44); addShake(0.7); praise(3);
+      ring(ax, ay, 'rgba(255,158,45,0.85)', 2.6); fire(ax, ay, 16); addShake(0.7); praise(3);
     } else if (start.combo === 'barrel+barrel') {
       Sound.play('barrel');
       if (v7Anim('v7c_fusao', 4, cellX(ax), cellY(ay), { w0: cs * 1.6 })) {
@@ -3414,6 +3449,11 @@
     return h;
   }
   async function afterMove() {
+    const board = state;
+    if (board.goals.some(g=>g.type==='bird') && LR.isWon(board)) {
+      await Promise.all(birdFlights.get(board)?.pending || []);
+      if (state !== board || scene !== 'play') return;
+    }
     if (level.hook) f1AfterMove();
     renderHUD();
     if (state.cursed) { showLose(); return; } // ídolo amaldiçoado zerou
@@ -3517,6 +3557,14 @@
     if (scene === 'play' && level && level.rescue && state) { el.classList.add('rg-over'); el.style.top = Math.round(oy + cs * 3.4) + 'px'; }
     if (img) { el.innerHTML = '<img alt="" src="' + img + '">'; el.setAttribute('aria-label', text); } else el.textContent = text;
     document.body.appendChild(el);
+    if(scene==='play' && state && !level.rescue && el.classList.contains('art')){
+      const upper=$('goals').getBoundingClientRect().bottom+8;
+      const lower=canvas.getBoundingClientRect().top+oy-8;
+      const room=lower-upper;
+      if(room<24){el.remove();return}
+      el.style.top=(upper+room/2)+'px';
+      el.querySelector('img').style.cssText='max-height:'+Math.floor(room/1.7)+'px;object-fit:contain';
+    }
     setTimeout(() => { if (!/^#evento-/.test(location.hash)) el.remove(); }, 1150);
   }
   function beam(dir, at) { parts.push({ type: 'beam', dir, at, life: 0, max: 0.38 }); }
@@ -3530,28 +3578,6 @@
         size: cs * (0.07 + Math.random() * 0.07), color: g ? ART.hsl(g.h, g.s, g.l + Math.random() * 30) : '#f5c94f', life: 0, max: 0.55 + Math.random() * 0.3 });
     }
     sparks(x, y, APP || LITE ? 3 : 5, g ? ART.hsl(g.h, 60, 85) : '#fff3b0');
-  }
-  // 18/12 (Chefe): o segundo golpe na casinha solta a ararinha, que voa para fora da tela (arte do santuário, 3 quadros: pousada + 2 de asa)
-  function freeBird(x, y) {
-    const cr = canvas.getBoundingClientRect(), sx = cr.left + ox + (x + 0.5) * cs, sy = cr.top + oy + (y + 0.5) * cs;
-    const size = cs * 1.6, b = document.createElement('div'), dir = x < state.grid[0].length / 2 ? -1 : 1; // sai pelo lado mais perto
-    b.className = 'lr-bird-free';
-    b.style.cssText = 'position:fixed;left:0;top:0;width:' + size + 'px;height:' + size + 'px;pointer-events:none;z-index:60;' +
-      'background:url(assets/santuario/arara-filhote.webp) 0 0/300% 100% no-repeat;will-change:transform;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5));';
-    document.body.appendChild(b);
-    const dur = REDUCED ? 800 : 2000, t0 = performance.now(), ex = dir * (innerWidth * 0.6), ey = -(sy + size * 1.5);
-    const step = (now) => {
-      const k = Math.min(1, (now - t0) / dur), e = k * k * (3 - 2 * k), hop = k < 0.22 ? Math.sin(k / 0.22 * Math.PI) * size * 0.25 : 0;
-      const frame = k < 0.22 ? 0 : 1 + (Math.floor(now / 90) % 2);
-      const px = sx - size / 2 + ex * e * e, py = sy - size / 2 - hop + (k < 0.22 ? 0 : ey * ((k - 0.22) / 0.78) ** 1.4);
-      b.style.backgroundPosition = (frame * 50) + '% 0';
-      b.style.transform = 'translate(' + px + 'px,' + py + 'px) scale(' + dir + ',1) scale(' + (1 + 0.2 * e) + ')';
-      b.style.opacity = k > 0.85 ? String((1 - k) / 0.15) : '1';
-      if (k < 1) requestAnimationFrame(step); else b.remove();
-    };
-    requestAnimationFrame(step);
-    sparks(x, y, 10, '#ffd36b');
-    later(0.12, () => Sound.play('star', 1));
   }
   function sparks(x, y, n, color) {
     const px = cellX(x), py = cellY(y);
@@ -3982,14 +4008,49 @@
     }
   }
   // passagens secretas: os anéis ficam na casa vazia do corte, entrada em cima e saída embaixo, com a mesma cor nas duas pontas
+  const portalPulse=new Map();
+  const gates89=[1,2].map(i=>{
+    const img=new Image();img.src='assets/mecanicas/portal/peca0'+i+'.png';return img;
+  });
   function drawPortals() {
-    (level.portals || []).forEach((q, i) => {
-      const im = nodeImgObj('portal' + (i % 2));
-      if (!im) return;
-      const w = cs * 0.72, h = w * im.naturalHeight / im.naturalWidth;
-      ctx.drawImage(im, cellX(q[0]) - w / 2, oy + (q[1] + 1) * cs + cs * 0.26 - h / 2, w, h);
-      ctx.drawImage(im, cellX(q[2]) - w / 2, oy + (q[3] - 1) * cs + cs * 0.74 - h / 2, w, h);
+    const now=performance.now();
+    (level.portals||[]).forEach(([x,y,u,v],i)=>{
+      const age=now-(portalPulse.get(x+','+y)??-1000);
+      const active=Math.max(0,1-age/580);
+      const wave=REDUCED?.5:.5+.5*Math.sin(now*.004+i*Math.PI);
+      const color=i%2?'#ffae29':'#24f6ff';
+      for(const out of [false,true]){
+        ctx.save();
+        ctx.translate(cellX(out?u:x),cellY(out?v:y)+(out?-.76:.76)*cs);
+        ctx.scale(cs,cs);
+        const im=gates89[i%2];
+        ctx.shadowColor=color;ctx.shadowBlur=cs*(.08+.08*wave+.18*active);
+        if(im.naturalWidth)ctx.drawImage(im,-.46,-.245,.92,.49);
+        ctx.beginPath();ctx.ellipse(0,0,.36+.045*wave,.155,0,0,Math.PI*2);
+        ctx.fillStyle='#201734';ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=.043+.024*wave;ctx.stroke();
+        ctx.shadowBlur=0;
+        for(let k=0;k<(active?3:1);k++){
+          const a=(out?1:-1)*(.025+k*.13)+(active?(1-active)*.13:0);
+          ctx.beginPath();ctx.moveTo(-.11,a-.05);ctx.lineTo(0,a+.025);ctx.lineTo(.11,a-.05);
+          ctx.strokeStyle='#261638';ctx.lineWidth=.095;ctx.stroke();
+          ctx.strokeStyle=k?color:'#fffbd7';ctx.lineWidth=.052;ctx.stroke();
+        }
+        ctx.restore();
+      }
     });
+  }
+  function drawDoubleSand(){
+    for(let y=0;y<state.H;y++)for(let x=0;x<state.W;x++){
+      if(!state.mask[y][x]||state.sand[y][x]<2)continue;
+      ctx.save();ctx.translate(cellX(x),cellY(y));ctx.scale(cs,cs);
+      ctx.beginPath();ctx.roundRect(-.445,-.445,.89,.89,.12);
+      ctx.strokeStyle='#632b10';ctx.lineWidth=.105;ctx.stroke();
+      ctx.strokeStyle='#ffda73';ctx.lineWidth=.048;ctx.stroke();
+      ctx.fillStyle='#522609';ctx.beginPath();ctx.roundRect(-.285,.235,.57,.245,.08);ctx.fill();
+      ctx.fillStyle='#fff5a4';
+      for(const d of [-.17,.055])ctx.fillRect(d,.275,.115,.165);
+      ctx.restore();
+    }
   }
   function drawBoard() {
     const sh = shake * cs * 0.22;
@@ -4055,6 +4116,7 @@
       drawPiece(p, v, extra, glintMap.get(p.id));
     }
     ctx.restore();
+    drawDoubleSand();
     drawPortals();
     drawOverPieces(BW, BH);
     for (const d of dying) {
@@ -4624,9 +4686,12 @@
   const MAKE_V7 = { line: 'v7_raioH', lineH: 'v7_raioH', lineV: 'v7_raioV', barrel: 'v7_dinamite', beetle: 'v7_besouro', idol: 'v7_sol' }; // prévia v7: ícones das metas "crie uma especial"
   const goalIcon = (g, size, L) => (g.type === 'boss' && ART.nodeImg(BOSS_SPR[bossKindOf(L || level)].idle)) ||
     (g.type === 'score' && (ART.nodeImg('v7_vestrela') || ART.nodeImg('vstar'))) ||
+    (g.type === 'bird' && 'assets/impacto/passarinho_icone_meta.png') ||
+    (g.type === 'cup' && 'assets/impacto/calice.svg') ||
     (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && g.special === 'nova' && 'assets/ui-lr/especiais-fx/nova.png') || (g.type === 'make' && ART.nodeImg(MAKE_V7[g.special])) || (g.type === 'make' && g.special === 'beetle' && BEETLE_ICON) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
   const goalIconKey = (g) => (g.type === 'score' ? 'star' : g.type === 'collect' ? 'gem' + g.color : g.type === 'sand' ? 'sand' : g.type === 'rock' ? 'rock' : g.type === 'vine' ? 'vine' : g.type === 'ritual' ? 'gem' + g.order[0] : g.type === 'plate' ? 'sand' : g.type === 'light' ? 'idol' : 'chest');
   function goalLeft(g) {
+    if (g.type==='bird') return Math.max(0,g.target-(birdFlights.get(state)?.arrived||0));
     if (g.f1) return f1Left(); // fase 1: quanto falta da coluna, em %
     if (g.type === 'score') return Math.max(0, g.target - state.score);
     if (g.type === 'sand') return LR.sandLeft(state);
@@ -4649,6 +4714,7 @@
     const box = $('goals');
     box.innerHTML = '';
     box.classList.toggle('many', state.goals.length >= 4);
+    if (!birdFlights.has(state)) birdFlights.set(state,{arrived:0,pending:new Set()});
     chipEls = state.goals.map((g) => {
       const el = document.createElement('div');
       el.className = 'chip';
@@ -4725,7 +4791,7 @@
     state.goals.forEach((g, i) => {
       const left = goalLeft(g), el = chipEls[i];
       if (!el) return;
-      const done = g.f1 ? left === 0 : LR.goalDone(state, g);
+      const done = (g.f1 || g.type==="bird") ? left === 0 : LR.goalDone(state, g);
       el.classList.toggle('done', done);
       if (g.type === 'ritual') { const im = el.querySelector('img'), k = 'gem' + g.order[state.ritualI % g.order.length]; if (im && im.dataset.k !== k) { im.dataset.k = k; im.src = ART.icon(k, 80); } } // a cor pedida agora
       // meta de pontos mostra quanto FALTA (desce a cada jogada), como as outras metas
@@ -4921,7 +4987,7 @@
     const tutKey = tutKeyOf(L);
     prePuzzle = !!L.puzzle;
     const rows = goalRowsHTML(L);
-    const tutImg = tutV7(L.tut) || (L.tut === 'beetle' && BEETLE_ICON) || ((L.boss || L.tut === 'boa' || L.tut === 'monkey' || L.tut === 'frog' || L.tut === 'spider') && L.tut && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || (TUT_ART[L.tut] && ART.nodeImg(TUT_ART[L.tut])) || ART.icon(TUT_ICON[L.tut] || 'barrel', 108);
+    const tutImg = (['nest','cups'].includes(L.tut) && goalIcon(L.goals[0],108,L)) || tutV7(L.tut) || (L.tut === 'beetle' && BEETLE_ICON) || ((L.boss || L.tut === 'boa' || L.tut === 'monkey' || L.tut === 'frog' || L.tut === 'spider') && L.tut && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || (TUT_ART[L.tut] && ART.nodeImg(TUT_ART[L.tut])) || ART.icon(TUT_ICON[L.tut] || 'barrel', 108);
     const infoHTML =
       (tutKey || L.weak ? '<div class="tut open"><img alt="" src="' + tutImg + '"><ul class="tut-list">' + tutBullets(tutKey, L) + '</ul></div>' : '') +
       (ART.nodeImg('ixarrow') ? streakHTML() : '');

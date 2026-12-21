@@ -58,6 +58,7 @@
         let p = null;
         if (ch === 'r' || ch === 'R' || ch === 'T') p = { id: s.nextId++, kind: 'rock', hp: ch === 'r' ? 1 : ch === 'R' ? 2 : 3 };
         if (level.houses && p?.kind === "rock") p.house = true;
+        if (level.cups && p?.kind === 'rock') p.cup = true;
         if (ch === 'a') { p = { id: s.nextId++, kind: 'artifact' }; s.artifactsLeft--; }
         if (ch === 'm') p = { id: s.nextId++, kind: 'moss', hp: 1 };
         if (ch === 'o') p = { id: s.nextId++, kind: 'pebble' };
@@ -520,11 +521,21 @@
         done.add(k);
         const p = s.grid[y][x];
         if (p && (p.kind === 'rock' || p.kind === 'moss')) {
+          // done limita a uma emissão por casa. Cada cascata inicia outro conjunto.
+          const bird = p.house && s.goals.find(g => g.type === 'bird');
+          if (bird) {
+            if (!goalDone(s, bird)) {
+              bump(s, 'bird');
+              res.rocks.push({x, y, p, wave, dead:false, release:'bird'});
+              res.score += SCORE.rock;
+            }
+            continue;
+          }
           p.hp--;
           const dead = p.hp <= 0;
-          res.rocks.push({ x, y, p, dead, wave });
+          res.rocks.push({ x, y, p, dead, wave, ...(dead && p.cup ? {release:'cup'} : {}) });
           if (p.kind === 'moss') s.mossHit = true; // musgo que apanhou nesta jogada não se espalha
-          if (dead) { s.grid[y][x] = null; bump(s, p.kind); res.score += SCORE.rock; }
+          if (dead) { s.grid[y][x] = null; bump(s, p.cup ? 'cup' : p.kind); res.score += SCORE.rock; }
           continue;
         }
         if (p && p.kind === 'artifact') continue;
@@ -651,7 +662,7 @@
     const breakable = (p) => !!p && (p.kind === 'gem' || p.kind === 'rock' || p.kind === 'moss' || p.kind === 'pebble' || p.kind === 'keg');
     for (const g of s.goals) {
       if (goalDone(s, g)) continue;
-      if (g.type === 'rock') add(cells((p) => !!p && p.kind === 'rock'));
+      if (['bird','cup','rock'].includes(g.type)) add(cells((p) => !!p && p.kind === 'rock'));
       else if (g.type === 'moss') add(cells((p) => !!p && p.kind === 'moss'));
       else if (g.type === 'vine') add(cells((p) => gem(p) && p.vine));
       else if (g.type === 'sand') add(cells((p, x, y) => s.sand[y][x] > 0 && (!p || (gem(p) && !p.vine))));

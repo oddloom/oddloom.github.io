@@ -679,6 +679,72 @@
   for (const [lang, [moss, barrel, vine, beetle, nest, timerIdol]] of Object.entries(CAMPO_AULAS)) {
     if (STRINGS[lang]) Object.assign(STRINGS[lang], { 'lesson.moss': moss, 'lesson.barrel': barrel, 'lesson.vine': vine, 'lesson.beetle': beetle, 'tut.nest': nest, 'tut.timerIdol': timerIdol });
   }
+  const obstacleText = {
+  "pt": {
+    "goal.bird": "Solte {n} aves",
+    "goal.cup": "Colete {n} cálices",
+    "tut.nest": "Combine ao lado da casinha para soltar uma ave por impacto.",
+    "tut.doubleSand": "Limpe 12 casas com 16 acertos. A areia dupla precisa de dois acertos.",
+    "tut.cups": "Acerte os cálices para coletá-los. A cinta dourada exige um golpe extra."
+  },
+  "en": {
+    "goal.bird": "Free {n} birds",
+    "goal.cup": "Collect {n} cups",
+    "tut.nest": "Match beside a house to free one bird per hit.",
+    "tut.doubleSand": "Clear 12 tiles in 16 hits. Double sand takes two hits.",
+    "tut.cups": "Hit cups to collect them. Gold bands take an extra hit."
+  },
+  "es": {
+    "goal.bird": "Libera {n} aves",
+    "goal.cup": "Recoge {n} copas",
+    "tut.nest": "Combina junto a la casa para liberar un ave por golpe.",
+    "tut.doubleSand": "Limpia 12 casillas con 16 golpes. La arena doble requiere dos golpes.",
+    "tut.cups": "Golpea las copas para recogerlas. La cinta dorada requiere un golpe extra."
+  },
+  "fr": {
+    "goal.bird": "Libérez {n} oiseaux",
+    "goal.cup": "Ramassez {n} coupes",
+    "tut.nest": "Alignez près du nichoir pour libérer un oiseau par coup.",
+    "tut.doubleSand": "Nettoie 12 cases en 16 coups. Le sable double exige deux impacts.",
+    "tut.cups": "Touche les coupes pour les collecter. Le ruban doré exige un coup supplémentaire."
+  },
+  "de": {
+    "goal.bird": "Befreie {n} Vögel",
+    "goal.cup": "Sammle {n} Kelche",
+    "tut.nest": "Kombiniere neben dem Haus. Pro Treffer fliegt ein Vogel frei.",
+    "tut.doubleSand": "Räume 12 Felder mit 16 Treffern ab. Doppelter Sand braucht zwei Treffer.",
+    "tut.cups": "Triff die Kelche, um sie zu sammeln. Ein Goldband benötigt einen zusätzlichen Treffer."
+  },
+  "it": {
+    "goal.bird": "Libera {n} uccelli",
+    "goal.cup": "Raccogli {n} calici",
+    "tut.nest": "Abbina accanto alla casetta per liberare un uccello a colpo.",
+    "tut.doubleSand": "Libera 12 caselle con 16 colpi. La sabbia doppia richiede due colpi.",
+    "tut.cups": "Colpisci i calici per raccoglierli. La fascia dorata richiede un colpo extra."
+  },
+  "id": {
+    "goal.bird": "Bebaskan {n} burung",
+    "goal.cup": "Kumpulkan {n} piala",
+    "tut.nest": "Cocokkan di samping rumah untuk melepas satu burung per pukulan.",
+    "tut.doubleSand": "Bersihkan 12 petak dengan 16 hantaman. Pasir ganda perlu dua hantaman.",
+    "tut.cups": "Pukul piala untuk mengumpulkannya. Pita emas perlu satu hantaman tambahan."
+  },
+  "ja": {
+    "goal.bird": "鳥を{n}羽逃がそう",
+    "goal.cup": "杯を{n}個集めよう",
+    "tut.nest": "巣箱の隣でそろえると、１回につき１羽が飛び立つよ。",
+    "tut.doubleSand": "12マスの砂を計16回の攻撃で消そう。二重の砂には2回必要だよ。",
+    "tut.cups": "杯に当てて集めよう。金の帯にはもう一撃必要だよ。"
+  },
+  "hi": {
+    "goal.bird": "{n} पक्षी छोड़ें",
+    "goal.cup": "{n} प्याले जुटाएँ",
+    "tut.nest": "घर के पास मिलाएँ। हर चोट पर एक पक्षी उड़ेगा।",
+    "tut.doubleSand": "12 खाने साफ़ करने के लिए कुल 16 बार वार करें। दोहरी रेत पर दो वार लगते हैं।",
+    "tut.cups": "प्याले इकट्ठा करने के लिए उन पर वार करें। सुनहरी पट्टी के लिए एक और वार चाहिए।"
+  }
+};
+  for (const [lang, text] of Object.entries(obstacleText)) Object.assign(STRINGS[lang], text);
   // Etapa 1 (12/2026): recursos travados com aviso (F). {n} = a fase que o jogador precisa alcançar
   const E1_LOCK = {
     pt: { 'lock.hard': 'Alcance a Fase {n} para desbloquear o Difícil!', 'lock.chal': 'Alcance a Fase {n} para desbloquear os Desafios!', 'lock.temple': 'Alcance a Fase {n} para desbloquear o Templo!', 'lock.relics': 'Alcance a Fase {n} para desbloquear as Relíquias!' },

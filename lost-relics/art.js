@@ -717,7 +717,26 @@
     }
     return c;
   }
+  const cup89 = new Image(); cup89.src='assets/impacto/calice.svg';
+  const nest89 = new Image();
+  nest89.src='assets/impacto/casinha_1_inteira.png';
   function pieceSprite(p, S, f) {
+    if(p.house && nest89.naturalWidth) return nest89;
+    if (p.cup && cup89.naturalWidth) return sprite('cupBox'+p.hp, S, ctx=>{
+      ctx.drawImage(cup89,-S*.43,-S*.43,S*.86,S*.86);
+      if (p.hp > 1) {
+
+        ctx.save();
+        ctx.rotate(-.24);
+        const band=ctx.createLinearGradient(0,-.13*S,0,.13*S);
+        ['#ffdf71','#483020','#15ad99','#005849','#ffcd51'].forEach((c,i)=>band.addColorStop(i/4,c));
+        ctx.fillStyle=band;
+        ctx.strokeStyle='#321c15';ctx.lineWidth=.04*S;
+        ctx.fillRect(-.41*S,-.13*S,.82*S,.26*S);
+        ctx.strokeRect(-.41*S,-.13*S,.82*S,.26*S);
+        ctx.restore();
+      }
+    });
     if (p.house) return sprite('nest'+p.hp,S,ctx=>{
       ctx.save();
       ctx.scale(S/100,S/100);
