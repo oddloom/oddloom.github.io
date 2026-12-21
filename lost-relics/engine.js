@@ -1672,7 +1672,7 @@
   // ---------- diamante azul (Restaurar o templo): 1 por fase, só na primeira vitória ----------
   // blueWins é o livro de créditos: ao juntar dois aparelhos, a fase que só o outro venceu entra uma vez.
   function blueWin(save, id) {
-    if (!Number.isInteger(id) || id < 1 || (save.blueWins || {})[id]) return 0;
+    if (id <= save.blueFloor?.through || !Number.isInteger(id) || id < 1 || (save.blueWins || {})[id]) return 0;
     save.blueWins = Object.assign({}, save.blueWins, { [id]: 1 });
     save.blue = Math.max(0, Math.floor(+save.blue || 0)) + 1;
     return 1;
@@ -1713,6 +1713,26 @@
 
   // Restaurar o templo (restaurar.js): diamante azul. Ganhos = blueWins (uma chave por fase, nunca duas vezes); gastos = restaurar[mundo].g.
   // Junta os ganhos dos dois lados; em cada templo vale o lado com mais peças prontas (empate: o mais recente). O saldo é sempre recalculado.
+  // Livro perdido: saldo + gastos ? um piso bruto, nunca um cr?dito som?vel.
+  function blueFloor(s) {
+    // Rebuild from the surviving net balance when the entire ledger vanished after M2.
+    const lostRefund = s.areaProgress?.['refund:m2'] === 1 && !s.blueFloor?.refundM2 &&
+      Number.isSafeInteger(s.blue) && !Object.values(s.blueWins || {}).some(v => +v > 0);
+    if (!lostRefund && Number.isSafeInteger(s.blueFloor?.total) && s.blueFloor.total > 0) return s.blueFloor;
+    if (Object.values(s.blueWins || {}).some(v => +v > 0)) return null;
+    const cost = Object.values(s.restaurar || {}).reduce((n,t) => n + (Number.isSafeInteger(t?.g) && t.g > 0 ? t.g : 0), 0);
+    const total = cost + (Number.isSafeInteger(s.blue) && s.blue > 0 ? s.blue : 0);
+    if (!total || !Number.isSafeInteger(total)) return null;
+    return { total, through: Object.keys(s.stars || {}).reduce((n,k) => Math.max(n,+k || 0), Math.max(0,(+s.unlocked || total + 1)-1)),
+      refundM2: s.areaProgress?.['refund:m2'] === 1, chests: Object.keys(s.areaProgress || {}).filter(k => k.endsWith(':chest')) };
+  }
+  // Apenas vit?rias e ba?s posteriores ? lacuna aumentam o piso.
+  function floorValue(base, wins) {
+    let n = base.total;
+    for (const k in wins) if ((k === "refund:m2:legacy" && !base.refundM2) || +k > base.through || (k.endsWith(':chest') && !base.chests?.includes?.(k)))
+      n += Math.max(0, Math.floor(+wins[k] || 0));
+    return n;
+  }
   function mergeBlue(out, older, newer) {
     const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const int = (v) => Math.max(0, Math.floor(+v || 0));
@@ -1723,11 +1743,16 @@
     const ra = obj(older.restaurar) ? older.restaurar : {}, rb = obj(newer.restaurar) ? newer.restaurar : {};
     for (const w of new Set([...Object.keys(ra), ...Object.keys(rb)])) {
       const t = ready(ra[w]) > ready(rb[w]) ? ra[w] : obj(rb[w]) ? rb[w] : ra[w];
-      if (obj(t)) rest[w] = { p: Array.isArray(t.p) ? t.p.slice() : [], g: int(t.g) };
+      if (obj(t)) rest[w] = { p: Array.isArray(t.p) ? t.p.slice() : [], g: Math.max(int(ra[w]?.g), int(rb[w]?.g)) };
     }
     let earned = 0, spent = 0;
     for (const k in wins) earned += wins[k];
     for (const w in rest) spent += rest[w].g;
+    const bases = [blueFloor(older), blueFloor(newer)].filter(Boolean);
+    if (bases.length) {
+      out.blueFloor = bases.sort((a,b) => floorValue(b,wins) - floorValue(a,wins) || b.through - a.through)[0];
+      earned = Math.max(earned, floorValue(out.blueFloor, wins));
+    }
     out.blueWins = wins; out.restaurar = rest; out.blue = Math.max(0, earned - spent);
     return out;
   }
@@ -1736,8 +1761,18 @@
   // Moedas, itens, compras, skins e Santuário ficam. `peak` guarda até onde a pessoa já tinha chegado, para não
   // trancar de novo o que ela já tinha aberto nem tratá-la como jogadora nova.
   const ERA = 1;
-  function resetProgress(save) {
+  // O reset antigo deixou peak. Um marcador truncado n?o ordena novo reset.
+  function damagedEra(s) {
+    // Saldo sem historico nao comprova que o reset ja ocorreu.
+    return !(+s.era >= ERA) && (
+      (Number.isSafeInteger(s.peak) && s.peak >= 1) || s.resetSeen === 1 || s.relicSettled === 1 ||
+      (Number.isSafeInteger(s.blueFloor?.total) && s.blueFloor.total > 0 &&
+       Number.isSafeInteger(s.blueFloor.through) && s.blueFloor.through >= 0));
+  }
+  function resetProgress(save, intentional = false) {
     if (!save || typeof save !== 'object' || (+save.era || 0) >= ERA) return false;
+    if (!intentional && damagedEra(save)) { save.era = ERA; return false; }
+    delete save.blueFloor;
     save.peak = Math.max(1, Math.floor(+save.peak || 0), Math.floor(+save.unlocked || 0));
     Object.assign(save, { unlocked: 1, stars: {}, best: {}, hardBest: {}, blueWins: {}, restaurar: {}, blue: 0, streak: 0, v5: 1, era: ERA });
     delete save.fogShown; delete save.orbAt; delete save.areaProgress;
@@ -1746,6 +1781,8 @@
   }
   // um lado ainda sem o reset (nuvem ou aparelho antigo) não pode trazer o progresso velho de volta
   function sameEra(a, b) {
+    if (damagedEra(a)) a = { ...a, era: ERA };
+    if (damagedEra(b)) b = { ...b, era: ERA };
     const ea = +a.era || 0, eb = +b.era || 0;
     if (ea === eb) return [a, b];
     const low = Object.assign({}, ea < eb ? a : b);
@@ -1884,7 +1921,7 @@
     }
     if (newer.avatar == null && older.avatar != null) out.avatar = older.avatar;
     if (out.avatar != null && out.avatar !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(String(out.avatar))) out.avatar = '';
-    if (older.blueWins || newer.blueWins || older.restaurar || newer.restaurar) mergeBlue(out, older, newer);
+    if (older.blueWins || newer.blueWins || older.restaurar || newer.restaurar || older.blue || newer.blue || older.blueFloor || newer.blueFloor) mergeBlue(out, older, newer);
     return out;
   }
 
@@ -2014,7 +2051,7 @@
 
   const api = {
     DIAMOND_RATE, convertDiamonds, blueWin, ERA, resetProgress, TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
-    mergeSaves, mergeBlue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
+    mergeSaves, mergeBlue, blueFloor, floorValue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, collectPebbles, doSwap, activateSpecial, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isSpecial, flooded, isExit, bossPos, bossCells, countKind, countCocoons,
     specialArea, matchThrough, beetleTarget, BEETLE_FLY,

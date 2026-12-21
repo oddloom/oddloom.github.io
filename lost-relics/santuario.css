@@ -1982,3 +1982,6 @@ div.st-pick.locked b { color: #b9cfc4; }
 .st-soap.pop { opacity: 0; transform: scale(1.5); transition: opacity .2s ease, transform .2s ease; }
 @keyframes st-soap-bob { from { translate: 0 -3px; rotate: -6deg; } to { translate: 0 3px; rotate: 6deg; } }
 @media (prefers-reduced-motion: reduce) { .st-soap.in { animation: none; } }
+
+.st-evo-req, .st-evo-req.met { background: transparent; border: 0; border-radius: 0; padding: 6px 14px; border-image: url("assets/ui-lr/placa-pedra.webp") 30 104 fill / 5px 13px stretch; color: #ffe5ac; text-shadow: 0 1px 2px #000; }
+.st-evo-req.met b { color: #fff2cf; }

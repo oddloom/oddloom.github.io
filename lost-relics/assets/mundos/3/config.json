@@ -1,0 +1,1323 @@
+{
+  "mundo": 3,
+  "nome_chave": "mundo_templo_do_sol",
+  "versao_arte": "templo_sol_v2_2x",
+  "mapa": {
+    "arquivo": "01_mapa/mapa_mundo3_ruinas.webp",
+    "largura": 1024,
+    "altura": 1536,
+    "tamanho_real_do_arquivo": [
+      2048,
+      3072
+    ],
+    "cor_fora_do_mapa": "#1590b4"
+  },
+  "camera": {
+    "inicio": "encaixar_largura",
+    "zoom_inicial": 1,
+    "zoom_min": 1,
+    "zoom_max": 2.2,
+    "foco_inicial": "area_atual"
+  },
+  "icones": {
+    "cadeado": "03_icones/cadeado.webp",
+    "bau_area": "03_icones/bau_area.webp",
+    "cadeado_largura_no_mapa": 74
+  },
+  "escala_imagens": 2,
+  "formato_pecas": "recortada: cada etapa e um PNG/WebP com o DOBRO de pixels da caixa (escala_imagens=2). Desenhe em caixa[0],caixa[1] com largura caixa[2]-caixa[0] e altura caixa[3]-caixa[1] no espaco do mapa 1024x1536. Nunca use o tamanho natural do arquivo para posicionar. Vale para mapa, pecas, piramide do sol, brilho, ambiente e nuvens.",
+  "piramide": {
+    "nome_chave": "piramide_do_sol",
+    "nome_pt": "Pirâmide do Sol",
+    "caixa": [
+      294,
+      287,
+      735,
+      792
+    ],
+    "centro": [
+      512,
+      560
+    ],
+    "etapas": [
+      "04_piramide/piramide_1.webp",
+      "04_piramide/piramide_2.webp",
+      "04_piramide/piramide_3.webp",
+      "04_piramide/piramide_4.webp",
+      "04_piramide/piramide_5.webp"
+    ],
+    "acende_quando": [
+      "area 2 completa",
+      "area 4 completa",
+      "area 6 completa",
+      "area 8 completa"
+    ],
+    "brilho": {
+      "arquivo": "04_piramide/brilho_sol.webp",
+      "caixa": [
+        408,
+        240,
+        617,
+        448
+      ],
+      "aparece_na_etapa": 5
+    }
+  },
+  "nuvens_soltas": [
+    "02_nuvens/nuvem_solta_1.webp",
+    "02_nuvens/nuvem_solta_2.webp",
+    "02_nuvens/nuvem_solta_3.webp",
+    "02_nuvens/nuvem_solta_4.webp",
+    "02_nuvens/nuvem_solta_5.webp",
+    "02_nuvens/nuvem_solta_6.webp"
+  ],
+  "areas": [
+    {
+      "id": 1,
+      "nome_chave": "area_salinas_aurora",
+      "nome_pt": "Salinas da Aurora",
+      "caixa": [
+        149,
+        779,
+        773,
+        1408
+      ],
+      "centro": [
+        488,
+        1175
+      ],
+      "cadeado": null,
+      "nuvem": null,
+      "libera_quando": "inicio",
+      "construcoes": 6,
+      "templo": "3:1",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area1.webp",
+        "caixa": [
+          0,
+          662,
+          1009,
+          1536
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "estelas",
+            "nome_chave": "m3_area1_estelas",
+            "custo": 19,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              395,
+              1055,
+              627,
+              1202
+            ],
+            "centro": [
+              512,
+              1132
+            ],
+            "etapas": [
+              "05_pecas/area1/estelas_1.webp",
+              "05_pecas/area1/estelas_2.webp",
+              "05_pecas/area1/estelas_3.webp",
+              "05_pecas/area1/estelas_4.webp",
+              "05_pecas/area1/estelas_5.webp"
+            ],
+            "nome_pt": "Estelas da Aurora"
+          },
+          {
+            "id": "armazem",
+            "nome_chave": "m3_area1_armazem",
+            "custo": 19,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              149,
+              1119,
+              365,
+              1303
+            ],
+            "centro": [
+              257,
+              1211
+            ],
+            "etapas": [
+              "05_pecas/area1/armazem_1.webp",
+              "05_pecas/area1/armazem_2.webp",
+              "05_pecas/area1/armazem_3.webp",
+              "05_pecas/area1/armazem_4.webp",
+              "05_pecas/area1/armazem_5.webp"
+            ],
+            "nome_pt": "Armazém de Sal"
+          },
+          {
+            "id": "salinas_alto",
+            "nome_chave": "m3_area1_salinas_alto",
+            "custo": 20,
+            "z": 2,
+            "quique": 0.15,
+            "caixa": [
+              384,
+              1194,
+              713,
+              1264
+            ],
+            "centro": [
+              555,
+              1225
+            ],
+            "etapas": [
+              "05_pecas/area1/salinas_alto_1.webp",
+              "05_pecas/area1/salinas_alto_2.webp",
+              "05_pecas/area1/salinas_alto_3.webp",
+              "05_pecas/area1/salinas_alto_4.webp",
+              "05_pecas/area1/salinas_alto_5.webp"
+            ],
+            "nome_pt": "Salinas Altas"
+          },
+          {
+            "id": "salinas_meio",
+            "nome_chave": "m3_area1_salinas_meio",
+            "custo": 20,
+            "z": 2,
+            "quique": 0.15,
+            "caixa": [
+              329,
+              1244,
+              749,
+              1323
+            ],
+            "centro": [
+              534,
+              1281
+            ],
+            "etapas": [
+              "05_pecas/area1/salinas_meio_1.webp",
+              "05_pecas/area1/salinas_meio_2.webp",
+              "05_pecas/area1/salinas_meio_3.webp",
+              "05_pecas/area1/salinas_meio_4.webp",
+              "05_pecas/area1/salinas_meio_5.webp"
+            ],
+            "nome_pt": "Salinas do Meio"
+          },
+          {
+            "id": "salinas_baixo",
+            "nome_chave": "m3_area1_salinas_baixo",
+            "custo": 21,
+            "z": 2,
+            "quique": 0.15,
+            "caixa": [
+              334,
+              1304,
+              773,
+              1408
+            ],
+            "centro": [
+              555,
+              1351
+            ],
+            "etapas": [
+              "05_pecas/area1/salinas_baixo_1.webp",
+              "05_pecas/area1/salinas_baixo_2.webp",
+              "05_pecas/area1/salinas_baixo_3.webp",
+              "05_pecas/area1/salinas_baixo_4.webp",
+              "05_pecas/area1/salinas_baixo_5.webp"
+            ],
+            "nome_pt": "Salinas da Praia"
+          },
+          {
+            "id": "praca_sol",
+            "nome_chave": "m3_area1_praca_sol",
+            "custo": 21,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              372,
+              779,
+              660,
+              939
+            ],
+            "centro": [
+              516,
+              855
+            ],
+            "etapas": [
+              "05_pecas/area1/praca_sol_1.webp",
+              "05_pecas/area1/praca_sol_2.webp",
+              "05_pecas/area1/praca_sol_3.webp",
+              "05_pecas/area1/praca_sol_4.webp",
+              "05_pecas/area1/praca_sol_5.webp"
+            ],
+            "nome_pt": "Praça do Sol"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 2,
+      "nome_chave": "area_relogio_sol",
+      "nome_pt": "Relógio de Sol",
+      "caixa": [
+        709,
+        782,
+        998,
+        1038
+      ],
+      "centro": [
+        838,
+        900
+      ],
+      "cadeado": [
+        850,
+        895
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area2.webp",
+        "caixa": [
+          575,
+          719,
+          1024,
+          1082
+        ]
+      },
+      "libera_quando": "area 1 completa",
+      "construcoes": 4,
+      "templo": "3:2",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area2.webp",
+        "caixa": [
+          643,
+          676,
+          1024,
+          1198
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "praca",
+            "nome_chave": "m3_area2_praca",
+            "custo": 21,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              709,
+              850,
+              964,
+              966
+            ],
+            "centro": [
+              838,
+              905
+            ],
+            "etapas": [
+              "05_pecas/area2/praca_1.webp",
+              "05_pecas/area2/praca_2.webp",
+              "05_pecas/area2/praca_3.webp",
+              "05_pecas/area2/praca_4.webp",
+              "05_pecas/area2/praca_5.webp"
+            ],
+            "nome_pt": "Praça do Relógio"
+          },
+          {
+            "id": "gnomon",
+            "nome_chave": "m3_area2_gnomon",
+            "custo": 22,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              817,
+              782,
+              913,
+              867
+            ],
+            "centro": [
+              865,
+              825
+            ],
+            "etapas": [
+              "05_pecas/area2/gnomon_1.webp",
+              "05_pecas/area2/gnomon_2.webp",
+              "05_pecas/area2/gnomon_3.webp",
+              "05_pecas/area2/gnomon_4.webp",
+              "05_pecas/area2/gnomon_5.webp"
+            ],
+            "nome_pt": "Gnômon"
+          },
+          {
+            "id": "pilares",
+            "nome_chave": "m3_area2_pilares",
+            "custo": 22,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              717,
+              794,
+              998,
+              1005
+            ],
+            "centro": [
+              877,
+              887
+            ],
+            "etapas": [
+              "05_pecas/area2/pilares_1.webp",
+              "05_pecas/area2/pilares_2.webp",
+              "05_pecas/area2/pilares_3.webp",
+              "05_pecas/area2/pilares_4.webp",
+              "05_pecas/area2/pilares_5.webp"
+            ],
+            "nome_pt": "Pilares"
+          },
+          {
+            "id": "escada",
+            "nome_chave": "m3_area2_escada",
+            "custo": 22,
+            "z": 4,
+            "quique": 0,
+            "caixa": [
+              731,
+              937,
+              818,
+              1038
+            ],
+            "centro": [
+              773,
+              985
+            ],
+            "etapas": [
+              "05_pecas/area2/escada_1.webp",
+              "05_pecas/area2/escada_2.webp",
+              "05_pecas/area2/escada_3.webp",
+              "05_pecas/area2/escada_4.webp",
+              "05_pecas/area2/escada_5.webp"
+            ],
+            "nome_pt": "Escadaria"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 3,
+      "nome_chave": "area_milharais_dourados",
+      "nome_pt": "Milharais Dourados",
+      "caixa": [
+        46,
+        679,
+        358,
+        1016
+      ],
+      "centro": [
+        199,
+        866
+      ],
+      "cadeado": [
+        200,
+        860
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area3.webp",
+        "caixa": [
+          0,
+          630,
+          684,
+          1051
+        ]
+      },
+      "libera_quando": "area 2 completa",
+      "construcoes": 4,
+      "templo": "3:3",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area3.webp",
+        "caixa": [
+          0,
+          644,
+          407,
+          1108
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "celeiro",
+            "nome_chave": "m3_area3_celeiro",
+            "custo": 23,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              46,
+              679,
+              190,
+              864
+            ],
+            "centro": [
+              117,
+              776
+            ],
+            "etapas": [
+              "05_pecas/area3/celeiro_1.webp",
+              "05_pecas/area3/celeiro_2.webp",
+              "05_pecas/area3/celeiro_3.webp",
+              "05_pecas/area3/celeiro_4.webp",
+              "05_pecas/area3/celeiro_5.webp"
+            ],
+            "nome_pt": "Celeiro"
+          },
+          {
+            "id": "milho_alto",
+            "nome_chave": "m3_area3_milho_alto",
+            "custo": 23,
+            "z": 1,
+            "quique": 0.15,
+            "caixa": [
+              167,
+              742,
+              317,
+              848
+            ],
+            "centro": [
+              239,
+              795
+            ],
+            "etapas": [
+              "05_pecas/area3/milho_alto_1.webp",
+              "05_pecas/area3/milho_alto_2.webp",
+              "05_pecas/area3/milho_alto_3.webp",
+              "05_pecas/area3/milho_alto_4.webp",
+              "05_pecas/area3/milho_alto_5.webp"
+            ],
+            "nome_pt": "Milharal Alto"
+          },
+          {
+            "id": "milho_meio",
+            "nome_chave": "m3_area3_milho_meio",
+            "custo": 23,
+            "z": 2,
+            "quique": 0.15,
+            "caixa": [
+              76,
+              869,
+              358,
+              964
+            ],
+            "centro": [
+              211,
+              914
+            ],
+            "etapas": [
+              "05_pecas/area3/milho_meio_1.webp",
+              "05_pecas/area3/milho_meio_2.webp",
+              "05_pecas/area3/milho_meio_3.webp",
+              "05_pecas/area3/milho_meio_4.webp",
+              "05_pecas/area3/milho_meio_5.webp"
+            ],
+            "nome_pt": "Milharal do Meio"
+          },
+          {
+            "id": "milho_baixo",
+            "nome_chave": "m3_area3_milho_baixo",
+            "custo": 24,
+            "z": 2,
+            "quique": 0.15,
+            "caixa": [
+              134,
+              944,
+              328,
+              1016
+            ],
+            "centro": [
+              230,
+              979
+            ],
+            "etapas": [
+              "05_pecas/area3/milho_baixo_1.webp",
+              "05_pecas/area3/milho_baixo_2.webp",
+              "05_pecas/area3/milho_baixo_3.webp",
+              "05_pecas/area3/milho_baixo_4.webp",
+              "05_pecas/area3/milho_baixo_5.webp"
+            ],
+            "nome_pt": "Milharal Baixo"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 4,
+      "nome_chave": "area_torre_fogo_novo",
+      "nome_pt": "Torre do Fogo Novo",
+      "caixa": [
+        782,
+        393,
+        988,
+        611
+      ],
+      "centro": [
+        885,
+        493
+      ],
+      "cadeado": [
+        880,
+        520
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area4.webp",
+        "caixa": [
+          680,
+          325,
+          1024,
+          646
+        ]
+      },
+      "libera_quando": "area 3 completa",
+      "construcoes": 3,
+      "templo": "3:4",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area4.webp",
+        "caixa": [
+          667,
+          346,
+          1024,
+          717
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "braseiro",
+            "nome_chave": "m3_area4_braseiro",
+            "custo": 24,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              849,
+              393,
+              928,
+              460
+            ],
+            "centro": [
+              886,
+              428
+            ],
+            "etapas": [
+              "05_pecas/area4/braseiro_1.webp",
+              "05_pecas/area4/braseiro_2.webp",
+              "05_pecas/area4/braseiro_3.webp",
+              "05_pecas/area4/braseiro_4.webp",
+              "05_pecas/area4/braseiro_5.webp"
+            ],
+            "nome_pt": "Taça do Fogo Novo"
+          },
+          {
+            "id": "torre",
+            "nome_chave": "m3_area4_torre",
+            "custo": 24,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              815,
+              443,
+              958,
+              532
+            ],
+            "centro": [
+              887,
+              490
+            ],
+            "etapas": [
+              "05_pecas/area4/torre_1.webp",
+              "05_pecas/area4/torre_2.webp",
+              "05_pecas/area4/torre_3.webp",
+              "05_pecas/area4/torre_4.webp",
+              "05_pecas/area4/torre_5.webp"
+            ],
+            "nome_pt": "Torre do Fogo"
+          },
+          {
+            "id": "base",
+            "nome_chave": "m3_area4_base",
+            "custo": 25,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              782,
+              512,
+              988,
+              611
+            ],
+            "centro": [
+              883,
+              562
+            ],
+            "etapas": [
+              "05_pecas/area4/base_1.webp",
+              "05_pecas/area4/base_2.webp",
+              "05_pecas/area4/base_3.webp",
+              "05_pecas/area4/base_4.webp",
+              "05_pecas/area4/base_5.webp"
+            ],
+            "nome_pt": "Base da Torre"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 5,
+      "nome_chave": "area_campo_pelota",
+      "nome_pt": "Campo de Pelota",
+      "caixa": [
+        29,
+        415,
+        298,
+        622
+      ],
+      "centro": [
+        171,
+        537
+      ],
+      "cadeado": [
+        160,
+        520
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area5.webp",
+        "caixa": [
+          0,
+          363,
+          359,
+          687
+        ]
+      },
+      "libera_quando": "area 4 completa",
+      "construcoes": 4,
+      "templo": "3:5",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area5.webp",
+        "caixa": [
+          0,
+          303,
+          456,
+          688
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "muro_oeste",
+            "nome_chave": "m3_area5_muro_oeste",
+            "custo": 25,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              29,
+              417,
+              176,
+              570
+            ],
+            "centro": [
+              102,
+              499
+            ],
+            "etapas": [
+              "05_pecas/area5/muro_oeste_1.webp",
+              "05_pecas/area5/muro_oeste_2.webp",
+              "05_pecas/area5/muro_oeste_3.webp",
+              "05_pecas/area5/muro_oeste_4.webp",
+              "05_pecas/area5/muro_oeste_5.webp"
+            ],
+            "nome_pt": "Muro Oeste"
+          },
+          {
+            "id": "muro_leste",
+            "nome_chave": "m3_area5_muro_leste",
+            "custo": 26,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              157,
+              415,
+              267,
+              548
+            ],
+            "centro": [
+              211,
+              485
+            ],
+            "etapas": [
+              "05_pecas/area5/muro_leste_1.webp",
+              "05_pecas/area5/muro_leste_2.webp",
+              "05_pecas/area5/muro_leste_3.webp",
+              "05_pecas/area5/muro_leste_4.webp",
+              "05_pecas/area5/muro_leste_5.webp"
+            ],
+            "nome_pt": "Muro Leste"
+          },
+          {
+            "id": "quadra",
+            "nome_chave": "m3_area5_quadra",
+            "custo": 26,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              49,
+              549,
+              213,
+              622
+            ],
+            "centro": [
+              131,
+              584
+            ],
+            "etapas": [
+              "05_pecas/area5/quadra_1.webp",
+              "05_pecas/area5/quadra_2.webp",
+              "05_pecas/area5/quadra_3.webp",
+              "05_pecas/area5/quadra_4.webp",
+              "05_pecas/area5/quadra_5.webp"
+            ],
+            "nome_pt": "Quadra"
+          },
+          {
+            "id": "escada",
+            "nome_chave": "m3_area5_escada",
+            "custo": 26,
+            "z": 3,
+            "quique": 0,
+            "caixa": [
+              194,
+              549,
+              298,
+              618
+            ],
+            "centro": [
+              242,
+              580
+            ],
+            "etapas": [
+              "05_pecas/area5/escada_1.webp",
+              "05_pecas/area5/escada_2.webp",
+              "05_pecas/area5/escada_3.webp",
+              "05_pecas/area5/escada_4.webp",
+              "05_pecas/area5/escada_5.webp"
+            ],
+            "nome_pt": "Escadaria"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 6,
+      "nome_chave": "area_oficina_ourives",
+      "nome_pt": "Oficina dos Ourives",
+      "caixa": [
+        679,
+        132,
+        963,
+        386
+      ],
+      "centro": [
+        817,
+        268
+      ],
+      "cadeado": [
+        800,
+        250
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area6.webp",
+        "caixa": [
+          547,
+          83,
+          1024,
+          437
+        ]
+      },
+      "libera_quando": "area 5 completa",
+      "construcoes": 4,
+      "templo": "3:6",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area6.webp",
+        "caixa": [
+          533,
+          0,
+          1024,
+          493
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "oficina",
+            "nome_chave": "m3_area6_oficina",
+            "custo": 26,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              679,
+              163,
+              830,
+              318
+            ],
+            "centro": [
+              753,
+              242
+            ],
+            "etapas": [
+              "05_pecas/area6/oficina_1.webp",
+              "05_pecas/area6/oficina_2.webp",
+              "05_pecas/area6/oficina_3.webp",
+              "05_pecas/area6/oficina_4.webp",
+              "05_pecas/area6/oficina_5.webp"
+            ],
+            "nome_pt": "Oficina"
+          },
+          {
+            "id": "forja",
+            "nome_chave": "m3_area6_forja",
+            "custo": 27,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              809,
+              132,
+              897,
+              311
+            ],
+            "centro": [
+              854,
+              225
+            ],
+            "etapas": [
+              "05_pecas/area6/forja_1.webp",
+              "05_pecas/area6/forja_2.webp",
+              "05_pecas/area6/forja_3.webp",
+              "05_pecas/area6/forja_4.webp",
+              "05_pecas/area6/forja_5.webp"
+            ],
+            "nome_pt": "Forja"
+          },
+          {
+            "id": "toldo",
+            "nome_chave": "m3_area6_toldo",
+            "custo": 27,
+            "z": 3,
+            "quique": 0.2,
+            "caixa": [
+              881,
+              202,
+              963,
+              314
+            ],
+            "centro": [
+              921,
+              256
+            ],
+            "etapas": [
+              "05_pecas/area6/toldo_1.webp",
+              "05_pecas/area6/toldo_2.webp",
+              "05_pecas/area6/toldo_3.webp",
+              "05_pecas/area6/toldo_4.webp",
+              "05_pecas/area6/toldo_5.webp"
+            ],
+            "nome_pt": "Banca de Ouro"
+          },
+          {
+            "id": "escada",
+            "nome_chave": "m3_area6_escada",
+            "custo": 27,
+            "z": 4,
+            "quique": 0,
+            "caixa": [
+              705,
+              318,
+              788,
+              386
+            ],
+            "centro": [
+              743,
+              351
+            ],
+            "etapas": [
+              "05_pecas/area6/escada_1.webp",
+              "05_pecas/area6/escada_2.webp",
+              "05_pecas/area6/escada_3.webp",
+              "05_pecas/area6/escada_4.webp",
+              "05_pecas/area6/escada_5.webp"
+            ],
+            "nome_pt": "Escadaria"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 7,
+      "nome_chave": "area_altar_araras",
+      "nome_pt": "Altar das Araras de Fogo",
+      "caixa": [
+        106,
+        133,
+        350,
+        331
+      ],
+      "centro": [
+        241,
+        229
+      ],
+      "cadeado": [
+        232,
+        230
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area7.webp",
+        "caixa": [
+          24,
+          81,
+          481,
+          379
+        ]
+      },
+      "libera_quando": "area 6 completa",
+      "construcoes": 4,
+      "templo": "3:7",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area7.webp",
+        "caixa": [
+          0,
+          0,
+          499,
+          460
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "altar",
+            "nome_chave": "m3_area7_altar",
+            "custo": 27,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              198,
+              189,
+              272,
+              272
+            ],
+            "centro": [
+              234,
+              230
+            ],
+            "etapas": [
+              "05_pecas/area7/altar_1.webp",
+              "05_pecas/area7/altar_2.webp",
+              "05_pecas/area7/altar_3.webp",
+              "05_pecas/area7/altar_4.webp",
+              "05_pecas/area7/altar_5.webp"
+            ],
+            "nome_pt": "Altar do Fogo"
+          },
+          {
+            "id": "arara_oeste",
+            "nome_chave": "m3_area7_arara_oeste",
+            "custo": 28,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              106,
+              133,
+              221,
+              263
+            ],
+            "centro": [
+              161,
+              198
+            ],
+            "etapas": [
+              "05_pecas/area7/arara_oeste_1.webp",
+              "05_pecas/area7/arara_oeste_2.webp",
+              "05_pecas/area7/arara_oeste_3.webp",
+              "05_pecas/area7/arara_oeste_4.webp",
+              "05_pecas/area7/arara_oeste_5.webp"
+            ],
+            "nome_pt": "Arara Oeste"
+          },
+          {
+            "id": "arara_leste",
+            "nome_chave": "m3_area7_arara_leste",
+            "custo": 28,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              247,
+              139,
+              350,
+              257
+            ],
+            "centro": [
+              300,
+              198
+            ],
+            "etapas": [
+              "05_pecas/area7/arara_leste_1.webp",
+              "05_pecas/area7/arara_leste_2.webp",
+              "05_pecas/area7/arara_leste_3.webp",
+              "05_pecas/area7/arara_leste_4.webp",
+              "05_pecas/area7/arara_leste_5.webp"
+            ],
+            "nome_pt": "Arara Leste"
+          },
+          {
+            "id": "escada",
+            "nome_chave": "m3_area7_escada",
+            "custo": 28,
+            "z": 4,
+            "quique": 0,
+            "caixa": [
+              229,
+              257,
+              318,
+              331
+            ],
+            "centro": [
+              272,
+              291
+            ],
+            "etapas": [
+              "05_pecas/area7/escada_1.webp",
+              "05_pecas/area7/escada_2.webp",
+              "05_pecas/area7/escada_3.webp",
+              "05_pecas/area7/escada_4.webp",
+              "05_pecas/area7/escada_5.webp"
+            ],
+            "nome_pt": "Escadaria"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 8,
+      "nome_chave": "area_obeliscos_solsticio",
+      "nome_pt": "Obeliscos do Solstício",
+      "caixa": [
+        394,
+        0,
+        638,
+        206
+      ],
+      "centro": [
+        515,
+        127
+      ],
+      "cadeado": [
+        515,
+        150
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area8.webp",
+        "caixa": [
+          157,
+          0,
+          849,
+          267
+        ]
+      },
+      "libera_quando": "area 7 completa",
+      "construcoes": 4,
+      "templo": "3:8",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area8.webp",
+        "caixa": [
+          311,
+          0,
+          754,
+          342
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "obelisco_oeste",
+            "nome_chave": "m3_area8_obelisco_oeste",
+            "custo": 28,
+            "z": 3,
+            "quique": 0.2,
+            "caixa": [
+              429,
+              0,
+              513,
+              166
+            ],
+            "centro": [
+              477,
+              92
+            ],
+            "etapas": [
+              "05_pecas/area8/obelisco_oeste_1.webp",
+              "05_pecas/area8/obelisco_oeste_2.webp",
+              "05_pecas/area8/obelisco_oeste_3.webp",
+              "05_pecas/area8/obelisco_oeste_4.webp",
+              "05_pecas/area8/obelisco_oeste_5.webp"
+            ],
+            "nome_pt": "Obelisco Oeste"
+          },
+          {
+            "id": "obelisco_leste",
+            "nome_chave": "m3_area8_obelisco_leste",
+            "custo": 29,
+            "z": 3,
+            "quique": 0.2,
+            "caixa": [
+              521,
+              7,
+              603,
+              166
+            ],
+            "centro": [
+              555,
+              96
+            ],
+            "etapas": [
+              "05_pecas/area8/obelisco_leste_1.webp",
+              "05_pecas/area8/obelisco_leste_2.webp",
+              "05_pecas/area8/obelisco_leste_3.webp",
+              "05_pecas/area8/obelisco_leste_4.webp",
+              "05_pecas/area8/obelisco_leste_5.webp"
+            ],
+            "nome_pt": "Obelisco Leste"
+          },
+          {
+            "id": "braseiros",
+            "nome_chave": "m3_area8_braseiros",
+            "custo": 29,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              394,
+              115,
+              638,
+              176
+            ],
+            "centro": [
+              513,
+              145
+            ],
+            "etapas": [
+              "05_pecas/area8/braseiros_1.webp",
+              "05_pecas/area8/braseiros_2.webp",
+              "05_pecas/area8/braseiros_3.webp",
+              "05_pecas/area8/braseiros_4.webp",
+              "05_pecas/area8/braseiros_5.webp"
+            ],
+            "nome_pt": "Braseiros"
+          },
+          {
+            "id": "praca",
+            "nome_chave": "m3_area8_praca",
+            "custo": 29,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              440,
+              150,
+              585,
+              206
+            ],
+            "centro": [
+              515,
+              175
+            ],
+            "etapas": [
+              "05_pecas/area8/praca_1.webp",
+              "05_pecas/area8/praca_2.webp",
+              "05_pecas/area8/praca_3.webp",
+              "05_pecas/area8/praca_4.webp",
+              "05_pecas/area8/praca_5.webp"
+            ],
+            "nome_pt": "Praça do Solstício"
+          }
+        ]
+      },
+      "bau": null
+    }
+  ],
+  "obra": {
+    "andaime_largo": "08_obra/andaime_largo.webp",
+    "andaime_alto": "08_obra/andaime_alto.webp",
+    "blocos": [
+      "08_obra/bloco_friso1.webp",
+      "08_obra/bloco_friso2.webp",
+      "08_obra/bloco_quadrado.webp",
+      "08_obra/bloco_pequeno.webp",
+      "08_obra/bloco_rampa.webp",
+      "08_obra/pedra_grande.webp",
+      "08_obra/pedra_pequena.webp"
+    ],
+    "poeira": [
+      "08_obra/poeira_1.webp",
+      "08_obra/poeira_2.webp",
+      "08_obra/poeira_3.webp"
+    ],
+    "estrela": "08_obra/estrela.webp",
+    "tamanhos": {
+      "andaime_largo": [
+        641,
+        366
+      ],
+      "andaime_alto": [
+        333,
+        528
+      ],
+      "bloco_friso1": [
+        410,
+        242
+      ],
+      "bloco_friso2": [
+        390,
+        234
+      ],
+      "bloco_quadrado": [
+        284,
+        277
+      ],
+      "bloco_pequeno": [
+        192,
+        231
+      ],
+      "bloco_rampa": [
+        225,
+        177
+      ],
+      "pedra_grande": [
+        304,
+        196
+      ],
+      "pedra_pequena": [
+        197,
+        180
+      ],
+      "poeira_1": [
+        190,
+        119
+      ],
+      "poeira_2": [
+        271,
+        176
+      ],
+      "poeira_3": [
+        385,
+        233
+      ],
+      "estrela": [
+        237,
+        222
+      ]
+    }
+  }
+}

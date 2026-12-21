@@ -214,6 +214,14 @@
     if (s1 && s1.total && s1.done < s1.total) return s1.done + '/' + s1.total;
     const s12 = service.status(save, '1:2');
     if (s12 && s12.total && !s12.locked && s12.done < s12.total) return s12.done + '/' + s12.total;
+    for(const k of Object.keys(root.LR_RESTAURAR_DATA?.areas||{})){
+      const a=service.status(save,k);
+      if(a?.total&&!a.locked&&a.done<a.total)return a.done+'/'+a.total;
+    }
+    if(root.LR_RESTAURAR_DATA?.areas?.['5:8']){
+      const last=service.status(save,'5:8');
+      if(last?.total)return last.done+'/'+last.total;
+    }
     const s = service.status(save, service.world(save.unlocked || 1));
     return s && s.total && !s.locked ? s.done + '/' + s.total : '';
   }

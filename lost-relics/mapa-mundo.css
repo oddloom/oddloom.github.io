@@ -2,7 +2,7 @@
 #screen-menu.mapa-open #hmTop { visibility:hidden; pointer-events:none; }
 #screen-menu.mapa-open #hmBot { z-index:12; }
 
-#lrMapa { position:absolute; inset:0; z-index:1; overflow:hidden; background:#16351f; color:#fff5d0; font-family:var(--f-body); user-select:none; }
+#lrMapa { position:absolute; inset:0; z-index:1; overflow:hidden; background:#201b14 var(--tex-dark) center / 320px 320px repeat; color:#fff5d0; font-family:var(--f-body); user-select:none; }
 #lrMapa ~ #hmMid { visibility:hidden; }
 
 /* Stacking context isolado da cena: nuvens (12), cadeados (13) e botão ancorado (16) nunca passam por cima do cabeçalho (10). */
@@ -81,10 +81,11 @@
 #lrMapa .wm-toast, #lrMapa .wm-load button { font:800 15px/1.4 var(--f-body); color:#fff3cd; padding:4px 6px;
   border:solid transparent; border-width:9px 18px; border-image:url(assets/ui-lr/placa-pedra.webp) 30 104 fill / 9px 18px stretch;
   text-align:center; text-shadow:0 2px 2px #180d04; filter:drop-shadow(0 5px 6px #07160da1); }
-#lrMapa .wm-toast { position:absolute; z-index:11; width:max-content; max-width:92%; box-sizing:border-box; left:50%;
+#lrMapa .wm-toast { border:0; border-image:none; background:url(assets/ui-lr/placa-ouro.webp) center/100% 100% no-repeat;
+  padding:14px 10%; width:90%; min-height:74px; overflow-wrap:anywhere; position:absolute; z-index:11; max-width:92%; box-sizing:border-box; left:50%;
   bottom:calc(var(--wm-bottom) + 12px); transform:translateX(-50%); pointer-events:none; }
 #lrMapa .wm-toast strong { display:block; color:#ffdd80; font-size:1.08em; }
-#lrMapa .wm-load { position:absolute; z-index:20; inset:0; background:#16351f; display:grid; place-items:center; }
+#lrMapa .wm-load { position:absolute; z-index:20; inset:0; background:radial-gradient(ellipse at center, transparent 10%, rgba(10,8,5,.58)), var(--tex-dark) center / 320px 320px repeat; display:grid; place-items:center; }
 #lrMapa .wm-load img { width:min(56%,260px); }
 
 html:lang(ja) #lrMapa .wm-go { font-family:'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Noto Serif CJK JP', serif; font-weight:700; }
@@ -94,11 +95,11 @@ html[lang="hi"] #lrMapa .wm-go { line-height:1.25; overflow:visible; }
 /* Neutraliza o transition-duration global antes de medir as faixas e o texto. */
 @media (prefers-reduced-motion: reduce) {
   #lrMapa, #lrMapa * { transition-property:none !important; }
-  #lrMapa .wm-plaque, #lrMapa .wm-beacon { animation:none !important; }
+  #lrMapa * { animation:none !important; }
 }
 #lrMapa .wm-clear { animation:wm-lift .8s ease-out both; }
 #lrMapa .wm-hop { animation:wm-hop .7s ease-in-out both; }
-@keyframes wm-lift { to { opacity:0; transform:translateY(-94px); } }
+@keyframes wm-lift { to { opacity:0; transform:translateY(-94px) scale(1.08); } }
 @keyframes wm-hop {
   0% { transform:translate(-50%,-70%); }
   23% { transform:translate(-50%,-128%) rotate(-10deg) scale(1.24); }

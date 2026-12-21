@@ -536,7 +536,7 @@
   // O número mostrado é sempre "saldo real menos o que ainda está voando", então gastar no meio não desencontra.
   const GAIN_SEL = {
     coins: ['#modalCard .rk-saldo b', '#modalCard .sp-wallet .sp-coins b', '#modalCard .sp-wallet > .exp-purse b', '#hmCoinsN'],
-    blue: ['#hmBlueN'],
+    blue: ['#wmBlueN','#hmBlueN'],
   };
   const GAIN_IMG = { coins: COIN_IMG, blue: BLUE_IMG };
   const gains = {};
@@ -578,12 +578,12 @@
     c.innerHTML = '<img alt="" src="' + GAIN_IMG[kind] + '"><b>+' + fmtNum(n) + '</b>';
     c.style.left = Math.max(48, Math.min(window.innerWidth - 48, x)) + 'px'; c.style.top = y + 'px';
     gainLayer().appendChild(c);
-    setTimeout(() => c.remove(), 1600);
+    return new Promise(done => setTimeout(() => { c.remove(); done(); }, 1600));
   }
   function gainTick(kind) {
     const g = gains[kind];
     if (!g) return;
-    const want = gainBal(kind) - g.hidden, d = want - g.shown;
+    const want = Math.max(0, gainBal(kind) - reservedGain(kind) - g.hidden), d = want - g.shown;
     g.shown = Math.abs(d) <= 1 ? want : g.shown + Math.sign(d) * Math.max(1, Math.round(Math.abs(d) * 0.28));
     gainPaint(gainSpot(kind, g).num, g.shown);
     // o saldo da Home aparece esmaecido atrás da janela: não pode adiantar o que ainda está voando
@@ -619,16 +619,16 @@
     if (kind !== 'coins' && kind !== 'blue') GAIN_IMG[kind] = LRShop.boostIcon(kind);
     let g = gains[kind];
     if (g) g.hidden += n;
-    else { g = gains[kind] = { hidden: n, shown: gainBal(kind) - n, pill: null, doneAt: 0 }; g.iv = setInterval(() => gainTick(kind), 40); }
+    else { g = gains[kind] = { hidden: n, shown: gainBal(kind) - reservedGain(kind) - n, pill: null, doneAt: 0 }; g.iv = setInterval(() => gainTick(kind), 40); }
     gainTick(kind);
-    let left = n;
+    let left = n, delta;
     const arrive = (part) => {
       const take = Math.min(left, part);
       if (take <= 0) return;
       left -= take; g.hidden = Math.max(0, g.hidden - take);
       const box = gainSpot(kind, g).box;
       if (box.animate && !calm()) box.animate([{ scale: '1' }, { scale: '1.14' }, { scale: '1' }], { duration: 220, easing: 'cubic-bezier(.34,1.35,.64,1)' });
-      if (!left) { const r = rectOf(gainSpot(kind, g).box); if (r) gainChip('gain-delta', kind, n, r.left + r.width / 2, r.bottom + 4); }
+      if (!left) { const r = rectOf(gainSpot(kind, g).box); if (r) delta = gainChip('gain-delta', kind, n, r.left + r.width / 2, r.bottom + 4); }
     };
     const icon = new Image();
     icon.src = GAIN_IMG[kind];
@@ -668,29 +668,37 @@
       });
       arrive(left);
       gainTick(kind);
-      await gainFrames(350);
+      if (noPop) await delta; else await gainFrames(350);
     });
   }
   // ---------- prêmio de fase só voa na Home (Moa 13/12) ----------
   // O saldo já foi gravado na vitória; aqui fica só o que falta animar. Se o app fechar antes, o saldo aparece pronto.
+  let afterRescueFlight = null;
   const homeGain = { coins: 0, blue: 0 };
   let homeFlight = null;
   const homePending = () => !!(homeFlight || homeGain.coins || homeGain.blue);
   // presente de boas-vindas: já está no saldo, mas só aparece quando as moedas voam (janela fechada)
   let welcomeGift = 0;
-  const homeShown = (kind) => Math.max(0, gainBal(kind) - homeGain[kind] - (kind === 'coins' ? welcomeGift : 0) - (gains[kind]?.hidden || 0));
+  // Cr?ditos j? persistidos, ainda ? espera de um voo. HUD e anima??o usam a mesma reserva.
+  const reservedGain = kind => (homeGain[kind] || 0) + (kind === 'coins' ? welcomeGift : 0);
+  const homeShown = kind => Math.max(0, gains[kind]?.shown ?? (gainBal(kind) - reservedGain(kind)));
   function flushHomeGain() {
     if (typeof maybeCena === 'function' && maybeCena()) return;
     if (homeFlight || !(homeGain.coins || homeGain.blue) || !popFree() || ticketOpen() ||
       window.LRRanking?.isOpen?.() || window.LRRestaurar?.isOpen?.() || window.LRTemple?.isOpen?.()) return;
     // nasce no meio da tela, não no botão de fase (Moa 18/12)
     const from = { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
-    const flight = (kind, wait) => {
-      const n = Math.min(homeGain[kind], gainBal(kind));
-      homeGain[kind] = 0;
-      return gainFx(kind, n, from, wait, true); // vitória: o "+valor" só na chegada ao saldo (Moa 19/12)
+    // Congela o lote antes de iniciar. Acertos posteriores ficam reservados para o pr?ximo lote.
+    const batch = { ...homeGain };
+    const flight = kind => {
+      const n = Math.min(batch[kind], gainBal(kind));
+      homeGain[kind] -= batch[kind];
+      return gainFx(kind, n, from, 300, true);
     };
-    homeFlight = Promise.all([flight('coins', 500), flight('blue', 850)]).then(() => { homeFlight = null; paintWallet(); menuPops(); });
+    homeFlight = (async () => {
+      if (batch.coins) await flight('coins');
+      if (batch.blue) await flight('blue');
+    })().then(() => { homeFlight = null; paintWallet(); menuPops(); });
   }
   // ---------- Ticket Aventura: cartão de 7 carimbos no lugar da recompensa diária ----------
   // Regra e prêmios ficam em engine.js (LR.TICKET_CARDS), a mesma tabela que o servidor usa. A tela é o módulo do Design (ticket-aventura.js).
@@ -1422,6 +1430,7 @@
       await withSpin(f1.c.pronto);
       if (level !== Ld || scene !== 'play' || !state) return;
     }
+    if (id === 1 && firstStarting) document.body.classList.add('f1-ready');
     const proms = [];
     for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
       const p = state.grid[y][x];
@@ -3871,6 +3880,8 @@
 
   // ---------- desenho ----------
   function draw() {
+    // O mapa cobre o fundo. O restante do loop e as animacoes visiveis continuam ativos.
+    if (scene === 'menu' && window.LRMapa?.isOpen() && !$('screen-menu').hidden) return;
     if (f1 && f1.uma && scene === 'play') return; // o tabuleiro do módulo cobre a tela: nada a desenhar por baixo
     if (scene === 'play' && !V7.done) return; // 18/12: sem isto, ao pular a abertura aparecia um tabuleiro com joias antigas e sem HUD antes da espera
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -4994,7 +5005,7 @@
     const earned = petBonusPct ? Math.round(baseEarned * (1 + petBonusPct / 100)) : baseEarned;
     if (!hardMode) track('win_coins', { level: Number.isInteger(id) ? id : 0, coins: earned, continues: coinConts });
     if (!hardMode) save.coins += earned;
-    const rescuedJaguar = !hardMode && id === TEMPLE_AT && level.hook && !!sanctuary()?.claimJaguarRescue(TEMPLE_AT);
+    const rescuedJaguar = !hardMode && id === TEMPLE_AT && !level.weekly && !level.rescue && !level.puzzle && !level.run && !!sanctuary()?.claimJaguarRescue(TEMPLE_AT);
     // diamante azul do templo: 1 por fase, só na primeira vitória (o módulo Restaurar pode assumir a regra)
     const blueGot = firstClear && Number.isInteger(id) && !level.puzzle && !level.run
       ? (window.LRRestaurar && LRRestaurar.reward ? LRRestaurar.reward(save, id, level.blueBonus) : LR.blueWin(save, id)) || 0 : 0;
@@ -5053,6 +5064,10 @@
     if (restMs > 0) await gainFrames(restMs);
     if (scene !== 'play' || state !== wonState) return;
     closeModal();
+    if (rescuedJaguar) {
+      afterRescueFlight = () => runPostWin(menuPops, "win");
+      return wipe(openMenu);
+    }
     if (firstWin) return wipe(openMap);
     runPostWin(() => wipe(openMap), 'win_auto');
   }
@@ -5075,6 +5090,7 @@
     card.querySelector('#mWelcomeTut').onclick = temple ? () => {
       Sound.play('click');
       closeModal();
+      if (save.oncaPrize && window.LRSantuario && templeOpen()) return LRSantuario.open();
       wipe(() => { openMenu(); if (templeOpen() && window.LRTemple) LRTemple.open(); });
     } : seguir;
     const later = card.querySelector('#mWelcomePlay'); if (later) later.onclick = seguir;
@@ -5767,11 +5783,12 @@
       const from = gift ? rectOf(card.querySelector('.w-gift span img')) : null;
       track('welcome', { result: how }); closeModal(); paintMenu();
       // passa o valor escondido para o voo no mesmo instante: o saldo sobe só quando as moedas chegam
-      if (gift && welcomeGift) { const n = welcomeGift; welcomeGift = 0; gainFx('coins', n, from, 120); }
+      if (gift && welcomeGift) { const n = welcomeGift; welcomeGift = 0; return gainFx('coins', n, from, 120, true); }
     };
     const next = (how) => {
-      leave(how);
-      popQueueEnd();
+      const flight = leave(how);
+      if (flight) flight.then(popQueueEnd, popQueueEnd);
+      else popQueueEnd();
     };
     card.querySelector('#mWelcomeX').onclick = () => { Sound.play('click'); next('close'); };
     const jogar = () => { leave('play'); welcomeHold = false; $('btnPlay').click(); };
@@ -6218,18 +6235,15 @@
       if (m.id === 'win2') premioEnergia('missao:' + day + ':' + m.id, 15);
     }
     if (!paid) return;
-    persist(); paintWallet(); track('mission_claim', { result: 'auto' });
-    const won = save.coins - c0;
-    if (won > 0) setTimeout(() => { gainFx('coins', won, null, 0); showPraise('+' + won + ' ' + T('shop.coins'), 'info'); }, 400);
+    homeGain.coins += Math.max(0, save.coins - c0);
+    persist(); paintWallet(); flushHomeGain(); track('mission_claim', { result: 'auto' });
   }
   // o botão Missões abre a reforma do templo; a bolinha avisa que dá para restaurar uma peça
   function availableTemple() {
     const R = window.LRRestaurar;
     if (!R) return 0;
     // Ordem estrita: Área 1 -> Área 2 (Selva) -> Mundos seguintes; áreas bloqueadas nunca entram.
-    const order = [1, '1:2'];
-    const current = R.world(save.unlocked || 1);
-    for (let w = 2; w <= current; w++) order.push(w);
+    const order = [1,...Object.keys(window.LR_RESTAURAR_DATA.areas)];
     for (const w of order) {
       const s = R.status(save, w);
       if (!s.soon && !s.locked && s.next >= 0) return s.falta === 0 ? w : 0;
@@ -6246,7 +6260,7 @@
     const got = LR.settleRemoved(save, { bosses: relicLevels().map((L) => L.id), relic: RELIC_COINS, altarStars: ALTAR_STARS, altar: ALTAR_COINS, chal });
     if (!got) { if (!checked) persist(); return; }
     homeGain.coins += got; persist(); paintWallet(); flushHomeGain();
-    setTimeout(() => showPraise(T('rewards.settled', { c: got }), 'info'), 400);
+    if (!afterRescueFlight) setTimeout(() => showPraise(T('rewards.settled', { c: got }), 'info'), 400);
   }
   // arte da tela Desafios ("diário de expedição", 28/11): assets/ui-lr/dz-*.webp
   const dz = (n) => 'assets/ui-lr/dz-' + n + '.webp';
@@ -6601,7 +6615,7 @@
     const c = save.dconvShow;
     if (!c || !homeVisible() || homeLesson()) return;
     delete save.dconvShow; save.dconvMsg = 1; persist();
-    setTimeout(() => { gainFx('coins', c, null, 0); showPraise(T('dconv.msg', { d: Math.round(c / LR.DIAMOND_RATE), c }), 'info'); }, 400);
+    homeGain.coins += c; paintWallet(); flushHomeGain();
   }
   function openResetNotice() {
     save.resetSeen = 1; persist();
@@ -6609,9 +6623,11 @@
       '<div class="btns"><button class="btn" id="mResetOk" type="button">' + T('reset.ok') + '</button></div>');
     card.querySelector('#mResetOk').onclick = () => { Sound.init(); Sound.play('click'); closeModal(); menuPops(); };
   }
+
   function menuPops() {
     flushHomeGain();
     if (!popFree() || homePending() || ticketOpen() || welcomeHold) return;
+    if (afterRescueFlight) { const show = afterRescueFlight; afterRescueFlight = null; return show(); }
     if (save.gemChoice === 1) return showGemChoice();
     if (homeLesson()) return ticketAutoDue() ? queueTicket() : showHomeLesson();
     // Inclui quem voltou à Home já tendo vencido a fase, mas sem o primeiro carimbo.
@@ -6795,10 +6811,10 @@
   }
   function playFirst() {
     if (firstStarting) return;
-    if (!(save.cena >= 1)) return playIntro(playFirst, 1); // chegada ao mundo 1
+    if (!(save.cena >= 1)) return playIntro(() => nextLevel() === 1 ? playFirst() : openMenu(), 1); // chegada ao mundo 1
     payEnergy(1, false, (charged) => {
-      persist(); firstStarting = true;
-      Promise.resolve(startLevel(1, {}, false, charged)).finally(() => { firstStarting = false; });
+      persist(); firstStarting = true; document.body.classList.add('f1-preparing');
+      Promise.resolve(startLevel(1, {}, false, charged)).finally(() => { document.body.classList.remove('f1-preparing', 'f1-ready'); firstStarting = false; });
     }, () => { openMenu(); openPre(1); });
   }
   $('btnPlay').onclick = () => {
@@ -6843,7 +6859,11 @@
     if (LRMapa.isOpen()) return LRMapa.close();
     const sync = () => { persist(); LRHome.paint(); };
     LRMapa.open({
-      world: 1, getSave: () => save, persist: sync, saveOnly: () => persist(), paintHud: () => LRHome.paint(), T, sound: Sound, gain: gainFx,
+      world: [1,2,3,4].find(n=>!save.areaProgress?.[n+':finished'] && !save.areaProgress?.[n+':8:chest']) || 5, getSave: () => save, persist: sync, saveOnly: () => persist(), commitChest: next => {
+        next.savedAt = Date.now();
+        try { LRStorage.setItem(SAVE_KEY, JSON.stringify(next)); } catch (_) { return false; }
+        Object.assign(save, next); cloudPush(); return true;
+      }, paintHud: () => LRHome.paint(), T, sound: Sound, gain: gainFx,
       openTemple: (area, hooks) => LRRestaurar.open({
         world: area.templo, getSave: () => save, persist: sync, T, sound: Sound, ...hooks,
       }),
@@ -6853,15 +6873,7 @@
   }
   function shouldOpenWorldMap(targetWorld) {
     if (!window.LRMapa || !window.LRRestaurar) return false;
-    const s1 = LRRestaurar.status(save, 1);
-    if (!s1.soon && s1.done < s1.total) return true; // Área 1 incompleta: sempre vai ao mapa (nunca pula para Área 2/Mundo 2)
-    const s12 = LRRestaurar.status(save, '1:2');
-    if (!s12.soon && !s12.locked && s12.done < s12.total) return true; // Área 2 incompleta: sempre vai ao mapa único
-    if (targetWorld === 1 || targetWorld === '1:2') return true;
-    if (targetWorld == null || targetWorld === 0) {
-      if (LRRestaurar.world(save.unlocked || 1) === 1) return true;
-    }
-    return false;
+    return true;
   }
   const HOME_OPEN = {
     profile: () => openProfile(),
@@ -7363,11 +7375,9 @@
         if (needsFirstEntry()) {
           lsSet(RESUME_KEY, '');
           const unseen = !save.introSeen;
-          playIntro(() => {
-            if (nextLevel() !== 1) return openMenu();
-            if (unseen) firstTutorial = true;
-            playFirst();
-          });
+          firstTutorial = unseen || !save.tutorialDone;
+          if (unseen) { save.introSeen = 1; persist(); }
+          playFirst();
         } else {
           openMenu();
           if (!homeLesson() && !firstTicketDue() && !modalOpen()) takeResume();

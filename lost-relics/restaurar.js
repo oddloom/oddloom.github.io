@@ -47,8 +47,9 @@
       const m = /^(\d+):(\d+)$/.exec(w);
       if (m) {
         const mw = +m[1], ai = +m[2];
+        if(ai===1 && mw>1 && !templeDone(save,(mw-1)+':8')) return 'prev';
         if (ai > 1) {
-          const prev = ai === 2 && hasTemple(mw) ? mw : mw + ':' + (ai - 1);
+          const prev = ai === 2 && mw === 1 ? mw : mw + ':' + (ai - 1);
           if (worldData(prev) && !templeDone(save, prev)) return 'prev';
         }
       }
@@ -67,6 +68,21 @@
     if (!obj(save.restaurar)) save.restaurar = {};
     let t = save.restaurar[w];
     if (!obj(t)) t = save.restaurar[w] = { p: [], g: 0 };
+    // O registro numerico conserva gastos e obras sem correspondente. Somente o poco
+    // e a serpente esquerda representam obras antigas.
+    if(w==='2:2' && Array.isArray(save.restaurar[2]?.p)){
+      if(!Array.isArray(t.p)) t.p=[];
+      const source=D().mundos[2].pecas;
+      const ids={poco:'poco',serpente_esq:'serpentes'};
+      m.pecas.forEach(({id},i)=>{
+        const j=source.findIndex(p=>p.id===ids[id]);
+        if(j>=0 && save.restaurar[2].p[j]>=2)t.p[i]=ETAPAS;
+      });
+    }
+    if (typeof w === 'string' && save.areaProgress) {
+      if (!Array.isArray(t.p)) t.p=[];
+      m.pecas.forEach((_,i)=>{if(save.areaProgress[w+':'+(i+1)]===1)t.p[i]=ETAPAS;});
+    }
     const p = Array.isArray(t.p) ? t.p : [];
     // etapa 2–4 gravada = já pago: fica pronta (a animação é só visual)
     t.p = m.pecas.map((_, i) => (Math.floor(+p[i] || 1) >= 2 ? ETAPAS : 1));
@@ -84,7 +100,10 @@
     if (!obj(save.restaurar)) save.restaurar = {};
     for (const w of templeWorlds()) temple(save, w);
     for (const k of areaKeys()) temple(save, k);
-    save.blue = Math.max(0, earned(save) - spent(save));
+    const base = root.LR?.blueFloor?.(save);
+    if (base) save.blueFloor = base;
+    const gross = base ? Math.max(earned(save), root.LR.floorValue(base, save.blueWins)) : earned(save);
+    save.blue = Math.max(0, gross - spent(save));
     return save.blue;
   }
 
@@ -106,13 +125,34 @@
     if (save.unlocked != null && id > Math.max(1, whole(save.unlocked))) return 0; // fase que ainda nem abriu
     sync(save);
     const k = String(id);
-    if (save.blueWins[k]) return 0;
+    if (save.blueWins[k] || id <= save.blueFloor?.through) return 0;
     save.blueWins[k] = bonus === 3 ? 4 : 1;
     sync(save);
     return save.blueWins[k];
   }
 
   // paga e grava a peça i do mundo w (só a próxima da ordem; sem saldo não debita nada)
+  // Opcao M2: somente gastos comprovados e sem equivalente. Uma chave por conta/era.
+  function refundLegacyM2(save) {
+    const old=save.restaurar?.[2],key='refund:m2:legacy';
+    const credited=save.blueWins?.[key] || 0;
+    if(!Number.isSafeInteger(credited)||credited<0)return 0;
+    if(credited) save.areaProgress={...save.areaProgress,'refund:m2':1};
+    else if(save.areaProgress?.['refund:m2']===1)return 0;
+    if (!Array.isArray(old?.p)||!Number.isSafeInteger(old.g)) return 0;
+    const pieces=D().mundos[2].pecas;
+    if(old.p.length>pieces.length)return 0;
+    const paid=pieces.filter((p,i)=>old.p[i]>=2);
+    const sum=list=>list.reduce((n,p)=>n+p.custo,0);
+    if(sum(paid)!==old.g)return 0;
+    const value=sum(paid.filter(p=>['ponte','santuario','jardim'].includes(p.id)));
+    if(value<=credited)return 0;
+    sync(save); // capture legacy balance before the first receipt
+    save.areaProgress={...save.areaProgress,'refund:m2':1};
+    save.blueWins={...save.blueWins,[key]:value};
+    sync(save);
+    return value-credited;
+  }
   function restore(save, w, i) {
     if (!obj(save) || !worldData(w)) return { ok: false, why: 'mundo' };
     sync(save);
@@ -874,7 +914,7 @@
   function handleBack() { if (!S) return false; close(); return true; }
   function refresh() { if (!S) return; const save = get(); sync(save); S.pages = pagesFor(save); if (!S.pages.includes(S.page)) S.page = S.pages[0]; if (S.scene && S.scene.busy) S.dirty = true; else render(); }
 
-  const api = { open, close: () => close(), isOpen, handleBack, refresh, reward, fly, sync, world, status, restore, retro, RETRO, STR, sfx: SND, unlockAudio: ac, _scene: () => S && S.scene };
+  const api = { refundLegacyM2, open, close: () => close(), isOpen, handleBack, refresh, reward, fly, sync, world, status, restore, retro, RETRO, STR, sfx: SND, unlockAudio: ac, _scene: () => S && S.scene };
   root.LRRestaurar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

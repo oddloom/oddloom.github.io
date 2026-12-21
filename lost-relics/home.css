@@ -149,7 +149,7 @@ html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-sel
 .intro { position: fixed; inset: 0; z-index: 2000; background: #000; display: flex; align-items: center; justify-content: center; }
 .intro[hidden] { display: none; }
 .intro video { width: 100%; height: 100%; object-fit: contain; }
-.intro[data-preparing] { background: #000 url(assets/ui-lr/carregamento/logo-branco.svg) center / min(60vw, 320px) auto no-repeat; }
+.intro[data-preparing] { background: #0a0907 url(assets/ui-lr/carregamento/logo-branco.svg) center / 175px auto no-repeat; }
 .intro[data-preparing] video { opacity: 0; }
 .intro[data-cena] video { object-fit: cover; }
 .intro[data-cena] #introSkip { border: solid transparent 0; border-image: url(assets/santuario/ui/btn-pedra.webp) 40 142 fill / 11px 22px stretch; background: none; border-radius: 0; min-width: 116px; padding: 6px 25px; font: 400 17px/1.15 'Uncial Antiqua', serif; color: #fff0bd; text-shadow: 0 2px 2px #160d05; filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }

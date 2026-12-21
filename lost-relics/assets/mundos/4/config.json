@@ -1,0 +1,1349 @@
+{
+  "mundo": 4,
+  "nome_chave": "mundo_floresta_nuvens",
+  "versao_arte": "floresta_nuvens_v1_2x",
+  "mapa": {
+    "arquivo": "01_mapa/mapa_mundo4_ruinas.webp",
+    "largura": 1024,
+    "altura": 1536,
+    "tamanho_real_do_arquivo": [
+      2048,
+      3072
+    ],
+    "cor_fora_do_mapa": "#c7c1e0"
+  },
+  "camera": {
+    "inicio": "encaixar_largura",
+    "zoom_inicial": 1,
+    "zoom_min": 1,
+    "zoom_max": 2.2,
+    "foco_inicial": "area_atual"
+  },
+  "icones": {
+    "cadeado": "03_icones/cadeado.webp",
+    "bau_area": "03_icones/bau_area.webp",
+    "cadeado_largura_no_mapa": 74
+  },
+  "escala_imagens": 2,
+  "formato_pecas": "recortada: cada etapa e um PNG/WebP com o DOBRO de pixels da caixa (escala_imagens=2). Desenhe em caixa[0],caixa[1] com largura caixa[2]-caixa[0] e altura caixa[3]-caixa[1] no espaco do mapa 1024x1536. Nunca use o tamanho natural do arquivo para posicionar. Vale para mapa, pecas, Ceiba, brilho, ambiente e nuvens.",
+  "piramide": {
+    "nome_chave": "ceiba_sagrada",
+    "nome_pt": "Ceiba Sagrada",
+    "caixa": [
+      0,
+      0,
+      685,
+      484
+    ],
+    "centro": [
+      315,
+      184
+    ],
+    "etapas": [
+      "04_piramide/piramide_1.webp",
+      "04_piramide/piramide_2.webp",
+      "04_piramide/piramide_3.webp",
+      "04_piramide/piramide_4.webp",
+      "04_piramide/piramide_5.webp"
+    ],
+    "acende_quando": [
+      "area 2 completa",
+      "area 4 completa",
+      "area 6 completa",
+      "area 8 completa"
+    ],
+    "animacao": "vida",
+    "brilho": {
+      "arquivo": "04_piramide/brilho_ceiba.webp",
+      "caixa": [
+        64,
+        0,
+        626,
+        250
+      ],
+      "aparece_na_etapa": 5
+    }
+  },
+  "nuvens_soltas": [
+    "02_nuvens/nuvem_solta_1.webp",
+    "02_nuvens/nuvem_solta_2.webp",
+    "02_nuvens/nuvem_solta_3.webp",
+    "02_nuvens/nuvem_solta_4.webp",
+    "02_nuvens/nuvem_solta_5.webp",
+    "02_nuvens/nuvem_solta_6.webp"
+  ],
+  "areas": [
+    {
+      "id": 1,
+      "nome_chave": "area_portal_raizes",
+      "nome_pt": "Portal das Raízes",
+      "caixa": [
+        545,
+        1105,
+        1013,
+        1417
+      ],
+      "centro": [
+        791,
+        1320
+      ],
+      "cadeado": null,
+      "nuvem": null,
+      "libera_quando": "inicio",
+      "construcoes": 4,
+      "templo": "4:1",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area1.webp",
+        "caixa": [
+          455,
+          1058,
+          1018,
+          1486
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "pilar_oeste",
+            "nome_chave": "m4_area1_pilar_oeste",
+            "custo": 30,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              601,
+              1266,
+              682,
+              1410
+            ],
+            "centro": [
+              646,
+              1335
+            ],
+            "etapas": [
+              "05_pecas/area1/pilar_oeste_1.webp",
+              "05_pecas/area1/pilar_oeste_2.webp",
+              "05_pecas/area1/pilar_oeste_3.webp",
+              "05_pecas/area1/pilar_oeste_4.webp",
+              "05_pecas/area1/pilar_oeste_5.webp"
+            ],
+            "nome_pt": "Pilar Oeste"
+          },
+          {
+            "id": "arco",
+            "nome_chave": "m4_area1_arco",
+            "custo": 30,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              545,
+              1105,
+              896,
+              1400
+            ],
+            "centro": [
+              737,
+              1246
+            ],
+            "etapas": [
+              "05_pecas/area1/arco_1.webp",
+              "05_pecas/area1/arco_2.webp",
+              "05_pecas/area1/arco_3.webp",
+              "05_pecas/area1/arco_4.webp",
+              "05_pecas/area1/arco_5.webp"
+            ],
+            "nome_pt": "Arco das Raízes"
+          },
+          {
+            "id": "pilar_leste",
+            "nome_chave": "m4_area1_pilar_leste",
+            "custo": 31,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              916,
+              1263,
+              1013,
+              1409
+            ],
+            "centro": [
+              959,
+              1336
+            ],
+            "etapas": [
+              "05_pecas/area1/pilar_leste_1.webp",
+              "05_pecas/area1/pilar_leste_2.webp",
+              "05_pecas/area1/pilar_leste_3.webp",
+              "05_pecas/area1/pilar_leste_4.webp",
+              "05_pecas/area1/pilar_leste_5.webp"
+            ],
+            "nome_pt": "Pilar Leste"
+          },
+          {
+            "id": "escadaria",
+            "nome_chave": "m4_area1_escadaria",
+            "custo": 31,
+            "z": 4,
+            "quique": 0,
+            "caixa": [
+              740,
+              1284,
+              900,
+              1417
+            ],
+            "centro": [
+              822,
+              1364
+            ],
+            "etapas": [
+              "05_pecas/area1/escadaria_1.webp",
+              "05_pecas/area1/escadaria_2.webp",
+              "05_pecas/area1/escadaria_3.webp",
+              "05_pecas/area1/escadaria_4.webp",
+              "05_pecas/area1/escadaria_5.webp"
+            ],
+            "nome_pt": "Escadaria das Raízes"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 2,
+      "nome_chave": "area_ninhal_quetzais",
+      "nome_pt": "Ninhal dos Quetzais",
+      "caixa": [
+        87,
+        1032,
+        375,
+        1311
+      ],
+      "centro": [
+        234,
+        1183
+      ],
+      "cadeado": [
+        230,
+        1160
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area2.webp",
+        "caixa": [
+          0,
+          994,
+          560,
+          1343
+        ]
+      },
+      "libera_quando": "area 1 completa",
+      "construcoes": 4,
+      "templo": "4:2",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area2.webp",
+        "caixa": [
+          29,
+          971,
+          520,
+          1440
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "casinha_oeste",
+            "nome_chave": "m4_area2_casinha_oeste",
+            "custo": 31,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              87,
+              1032,
+              221,
+              1248
+            ],
+            "centro": [
+              155,
+              1139
+            ],
+            "etapas": [
+              "05_pecas/area2/casinha_oeste_1.webp",
+              "05_pecas/area2/casinha_oeste_2.webp",
+              "05_pecas/area2/casinha_oeste_3.webp",
+              "05_pecas/area2/casinha_oeste_4.webp",
+              "05_pecas/area2/casinha_oeste_5.webp"
+            ],
+            "nome_pt": "Casinha Oeste"
+          },
+          {
+            "id": "poleiro",
+            "nome_chave": "m4_area2_poleiro",
+            "custo": 32,
+            "z": 3,
+            "quique": 0.2,
+            "caixa": [
+              189,
+              1034,
+              314,
+              1247
+            ],
+            "centro": [
+              247,
+              1143
+            ],
+            "etapas": [
+              "05_pecas/area2/poleiro_1.webp",
+              "05_pecas/area2/poleiro_2.webp",
+              "05_pecas/area2/poleiro_3.webp",
+              "05_pecas/area2/poleiro_4.webp",
+              "05_pecas/area2/poleiro_5.webp"
+            ],
+            "nome_pt": "Poleiro do Quetzal"
+          },
+          {
+            "id": "casinha_leste",
+            "nome_chave": "m4_area2_casinha_leste",
+            "custo": 32,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              267,
+              1112,
+              375,
+              1269
+            ],
+            "centro": [
+              321,
+              1191
+            ],
+            "etapas": [
+              "05_pecas/area2/casinha_leste_1.webp",
+              "05_pecas/area2/casinha_leste_2.webp",
+              "05_pecas/area2/casinha_leste_3.webp",
+              "05_pecas/area2/casinha_leste_4.webp",
+              "05_pecas/area2/casinha_leste_5.webp"
+            ],
+            "nome_pt": "Casinha Leste"
+          },
+          {
+            "id": "flores",
+            "nome_chave": "m4_area2_flores",
+            "custo": 32,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              103,
+              1191,
+              328,
+              1311
+            ],
+            "centro": [
+              213,
+              1259
+            ],
+            "etapas": [
+              "05_pecas/area2/flores_1.webp",
+              "05_pecas/area2/flores_2.webp",
+              "05_pecas/area2/flores_3.webp",
+              "05_pecas/area2/flores_4.webp",
+              "05_pecas/area2/flores_5.webp"
+            ],
+            "nome_pt": "Canteiro de Flores"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 3,
+      "nome_chave": "area_jardim_bromelias",
+      "nome_pt": "Jardim das Bromélias",
+      "caixa": [
+        576,
+        766,
+        929,
+        1055
+      ],
+      "centro": [
+        749,
+        903
+      ],
+      "cadeado": [
+        760,
+        930
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area3.webp",
+        "caixa": [
+          494,
+          708,
+          1024,
+          1090
+        ]
+      },
+      "libera_quando": "area 2 completa",
+      "construcoes": 4,
+      "templo": "4:3",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area3.webp",
+        "caixa": [
+          495,
+          702,
+          999,
+          1115
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "canteiro_oeste",
+            "nome_chave": "m4_area3_canteiro_oeste",
+            "custo": 33,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              576,
+              790,
+              749,
+              936
+            ],
+            "centro": [
+              654,
+              857
+            ],
+            "etapas": [
+              "05_pecas/area3/canteiro_oeste_1.webp",
+              "05_pecas/area3/canteiro_oeste_2.webp",
+              "05_pecas/area3/canteiro_oeste_3.webp",
+              "05_pecas/area3/canteiro_oeste_4.webp",
+              "05_pecas/area3/canteiro_oeste_5.webp"
+            ],
+            "nome_pt": "Canteiro Oeste"
+          },
+          {
+            "id": "canteiro_norte",
+            "nome_chave": "m4_area3_canteiro_norte",
+            "custo": 33,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              666,
+              766,
+              858,
+              936
+            ],
+            "centro": [
+              773,
+              842
+            ],
+            "etapas": [
+              "05_pecas/area3/canteiro_norte_1.webp",
+              "05_pecas/area3/canteiro_norte_2.webp",
+              "05_pecas/area3/canteiro_norte_3.webp",
+              "05_pecas/area3/canteiro_norte_4.webp",
+              "05_pecas/area3/canteiro_norte_5.webp"
+            ],
+            "nome_pt": "Canteiro Norte"
+          },
+          {
+            "id": "canteiro_leste",
+            "nome_chave": "m4_area3_canteiro_leste",
+            "custo": 33,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              788,
+              869,
+              929,
+              1011
+            ],
+            "centro": [
+              852,
+              937
+            ],
+            "etapas": [
+              "05_pecas/area3/canteiro_leste_1.webp",
+              "05_pecas/area3/canteiro_leste_2.webp",
+              "05_pecas/area3/canteiro_leste_3.webp",
+              "05_pecas/area3/canteiro_leste_4.webp",
+              "05_pecas/area3/canteiro_leste_5.webp"
+            ],
+            "nome_pt": "Canteiro Leste"
+          },
+          {
+            "id": "canteiro_sul",
+            "nome_chave": "m4_area3_canteiro_sul",
+            "custo": 34,
+            "z": 3,
+            "quique": 0.2,
+            "caixa": [
+              639,
+              893,
+              798,
+              1055
+            ],
+            "centro": [
+              717,
+              976
+            ],
+            "etapas": [
+              "05_pecas/area3/canteiro_sul_1.webp",
+              "05_pecas/area3/canteiro_sul_2.webp",
+              "05_pecas/area3/canteiro_sul_3.webp",
+              "05_pecas/area3/canteiro_sul_4.webp",
+              "05_pecas/area3/canteiro_sul_5.webp"
+            ],
+            "nome_pt": "Canteiro da Máscara"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 4,
+      "nome_chave": "area_colmeias_maias",
+      "nome_pt": "Colmeias Maias",
+      "caixa": [
+        103,
+        693,
+        439,
+        937
+      ],
+      "centro": [
+        281,
+        836
+      ],
+      "cadeado": [
+        260,
+        820
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area4.webp",
+        "caixa": [
+          0,
+          642,
+          534,
+          966
+        ]
+      },
+      "libera_quando": "area 3 completa",
+      "construcoes": 4,
+      "templo": "4:4",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area4.webp",
+        "caixa": [
+          10,
+          652,
+          516,
+          1030
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "telhado",
+            "nome_chave": "m4_area4_telhado",
+            "custo": 34,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              126,
+              693,
+              396,
+              834
+            ],
+            "centro": [
+              267,
+              761
+            ],
+            "etapas": [
+              "05_pecas/area4/telhado_1.webp",
+              "05_pecas/area4/telhado_2.webp",
+              "05_pecas/area4/telhado_3.webp",
+              "05_pecas/area4/telhado_4.webp",
+              "05_pecas/area4/telhado_5.webp"
+            ],
+            "nome_pt": "Telhado de Palha"
+          },
+          {
+            "id": "colmeias",
+            "nome_chave": "m4_area4_colmeias",
+            "custo": 34,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              192,
+              799,
+              370,
+              911
+            ],
+            "centro": [
+              282,
+              851
+            ],
+            "etapas": [
+              "05_pecas/area4/colmeias_1.webp",
+              "05_pecas/area4/colmeias_2.webp",
+              "05_pecas/area4/colmeias_3.webp",
+              "05_pecas/area4/colmeias_4.webp",
+              "05_pecas/area4/colmeias_5.webp"
+            ],
+            "nome_pt": "Colmeias"
+          },
+          {
+            "id": "colmeia_pequena",
+            "nome_chave": "m4_area4_colmeia_pequena",
+            "custo": 35,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              348,
+              803,
+              439,
+              899
+            ],
+            "centro": [
+              391,
+              852
+            ],
+            "etapas": [
+              "05_pecas/area4/colmeia_pequena_1.webp",
+              "05_pecas/area4/colmeia_pequena_2.webp",
+              "05_pecas/area4/colmeia_pequena_3.webp",
+              "05_pecas/area4/colmeia_pequena_4.webp",
+              "05_pecas/area4/colmeia_pequena_5.webp"
+            ],
+            "nome_pt": "Colmeia Pequena"
+          },
+          {
+            "id": "muro",
+            "nome_chave": "m4_area4_muro",
+            "custo": 35,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              103,
+              801,
+              308,
+              937
+            ],
+            "centro": [
+              185,
+              883
+            ],
+            "etapas": [
+              "05_pecas/area4/muro_1.webp",
+              "05_pecas/area4/muro_2.webp",
+              "05_pecas/area4/muro_3.webp",
+              "05_pecas/area4/muro_4.webp",
+              "05_pecas/area4/muro_5.webp"
+            ],
+            "nome_pt": "Muro de Pedra"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 5,
+      "nome_chave": "area_teares_vento",
+      "nome_pt": "Teares do Vento",
+      "caixa": [
+        616,
+        565,
+        992,
+        778
+      ],
+      "centro": [
+        792,
+        682
+      ],
+      "cadeado": [
+        780,
+        660
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area5.webp",
+        "caixa": [
+          471,
+          518,
+          1024,
+          807
+        ]
+      },
+      "libera_quando": "area 4 completa",
+      "construcoes": 4,
+      "templo": "4:5",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area5.webp",
+        "caixa": [
+          509,
+          526,
+          1019,
+          830
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "pavilhao",
+            "nome_chave": "m4_area5_pavilhao",
+            "custo": 35,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              616,
+              565,
+              857,
+              712
+            ],
+            "centro": [
+              738,
+              625
+            ],
+            "etapas": [
+              "05_pecas/area5/pavilhao_1.webp",
+              "05_pecas/area5/pavilhao_2.webp",
+              "05_pecas/area5/pavilhao_3.webp",
+              "05_pecas/area5/pavilhao_4.webp",
+              "05_pecas/area5/pavilhao_5.webp"
+            ],
+            "nome_pt": "Pavilhão dos Teares"
+          },
+          {
+            "id": "tear",
+            "nome_chave": "m4_area5_tear",
+            "custo": 36,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              643,
+              650,
+              767,
+              749
+            ],
+            "centro": [
+              706,
+              699
+            ],
+            "etapas": [
+              "05_pecas/area5/tear_1.webp",
+              "05_pecas/area5/tear_2.webp",
+              "05_pecas/area5/tear_3.webp",
+              "05_pecas/area5/tear_4.webp",
+              "05_pecas/area5/tear_5.webp"
+            ],
+            "nome_pt": "Tear"
+          },
+          {
+            "id": "varal",
+            "nome_chave": "m4_area5_varal",
+            "custo": 36,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              819,
+              610,
+              992,
+              737
+            ],
+            "centro": [
+              901,
+              675
+            ],
+            "etapas": [
+              "05_pecas/area5/varal_1.webp",
+              "05_pecas/area5/varal_2.webp",
+              "05_pecas/area5/varal_3.webp",
+              "05_pecas/area5/varal_4.webp",
+              "05_pecas/area5/varal_5.webp"
+            ],
+            "nome_pt": "Varal de Tecidos"
+          },
+          {
+            "id": "cestos",
+            "nome_chave": "m4_area5_cestos",
+            "custo": 36,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              744,
+              651,
+              930,
+              778
+            ],
+            "centro": [
+              826,
+              732
+            ],
+            "etapas": [
+              "05_pecas/area5/cestos_1.webp",
+              "05_pecas/area5/cestos_2.webp",
+              "05_pecas/area5/cestos_3.webp",
+              "05_pecas/area5/cestos_4.webp",
+              "05_pecas/area5/cestos_5.webp"
+            ],
+            "nome_pt": "Cestos de Fio"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 6,
+      "nome_chave": "area_santuario_vento",
+      "nome_pt": "Santuário do Vento",
+      "caixa": [
+        73,
+        407,
+        448,
+        681
+      ],
+      "centro": [
+        270,
+        553
+      ],
+      "cadeado": [
+        250,
+        540
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area6.webp",
+        "caixa": [
+          0,
+          375,
+          616,
+          727
+        ]
+      },
+      "libera_quando": "area 5 completa",
+      "construcoes": 5,
+      "templo": "4:6",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area6.webp",
+        "caixa": [
+          36,
+          393,
+          531,
+          711
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "sinos",
+            "nome_chave": "m4_area6_sinos",
+            "custo": 37,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              159,
+              407,
+              329,
+              575
+            ],
+            "centro": [
+              258,
+              491
+            ],
+            "etapas": [
+              "05_pecas/area6/sinos_1.webp",
+              "05_pecas/area6/sinos_2.webp",
+              "05_pecas/area6/sinos_3.webp",
+              "05_pecas/area6/sinos_4.webp",
+              "05_pecas/area6/sinos_5.webp"
+            ],
+            "nome_pt": "Sinos de Vento"
+          },
+          {
+            "id": "pilares_oeste",
+            "nome_chave": "m4_area6_pilares_oeste",
+            "custo": 37,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              73,
+              444,
+              211,
+              620
+            ],
+            "centro": [
+              140,
+              530
+            ],
+            "etapas": [
+              "05_pecas/area6/pilares_oeste_1.webp",
+              "05_pecas/area6/pilares_oeste_2.webp",
+              "05_pecas/area6/pilares_oeste_3.webp",
+              "05_pecas/area6/pilares_oeste_4.webp",
+              "05_pecas/area6/pilares_oeste_5.webp"
+            ],
+            "nome_pt": "Pilares Oeste"
+          },
+          {
+            "id": "pilares_leste",
+            "nome_chave": "m4_area6_pilares_leste",
+            "custo": 37,
+            "z": 2,
+            "quique": 0.2,
+            "caixa": [
+              299,
+              441,
+              448,
+              615
+            ],
+            "centro": [
+              368,
+              522
+            ],
+            "etapas": [
+              "05_pecas/area6/pilares_leste_1.webp",
+              "05_pecas/area6/pilares_leste_2.webp",
+              "05_pecas/area6/pilares_leste_3.webp",
+              "05_pecas/area6/pilares_leste_4.webp",
+              "05_pecas/area6/pilares_leste_5.webp"
+            ],
+            "nome_pt": "Pilares Leste"
+          },
+          {
+            "id": "piso",
+            "nome_chave": "m4_area6_piso",
+            "custo": 38,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              153,
+              533,
+              387,
+              625
+            ],
+            "centro": [
+              253,
+              586
+            ],
+            "etapas": [
+              "05_pecas/area6/piso_1.webp",
+              "05_pecas/area6/piso_2.webp",
+              "05_pecas/area6/piso_3.webp",
+              "05_pecas/area6/piso_4.webp",
+              "05_pecas/area6/piso_5.webp"
+            ],
+            "nome_pt": "Piso do Vento"
+          },
+          {
+            "id": "escada",
+            "nome_chave": "m4_area6_escada",
+            "custo": 38,
+            "z": 4,
+            "quique": 0,
+            "caixa": [
+              258,
+              599,
+              405,
+              681
+            ],
+            "centro": [
+              332,
+              636
+            ],
+            "etapas": [
+              "05_pecas/area6/escada_1.webp",
+              "05_pecas/area6/escada_2.webp",
+              "05_pecas/area6/escada_3.webp",
+              "05_pecas/area6/escada_4.webp",
+              "05_pecas/area6/escada_5.webp"
+            ],
+            "nome_pt": "Escadaria"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 7,
+      "nome_chave": "area_aldeia_copas",
+      "nome_pt": "Aldeia nas Copas",
+      "caixa": [
+        571,
+        291,
+        949,
+        533
+      ],
+      "centro": [
+        778,
+        412
+      ],
+      "cadeado": [
+        760,
+        440
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area7.webp",
+        "caixa": [
+          487,
+          239,
+          1024,
+          579
+        ]
+      },
+      "libera_quando": "area 6 completa",
+      "construcoes": 5,
+      "templo": "4:7",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area7.webp",
+        "caixa": [
+          503,
+          240,
+          1011,
+          559
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "casa_frente",
+            "nome_chave": "m4_area7_casa_frente",
+            "custo": 38,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              571,
+              359,
+              781,
+              530
+            ],
+            "centro": [
+              655,
+              450
+            ],
+            "etapas": [
+              "05_pecas/area7/casa_frente_1.webp",
+              "05_pecas/area7/casa_frente_2.webp",
+              "05_pecas/area7/casa_frente_3.webp",
+              "05_pecas/area7/casa_frente_4.webp",
+              "05_pecas/area7/casa_frente_5.webp"
+            ],
+            "nome_pt": "Casa da Frente"
+          },
+          {
+            "id": "casa_alta_oeste",
+            "nome_chave": "m4_area7_casa_alta_oeste",
+            "custo": 39,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              673,
+              309,
+              819,
+              445
+            ],
+            "centro": [
+              740,
+              362
+            ],
+            "etapas": [
+              "05_pecas/area7/casa_alta_oeste_1.webp",
+              "05_pecas/area7/casa_alta_oeste_2.webp",
+              "05_pecas/area7/casa_alta_oeste_3.webp",
+              "05_pecas/area7/casa_alta_oeste_4.webp",
+              "05_pecas/area7/casa_alta_oeste_5.webp"
+            ],
+            "nome_pt": "Casa Alta Oeste"
+          },
+          {
+            "id": "casa_alta_leste",
+            "nome_chave": "m4_area7_casa_alta_leste",
+            "custo": 39,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              776,
+              291,
+              912,
+              411
+            ],
+            "centro": [
+              841,
+              359
+            ],
+            "etapas": [
+              "05_pecas/area7/casa_alta_leste_1.webp",
+              "05_pecas/area7/casa_alta_leste_2.webp",
+              "05_pecas/area7/casa_alta_leste_3.webp",
+              "05_pecas/area7/casa_alta_leste_4.webp",
+              "05_pecas/area7/casa_alta_leste_5.webp"
+            ],
+            "nome_pt": "Casa Alta Leste"
+          },
+          {
+            "id": "casa_leste",
+            "nome_chave": "m4_area7_casa_leste",
+            "custo": 39,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              815,
+              345,
+              949,
+              533
+            ],
+            "centro": [
+              881,
+              452
+            ],
+            "etapas": [
+              "05_pecas/area7/casa_leste_1.webp",
+              "05_pecas/area7/casa_leste_2.webp",
+              "05_pecas/area7/casa_leste_3.webp",
+              "05_pecas/area7/casa_leste_4.webp",
+              "05_pecas/area7/casa_leste_5.webp"
+            ],
+            "nome_pt": "Casa Leste"
+          },
+          {
+            "id": "passarela",
+            "nome_chave": "m4_area7_passarela",
+            "custo": 40,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              711,
+              396,
+              840,
+              491
+            ],
+            "centro": [
+              776,
+              441
+            ],
+            "etapas": [
+              "05_pecas/area7/passarela_1.webp",
+              "05_pecas/area7/passarela_2.webp",
+              "05_pecas/area7/passarela_3.webp",
+              "05_pecas/area7/passarela_4.webp",
+              "05_pecas/area7/passarela_5.webp"
+            ],
+            "nome_pt": "Passarela"
+          }
+        ]
+      },
+      "bau": null
+    },
+    {
+      "id": 8,
+      "nome_chave": "area_altar_chuva",
+      "nome_pt": "Altar da Chuva",
+      "caixa": [
+        727,
+        88,
+        967,
+        251
+      ],
+      "centro": [
+        848,
+        175
+      ],
+      "cadeado": [
+        840,
+        180
+      ],
+      "nuvem": {
+        "arquivo": "02_nuvens/nuvem_area8.webp",
+        "caixa": [
+          636,
+          52,
+          1024,
+          279
+        ]
+      },
+      "libera_quando": "area 7 completa",
+      "construcoes": 4,
+      "templo": "4:8",
+      "ambiente": {
+        "arquivo": "07_ambiente/ambiente_area8.webp",
+        "caixa": [
+          647,
+          82,
+          1012,
+          270
+        ]
+      },
+      "mapa_unico": {
+        "pecas": [
+          {
+            "id": "cabeca",
+            "nome_chave": "m4_area8_cabeca",
+            "custo": 40,
+            "z": 3,
+            "quique": 0.25,
+            "caixa": [
+              794,
+              88,
+              914,
+              199
+            ],
+            "centro": [
+              854,
+              146
+            ],
+            "etapas": [
+              "05_pecas/area8/cabeca_1.webp",
+              "05_pecas/area8/cabeca_2.webp",
+              "05_pecas/area8/cabeca_3.webp",
+              "05_pecas/area8/cabeca_4.webp",
+              "05_pecas/area8/cabeca_5.webp"
+            ],
+            "nome_pt": "Cabeça de Chaac"
+          },
+          {
+            "id": "estela_oeste",
+            "nome_chave": "m4_area8_estela_oeste",
+            "custo": 40,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              727,
+              126,
+              826,
+              218
+            ],
+            "centro": [
+              771,
+              174
+            ],
+            "etapas": [
+              "05_pecas/area8/estela_oeste_1.webp",
+              "05_pecas/area8/estela_oeste_2.webp",
+              "05_pecas/area8/estela_oeste_3.webp",
+              "05_pecas/area8/estela_oeste_4.webp",
+              "05_pecas/area8/estela_oeste_5.webp"
+            ],
+            "nome_pt": "Estela Oeste"
+          },
+          {
+            "id": "estela_leste",
+            "nome_chave": "m4_area8_estela_leste",
+            "custo": 41,
+            "z": 2,
+            "quique": 0.25,
+            "caixa": [
+              888,
+              122,
+              967,
+              217
+            ],
+            "centro": [
+              925,
+              167
+            ],
+            "etapas": [
+              "05_pecas/area8/estela_leste_1.webp",
+              "05_pecas/area8/estela_leste_2.webp",
+              "05_pecas/area8/estela_leste_3.webp",
+              "05_pecas/area8/estela_leste_4.webp",
+              "05_pecas/area8/estela_leste_5.webp"
+            ],
+            "nome_pt": "Estela Leste"
+          },
+          {
+            "id": "bacia",
+            "nome_chave": "m4_area8_bacia",
+            "custo": 41,
+            "z": 1,
+            "quique": 0.1,
+            "caixa": [
+              754,
+              189,
+              928,
+              251
+            ],
+            "centro": [
+              845,
+              214
+            ],
+            "etapas": [
+              "05_pecas/area8/bacia_1.webp",
+              "05_pecas/area8/bacia_2.webp",
+              "05_pecas/area8/bacia_3.webp",
+              "05_pecas/area8/bacia_4.webp",
+              "05_pecas/area8/bacia_5.webp"
+            ],
+            "nome_pt": "Bacia da Chuva"
+          }
+        ]
+      },
+      "bau": null
+    }
+  ],
+  "obra": {
+    "andaime_largo": "08_obra/andaime_largo.webp",
+    "andaime_alto": "08_obra/andaime_alto.webp",
+    "blocos": [
+      "08_obra/bloco_friso1.webp",
+      "08_obra/bloco_friso2.webp",
+      "08_obra/bloco_quadrado.webp",
+      "08_obra/bloco_pequeno.webp",
+      "08_obra/bloco_rampa.webp",
+      "08_obra/pedra_grande.webp",
+      "08_obra/pedra_pequena.webp"
+    ],
+    "poeira": [
+      "08_obra/poeira_1.webp",
+      "08_obra/poeira_2.webp",
+      "08_obra/poeira_3.webp"
+    ],
+    "estrela": "08_obra/estrela.webp",
+    "tamanhos": {
+      "andaime_largo": [
+        641,
+        366
+      ],
+      "andaime_alto": [
+        333,
+        528
+      ],
+      "bloco_friso1": [
+        410,
+        242
+      ],
+      "bloco_friso2": [
+        390,
+        234
+      ],
+      "bloco_quadrado": [
+        284,
+        277
+      ],
+      "bloco_pequeno": [
+        192,
+        231
+      ],
+      "bloco_rampa": [
+        225,
+        177
+      ],
+      "pedra_grande": [
+        304,
+        196
+      ],
+      "pedra_pequena": [
+        197,
+        180
+      ],
+      "poeira_1": [
+        190,
+        119
+      ],
+      "poeira_2": [
+        271,
+        176
+      ],
+      "poeira_3": [
+        385,
+        233
+      ],
+      "estrela": [
+        237,
+        222
+      ]
+    }
+  }
+}
