@@ -1,0 +1,257 @@
+/* Lost Relics v1 + v2 UI: somente placas/molduras de pedra, ouro e jade — ZERO painel verde liso */
+
+/* Selos de dificuldade (pre-fase, HUD, Home) */
+.diff-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px auto 8px;
+  padding: 5px 14px 5px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(44, 34, 24, 0.94), rgba(24, 18, 13, 0.96));
+  border: 2px solid #c99a42;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 232, 165, 0.35);
+  color: #f7e2a1;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.diff-badge.superhard { border-color: #e05a3c; box-shadow: 0 0 14px rgba(224, 65, 45, 0.55), inset 0 1px 0 rgba(255, 210, 180, 0.4); }
+.diff-badge.hard { border-color: #d4843a; box-shadow: 0 0 10px rgba(212, 110, 45, 0.4), inset 0 1px 0 rgba(255, 224, 170, 0.35); }
+.diff-badge.easy { border-color: #d9b458; }
+.diff-badge img { width: 28px; height: 28px; object-fit: contain; display: block; flex: none; }
+/* Compensacao de escala do selo_muito_dificil (424x424 vs 386/388 pelas chamas) para aro ficar no mesmo diametro */
+.diff-badge.superhard img,
+.hud-diff-seal.superhard img,
+.hm-diff-seal.superhard img { transform: scale(1.095); }
+
+.hud-diff-seal {
+  position: fixed;
+  z-index: 24;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(42, 31, 21, 0.92), rgba(22, 16, 11, 0.95));
+  border: 1.5px solid #c99a42;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  color: #f7e2a1;
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.hud-diff-seal img { width: 22px; height: 22px; object-fit: contain; }
+.hud-diff-seal.superhard { border-color: #e05a3c; }
+
+.hm-diff-seal {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  z-index: 6;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.75));
+}
+.hm-diff-seal img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Trilha de 5 vasos na tela pre-fase e na derrota */
+.streak5-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+.streak5-row img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.streak5-row img.extinguish {
+  transform: scale(0.86);
+  opacity: 0.7;
+}
+.streak5-double {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #b88428, #704910);
+  border: 1px solid #f7e2a1;
+  color: #fff8de;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Palavra dourada para cascatas fora do PT (estilo pedra/ouro, sem arte com texto) */
+.praise.gold-word {
+  font-family: "Uncial Antiqua", "Anton", Georgia, serif;
+  font-size: clamp(28px, 7.5vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #fff8d6 0%, #f7d56a 48%, #c9861f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 2px #4a2408;
+  filter: drop-shadow(0 3px 0 #3a1a05) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.75));
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Botao Pular na tela de vitoria (placa pedra/ouro) */
+.wv-skip {
+  position: fixed;
+  bottom: max(26px, env(safe-area-inset-bottom, 0px) + 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  padding: 10px 26px;
+  border-radius: 999px;
+  border: 2px solid #d9ab50;
+  background: linear-gradient(180deg, #3e3124, #221a13);
+  color: #f7e2a1;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 232, 165, 0.35);
+  cursor: pointer;
+}
+.wv-skip:active { transform: translateX(-50%) scale(0.96); }
+
+/* Derrota: meta que mais faltou em destaque com barra pedra/ouro + rosto do Kai */
+.lose-kai-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 4px auto 8px;
+}
+.lose-kai-wrap img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border-radius: 50%;
+  border: 2px solid #c99a42;
+  background: radial-gradient(circle, #35291e, #18120c);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+}
+.lose-superhard {
+  margin: 4px 0 8px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(96, 30, 22, 0.9), rgba(56, 16, 12, 0.95));
+  border: 1.5px solid #e06a44;
+  color: #ffdfbd;
+  font-weight: 800;
+  font-size: 13px;
+}
+.lose-focus-goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  margin: 6px 0 10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(46, 37, 28, 0.94), rgba(26, 20, 15, 0.96));
+  border: 2px solid #d4a64a;
+  box-shadow: inset 0 1px 0 rgba(255, 235, 175, 0.25), 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.lose-focus-goal img { width: 40px; height: 40px; object-fit: contain; flex: none; }
+.lose-focus-info { flex: 1; text-align: left; min-width: 0; }
+.lose-focus-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 800; color: #f7f2e4; margin-bottom: 5px; }
+.lose-focus-head b { color: #ffd978; font-size: 15px; }
+.lose-focus-bar {
+  position: relative;
+  height: 11px;
+  border-radius: 6px;
+  background: #17120e;
+  border: 1.5px solid #8d6d34;
+  overflow: hidden;
+}
+.lose-focus-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ffe48a, #d18c26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Barra de boosters v2: apenas os desbloqueados, centralizados, com pulso e destaque de selecao */
+#boostBar.v2-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+#boostBar .bb-slot[hidden], #boostBar #btnHammer[hidden] { display: none !important; }
+#boostBar .bb-slot.on, #boostBar #btnHammer.on {
+  transform: translateY(-6px) scale(1.1);
+  filter: drop-shadow(0 0 12px rgba(255, 224, 120, 0.95));
+  z-index: 4;
+}
+#boostBar .bb-slot.first-glow, #boostBar #btnHammer.first-glow {
+  animation: v2BoostPulse 1.15s ease-in-out infinite;
+}
+@keyframes v2BoostPulse {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 224, 120, 0.55)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 16px rgba(255, 236, 150, 1)); transform: scale(1.07); }
+}
+.v2-boost-hint {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(44, 34, 24, 0.95), rgba(22, 16, 12, 0.97));
+  border: 1.5px solid #d4a64a;
+  color: #f7e2a1;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.v2-hand-guide {
+  position: fixed;
+  width: 46px;
+  height: 52px;
+  pointer-events: none;
+  z-index: 56;
+  animation: v2HandBob 0.9s ease-in-out infinite;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 10px rgba(247, 206, 98, 0.45));
+}
+.v2-hand-guide svg { width: 100%; height: 100%; display: block; }
+@keyframes v2HandBob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -9px); }
+}
+
+/* Contador de campos da batalha (placa pedra/ouro, canto direito) */
+.battle-field-pill {
+  position: fixed;
+  z-index: 26;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(44, 34, 24, 0.94), rgba(20, 15, 11, 0.96));
+  border: 1.5px solid #d4a64a;
+  color: #f7e2a1;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Movimento reduzido: remove animacoes e pulsos */
+@media (prefers-reduced-motion: reduce) {
+  #boostBar .bb-slot.first-glow, #boostBar #btnHammer.first-glow, .v2-hand-guide { animation: none !important; }
+  .streak5-row img { transition: none !important; }
+}

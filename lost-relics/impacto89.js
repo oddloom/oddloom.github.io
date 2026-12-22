@@ -1,10 +1,13 @@
 ﻿window.RelicsImpact=(()=>{
  const art={},seen=new WeakSet(),tau=Math.PI*2
- for(const k of ['bird','nova','estrela','runering','flare2','dart']){
+ for(const k of ['nova','estrela','runering','flare2','dart']){
   const im=art[k]=new Image()
-  im.src=k==='bird'?'assets/santuario/arara-filhote.webp':'assets/ui-lr/especiais-fx/'+k+'.png'
+  im.src='assets/ui-lr/especiais-fx/'+k+'.png'
  }
- const wings=[1,2,3].map(i=>{const im=new Image();im.src='assets/impacto/passarinho_voo_'+i+'.png';return im})
+ for(const k of ['arara-saindo','arara-chegada-brilho','arara-voo-1','arara-voo-2','arara-voo-3']){
+  art[k]=new Image()
+  art[k].src='assets/rk/01_cabana_arara/'+k+'.png'
+ }
  let layer,ctx,jobs=[]
  function frame(now){
   ctx.clearRect(0,0,innerWidth,innerHeight)
@@ -28,12 +31,12 @@
   }
   jobs.push({...o,paint,start:performance.now(),duration:matchMedia('(prefers-reduced-motion:reduce)').matches?320:ms})
  }
- function stamp(k,x,y,w,a,r=0,f=0){
-  if(k==='bird'&&wings[f]?.naturalWidth){k='wing';art.wing=wings[f];f=0}
-  const im=art[k],sw=im.naturalWidth/(k==='bird'?3:1)
+ function stamp(k,x,y,w,a,r=0){
+  const im=art[k],sw=im.naturalWidth
   if(!sw||a<=0)return
   ctx.save();ctx.globalAlpha=Math.min(1,a);ctx.translate(x,y);ctx.rotate(r)
-  ctx.drawImage(im,f*sw,0,sw,im.height,-w/2,-w/2,w,w);ctx.restore()
+  const h=k.startsWith('arara-')?w*im.naturalHeight/sw:w
+  ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()
  }
  function burst(x,y,t,n=12){
   for(let i=0;i<n;i++){
@@ -45,13 +48,19 @@
   if(hit.release!=="bird"||seen.has(hit)||!goal)return
   seen.add(hit)
   const b=goal.getBoundingClientRect(),dx=(b.x+b.width/2-o.x)/o.s,dy=(b.y+b.height/2-o.y)/o.s
-  const point=t=>[dx*t-Math.sign(dx||1)*1.25*Math.sin(Math.PI*t),dy*t-1.35*Math.sin(Math.PI*t)]
-  run(o,1040,t=>{
+  const point=t=>[dx*t+Math.sign(dx||1)*.95*Math.sin(Math.PI*t),dy*t-1.35*Math.sin(Math.PI*t)]
+  run(o,1320,t=>{
    const u=Math.min(1,t/.82),p=u*u*(3-2*u),[x,y]=point(p)
    if(t<.42)burst(0,0,t/.42)
    for(let i=1;i<=9;i++)stamp('flare2',...point(Math.max(0,p-i*.023)),.48-i*.037,(1-u)*.65)
-   stamp('bird',x,y,1.24*Math.min(1,u*7)*(1-.86*p*p),Math.min(1,(1-u)*12),.22*Math.sin(t*7),[0,1,2,1][Math.floor(t*19)%4])
-   if(u===1){o.finish?.();burst(dx,dy,(t-.82)/.18,9);stamp('flare2',dx,dy,1.6,(1-t)*5)}
+   const sprite=t<.15?'arara-saindo':'arara-voo-'+[1,2,3,2][Math.floor(t*18)%4]
+   stamp(sprite,x,y,1.35*Math.min(1,u*12)*(1-.58*p*p),Math.min(1,(1-u)*15),.18*Math.sin(t*7))
+   if(u===1){
+    o.finish?.()
+    const v=(t-.82)/.18
+    burst(dx,dy,v,9)
+    stamp('arara-chegada-brilho',dx,dy,1.3+v*.6,1-v*v)
+   }
   })
  }
  function combo(start,o,mask){

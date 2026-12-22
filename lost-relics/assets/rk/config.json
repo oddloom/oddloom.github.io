@@ -1,0 +1,802 @@
+{
+ "versao": "obstaculos-rk-1 (14/12)",
+ "tabuleiro": "grade 8x8; layout = 8 linhas de 8 letras; 'x' = buraco",
+ "depende_de": [
+  "lost_relics_fases_leva1.zip",
+  "lost_relics_tela_fase_v7.zip"
+ ],
+ "caracteres_layout_novos": {
+  "h": "cabana da arara, 1 casa",
+  "P": "pilar de pedra: cabeça de jaguar (ponta)",
+  "p": "pilar de pedra: corpo; pilar sempre 4 casas na horizontal, 'Pppp' ou 'pppP'",
+  "V": "véu com esferas de jade, 2x2 (as 4 casas)",
+  "q": "piso de quartzo, 1 camada",
+  "Q": "piso de areia sobre quartzo, 2 camadas",
+  "f": "braseiro, 1 casa",
+  "j": "estátua de jaguar (já existe desde a leva 1)"
+ },
+ "caracteres_layout_antigos": ". casa normal | x buraco | s areia | a artefato | v cipó | r pedra | m musgo | b barril | o vaso | A altar 2x2",
+ "obstaculos": {
+  "cabana_arara": {
+   "letra": "h",
+   "estreia": 12,
+   "tamanho": "1x1",
+   "batidas": "infinitas até a missão acabar",
+   "regra": "cada batida solta 1 arara que voa até o ícone da missão no topo e desce o contador; quando a missão termina, todas as cabanas fecham e viram bloqueio parado",
+   "arte": {
+    "parada": "01_cabana_arara/cabana-parada.png",
+    "batida": "01_cabana_arara/cabana-batida.png",
+    "fechada": "01_cabana_arara/cabana-fechada.png",
+    "poeira": "01_cabana_arara/cabana-poeira.png",
+    "arara_saindo": "01_cabana_arara/arara-saindo.png",
+    "arara_voo_loop": [
+     "01_cabana_arara/arara-voo-1.png",
+     "01_cabana_arara/arara-voo-2.png",
+     "01_cabana_arara/arara-voo-3.png",
+     "01_cabana_arara/arara-voo-2.png"
+    ],
+    "chegada": "01_cabana_arara/arara-chegada-brilho.png",
+    "icone_missao": "01_cabana_arara/icone-missao-arara.png"
+   },
+   "animacao": "batida: cabana-batida 0,15 s + poeira; arara-saindo sobe ~0,2 s; voo em curva até o ícone ~0,7 s com os quadros em loop (~12 quadros/s), espelhar se for pra esquerda; brilho ao chegar; ícone pulsa"
+  },
+  "pilar": {
+   "letras": "P/p",
+   "estreia": 17,
+   "tamanho": "4x1 deitado",
+   "regra": "cada batida em qualquer casa do pilar tira 1 casa da ponta oposta à cabeça: 4,3,2,1,some",
+   "arte": {
+    "1": "02_pilar/pilar-1.png",
+    "2": "02_pilar/pilar-2.png",
+    "3": "02_pilar/pilar-3.png",
+    "4": "02_pilar/pilar-4.png",
+    "pedacos": "02_pilar/pilar-pedacos.png"
+   },
+   "nota": "arte com a cabeça à esquerda; espelhar quando a cabeça estiver à direita ('pppP'); altura = 1 casa"
+  },
+  "veu": {
+   "letra": "V",
+   "estreia": 22,
+   "tamanho": "2x2",
+   "regra": "1ª batida abre; aparecem 4 esferas com cores sorteadas entre as cores de joia da fase; cada esfera quebra com combinação da MESMA cor encostada ou peça especial; sem esferas o véu some",
+   "arte": {
+    "fechado": "03_veu/veu-fechado.png",
+    "abrindo": "03_veu/veu-abrindo.png",
+    "aberto": "03_veu/veu-aberto.png",
+    "esferas": {
+     "vermelha": "03_veu/esfera-vermelha.png",
+     "azul": "03_veu/esfera-azul.png",
+     "verde": "03_veu/esfera-verde.png",
+     "roxa": "03_veu/esfera-roxa.png",
+     "laranja": "03_veu/esfera-laranja.png"
+    },
+    "estilhacos": "03_veu/veu-estilhacos.png"
+   }
+  },
+  "piso": {
+   "letras": "q/Q",
+   "estreia": {
+    "q": 27,
+    "Q": 55
+   },
+   "tamanho": "1x1, embaixo da joia",
+   "regra": "só combinação EM CIMA da casa (ou especial) tira camada; Q: areia -> quartzo -> rachado -> some; q: quartzo -> rachado -> some",
+   "arte": {
+    "areia": "04_piso/piso-areia-folhas.png",
+    "quartzo": "04_piso/piso-quartzo.png",
+    "rachado": "04_piso/piso-quartzo-rachado.png",
+    "cacos": "04_piso/piso-quartzo-cacos.png",
+    "poeira_areia": "04_piso/piso-areia-poeira.png"
+   }
+  },
+  "braseiro": {
+   "letra": "f",
+   "estreia": 35,
+   "tamanho": "1x1",
+   "batidas": 2,
+   "regra": "apagado -> aceso (fogo em loop) -> quebrado -> some",
+   "arte": {
+    "apagado": "05_braseiro/braseiro-apagado.png",
+    "aceso": "05_braseiro/braseiro-aceso.png",
+    "fogo_loop": [
+     "05_braseiro/braseiro-fogo-01.png",
+     "05_braseiro/braseiro-fogo-02.png",
+     "05_braseiro/braseiro-fogo-03.png",
+     "05_braseiro/braseiro-fogo-04.png"
+    ],
+    "quebrado": "05_braseiro/braseiro-quebrado.png",
+    "cacos": "05_braseiro/braseiro-cacos.png"
+   },
+   "nota": "fogo_loop vai por cima do braseiro-aceso, ~10 quadros/s"
+  }
+ },
+ "tipos_de_fase": {
+  "dificil": "terminadas em 4 a partir da 24",
+  "super_dificil": "terminadas em 9 a partir da 29",
+  "chefe": "terminadas em 0",
+  "leve": "depois de chefe e de super difícil",
+  "normal": "o resto"
+ },
+ "fases": {
+  "12": {
+   "formato": "Piramide",
+   "tipo": "normal",
+   "layout": [
+    "xxx..xxx",
+    "xx....xx",
+    "xx....xx",
+    "x......x",
+    "x......x",
+    "h......h",
+    "h......h",
+    "h......h"
+   ],
+   "objetivo": "10 araras",
+   "nota": "NOVO: cabana da arara (tutorial). Troca o layout 12 da leva 1."
+  },
+  "17": {
+   "formato": "Piramide",
+   "tipo": "normal",
+   "layout": [
+    "xxx.axxx",
+    "xx....xx",
+    "xx....xx",
+    "x......x",
+    "x......x",
+    "Pppp....",
+    "....pppP",
+    "........"
+   ],
+   "objetivo": "2 pilares + artefato",
+   "nota": "NOVO: pilar de pedra (tutorial). Troca o layout 17 da leva 1."
+  },
+  "21": {
+   "formato": "Cruz maia",
+   "tipo": "leve",
+   "layout": [
+    "xx....xx",
+    "xx....xx",
+    "h......h",
+    "h......h",
+    "h......h",
+    "h......h",
+    "xx....xx",
+    "xx....xx"
+   ],
+   "objetivo": "12 araras",
+   "nota": ""
+  },
+  "22": {
+   "formato": "Portal",
+   "tipo": "normal",
+   "layout": [
+    "........",
+    "........",
+    "...VV...",
+    "...VV...",
+    "........",
+    "..xxxx..",
+    "..xxxx..",
+    "..xxxx.."
+   ],
+   "objetivo": "4 esferas",
+   "nota": "NOVO: véu com esferas de jade (tutorial)"
+  },
+  "23": {
+   "formato": "Losango",
+   "tipo": "normal",
+   "layout": [
+    "xxx..xxx",
+    "xx....xx",
+    "x......x",
+    "VV....VV",
+    "VV....VV",
+    "x......x",
+    "xx....xx",
+    "xxx..xxx"
+   ],
+   "objetivo": "8 esferas",
+   "nota": ""
+  },
+  "24": {
+   "formato": "Torres gemeas",
+   "tipo": "dificil",
+   "layout": [
+    "..xxxx..",
+    "..xxxx..",
+    "...xx...",
+    "........",
+    "..hhhh..",
+    "........",
+    "rr.VV.rr",
+    "rr.VV.rr"
+   ],
+   "objetivo": "10 araras + 4 esferas + 8 pedras",
+   "nota": ""
+  },
+  "25": {
+   "formato": "Escadaria",
+   "tipo": "normal",
+   "layout": [
+    "...xxxxx",
+    "....xxxx",
+    ".....xxx",
+    "......xx",
+    "..j....x",
+    "........",
+    "....j...",
+    "........"
+   ],
+   "objetivo": "2 estátuas",
+   "nota": "NOVO: estátua de jaguar (já feita), só peça especial quebra"
+  },
+  "26": {
+   "formato": "Escadaria espelhada",
+   "tipo": "normal",
+   "layout": [
+    "xxxxx...",
+    "xxxx....",
+    "xxx.....",
+    "xx......",
+    "x......h",
+    "h......h",
+    "h......h",
+    "h......h"
+   ],
+   "objetivo": "12 araras",
+   "nota": ""
+  },
+  "27": {
+   "formato": "Cenote",
+   "tipo": "normal",
+   "layout": [
+    "........",
+    "..qqqq..",
+    "..qqqq..",
+    "x.qqqq.x",
+    "x......x",
+    "xx....xx",
+    "xx....xx",
+    "xxx..xxx"
+   ],
+   "objetivo": "12 quartzos",
+   "nota": "NOVO: quartzo no piso, 1 camada (tutorial)"
+  },
+  "28": {
+   "formato": "Altar",
+   "tipo": "normal",
+   "layout": [
+    "qq....qq",
+    "qq.VV.qq",
+    "qq.VV.qq",
+    "xx....xx",
+    "xx.qq.xx",
+    "xx.qq.xx",
+    "xx....xx",
+    "xx....xx"
+   ],
+   "objetivo": "16 quartzos + 4 esferas",
+   "nota": ""
+  },
+  "29": {
+   "formato": "Quadrado",
+   "tipo": "super_dificil",
+   "layout": [
+    "h......h",
+    "h.VV...h",
+    "h.VV...h",
+    "h......h",
+    "Pppp....",
+    "....pppP",
+    "qq....qq",
+    "qq....qq"
+   ],
+   "objetivo": "16 araras + 4 esferas + 2 pilares + 8 quartzos",
+   "nota": ""
+  },
+  "30": {
+   "formato": "Losango",
+   "tipo": "chefe",
+   "layout": [
+    "xxx..xxx",
+    "xx....xx",
+    "x......x",
+    "........",
+    "........",
+    "x......x",
+    "xx....xx",
+    "xxx..xxx"
+   ],
+   "objetivo": "chefe (manter o chefe que a fase já tem)",
+   "nota": "se o chefe precisar do quadrado, volta ao quadrado"
+  },
+  "31": {
+   "formato": "Quadrado",
+   "tipo": "leve",
+   "layout": [
+    "x......x",
+    "........",
+    "........",
+    "..hhhh..",
+    "........",
+    "........",
+    "........",
+    "x......x"
+   ],
+   "objetivo": "10 araras",
+   "nota": ""
+  },
+  "32": {
+   "formato": "Piramide",
+   "tipo": "normal",
+   "layout": [
+    "xxx..xxx",
+    "xx....xx",
+    "xx....xx",
+    "x......x",
+    "x.Pppp.x",
+    "........",
+    "....pppP",
+    "oo....oo"
+   ],
+   "objetivo": "2 pilares + 4 vasos",
+   "nota": ""
+  },
+  "33": {
+   "formato": "Cruz maia",
+   "tipo": "normal",
+   "layout": [
+    "xx....xx",
+    "xx.VV.xx",
+    "...VV...",
+    "vv....vv",
+    "vv....vv",
+    "........",
+    "xx....xx",
+    "xx....xx"
+   ],
+   "objetivo": "4 esferas + 8 cipós",
+   "nota": ""
+  },
+  "34": {
+   "formato": "Escadaria",
+   "tipo": "dificil",
+   "layout": [
+    "...xxxxx",
+    "h...xxxx",
+    "h....xxx",
+    "h.....xx",
+    "h..qq..x",
+    "..rqqr..",
+    "..rqqr..",
+    "........"
+   ],
+   "objetivo": "12 araras + 6 quartzos + 4 pedras",
+   "nota": ""
+  },
+  "35": {
+   "formato": "Losango",
+   "tipo": "normal",
+   "layout": [
+    "xxx..xxx",
+    "xx....xx",
+    "x.f..f.x",
+    "........",
+    "...ff...",
+    "x......x",
+    "xx....xx",
+    "xxx..xxx"
+   ],
+   "objetivo": "4 braseiros",
+   "nota": "NOVO: braseiro (tutorial)"
+  },
+  "36": {
+   "formato": "Torres gemeas",
+   "tipo": "normal",
+   "layout": [
+    "..xxxx..",
+    "..xxxx..",
+    "...xx..h",
+    "f......h",
+    "f......h",
+    "f......h",
+    "........",
+    "........"
+   ],
+   "objetivo": "8 araras + 3 braseiros",
+   "nota": ""
+  },
+  "37": {
+   "formato": "Cenote",
+   "tipo": "normal",
+   "layout": [
+    "ss....ss",
+    "ss.VV.ss",
+    "...VV...",
+    "xf....fx",
+    "x......x",
+    "xx.ff.xx",
+    "xx....xx",
+    "xxx..xxx"
+   ],
+   "objetivo": "4 esferas + 4 braseiros + 8 areias",
+   "nota": ""
+  },
+  "38": {
+   "formato": "Portal",
+   "tipo": "normal",
+   "layout": [
+    "Pppp....",
+    "....pppP",
+    "qq....qq",
+    "qq....qq",
+    "........",
+    "..xxxx..",
+    "..xxxx..",
+    "..xxxx.."
+   ],
+   "objetivo": "2 pilares + 8 quartzos",
+   "nota": ""
+  },
+  "39": {
+   "formato": "Quadrado",
+   "tipo": "super_dificil",
+   "layout": [
+    "h......h",
+    "h......h",
+    "h......h",
+    "h.VVVV.h",
+    "..VVVV..",
+    "f......f",
+    "..j..j..",
+    "........"
+   ],
+   "objetivo": "16 araras + 8 esferas + 2 braseiros + 2 estátuas",
+   "nota": ""
+  },
+  "40": {
+   "formato": "Cruz maia",
+   "tipo": "chefe",
+   "layout": [
+    "xx....xx",
+    "xx....xx",
+    "........",
+    "........",
+    "........",
+    "........",
+    "xx....xx",
+    "xx....xx"
+   ],
+   "objetivo": "chefe (manter o chefe que a fase já tem)",
+   "nota": "se o chefe precisar do quadrado, volta ao quadrado"
+  },
+  "41": {
+   "formato": "Quadrado",
+   "tipo": "leve",
+   "layout": [
+    "...h....",
+    "...h....",
+    "...h....",
+    "...h....",
+    "........",
+    "........",
+    "x......x",
+    "xx....xx"
+   ],
+   "objetivo": "8 araras",
+   "nota": "cabanas em fila no meio"
+  },
+  "42": {
+   "formato": "Altar",
+   "tipo": "normal",
+   "layout": [
+    "Pppp....",
+    "........",
+    "....pppP",
+    "xx....xx",
+    "xx.mm.xx",
+    "xx.mm.xx",
+    "xx....xx",
+    "xx....xx"
+   ],
+   "objetivo": "2 pilares + 4 musgos",
+   "nota": ""
+  },
+  "43": {
+   "formato": "Escadaria espelhada",
+   "tipo": "normal",
+   "layout": [
+    "xxxxx...",
+    "xxxx....",
+    "xxx.VV..",
+    "xx..VV..",
+    "x......q",
+    "qq....qq",
+    "qq....qq",
+    "........"
+   ],
+   "objetivo": "4 esferas + 9 quartzos",
+   "nota": ""
+  },
+  "44": {
+   "formato": "Losango",
+   "tipo": "dificil",
+   "layout": [
+    "xxx..xxx",
+    "xx.ff.xx",
+    "x......x",
+    "..hhhh..",
+    "vv....vv",
+    "xv....vx",
+    "xx.ff.xx",
+    "xxx..xxx"
+   ],
+   "objetivo": "12 araras + 4 braseiros + 6 cipós",
+   "nota": ""
+  },
+  "45": {
+   "formato": "Cruz maia",
+   "tipo": "normal",
+   "layout": [
+    "xx....xx",
+    "xx.VV.xx",
+    "...VV...",
+    "Pppp....",
+    "....pppP",
+    "...jj...",
+    "xx....xx",
+    "xx....xx"
+   ],
+   "objetivo": "4 esferas + 2 pilares + 2 estátuas",
+   "nota": "era a vaga da muralha (opcional, não aprovada); por enquanto mistura"
+  },
+  "46": {
+   "formato": "Portal",
+   "tipo": "normal",
+   "layout": [
+    "h......h",
+    "h......h",
+    "h..qq..h",
+    "...qq...",
+    "qq....qq",
+    "..xxxx..",
+    "..xxxx..",
+    "..xxxx.."
+   ],
+   "objetivo": "12 araras + 8 quartzos",
+   "nota": ""
+  },
+  "47": {
+   "formato": "Torres gemeas",
+   "tipo": "normal",
+   "layout": [
+    "..xxxx..",
+    "..xxxx..",
+    "f..xx..f",
+    "........",
+    "..VVVV..",
+    "..VVVV..",
+    "oo....oo",
+    "........"
+   ],
+   "objetivo": "8 esferas + 2 braseiros + 4 vasos",
+   "nota": ""
+  },
+  "48": {
+   "formato": "Escadaria",
+   "tipo": "leve",
+   "layout": [
+    "...xxxxx",
+    "....xxxx",
+    ".....xxx",
+    "Pppp..xx",
+    "........",
+    "ss.pppP.",
+    "ss......",
+    "........"
+   ],
+   "objetivo": "2 pilares + 4 areias",
+   "nota": ""
+  },
+  "49": {
+   "formato": "Quadrado",
+   "tipo": "super_dificil",
+   "layout": [
+    "h......h",
+    "h.....fh",
+    "h......h",
+    "...VV..h",
+    "...VV..h",
+    "qq.....h",
+    "qqqq....",
+    "qqqq...."
+   ],
+   "objetivo": "18 araras + 4 esferas + 1 braseiro + 10 quartzos",
+   "nota": ""
+  },
+  "50": {
+   "formato": "Portal",
+   "tipo": "chefe",
+   "layout": [
+    "........",
+    "........",
+    "........",
+    "........",
+    "........",
+    "..xxxx..",
+    "..xxxx..",
+    "..xxxx.."
+   ],
+   "objetivo": "chefe (manter o chefe que a fase já tem)",
+   "nota": "se o chefe precisar do quadrado, volta ao quadrado"
+  },
+  "51": {
+   "formato": "Losango",
+   "tipo": "leve",
+   "layout": [
+    "xxx..xxx",
+    "xx....xx",
+    "xVV..VVx",
+    ".VV..VV.",
+    "........",
+    "x......x",
+    "xx....xx",
+    "xxx..xxx"
+   ],
+   "objetivo": "8 esferas",
+   "nota": ""
+  },
+  "52": {
+   "formato": "Cenote",
+   "tipo": "normal",
+   "layout": [
+    "Pppp....",
+    "....pppP",
+    "..hhhh..",
+    "x......x",
+    "x......x",
+    "xx....xx",
+    "xx....xx",
+    "xxx..xxx"
+   ],
+   "objetivo": "10 araras + 2 pilares",
+   "nota": ""
+  },
+  "53": {
+   "formato": "Altar",
+   "tipo": "normal",
+   "layout": [
+    "f......f",
+    "...jj...",
+    "........",
+    "xx.mm.xx",
+    "xx.mm.xx",
+    "xx....xx",
+    "xxf..fxx",
+    "xx....xx"
+   ],
+   "objetivo": "4 braseiros + 2 estátuas + 4 musgos",
+   "nota": ""
+  },
+  "54": {
+   "formato": "Cruz maia",
+   "tipo": "dificil",
+   "layout": [
+    "xx.qq.xx",
+    "xx.qq.xx",
+    "h......h",
+    "h..VV..h",
+    "h..VV..h",
+    "h......h",
+    "xx....xx",
+    "xx....xx"
+   ],
+   "objetivo": "14 araras + 4 esferas + 4 quartzos",
+   "nota": ""
+  },
+  "55": {
+   "formato": "Losango",
+   "tipo": "normal",
+   "layout": [
+    "xxx..xxx",
+    "xxQQQQxx",
+    "xQQ..QQx",
+    "QQ....QQ",
+    "QQ....QQ",
+    "xQQ..QQx",
+    "xxQQQQxx",
+    "xxx..xxx"
+   ],
+   "objetivo": "24 pisos de areia sobre quartzo",
+   "nota": "NOVO: piso de 2 camadas (tutorial)"
+  },
+  "56": {
+   "formato": "Escadaria",
+   "tipo": "normal",
+   "layout": [
+    "...xxxxx",
+    "....xxxx",
+    ".....xxx",
+    "QQ....xx",
+    "QQ.....x",
+    "QQ.....h",
+    "QQ.....h",
+    "QQ.....h"
+   ],
+   "objetivo": "10 araras + 10 pisos",
+   "nota": ""
+  },
+  "57": {
+   "formato": "Torres gemeas",
+   "tipo": "normal",
+   "layout": [
+    "..xxxx..",
+    "..xxxx..",
+    "...xx...",
+    "Pppp....",
+    "..VV....",
+    "..VV.QQQ",
+    "QQ...QQQ",
+    "QQ......"
+   ],
+   "objetivo": "4 esferas + 1 pilar + 10 pisos",
+   "nota": ""
+  },
+  "58": {
+   "formato": "Portal",
+   "tipo": "leve",
+   "layout": [
+    "q.f..f.q",
+    "q......q",
+    "........",
+    "...ff...",
+    "q......q",
+    "..xxxx..",
+    "..xxxx..",
+    "..xxxx.."
+   ],
+   "objetivo": "4 braseiros + 6 quartzos",
+   "nota": ""
+  },
+  "59": {
+   "formato": "Quadrado",
+   "tipo": "super_dificil",
+   "layout": [
+    "h......h",
+    "h.VV.f.h",
+    "h.VV...h",
+    "h......h",
+    "Pppp....",
+    "....pppP",
+    "QQ.jj.QQ",
+    "QQ....QQ"
+   ],
+   "objetivo": "16 araras + 4 esferas + 2 pilares + 1 braseiro + 8 pisos + 2 estátuas",
+   "nota": ""
+  },
+  "60": {
+   "formato": "Torres gemeas",
+   "tipo": "chefe",
+   "layout": [
+    "..xxxx..",
+    "..xxxx..",
+    "...xx...",
+    "........",
+    "........",
+    "........",
+    "........",
+    "........"
+   ],
+   "objetivo": "chefe (manter o chefe que a fase já tem)",
+   "nota": "se o chefe precisar do quadrado, volta ao quadrado"
+  }
+ },
+ "equivalencias_royal_kingdom": {
+  "cabana da arara": "casinha das corujas (Birdhouse)",
+  "pilar de pedra": "coluna",
+  "véu com esferas de jade": "cortina + orbe mágico",
+  "piso areia/quartzo": "neve/gelo",
+  "braseiro": "lanterna",
+  "estátua de jaguar": "gnomo/estátua"
+ }
+}

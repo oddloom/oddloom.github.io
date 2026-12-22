@@ -254,7 +254,8 @@
     built.hidden = !s.templeProgress;
     const play = $('btnPlay');
     play.disabled = s.canPlay === false;
-    play.innerHTML = '<span class="play-main">' + s.play + '</span>';
+    const dFile = s.diff === 'superhard' ? 'selo_muito_dificil' : s.diff === 'hard' ? 'selo_dificil' : s.diff === 'easy' ? 'selo_facil' : '';
+    play.innerHTML = '<span class="play-main">' + s.play + '</span>' + (dFile ? '<span class="hm-diff-seal ' + s.diff + '"><img alt="" src="assets/v1/' + dFile + '.png"></span>' : '');
     fit(play.firstChild, 64);
     for (const [id, label, badge] of [['btnShop', s.labels.shop, false], ['btnMissions', s.labels.missions, s.badges.missions], ['btnRestore', s.labels.home, false],
       ['btnWeekly', root.LRRanking.title(), false], ['btnChallenges', s.labels.guild, false]]) {
@@ -265,6 +266,7 @@
     }
     $('btnRestore').setAttribute('aria-current', 'page');
     $('btnChallenges').setAttribute('aria-disabled', 'true');
+    if (api.paintEvents) api.paintEvents();
   }
 
   function show() {
@@ -273,7 +275,7 @@
     paint(); layout(); paint();
     if (document.fonts?.status === 'loading') document.fonts.ready.then(paint);
     clearInterval(timer);
-    timer = setInterval(() => { if ($('screen-menu').hidden) return hide(); paintEnergy(); }, 1000);
+    timer = setInterval(() => { if ($('screen-menu').hidden) return hide(); paintEnergy(); if (api.paintEvents) api.paintEvents(); }, 1000);
   }
   function hide() { if (drag || sliding) settle(); visible = false; clearInterval(timer); timer = 0; guide(null); }
 

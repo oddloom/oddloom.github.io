@@ -189,9 +189,33 @@
   function whenReady() {
     return AI.playReady ? Promise.resolve() : new Promise((r) => playWaiters.push(r));
   }
-  // skin em arquivos (assets/skins-lr/<nome>/<joia>.webp): baixa só quando equipada ou vista na loja
+  // skin em arquivos (assets/skins-lr/<nome>/<joia>.webp) e skins novas tabuleiro_v2 (obsidian, gold)
   const fileSkins = {};
+  const V2_SKIN_DIRS = { obsidian: 'assets/tabuleiro_v2/skins/obsidian/', gold: 'assets/tabuleiro_v2/skins/gold/' };
+  const V2_SKIN_KEYS = ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst'];
+  const V2_SKIN_OVERRIDES = {};
   function loadSkinGems(skin) {
+    if (V2_SKIN_DIRS[skin]) {
+      if (!fileSkins[skin]) fileSkins[skin] = Promise.all(V2_SKIN_KEYS.map((key) => new Promise((ok) => {
+        const im = new Image();
+        im.onload = () => {
+          const full = key + '@' + skin;
+          AI.gems[full] = im;
+          V2_SKIN_OVERRIDES[full] = im;
+          delete skinGemUrls[full];
+          ok(true);
+        };
+        im.onerror = () => ok(false);
+        im.src = V2_SKIN_DIRS[skin] + key + '.png';
+      }))).then((r) => {
+        cache = new Map(); cacheSize = 0;
+        for (const ik in iconCache) delete iconCache[ik];
+        const all = r.every(Boolean);
+        if (!all) delete fileSkins[skin];
+        return all;
+      });
+      return fileSkins[skin];
+    }
     if (!fileSkins[skin]) fileSkins[skin] = Promise.all(GEMS.map((g) => new Promise((ok) => {
       const im = new Image(); im.onload = () => { AI.gems[g.key + '@' + skin] = im; ok(true); }; im.onerror = () => ok(false);
       im.src = 'assets/skins-lr/' + skin + '/' + g.key + '.webp';
@@ -300,7 +324,10 @@
         if (set === 'nodes') {
           AI.nodeCanvas[k] = im;
           canvasToUrl(im, (u) => { if (u) { AI.nodes[k] = u; delete AI.nodeCanvas[k]; } });
-        } else { AI[set][k] = im; if (set === 'gems') delete skinGemUrls[k]; cache = new Map(); cacheSize = 0; if (set === 'gems') for (const ik in iconCache) delete iconCache[ik]; }
+        } else {
+          if (set === 'gems' && V2_SKIN_OVERRIDES[k]) return;
+          AI[set][k] = im; if (set === 'gems') delete skinGemUrls[k]; cache = new Map(); cacheSize = 0; if (set === 'gems') for (const ik in iconCache) delete iconCache[ik];
+        }
       }, () => setTimeout(next, 16));
     };
     next();
@@ -341,13 +368,16 @@
   function setSkins(s) { SKIN.gem = s.gem || null; SKIN.fx = s.fx || null; cache = new Map(); cacheSize = 0; }
   // joia: imagem da IA > 3D (gems3d.js) > 2D desenhada aqui
   function paintGem(ctx, g, R, f) {
-    const ai = (SKIN.gem && AI.gems[g.key + '@' + SKIN.gem]) || AI.gems[g.key];
+    const skKey = SKIN.gem ? g.key + '@' + SKIN.gem : null;
+    const ai = (skKey && AI.gems[skKey]) || AI.gems[g.key];
     if (ai) {
+      const isV2Skin = !!(skKey && V2_SKIN_OVERRIDES[skKey] && ai === V2_SKIN_OVERRIDES[skKey]);
+      const sz = R * 3 * (isV2Skin ? 0.935 : 1);
       ctx.save();
-      const sh = ctx.createRadialGradient(0, R * 0.72, 0, 0, R * 0.72, R * 0.9);
-      sh.addColorStop(0, 'rgba(0,0,0,0.5)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = sh; ctx.beginPath(); ctx.ellipse(0, R * 0.8, R * 0.85, R * 0.28, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.drawImage(ai, -R * 1.5, -R * 1.5, R * 3, R * 3);
+      const sh = ctx.createRadialGradient(0, R * 0.72, 0, 0, R * 0.72, R * 0.82);
+      sh.addColorStop(0, 'rgba(0,0,0,0.42)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sh; ctx.beginPath(); ctx.ellipse(0, R * 0.78, R * 0.78, R * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(ai, -sz / 2, -sz / 2, sz, sz);
       ctx.restore();
       return;
     }    const img = root.GEM3D && root.GEM3D.image(g.key, f);
@@ -650,7 +680,14 @@
     }
     return c;
   }
-  function gemSprite(color, S, f) { f = f || 0; return sprite('g' + color + '_' + f, S, (ctx) => paintGem(ctx, GEMS[color], S * 0.4, f)); }
+  function gemSprite(color, S, f) {
+    f = f || 0;
+    const g = GEMS[color];
+    const hasImg = g && ((SKIN.gem && AI.gems[g.key + '@' + SKIN.gem]) || AI.gems[g.key]);
+    // Tabuleiro v2: joias a 84% da casa, centralizadas (R = S/3 => 1.0*S para v7 fill~0.84; 0.935*S para skins v2 fill=0.898)
+    const R = hasImg ? (S / 3) : (S * 0.4);
+    return sprite('g' + color + '_' + f, S, (ctx) => paintGem(ctx, g, R, f));
+  }
   // peça pintada pela IA (imagem quadrada, objeto ocupando ~80%): desenha centrada com tamanho relativo à casa
   function drawAIPiece(ctx, key, S, scale, rot) {
     const im = AI.pieces[key];
@@ -719,7 +756,7 @@
   }
   const cup89 = new Image(); cup89.src='assets/impacto/calice.svg';
   const nest89 = new Image();
-  nest89.src='assets/impacto/casinha_1_inteira.png';
+  nest89.src='assets/rk/01_cabana_arara/cabana-parada.png';
   function pieceSprite(p, S, f) {
     if(p.house && nest89.naturalWidth) return nest89;
     if (p.cup && cup89.naturalWidth) return sprite('cupBox'+p.hp, S, ctx=>{

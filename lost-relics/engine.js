@@ -64,12 +64,28 @@
         if (ch === 'o') p = { id: s.nextId++, kind: 'pebble' };
         if (ch === 'g' || ch === 'G') p = { id: s.nextId++, kind: 'gate' }; // portão: nada passa nem quebra até pisar em todas as placas
         if (ch === 'k') p = { id: s.nextId++, kind: 'keg' }; // barril no chão: combinação encostada explode 3x3
-        if (ch === 'p') s.plates.push({ x, y, on: false });
+        if (!level.rk && ch === 'p') s.plates.push({ x, y, on: false });
         if (ch === 'c') skulls.push(y * W + x);
         if (ch === 'b') bombs.push(y * W + x);
         if (ch === 'v' || ch === 'w' || ch === 'W') vines.push(y * W + x);
+        if (level.rk && 'hPpVf'.includes(ch)) {
+          p = { id: s.nextId++, kind: 'rock', hp: ch === 'f' ? 2 : 1, rk: ch, house: ch === 'h' };
+          if (ch === 'V') {
+            let prev = [s.grid[y][x - 1], s.grid[y - 1]?.[x]].find((a) => a?.rk === 'V' && x - a.ax < 2 && y - a.ay < 2);
+            p.ax = prev?.ax ?? x; p.ay = prev?.ay ?? y; p.orb = -1;
+          }
+        }
         s.grid[y].push(p);
       }
+    }
+    if (level.rk) {
+      s.floorRK = rows.map((row) => Array.from(row, (c) => (c === 'Q' || c === 'q' ? 2 : 0)));
+      rows.forEach((row, y) => {
+        for (const m of row.matchAll(/Pppp|pppP/g)) {
+          const dir = m[0][0] === 'P' ? 1 : -1, ax = m.index + (dir === 1 ? 0 : 3);
+          for (let i = 0; i < 4; i++) Object.assign(s.grid[y][ax + i * dir], { ax, dir, len: 4 });
+        }
+      });
     }
     if (s.artifactsLeft < 0) s.artifactsLeft = 0;
     // joias sem combinação pronta
@@ -127,7 +143,101 @@
       row[3].special = 'lineH';
       row[4].special = 'lineV';
     }
+    if (level.battle && Array.isArray(level.battle.campos) && level.battle.campos.length) {
+      s.battle = { fieldIdx: 0, fields: level.battle.campos.map((f) => f.slice()), enemies: [], done: false };
+      initBattleField(s, 0);
+      const totalEnemies = level.battle.campos.reduce((n, f) => n + f.length, 0);
+      for (const g of s.goals) if (g.type === 'battle') g.target = totalEnemies;
+    }
     return s;
+  }
+  const BATTLE_HP = { golem: 7, golemGigante: 20, templo: 5, totem: 3 };
+  function battleRemaining(s) {
+    if (!s || !s.battle) return 0;
+    const alive = s.battle.enemies.filter((a) => a.hp > 0).length;
+    let fut = 0;
+    for (let i = s.battle.fieldIdx + 1; i < s.battle.fields.length; i++) fut += s.battle.fields[i].length;
+    return alive + fut;
+  }
+  function syncBattleGoal(s) {
+    if (!s || !s.battle) return;
+    const rem = battleRemaining(s);
+    for (const g of s.goals) if (g.type === 'battle') g.count = Math.max(0, g.target - rem);
+  }
+  function colunasPorAlvo(n) {
+    if (n === 1) return [[0, 1, 2, 3, 4, 5, 6, 7]];
+    if (n === 2) return [[0, 1, 2, 3], [4, 5, 6, 7]];
+    return [[0, 1, 2], [3, 4], [5, 6, 7]];
+  }
+  function initBattleField(s, idx) {
+    const field = s.battle.fields[idx] || [];
+    const cols = colunasPorAlvo(field.length);
+    s.battle.fieldIdx = idx;
+    s.battle.enemies = field.map((tipo, i) => ({
+      id: idx * 10 + i, tipo, hp: BATTLE_HP[tipo] || 4, max: BATTLE_HP[tipo] || 4,
+      colunas: cols[i] || [0, 1, 2, 3, 4, 5, 6, 7], slot: i, slots: field.length,
+    }));
+  }
+  function battleTarget(s, col) {
+    if (!s.battle) return null;
+    const vivos = s.battle.enemies.filter((a) => a.hp > 0);
+    if (!vivos.length) return null;
+    const direct = vivos.find((a) => a.colunas.includes(col));
+    if (direct) return direct;
+    const dist = (a) => Math.min(...a.colunas.map((c) => Math.abs(c - col)));
+    return vivos.slice().sort((a, b) => dist(a) - dist(b))[0] || null;
+  }
+  function battleHit(s, col, fonte) {
+    const alvo = battleTarget(s, col);
+    if (!alvo) return { alvo: null, quicou: true, dano: 0, morreu: false, fieldCleared: false };
+    if (alvo.tipo === 'totem' && fonte === 'joia') return { alvo, quicou: true, dano: 0, morreu: false, fieldCleared: false };
+    const dano = { joia: 1, especial: 3, combo: 5 }[fonte] || 1;
+    alvo.hp = Math.max(0, alvo.hp - dano);
+    const morreu = alvo.hp === 0;
+    if (morreu) syncBattleGoal(s);
+    const fieldCleared = s.battle.enemies.every((a) => a.hp <= 0);
+    if (fieldCleared && s.battle.fieldIdx >= s.battle.fields.length - 1) s.battle.done = true;
+    return { alvo, quicou: false, dano, morreu, fieldCleared };
+  }
+  function battleClearHits(s, ev, start, ctx) {
+    const hits = [];
+    if (!s || !s.battle || s.battle.done) return hits;
+    const isCombo = !(ctx && ctx.comboDone) && !!(start && start.combo && start.combo.includes('+'));
+    if (isCombo && start.at) {
+      if (ctx) ctx.comboDone = true;
+      hits.push({ x: start.at[0], y: start.at[1], fonte: 'combo', wave: 0 });
+      return hits;
+    }
+    for (const bl of ev.blasts || []) hits.push({ x: bl.x, y: bl.y, fonte: 'especial', wave: bl.wave || 0 });
+    const normalRem = (ev.removed || []).filter((r) => r.src === 'match' && r.piece && r.piece.kind === 'gem');
+    if ((ev.cascade || 1) > 1) {
+      if (normalRem.length && (!ctx || ctx.cascHits < 1)) {
+        if (ctx) ctx.cascHits++;
+        hits.push({ x: normalRem[0].x, y: normalRem[0].y, fonte: 'joia', wave: normalRem[0].wave || 0 });
+      }
+    } else {
+      const hitTargets = new Set();
+      for (const r of normalRem) {
+        const tg = battleTarget(s, r.x);
+        if (tg && !hitTargets.has(tg.id)) {
+          hitTargets.add(tg.id);
+          hits.push({ x: r.x, y: r.y, fonte: 'joia', wave: r.wave || 0 });
+        }
+      }
+    }
+    return hits;
+  }
+  function battleAdvanceField(s) {
+    if (!s.battle) return false;
+    if (!s.battle.enemies.every((a) => a.hp <= 0)) return false;
+    if (s.battle.fieldIdx + 1 < s.battle.fields.length) {
+      initBattleField(s, s.battle.fieldIdx + 1);
+      syncBattleGoal(s);
+      return true;
+    }
+    s.battle.done = true;
+    syncBattleGoal(s);
+    return false;
   }
   // level.scarab/scarabHp (fase 5) ou level.bossKind/bossCount/bossHp (onça, ídolo, serpente)
   function bossConfig(level) {
@@ -278,6 +388,8 @@
     const c = Object.assign({}, s);
     c.mask = s.mask; // nunca muda
     c.grid = s.grid.map((row) => row.map((p) => (p ? Object.assign({}, p) : null)));
+    if (s.floorRK) c.floorRK = s.floorRK.map((r) => r.slice());
+    if (s.battle) c.battle = { fieldIdx: s.battle.fieldIdx, fields: s.battle.fields.map((f) => f.slice()), enemies: s.battle.enemies.map((e) => Object.assign({}, e, { colunas: e.colunas.slice() })), done: s.battle.done };
     c.sand = s.sand.map((row) => row.slice());
     c.goals = s.goals.map((g) => Object.assign({}, g));
     c.bosses = (s.bosses || []).map((b) => Object.assign({}, b));
@@ -471,6 +583,7 @@
   }
 
   function goalDone(s, g) {
+    if (g.type === 'battle') return !!s.battle && (s.battle.done || (s.battle.fieldIdx >= s.battle.fields.length - 1 && s.battle.enemies.every((e) => e.hp <= 0)));
     if (g.type === 'rescue') return !!s.rescue && s.rescue.power >= g.target;
     if (g.type === 'score') return s.score >= g.target;
     if (g.type === 'sand') return sandLeft(s) === 0;
@@ -490,6 +603,7 @@
     const blasted = new Set(); // ídolos atingidos por explosão de especial nesta chamada
     let cur = hits, wave = 0;
     const flights = [], claimed = new Set(); // Escaravelho Dourado: voos que pousam algumas ondas depois; alvos já escolhidos
+    const opened = new Set();
     while (cur.length || flights.length) {
       const next = [];
       const landing = flights.filter((f) => f.wave <= wave);
@@ -512,6 +626,26 @@
           }
         }
       }
+      if (s.level.rk) {
+        const strikes = new Map();
+        for (const { x, y } of cur) {
+          const p = s.grid[y]?.[x], k = y * s.W + x;
+          if (!p?.dir || done.has(k)) continue;
+          done.add(k);
+          const head = s.grid[y][p.ax];
+          const entry = strikes.get(head) || { y, n: 0 };
+          entry.n++; strikes.set(head, entry);
+        }
+        for (const [head, { y, n }] of strikes) {
+          const row = s.grid[y], left = head.len - n;
+          for (let i = head.len - 1; i >= left; i--) {
+            const x = head.ax + i * head.dir;
+            res.rocks.push({ x, y, p: row[x], wave, dead: true }); row[x] = null;
+          }
+          for (let i = 0; i < left; i++) row[head.ax + i * head.dir].len = left;
+          if (!left) bump(s, 'pillar');
+        }
+      }
       for (const h of cur) {
         const { x, y } = h;
         if (h.src === 'blast') s.bosses.forEach((b, i) => { if (b.kind === 'statue') blasted.add(i); });
@@ -521,10 +655,29 @@
         done.add(k);
         const p = s.grid[y][x];
         if (p && (p.kind === 'rock' || p.kind === 'moss')) {
-          // done limita a uma emissão por casa. Cada cascata inicia outro conjunto.
-          const bird = p.house && s.goals.find(g => g.type === 'bird');
-          if (bird) {
-            if (!goalDone(s, bird)) {
+          if (p.rk === 'V') {
+            const key = p.ay * s.W + p.ax;
+            if (opened.has(key)) continue;
+            const group = s.grid.flat().filter((a) => a?.rk === 'V' && a.ax === p.ax && a.ay === p.ay);
+            if (p.orb === -1) {
+              opened.add(key);
+              res.rocks.push({ x: p.ax, y: p.ay, p: group[0], wave, dead: false, opening: true });
+              for (const a of group) a.orb = randInt(s, Math.min(5, s.colors));
+            } else if (p.orb >= 0 && (h.src !== 'adj' || cur.some((a) => a.x === x && a.y === y && (a.src === 'blast' || a.nearColor === p.orb)))) {
+              const colorRK = p.orb; p.orb = -2; bump(s, 'orb');
+              const dead = group.every((a) => a.orb === -2);
+              if (dead) {
+                for (let j = p.ay; j < p.ay + 2; j++) for (let i = p.ax; i < p.ax + 2; i++) {
+                  res.rocks.push({ x: i, y: j, p: s.grid[j][i], wave, dead, colorRK: i === x && j === y ? colorRK : null });
+                  s.grid[j][i] = null;
+                }
+              } else res.rocks.push({ x, y, p, wave, dead: false, colorRK });
+            }
+            continue;
+          }
+          if (p.house || p.rk === 'h') {
+            const bird = s.goals.find(g => g.type === 'bird');
+            if (bird && !goalDone(s, bird)) {
               bump(s, 'bird');
               res.rocks.push({x, y, p, wave, dead:false, release:'bird'});
               res.score += SCORE.rock;
@@ -534,8 +687,8 @@
           p.hp--;
           const dead = p.hp <= 0;
           res.rocks.push({ x, y, p, dead, wave, ...(dead && p.cup ? {release:'cup'} : {}) });
-          if (p.kind === 'moss') s.mossHit = true; // musgo que apanhou nesta jogada não se espalha
-          if (dead) { s.grid[y][x] = null; bump(s, p.cup ? 'cup' : p.kind); res.score += SCORE.rock; }
+          if (p.kind === 'moss') s.mossHit = true;
+          if (dead) { s.grid[y][x] = null; bump(s, p.rk === 'f' ? 'fire' : p.cup ? 'cup' : p.kind); res.score += SCORE.rock; }
           continue;
         }
         if (p && p.kind === 'artifact') continue;
@@ -556,6 +709,11 @@
           res.vines.push({ x, y, wave });
           continue;
         }
+        if (s.floorRK?.[y][x] > 0) {
+          const left = --s.floorRK[y][x];
+          if (!left) bump(s, 'quartz');
+          res.sand.push({ x, y, left, wave, rk: true, covered: s.level.layout[y][x] === 'Q' });
+        }
         if (s.sand[y][x] > 0) { s.sand[y][x]--; res.sand.push({ x, y, left: s.sand[y][x], wave }); res.score += SCORE.sand; }
         if (!p) continue;
         if (p.special) {
@@ -573,7 +731,7 @@
         if (h.src === 'match') {
           for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const q = inside(s, x + dx, y + dy) && s.grid[y + dy][x + dx];
-            if (q && (q.kind === 'rock' || q.kind === 'moss' || q.kind === 'keg' || q.kind === 'pebble')) next.push({ x: x + dx, y: y + dy, src: 'adj' });
+            if (q && (q.kind === 'rock' || q.kind === 'moss' || q.kind === 'keg' || q.kind === 'pebble')) next.push({ x: x + dx, y: y + dy, src: 'adj', nearColor: p.color });
           }
         }
         s.grid[y][x] = null;
@@ -791,7 +949,17 @@
           continue;
         }
         // em cima está bloqueado: escorrega na diagonal
-        for (const dx of order) {
+        const roof = s.level.rk && s.level.id === 24 && y === 5 && (x === 3 || x === 4)
+          && [x - 1, x, x + 1].every((i) => s.grid[y - 1][i]?.rk === 'h');
+        let slide = roof ? [x === 3 ? -2 : 2] : order;
+        if (s.level.rk && s.level.id === 17 && (y === 6 || y === 7)) {
+          const beam = s.grid[y - 1][x];
+          if (beam?.dir) {
+            const edge = beam.ax + beam.dir * beam.len;
+            slide = [edge - x];
+          }
+        }
+        for (const dx of slide) {
           const nx = x + dx, ny = y - 1;
           if (ny < 0 || !inside(s, nx, ny)) continue;
           const q = s.grid[ny][nx];
@@ -1517,6 +1685,62 @@
     }
     return false;
   }
+  function tamborShuffle(s) {
+    const cells = [];
+    for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) {
+      const p = s.grid[y][x];
+      if (p && p.kind === 'gem' && !p.vine) cells.push([x, y]);
+    }
+    if (cells.length < 3) return false;
+    const count = {};
+    for (const [x, y] of cells) {
+      const p = s.grid[y][x];
+      if (p.color != null && !p.special) count[p.color] = (count[p.color] || 0) + 1;
+    }
+    const sorted = Object.keys(count).map(Number).sort((a, b) => count[b] - count[a]);
+    const [first, second] = sorted;
+    const snap = cells.map(([x, y]) => Object.assign({}, s.grid[y][x]));
+    const pieces = cells.map(([x, y]) => s.grid[y][x]);
+    if (second != null && first != null) {
+      for (const p of pieces) if (p.color === second && !p.special) p.color = first;
+    }
+    for (let tries = 0; tries < 50; tries++) {
+      for (let i = pieces.length - 1; i > 0; i--) { const j = randInt(s, i + 1); [pieces[i], pieces[j]] = [pieces[j], pieces[i]]; }
+      cells.forEach(([x, y], i) => { s.grid[y][x] = pieces[i]; });
+      if (!findGroups(s).length && findMove(s)) return true;
+    }
+    cells.forEach(([x, y], i) => { s.grid[y][x] = snap[i]; });
+    return shuffle(s);
+  }
+  function chuvaTargets(s) {
+    const collectColors = new Set(s.goals.filter((g) => g.type === 'collect' && !goalDone(s, g)).map((g) => g.color));
+    const battleCols = new Set();
+    if (s.battle) for (const e of s.battle.enemies) if (e.hp > 0) for (const col of e.colunas) battleCols.add(col);
+    const weight = (x, y) => {
+      if (!inside(s, x, y)) return 0;
+      const p = s.grid[y][x];
+      let w = 0;
+      if (battleCols.has(x)) w += 4;
+      if (s.bosses && s.bosses.some((b) => b.hp > 0 && bossCells(s, b).some(([bx, by]) => bx === x && by === y))) w += 4;
+      if (p && (p.kind === 'rock' || p.kind === 'moss' || p.vine || p.bomb || p.rk)) w += 3;
+      if (s.sand[y][x] > 0 || (s.floorRK && s.floorRK[y][x] > 0)) w += 3;
+      if (p && p.kind === 'gem' && collectColors.has(p.color)) w += 1;
+      return w;
+    };
+    const cand = [];
+    for (let y = 1; y < s.H - 1; y++) for (let x = 1; x < s.W - 1; x++) {
+      let p = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) p += weight(x + dx, y + dy);
+      cand.push({ x, y, p });
+    }
+    cand.sort((a, b) => b.p - a.p || (a.y - b.y) || (a.x - b.x));
+    const chosen = [];
+    for (const k of cand) {
+      if (chosen.every((e) => Math.abs(e.y - k.y) > 1 || Math.abs(e.x - k.x) > 1)) chosen.push(k);
+      if (chosen.length === 3) break;
+    }
+    return chosen;
+  }
 
   // ---------- fim de fase: Corrida do Tesouro ----------
   // Movimentos que sobraram viram dinamites, depois todo especial no tabuleiro explode.
@@ -1932,6 +2156,31 @@
     }
     if (newer.avatar == null && older.avatar != null) out.avatar = older.avatar;
     if (out.avatar != null && out.avatar !== '' && !/^(classic|obsidian|gold|temple|solar):[0-5]$/.test(String(out.avatar))) out.avatar = '';
+    const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    const int = v => Math.max(0, Math.floor(+v || 0));
+    out.v3NewSeen = Object.assign({}, older.v3NewSeen, newer.v3NewSeen);
+    const races = [older.corrida, newer.corrida].filter(obj);
+    if (races.length) {
+      const latest = races.reduce((x,y) => y.startedAt >= x.startedAt ? y : x);
+      const same = races.filter(r => r.day === latest.day && r.stage === latest.stage);
+      out.corrida = Object.assign({}, latest, {
+        claimed: same.some(r => r.claimed),
+        myFlames: Math.max(...same.map(r => int(r.myFlames))),
+        eliteUnlockedDay: same.map(r => r.eliteUnlockedDay || '').sort().pop()
+      });
+    }
+    const albums = [older.colecao, newer.colecao].filter(obj);
+    if (albums.length) {
+      const col = albums.reduce((x,y) => y.season >= x.season ? y : x);
+      const cards = {}, setClaimed = {};
+      for (const a of albums) if (a.season === col.season) {
+        for (const [k,n] of Object.entries(a.cards || {})) cards[k] = Math.max(cards[k] || 0,int(n));
+        Object.assign(setClaimed,a.setClaimed);
+      }
+      out.colecao = Object.assign({}, col, { cards, setClaimed,
+        grandClaimed: albums.some(a => a.season === col.season && a.grandClaimed),
+        grandWins: Math.max(...albums.map(a => int(a.grandWins))) });
+    }
     if (older.blueWins || newer.blueWins || older.restaurar || newer.restaurar || older.blue || newer.blue || older.blueFloor || newer.blueFloor) mergeBlue(out, older, newer);
     return out;
   }
@@ -2063,7 +2312,8 @@
   const api = {
     DIAMOND_RATE, convertDiamonds, blueWin, ERA, resetProgress, TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
     mergeSaves, mergeBlue, blueFloor, floorValue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
-    collectArtifacts, collectPebbles, doSwap, activateSpecial, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, treasureRush,
+    collectArtifacts, collectPebbles, doSwap, activateSpecial, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, tamborShuffle, chuvaTargets, treasureRush,
+    BATTLE_HP, colunasPorAlvo, battleTarget, battleHit, battleAdvanceField, battleRemaining, battleClearHits,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isSpecial, flooded, isExit, bossPos, bossCells, countKind, countCocoons,
     specialArea, matchThrough, beetleTarget, BEETLE_FLY,
   };

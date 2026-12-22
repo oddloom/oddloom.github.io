@@ -126,7 +126,17 @@
     sync(save);
     const k = String(id);
     if (save.blueWins[k] || id <= save.blueFloor?.through) return 0;
-    save.blueWins[k] = bonus === 3 ? 4 : 1;
+    let amount = 1;
+    if (bonus && typeof bonus === 'object') {
+      const base = bonus.amount != null ? whole(bonus.amount)
+        : (bonus.diff === 'superhard' ? 3 : bonus.diff === 'hard' ? 2 : 1) + whole(bonus.extra);
+      amount = Math.max(1, Math.min(6, bonus.double ? base * 2 : base));
+    } else if (bonus === 3) {
+      amount = 4;
+    } else if (typeof bonus === 'number' && bonus >= 1) {
+      amount = Math.max(1, Math.min(6, whole(bonus)));
+    }
+    save.blueWins[k] = amount;
     sync(save);
     return save.blueWins[k];
   }

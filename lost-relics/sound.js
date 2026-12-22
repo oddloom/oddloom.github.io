@@ -2,7 +2,7 @@
 // Música: marimba e tambor da selva, gerados em escala pentatônica.
 (function (root) {
   let ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuf = null;
-  let sfxOn = true, musicOn = true, musicTimer = null, beat = 0;
+  let sfxOn = true, musicOn = true, musicTimer = null, beat = 0, musicIntensity = 0;
   try { sfxOn = LRStorage.getItem('lostrelics.sfx') !== '0'; musicOn = LRStorage.getItem('lostrelics.music') !== '0'; } catch (e) {}
 
   function init() {
@@ -66,9 +66,18 @@
       tone(1800 + Math.random() * 400, t, 0.18, 'sine', 0.08);              // "ping" do vidro
     },
     match(cascade) {
-      const t = ctx.currentTime, i = Math.min(PENTA.length - 3, cascade - 1);
-      marimba(hz(PENTA[i] + 12), t, 0.35); marimba(hz(PENTA[i + 2] + 12), t + 0.04, 0.22);
+      const t = ctx.currentTime;
+      const semi = Math.min(6, Math.max(0, (cascade || 1) - 1));
+      const rate = Math.pow(2, semi / 12);
+      marimba(523.25 * rate, t, 0.35); marimba(659.25 * rate, t + 0.04, 0.22);
     },
+    land() { const t = ctx.currentTime; tone(190, t, 0.045, 'triangle', 0.08); },
+    drum() { const t = ctx.currentTime; noise(t, 0.22, 0.55, 'lowpass', 240, 70); const o = tone(92, t, 0.26, 'sine', 0.65); o.frequency.exponentialRampToValueAtTime(44, t + 0.24); },
+    spear() { const t = ctx.currentTime; noise(t, 0.28, 0.4, 'bandpass', 2200, 700); const o = tone(980, t, 0.22, 'sawtooth', 0.1); o.frequency.exponentialRampToValueAtTime(220, t + 0.22); },
+    root() { const t = ctx.currentTime; noise(t, 0.3, 0.38, 'bandpass', 900, 320); tone(210, t, 0.16, 'triangle', 0.22); tone(320, t + 0.08, 0.16, 'triangle', 0.16); },
+    meteor() { const t = ctx.currentTime; noise(t, 0.45, 0.65, 'lowpass', 750, 90); const o = tone(140, t, 0.35, 'sine', 0.55); o.frequency.exponentialRampToValueAtTime(42, t + 0.35); },
+    spark() { const t = ctx.currentTime; tone(1100, t, 0.08, 'sine', 0.12); tone(1650, t + 0.03, 0.07, 'triangle', 0.08); },
+    shield() { const t = ctx.currentTime; tone(620, t, 0.12, 'triangle', 0.2); tone(460, t + 0.04, 0.14, 'sine', 0.16); },
     line() { const t = ctx.currentTime; const o = tone(1400, t, 0.3, 'sawtooth', 0.12); o.frequency.exponentialRampToValueAtTime(180, t + 0.3); noise(t, 0.35, 0.35, 'highpass', 900); },
     barrel() { const t = ctx.currentTime; noise(t, 0.6, 0.7, 'lowpass', 900, 80); const o = tone(110, t, 0.5, 'sine', 0.6); o.frequency.exponentialRampToValueAtTime(40, t + 0.5); },
     idol() { const t = ctx.currentTime; [0, 4, 7, 12, 16, 19, 24].forEach((s, k) => marimba(hz(s + 12), t + k * 0.045, 0.22)); noise(t, 0.6, 0.12, 'highpass', 5000); },
@@ -81,6 +90,14 @@
     rush() { const t = ctx.currentTime; const o = tone(200, t, 1, 'sawtooth', 0.08); o.frequency.exponentialRampToValueAtTime(1600, t + 0.9); },
     convert() { const t = ctx.currentTime; tone(hz(24 + Math.floor(Math.random() * 5) * 2), t, 0.12, 'square', 0.06); },
     win() { const t = ctx.currentTime; [0, 4, 7, 12, 7, 12, 16].forEach((s, k) => marimba(hz(s + 12), t + k * 0.11, 0.3)); },
+    conch() {
+      const t = ctx.currentTime;
+      const o1 = tone(233.08, t, 0.95, 'sawtooth', 0.11, sfxBus, 0.09);
+      const o2 = tone(349.23, t + 0.04, 0.9, 'triangle', 0.14, sfxBus, 0.1);
+      o1.frequency.linearRampToValueAtTime(261.63, t + 0.38);
+      o2.frequency.linearRampToValueAtTime(392.0, t + 0.42);
+      noise(t, 0.7, 0.12, 'bandpass', 680, 420);
+    },
     lose() { const t = ctx.currentTime; [7, 3, 0, -5].forEach((s, k) => marimba(hz(s + 12), t + k * 0.18, 0.28)); },
     announce() { const t = ctx.currentTime; noise(t, 1.2, 0.9, 'lowpass', 400, 40); const o = tone(65, t, 1.4, 'sine', 0.8); o.frequency.exponentialRampToValueAtTime(32, t + 1.2); [0, 7, 12].forEach((s, k) => tone(hz(s - 12), t + 0.05, 2.2, 'triangle', 0.16 - k * 0.04)); tone(hz(-5) * 2.76, t + 0.05, 2.4, 'sine', 0.1); },
     // rugido da onça: 3 serras graves desafinadas que sobem e caem, abafadas, com sopro rouco por cima
@@ -109,6 +126,10 @@
       while (next < ctx.currentTime + 0.3) {
         const b = beat % 32;
         if (b % 4 === 0) { noise(next, 0.18, 0.5, 'lowpass', 180, 60, musicBus); tone(70, next, 0.2, 'sine', 0.5, musicBus); }
+        if (musicIntensity >= 1 && (b % 4 === 2 || (musicIntensity >= 2 && b % 2 === 1))) {
+          noise(next, 0.11, musicIntensity >= 2 ? 0.38 : 0.26, 'lowpass', 260, 80, musicBus);
+          tone(musicIntensity >= 2 ? 92 : 82, next, 0.12, 'sine', musicIntensity >= 2 ? 0.36 : 0.24, musicBus);
+        }
         if (b % 4 === 2) noise(next, 0.05, 0.15, 'highpass', 6000, null, musicBus);
         if (b % 2 === 0 && Math.random() < 0.8) {
           const n = MELODY[(beat / 2) % 16 | 0] + (beat % 64 >= 32 ? 2 : 0);
@@ -173,6 +194,7 @@
     get sfx() { return sfxOn; }, get music() { return musicOn; },
     setSfx(v) { sfxOn = v; if (sfxBus) sfxBus.gain.value = v ? 1 : 0; try { LRStorage.setItem('lostrelics.sfx', v ? '1' : '0'); } catch (e) {} },
     setMusic(v) { musicOn = v; if (musicBus) musicBus.gain.value = v ? 0.32 : 0; try { LRStorage.setItem('lostrelics.music', v ? '1' : '0'); } catch (e) {} },
+    setIntensity(lv) { musicIntensity = Math.max(0, Math.min(2, lv | 0)); },
     pause() { if (ctx && ctx.state === 'running') ctx.suspend(); },
     resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); },
   };

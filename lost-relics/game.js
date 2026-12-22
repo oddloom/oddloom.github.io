@@ -13,7 +13,7 @@
   let save = { unlocked: 1, stars: {}, best: {}, wins: 0 };
   try { const s = JSON.parse(LRStorage.getItem(SAVE_KEY)); if (s && s.unlocked) save = Object.assign(save, s); } catch (e) {}
   save.coins = save.coins == null ? 300 : save.coins;
-  save.items = Object.assign({ moves: 0, dyn: 0, seal: 0, orb: 0, hammer: 0 }, save.items); // martelo libera na fase 3 (com x3 grátis)
+  save.items = Object.assign({ moves: 0, dyn: 0, seal: 0, orb: 0, hammer: 0, lanca: 0, raiz: 0, tambor: 0, chuva: 0 }, save.items);
   // 18/10: entrou a Onça normal como fase 9; o progresso que era da fase 9 em diante passa a ser da fase seguinte (uma vez só, e já grava)
   if (!save.v2) {
     const sh = (o) => { const n = {}; for (const k in (o || {})) n[+k >= 9 ? +k + 1 : k] = o[k]; return n; };
@@ -77,9 +77,15 @@
   // Trilha do Explorador (16/10, adaptado do "win streak" do Candy): vitórias seguidas (0-3) viram vantagem grátis na fase seguinte
   save.streak = save.streak || 0;
   // link de teste (tools/montar-link.js): todas as fases abertas, pra testar qualquer uma em qualquer aparelho
-  if (window.LR_TESTE) save.unlocked = Math.max(save.unlocked, LEVELS.length);
-  // até onde a pessoa já chegou (contando antes do reset de 12/12): o que já estava aberto continua aberto
-  const reached = () => Math.max(save.unlocked || 1, save.peak || 0);
+  if (window.LR_TESTE) {
+    const hh0 = location.hash || '';
+    const mH = /^#home(\d+)$/.exec(hh0);
+    if (mH) { save.unlocked = +mH[1]; save.peak = Math.max(save.peak || 0, +mH[1]); save.stars[1] = 3; save.stars[2] = 3; save.homeLesson = 3; save.gemChoice = 2; }
+    else if (hh0 === '#corrida') { save.unlocked = 40; save.peak = 40; save.stars[1] = 3; save.stars[2] = 3; save.homeLesson = 3; save.gemChoice = 2; }
+    else if (hh0 === '#colecao') { save.unlocked = 30; save.peak = 30; save.stars[1] = 3; save.stars[2] = 3; save.homeLesson = 3; save.gemChoice = 2; }
+    else if (!/^#nova\d+/.test(hh0)) save.unlocked = Math.max(save.unlocked, LEVELS.length);
+  }
+  const reached = () => (typeof window !== 'undefined' && window.__lrForceReached != null ? window.__lrForceReached : Math.max(save.unlocked || 1, save.peak || 0));
   // 12/12 (Moa): o jogo só anda pra frente. Próxima fase = a primeira aberta ainda sem vitória (0 = não há outra por enquanto)
   const nextLevel = () => {
     let id = Math.min(save.unlocked || 1, LEVELS.length);
@@ -94,12 +100,16 @@
     { id: 'moves', price: 150, icon: 'hourglass', art: 'ixmoves' },
     { id: 'dyn', price: 200, icon: 'dynamite', art: 'ixarrow' },
     { id: 'seal', price: 250, icon: 'barrel', art: 'ixseal' },
-    { id: 'hammer', price: 250, icon: 'hammer', art: 'hham' },
     { id: 'orb', price: 400, icon: 'idol', art: 'ixorb' },
+    { id: 'hammer', price: 250, icon: 'hammer', art: 'hham' },
+    { id: 'lanca', price: 300, icon: 'dynamite', img: 'assets/v2/booster_lanca.png' },
+    { id: 'raiz', price: 300, icon: 'vine', img: 'assets/v2/booster_raiz.png' },
+    { id: 'tambor', price: 350, icon: 'barrel', img: 'assets/v2/booster_tambor.png' },
+    { id: 'chuva', price: 450, icon: 'idol', img: 'assets/v2/booster_chuva.png' },
   ];
-  const itemImg = (it, size) => ART.nodeImg(it.art) || ART.icon(it.icon, size);
+  const itemImg = (it, size) => (it && it.img) || (it && it.art && ART.nodeImg(it.art)) || ART.icon((it && it.icon) || 'hammer', size);
   // aplica as skins em uso (joia e rastro trocam a arte no art.js; palavra troca as imagens do anúncio e dos elogios)
-  const FILE_GEM_SKINS = ['solar', 'ticket1', 'ticket2', 'resgate']; // ticket1/2: só saem no Ticket Aventura
+  const FILE_GEM_SKINS = ['obsidian', 'gold', 'solar', 'ticket1', 'ticket2', 'resgate']; // obsidian/gold: skins novas tabuleiro_v2; ticket1/2: Ticket Aventura
   // tabuleiro de floresta: moldura em 9 fatias + uma pedra por casa. 'in' = borda interna da moldura na imagem
   const FOREST = { in: [177,182,540,540], frame: null, tile: null, wait: null };
   function loadForest() {
@@ -132,9 +142,7 @@
   }
   function paintedWord(k) {
     if (I18N.lang === 'pt') return k === 'rush' ? ART.nodeImg('rush') : wordImg(k);
-    const useEnglishArt = /^p[123]$/.test(k) || (k === 'rush' && I18N.lang === 'hi');
-    const lang = useEnglishArt ? 'en' : I18N.lang;
-    return wordFiles[lang + '/' + k] || null;
+    return null;
   }
   const keepSave = () => { try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
   const persist = () => { save.savedAt = Date.now(); try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} if (typeof cloudPush === 'function') cloudPush(); };
@@ -171,11 +179,32 @@
   }
   function levelMode(id, hard) {
     const base = LEVELS[id - 1];
-    if (!hard) { // campaign: ajuste só da trilha no Normal (desafios, Difícil e Worker usam a fase base)
-      const n = normalLevel(base), c = base.campaign;
-      // campaign pode trocar só parte da fase (ex.: só o layout); listas viram cópia pra partida não mexer no levels.js
-      if (c) Object.assign(n, c, { goals: (c.goals || n.goals).map((g) => Object.assign({}, g)), layout: (c.layout || n.layout).slice(), stars: (c.stars || n.stars).slice() });
-      return n;
+    if (!hard) {
+      const n = normalLevel(base);
+      let out = n;
+      if (base.battleCampaign) {
+        const b = base.battleCampaign;
+        out = Object.assign({}, n, b, {
+          id: base.id, normal: true, fundo: base.fundo, stars: n.stars.slice(),
+          layout: b.layout.slice(), goals: b.goals.map((g) => Object.assign({}, g)),
+          battle: { campos: b.battle.campos.map((f) => f.slice()) },
+        });
+      } else if (base.rkCampaign) {
+        const c = base.rkCampaign;
+        out = Object.assign({ id: base.id, normal: true, stars: n.stars.slice(), fundo: base.fundo, portals: [] }, c, {
+          moves: base.campaign?.moves ?? n.moves, layout: c.layout.slice(), goals: c.goals.map((g) => Object.assign({}, g)),
+        });
+      } else if (base.campaign) {
+        const c = base.campaign;
+        Object.assign(out, c, { goals: (c.goals || n.goals).map((g) => Object.assign({}, g)), layout: (c.layout || n.layout).slice(), stars: (c.stars || n.stars).slice() });
+      }
+      if (base.v1Diff && !out.puzzle) {
+        out.diff = base.v1Diff.diff;
+        out.diffDiamonds = base.v1Diff.diamantes || 1;
+        if (base.v1Diff.jogadasExtras) out.moves += base.v1Diff.jogadasExtras;
+        if (base.v1Diff.especiaisNoInicio) out.easySpecials = base.v1Diff.especiaisNoInicio.slice();
+      }
+      return out;
     }
     const L = cloneLevel(base), week = Records.week();
     L.hard = true; L.week = week; L.seed = hardSeed(week, id);
@@ -305,6 +334,7 @@
   // cobra 1 energia (se a fase cobra) e segue com go(cobrou?); sem energia abre a janela de energia
   function payEnergy(id, hard, go, back) {
     if (!energyCost(id, hard)) return go(false);
+    if (window.LRCorrida && LRCorrida.isInfiniteLivesActive(save)) return go(false);
     const infinito = INFINITE_ON ? energiaInfinita.restante(save) : 0;
     if (infinito > 0) return go(false);
     const energiaPendente = Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate);
@@ -725,9 +755,9 @@
     return coins;
   }
   const TK_BOLT = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M14 1 4 14h6l-1 9 11-14h-7z" fill="#ffd54a" stroke="#7a4b00" stroke-width="1.4" stroke-linejoin="round"/></svg>');
-  // Vitória na campanha atual. O recorde de antes da migração não adianta o Ticket.
-  const TICKET_AFTER_WIN = 2;
-  const ticketUnlocked = () => !!save.stars?.[TICKET_AFTER_WIN] || save.unlocked > TICKET_AFTER_WIN;
+  // Ticket em cada entrada. O recibo controla a entrega.
+  const TICKET_AFTER_WIN = 0;
+  const ticketUnlocked = () => true;
   const ticketNow = () => LR.ticketState(save, Date.now());
   const ticketOpen = () => !!document.querySelector('.tk-ovl');
   const sanctuary = () => (window.LRSantuario && LRSantuario._engine()) || null;
@@ -894,12 +924,12 @@
   }
   // Aviso ilustrado de atualização (app Android) e "Novidades desta versão" (site e app recém-atualizado).
   // O texto de /app-version entra só por textContent; o ícone só pode ser um dos nomes abaixo (arte que já vai no app).
-  const GAME_RELEASE = '1.48';
+  const GAME_RELEASE = String(window.LR_BUILD || '').match(/^android-(.+)$/)?.[1] || '1.88';
   const SEEN_VER_KEY = 'lr.seenVersion';
   const UPD_ICONS = { diamante: 'diamante', moeda: 'moeda', bau: 'dz-bau', trofeu: 'dz-selo', bussola: 'dz-bussola' };
   const releaseNewsItems = () => [
     { icon: UPD_ICONS.diamante, text: T('upd.n1') },
-    { icon: UPD_ICONS.bussola, text: T('upd.n3') },
+    { icon: UPD_ICONS.bussola, text: T('upd.n2') },
   ].filter((it) => it.text && !/^upd\.n[0-9]$/.test(it.text)); // 02/12: item vazio em i18n cairia na chave; só mostra os que têm texto
   function updateNews(news) {
     if (!news || typeof news !== 'object') return [];
@@ -1223,17 +1253,35 @@
       if (list.length) await ln.schedule({ notifications: list });
     } catch (e) {}
   }
-  // fundo por fase (prévia v7): cada fase escolhe um dos 5 fundos; sem o pacote, fica o fundo de sempre
-  const FUNDOS_1_20 = { 1: 'selva', 2: 'selva', 3: 'cenote', 4: 'selva', 5: 'cenote', 6: 'floresta_nuvens', 7: 'cenote', 8: 'templo_sol', 9: 'floresta_nuvens', 10: 'templo_sol', 11: 'selva', 12: 'lagoa_lua', 13: 'cenote', 14: 'floresta_nuvens', 15: 'templo_sol', 16: 'selva', 17: 'lagoa_lua', 18: 'floresta_nuvens', 19: 'templo_sol', 20: 'lagoa_lua' };
+  // fundo por fase (prévia v7 + tabuleiro v2): 5 fundos originais + 2 novos (patio_claro e templo_escuro) na rotação
+  const FUNDOS_1_20 = { 1: 'selva', 2: 'selva', 3: 'cenote', 4: 'patio_claro', 5: 'cenote', 6: 'floresta_nuvens', 7: 'cenote', 8: 'templo_sol', 9: 'floresta_nuvens', 10: 'templo_sol', 11: 'patio_claro', 12: 'lagoa_lua', 13: 'patio_claro', 14: 'floresta_nuvens', 15: 'templo_sol', 16: 'selva', 17: 'templo_escuro', 18: 'floresta_nuvens', 19: 'templo_sol', 20: 'templo_escuro' };
+  const TABV2_FUNDOS = { patio_claro: 'assets/tabuleiro_v2/fundos/fundo_fase_claro.png', templo_escuro: 'assets/tabuleiro_v2/fundos/fundo_fase_escuro.png' };
+  let tabv2FundosStarted = false;
+  function loadTabV2Fundos() {
+    if (tabv2FundosStarted || typeof Image === 'undefined') return;
+    tabv2FundosStarted = true;
+    for (const k in TABV2_FUNDOS) {
+      const im = new Image();
+      im.onload = () => { V7.bg[k] = im; if (scene === 'play' && level && levelFundo(level) === k) refreshBackdrop(); };
+      im.src = TABV2_FUNDOS[k];
+    }
+  }
   function levelFundo(L) {
     if (!L) return 'selva';
-    if (L.fundo) return L.fundo; // campo manual no levels.js tem prioridade
     const id = Number.isInteger(L.id) ? L.id : 0;
-    if (L.boss || L.bossKind || L.scarab || L.hard || L.weekly) return id % 2 ? 'templo_sol' : 'lagoa_lua'; // difíceis e chefes: dramáticos
-    if (FUNDOS_1_20[id]) return FUNDOS_1_20[id];
+    if (id > 0 && FUNDOS_1_20[id]) return FUNDOS_1_20[id];
+    if (id > 20) {
+      if (L.boss || L.bossKind || L.scarab || L.hard || L.weekly) {
+        if (id % 3 === 0) return 'templo_escuro';
+        return L.fundo || (id % 2 ? 'templo_sol' : 'lagoa_lua');
+      }
+      if (id % 7 === 2) return 'patio_claro';
+      if (id % 7 === 5) return 'templo_escuro';
+    }
+    if (L.fundo) return L.fundo;
     if (id % 9 === 0) return 'lagoa_lua';
     if (id % 5 === 0) return 'templo_sol';
-    return ['selva', 'cenote', 'floresta_nuvens'][id % 3];
+    return ['selva', 'cenote', 'floresta_nuvens', 'patio_claro', 'templo_escuro'][id % 5];
   }
   function v7Backdrop(w, h, im) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -1248,9 +1296,9 @@
     return c;
   }
   function sceneBackdrop() {
-    if (scene === 'play' && level && V7.bg.selva) {
+    if (scene === 'play' && level) {
       const im = V7.bg[levelFundo(level)] || V7.bg.selva;
-      if (im.complete && im.naturalWidth) return v7Backdrop(canvas.width, canvas.height, im);
+      if (im && im.complete && im.naturalWidth) return v7Backdrop(canvas.width, canvas.height, im);
     }
     return ART.drawBackdrop(canvas.width, canvas.height);
   }
@@ -1284,30 +1332,36 @@
     const availH = H - top - 18 - botRes, availW = Math.min(W, 640) - 20;
     const G = window.ART_DATA && ART_DATA.boardGrid;
     playTop = top;
-    const bossLvl = !!(level && (level.boss || level.scarab || level.bossKind));
+    const isBattle = !!(level && level.battle && state && state.battle);
+    const hasVases = !!(level && !level.hard && !level.weekly && !level.rescue && !level.run && !level.puzzle && level.id >= (window.LRTrilha ? LRTrilha.ABRE_NA_FASE : 21));
+    const vaseH = hasVases ? (isBattle ? 26 : 38) : 0;
+    const battleH = isBattle ? Math.round(Math.min(H * 0.27, Math.max(126, availH * 0.30))) : 0;
+    const extraTop = vaseH + battleH;
+    const boostBarH = scene === 'play' && level && !level.hard && !level.weekly && !level.rescue && !level.run && !level.puzzle ? 72 : 0;
+    const effAvailH = Math.max(200, availH - extraTop - boostBarH);
+    const bossLvl = !!(level && !isBattle && (level.boss || level.scarab || level.bossKind));
     if (V7.done && ART.nodeImg('v7_casaD') && !(level && level.hook && f1UmaOn())) {
-      // tabuleiro v7: moldura em peças (~0,45 casa de cada lado) + barra do chefe abaixo do topo
-      const barH = bossLvl && ART.nodeImg('v7_bossbar') ? 0.56 : 0;
-      cs = Math.max(20, Math.floor(Math.min(availW / (state.W + 1), availH / (state.H + 0.95 + barH), 82)));
+      const barH = 0; // Barra de vida v2 fica sobre cada chefe, sem duplicar v7_bossbar no topo
+      cs = Math.max(20, Math.floor(Math.min(availW / (state.W + 1), effAvailH / (state.H + 0.95 + barH), 82)));
       ox = Math.round((W - cs * state.W) / 2);
-      oy = Math.round(top + 0.42 * cs + barH * cs + Math.max(0, (availH - (state.H + 0.95 + barH) * cs) * 0.3));
+      oy = Math.round(top + extraTop + 0.42 * cs + barH * cs + Math.max(0, (effAvailH - (state.H + 0.95 + barH) * cs) * 0.22));
     } else if (ART.board && G && state.W === 8 && state.H === 8) {
       // tabuleiro pintado: a moldura ocupa casas extras em volta da grade
       const px = G.w / 8, py = G.h / 8;
       const L = (G.x - G.visX0) / px, R = (G.visX1 - G.x - G.w) / px, T = (G.y - G.visY0) / py, B = (G.visY1 - G.y - G.h) / py;
       // em tela estreita a moldura pode passar um pouco da borda (até 0,7 casa de cada lado); em cima ela entra por baixo do painel
-      // fase de chefe: um pouco mais de espaço em cima pra barra de vida
-      const barH = level && (level.boss || level.scarab || level.bossKind) && ART.nodeImg('hpbar') ? 0.45 : 0;
+      // Barra de vida v2 fica sobre cada chefe, sem reservar faixa extra duplicada no topo
+      const barH = 0;
       const needH = 8 + T * 0.45 + B * (scene === 'play' && level && level.rescue ? 0.35 : 0.9) + barH;
       // tela estreita (celular): a pedra de fora da moldura pode sair da tela; ficam o filete de ouro e a faixa de glifos (~0,55 casa de cada lado)
       const crop = W < 560 ? Math.max(1.4, L + R - 1.1) : 1.4;
-      cs = Math.max(20, Math.floor(Math.min(W / (8 + L + R - crop), availH / needH, 80)));
+      cs = Math.max(20, Math.floor(Math.min(W / (8 + L + R - crop), effAvailH / needH, 80)));
       ox = Math.round((W - cs * 8) / 2);
-      oy = Math.round(top + (T * 0.45 + barH) * cs + Math.max(0, (availH - needH * cs) * 0.35));
+      oy = Math.round(top + extraTop + (T * 0.45 + barH) * cs + Math.max(0, (effAvailH - needH * cs) * 0.25));
     } else {
-      cs = Math.max(20, Math.floor(Math.min(availW / state.W, availH / state.H, 82)));
+      cs = Math.max(20, Math.floor(Math.min(availW / state.W, effAvailH / state.H, 82)));
       ox = Math.round((W - cs * state.W) / 2);
-      oy = Math.round(top + Math.max(0, (availH - cs * state.H) * 0.35));
+      oy = Math.round(top + extraTop + Math.max(0, (effAvailH - cs * state.H) * 0.25));
     }
     S = Math.round(cs * dpr);
     buildBoardLayer();
@@ -1323,14 +1377,414 @@
   let shake = 0, hint = null, idle = 0, selected = null, drag = null, usedExtra = false, praiseLevel = 0, glintClock = 0;
   const modalOpen = () => !$('modal').hidden || !!document.querySelector('.tk-ovl, #lr-ranking, #winV7');
   const runMode = () => level && (level.rescue ? 'rescue' : level.weekly ? 'weekly' : level.hard ? 'hard' : 'normal');
+  let loseDim = 0, lastOriginCol = 3.5, comboShakePx = 0, comboShakeT = 0, comboShakeDur = 0;
+  let activeBooster = null, boostHover = null, v2FxList = [], battleSparks = [], battleTrans = null, battleEnemyFx = new Map();
+  let battleMoveCtx = { comboDone: false, cascHits: 0 };
+  const v2Imgs = {};
+  function v2Img(name) {
+    let im = v2Imgs[name];
+    if (!im) { im = v2Imgs[name] = new Image(); im.src = 'assets/v2/' + name + '.png'; }
+    return im.naturalWidth ? im : null;
+  }
+  function preloadV2(names) { names.forEach(v2Img); }
+  // v2 Item 2: barra de vida modular pedra/jade (<=10 segmentos individuais; >10 continua com marcas a cada 5; zero CSS verde liso)
+  function drawHpBarV2(cx, bottomY, hp, max, opts) {
+    if (!max || max <= 0) return;
+    opts = opts || {};
+    const mEsq = v2Img('vida_moldura_esq'), mMeio = v2Img('vida_moldura_meio'), mDir = v2Img('vida_moldura_dir');
+    const segOn = v2Img('vida_segmento_cheio'), segOff = v2Img('vida_segmento_vazio'), escIm = v2Img('vida_escudo');
+    const bar5 = v2Img('vida_barra_5_vazia');
+    const hitAgo = opts.hitAt != null ? (now - opts.hitAt) : 9;
+    const shakeX = !calm() && hitAgo >= 0 && hitAgo < 0.25 ? Math.sin(now * 90) * 2 : 0;
+    const segCount = Math.min(10, Math.max(2, max));
+    const bh = Math.max(14, Math.min(20, Math.round(cs * 0.36)));
+    const bw = Math.min(opts.maxW || (cs * 2.4), Math.max(cs * 1.15, segCount * (bh * 0.72) + bh * 0.9));
+    const bx = Math.round(cx - bw / 2 + shakeX);
+    const by = Math.round(bottomY - bh);
+    ctx.save();
+    // Moldura de pedra (sem CSS verde liso)
+    if (max === 5 && bar5) {
+      ctx.drawImage(bar5, bx, by, bw, bh);
+    } else if (mEsq && mMeio && mDir) {
+      const capW = Math.round(bh * (mEsq.naturalWidth / mEsq.naturalHeight));
+      const midW = Math.max(2, bw - capW * 2);
+      ctx.drawImage(mEsq, bx, by, capW, bh);
+      ctx.drawImage(mMeio, bx + capW - 1, by, midW + 2, bh);
+      ctx.drawImage(mDir, bx + bw - capW, by, capW, bh);
+    } else {
+      ctx.fillStyle = '#231b14'; ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = '#c99a42'; ctx.lineWidth = 1.5; ctx.strokeRect(bx, by, bw, bh);
+    }
+    const padX = Math.max(3, Math.round(bh * 0.24)), padY = Math.max(2, Math.round(bh * 0.2));
+    const inX = bx + padX, inY = by + padY, inW = Math.max(4, bw - padX * 2), inH = Math.max(4, bh - padY * 2);
+    if (max <= 10) {
+      const gap = max > 6 ? 1 : 1.5;
+      const sw = (inW - gap * (max - 1)) / max;
+      for (let i = 0; i < max; i++) {
+        const sx = inX + i * (sw + gap);
+        if (segOff) ctx.drawImage(segOff, sx, inY, sw, inH);
+        if (i < hp && segOn) {
+          let alpha = 1;
+          if (hp === 1 && i === 0 && !calm()) alpha = 0.65 + 0.35 * Math.sin(now * Math.PI * 2);
+          ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(segOn, sx, inY, sw, inH); ctx.restore();
+        } else if (opts.prevHp != null && i >= hp && i < opts.prevHp && hitAgo >= 0 && hitAgo < 0.35) {
+          // Golpe: segmento perdido pisca branco 0.1s e some em 0.25s
+          ctx.save();
+          if (hitAgo < 0.1) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.95; ctx.fillRect(sx, inY, sw, inH); }
+          else if (segOn) { ctx.globalAlpha = Math.max(0, 1 - (hitAgo - 0.1) / 0.25); ctx.drawImage(segOn, sx, inY, sw, inH); }
+          ctx.restore();
+        }
+      }
+    } else {
+      // HP > 10 (ex.: Golem Gigante 20 HP): barra continua usando pecas de pedra/jade com marcas a cada 5
+      if (segOff) ctx.drawImage(segOff, inX, inY, inW, inH);
+      const frac = Math.max(0, Math.min(1, hp / max));
+      if (frac > 0 && segOn) {
+        ctx.save(); ctx.beginPath(); ctx.rect(inX, inY, inW * frac, inH); ctx.clip();
+        ctx.drawImage(segOn, inX, inY, inW, inH);
+        ctx.restore();
+      }
+      if (hitAgo >= 0 && hitAgo < 0.12) {
+        ctx.save(); ctx.globalAlpha = 0.75 * (1 - hitAgo / 0.12); ctx.fillStyle = '#ffffff'; ctx.fillRect(inX, inY, inW * frac, inH); ctx.restore();
+      }
+      ctx.strokeStyle = 'rgba(20,14,8,0.75)'; ctx.lineWidth = 1.5;
+      for (let m = 5; m < max; m += 5) {
+        const mx = inX + inW * (m / max);
+        ctx.beginPath(); ctx.moveTo(mx, inY); ctx.lineTo(mx, inY + inH); ctx.stroke();
+      }
+    }
+    // Numero branco centralizado com contorno escuro forte (auditoria Design)
+    ctx.font = '900 ' + Math.max(11, Math.round(bh * 0.76)) + 'px Switzer, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#120b05';
+    ctx.strokeText(String(Math.max(0, hp)), bx + bw / 2, by + bh / 2 + 0.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(String(Math.max(0, hp)), bx + bw / 2, by + bh / 2 + 0.5);
+    // Escudo a esquerda quando protegido (estatua com escudo ou totem)
+    if (opts.shield && escIm) {
+      const es = Math.round(bh * 1.25);
+      const shPulse = opts.shieldFlash && (now - opts.shieldFlash) < 0.35 ? 1.25 : 1;
+      ctx.drawImage(escIm, bx - es * 0.78 - (es * (shPulse - 1)) / 2, by + (bh - es * shPulse) / 2, es * shPulse, es * shPulse);
+    }
+    ctx.restore();
+  }
+  // v2 Item 3: geometria e desenho do campo de batalha acima do tabuleiro
+  function battleRect() {
+    if (!level || !level.battle || !state || !state.battle) return null;
+    const hasVases = !level.hard && !level.weekly && !level.rescue && !level.run && !level.puzzle && level.id >= LRTrilha.ABRE_NA_FASE;
+    const topY = Math.round(playTop + (hasVases ? 28 : 4));
+    const botY = Math.round(oy - Math.max(8, cs * 0.24));
+    const h = Math.max(96, botY - topY);
+    return { x: ox, y: topY, w: cs * state.W, h };
+  }
+  function battleEnemyPos(e, rect) {
+    const n = e.slots || 1;
+    const fracs = n === 1 ? [0.5] : n === 2 ? [0.33, 0.67] : [0.18, 0.5, 0.82];
+    const cx = rect.x + rect.w * (fracs[e.slot] ?? 0.5);
+    const floorY = rect.y + rect.h * 0.88;
+    return { cx, floorY };
+  }
+  function drawBattleEnemy(e, rect, yOffset) {
+    const fx = battleEnemyFx.get(e.id) || {};
+    if (e.hp <= 0 && fx.deadAt != null && now - fx.deadAt > 0.7) return;
+    const { cx, floorY } = battleEnemyPos(e, rect);
+    const fy = floorY + (yOffset || 0);
+    const isGiant = e.tipo === 'golemGigante';
+    const hitAgo = fx.hitAt != null ? (now - fx.hitAt) : 9;
+    const shakeX = !calm() && hitAgo >= 0 && hitAgo < 0.25 ? Math.sin(now * 95) * 2 : 0;
+    let spriteName = 'golem_parado';
+    if (e.tipo === 'golem' || isGiant) {
+      if (e.hp <= 0) spriteName = 'golem_destruido';
+      else if (hitAgo >= 0 && hitAgo < 0.25) spriteName = 'golem_dano';
+      else if (e.hp <= Math.ceil(e.max / 2)) spriteName = 'golem_rachado';
+      else spriteName = 'golem_parado';
+    } else if (e.tipo === 'templo') {
+      if (e.hp <= 0) spriteName = 'templo_ruina';
+      else if (e.hp === 1) spriteName = 'templo_quebrado';
+      else if (e.hp <= Math.ceil(e.max / 2)) spriteName = 'templo_rachado';
+      else spriteName = 'templo_inteiro';
+    } else if (e.tipo === 'totem') {
+      spriteName = e.hp <= Math.ceil(e.max / 2) ? 'inimigo_totem_rachado' : 'inimigo_totem';
+    }
+    const im = v2Img(spriteName);
+    const baseW = isGiant ? cs * 2.75 : e.tipo === 'totem' ? cs * 1.55 : cs * 1.9;
+    const maxH = rect.h * (isGiant ? 0.72 : 0.64);
+    let dw = baseW, dh = im ? baseW * (im.naturalHeight / im.naturalWidth) : baseW;
+    if (dh > maxH) { dw *= maxH / dh; dh = maxH; }
+    let alpha = 1;
+    if (e.hp <= 0 && fx.deadAt != null) {
+      const deadAgo = now - fx.deadAt;
+      if (deadAgo > 0.4) alpha = Math.max(0, 1 - (deadAgo - 0.4) / 0.3);
+    }
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // Sombra de contato no piso (especialmente importante no totem e na ancoragem pela base)
+    ctx.fillStyle = 'rgba(0,0,0,0.48)';
+    ctx.beginPath(); ctx.ellipse(cx + shakeX, fy - 2, dw * 0.42, Math.max(4, dh * 0.09), 0, 0, Math.PI * 2); ctx.fill();
+    // Totem sobre pedra escura: brilho sutil de borda/jade conforme auditoria do Design
+    if (e.tipo === 'totem') {
+      ctx.shadowColor = 'rgba(84,230,185,0.58)'; ctx.shadowBlur = 10;
+    }
+    // Ancoragem bottom-center: y = fy - dh para golem e templo nunca pularem ao trocar de estado!
+    if (im) ctx.drawImage(im, cx + shakeX - dw / 2, fy - dh, dw, dh);
+    ctx.restore();
+    if (e.hp > 0) {
+      drawHpBarV2(cx, fy - dh - 8, e.hp, e.max, {
+        maxW: isGiant ? rect.w * 0.62 : cs * 2.25,
+        hitAt: fx.hitAt, prevHp: fx.prevHp,
+        shield: e.tipo === 'totem', shieldFlash: fx.shieldFlash,
+      });
+    }
+  }
+  function drawBattleField() {
+    const rect = battleRect();
+    if (!rect || !state || !state.battle) return;
+    const bg = v2Img('campo_batalha');
+    ctx.save();
+    ART.roundRect(ctx, rect.x - 4, rect.y, rect.w + 8, rect.h, 12);
+    ctx.clip();
+    const transQ = battleTrans ? Math.min(1, (now - battleTrans.t0) / battleTrans.dur) : 1;
+    const drawBgAt = (yOff) => {
+      if (bg) {
+        // Enquadra 3:2 preservando colunas no topo e piso sem cortar mal
+        const rw = rect.w + 8, rh = rect.h;
+        const imgAsp = bg.naturalWidth / bg.naturalHeight, boxAsp = rw / rh;
+        let sx = 0, sy = 0, sw = bg.naturalWidth, sh = bg.naturalHeight;
+        if (boxAsp > imgAsp) {
+          sh = bg.naturalWidth / boxAsp;
+          sy = Math.max(0, (bg.naturalHeight - sh) * 0.35);
+        } else {
+          sw = bg.naturalHeight * boxAsp;
+          sx = (bg.naturalWidth - sw) / 2;
+        }
+        ctx.drawImage(bg, sx, sy, sw, sh, rect.x - 4, rect.y + yOff, rw, rh);
+      } else {
+        ctx.fillStyle = '#251e18'; ctx.fillRect(rect.x - 4, rect.y + yOff, rect.w + 8, rect.h);
+      }
+    };
+    if (battleTrans && transQ < 1) {
+      const e = EASE.inout(transQ);
+      drawBgAt(-rect.h * e);
+      drawBgAt(rect.h * (1 - e));
+      const dropY = -rect.h * 0.45 * (1 - EASE.out(Math.max(0, (transQ - 0.35) / 0.65)));
+      state.battle.enemies.forEach((en) => drawBattleEnemy(en, rect, rect.h * (1 - e) + dropY));
+    } else {
+      if (battleTrans && transQ >= 1) battleTrans = null;
+      drawBgAt(0);
+      state.battle.enemies.forEach((en) => drawBattleEnemy(en, rect, 0));
+    }
+    ctx.restore();
+    // Moldura de pedra/ouro ao redor do campo de batalha
+    ctx.save();
+    ctx.strokeStyle = '#c99a42'; ctx.lineWidth = 2;
+    ART.roundRect(ctx, rect.x - 4, rect.y, rect.w + 8, rect.h, 12); ctx.stroke();
+    ctx.restore();
+    // Contador de campos (1/2) no canto direito
+    updateBattleFieldPill(rect);
+  }
+  function updateBattleFieldPill(rect) {
+    let el = document.getElementById('battleFieldPill');
+    const show = scene === 'play' && state && state.battle && !$('hud').hidden && rect;
+    if (!show) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'battleFieldPill'; el.className = 'battle-field-pill'; document.body.appendChild(el); }
+    el.textContent = T('battle.field', { a: state.battle.fieldIdx + 1, b: state.battle.fields.length });
+    el.style.right = Math.max(8, W - (rect.x + rect.w) + 2) + 'px';
+    el.style.top = (rect.y + 6) + 'px';
+  }
+  function drawBattleSparks() {
+    if (!battleSparks.length) return;
+    const im = v2Img('faisca');
+    ctx.save();
+    // Auditoria Design: faisca.png tem borda amarela dura -> blend lighter (additive)
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = battleSparks.length - 1; i >= 0; i--) {
+      const sp = battleSparks[i];
+      const dt0 = now - sp.t0;
+      if (dt0 < 0) continue;
+      const q = Math.min(1, dt0 / sp.dur);
+      if (sp.bounce) {
+        const x = sp.x0 + sp.vx * dt0, y = sp.y0 + sp.vy * dt0 + 260 * dt0 * dt0;
+        const sz = cs * 0.65 * (1 - q * 0.4);
+        ctx.globalAlpha = Math.max(0, 1 - q);
+        if (im) ctx.drawImage(im, x - sz / 2, y - sz / 2, sz, sz);
+        if (q >= 1) battleSparks.splice(i, 1);
+        continue;
+      }
+      const e = EASE.out(q);
+      const x = sp.x0 + (sp.x1 - sp.x0) * e;
+      const y = sp.y0 + (sp.y1 - sp.y0) * e - Math.sin(Math.PI * q) * cs * 0.25;
+      const sz = cs * (sp.scale || 1) * (0.85 + 0.25 * Math.sin(Math.PI * q));
+      ctx.globalAlpha = 0.95;
+      if (im) ctx.drawImage(im, x - sz / 2, y - sz / 2, sz, sz);
+      if (q >= 1) {
+        battleSparks.splice(i, 1);
+        if (sp.onArrive) sp.onArrive();
+      }
+    }
+    ctx.restore();
+  }
+  function launchBattleSpark(col, row, fonte, delay) {
+    const rect = battleRect();
+    if (!rect || !state || !state.battle) return Promise.resolve(null);
+    const alvo = LR.battleTarget(state, col);
+    if (!alvo) return Promise.resolve(null);
+    const pos = battleEnemyPos(alvo, rect);
+    const x0 = cellX(col), y0 = cellY(row), x1 = pos.cx, y1 = pos.floorY - rect.h * 0.35;
+    const dur = calm() ? 0.12 : 0.35;
+    return new Promise((resolve) => {
+      battleSparks.push({
+        x0, y0, x1, y1, t0: now + (delay || 0), dur,
+        scale: fonte === 'combo' ? 1.85 : fonte === 'especial' ? 1.6 : 1.0,
+        onArrive: () => {
+          const prevHp = alvo.hp;
+          const res = LR.battleHit(state, col, fonte);
+          const fx = battleEnemyFx.get(alvo.id) || {};
+          if (res.quicou) {
+            fx.shieldFlash = now; battleEnemyFx.set(alvo.id, fx);
+            Sound.play('shield');
+            battleSparks.push({ x0: x1, y0: y1, vx: (Math.random() < 0.5 ? -1 : 1) * 110, vy: -90, t0: now, dur: 0.35, bounce: true });
+            floats.push({ x: x1, y: y1 - 18, text: T('battle.totemHint'), color: '#8ff3ea', t: 0 });
+          } else {
+            fx.prevHp = prevHp; fx.hitAt = now;
+            if (res.morreu) { fx.deadAt = now; dust(col, 0); Sound.play('glass', 2); }
+            battleEnemyFx.set(alvo.id, fx);
+            Sound.play('rock'); Sound.play('spark');
+            if (!calm()) triggerComboShake(2, 0.12);
+            floats.push({ x: x1, y: y1 - 14, text: '-' + res.dano, color: '#ffe08a', t: 0 });
+            renderHUD();
+          }
+          resolve(res);
+        },
+      });
+    });
+  }
+  function drawV2Fx() {
+    if (!v2FxList.length) return;
+    ctx.save();
+    for (let i = v2FxList.length - 1; i >= 0; i--) {
+      const f = v2FxList[i], dt0 = now - f.t0;
+      if (dt0 < 0) continue;
+      const q = Math.min(1, dt0 / f.dur);
+      if (f.kind === 'lanca') {
+        const im = v2Img('fx_lanca');
+        const y = cellY(f.row), x = ox - cs + (cs * (state.W + 2)) * EASE.out(q);
+        if (im) {
+          const w = cs * 2.8, h = w * (im.naturalHeight / im.naturalWidth);
+          ctx.globalAlpha = q < 0.85 ? 1 : (1 - q) / 0.15;
+          ctx.drawImage(im, x - w / 2, y - h / 2, w, h);
+        }
+      } else if (f.kind === 'raiz') {
+        // Raiz da ceiba: varre a coluna inteira de baixo ate o topo com corpo encorpado, folhas e terra progressivos
+        const im = v2Img('fx_raiz');
+        const x = cellX(f.col);
+        const yBot = oy + cs * (state.H + 0.25);
+        const yTop = oy - cs * 0.45;
+        const reach = EASE.out(Math.min(1, q / 0.72));
+        const yHead = yBot - (yBot - yTop) * reach;
+        const fade = q < 0.76 ? 1 : Math.max(0, (1 - q) / 0.24);
+        // Emite folhas, terra e faiscas de jade conforme a raiz alcança cada linha da coluna
+        const curRow = Math.max(0, Math.min(state.H - 1, Math.floor((yHead - oy) / cs)));
+        if (f.emittedRow == null) f.emittedRow = state.H;
+        while (f.emittedRow > curRow) {
+          f.emittedRow--;
+          const ry = f.emittedRow;
+          leaves(f.col, ry);
+          dust(f.col, ry);
+          sparks(f.col, ry, calm() ? 2 : 5, '#62e8a8');
+          if (!calm()) ring(f.col, ry, 'rgba(110, 224, 148, 0.55)', 0.85);
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x - cs * 1.15, Math.max(oy - cs * 0.6, yHead - cs * 0.55), cs * 2.3, (yBot + cs * 0.4) - Math.max(oy - cs * 0.6, yHead - cs * 0.55));
+        ctx.clip();
+        // Brilho organico jade/terra acompanhando toda a coluna varrida
+        const colGrad = ctx.createLinearGradient(x - cs * 0.65, 0, x + cs * 0.65, 0);
+        colGrad.addColorStop(0, 'rgba(34, 92, 52, 0)');
+        colGrad.addColorStop(0.35, 'rgba(72, 185, 118, 0.36)');
+        colGrad.addColorStop(0.5, 'rgba(182, 245, 178, 0.52)');
+        colGrad.addColorStop(0.65, 'rgba(72, 185, 118, 0.36)');
+        colGrad.addColorStop(1, 'rgba(34, 92, 52, 0)');
+        ctx.globalAlpha = fade * 0.85;
+        ctx.fillStyle = colGrad;
+        ctx.fillRect(x - cs * 0.65, yHead, cs * 1.3, yBot - yHead);
+        if (im) {
+          // Empilha segmentos encorpados de fx_raiz.png da base ate a ponta, rotacionando para alinhar a coluna
+          const segH = cs * 2.55, segW = segH * (im.naturalWidth / im.naturalHeight);
+          const stepY = cs * 1.45;
+          ctx.globalAlpha = fade;
+          for (let sy = yBot - cs * 0.4, idx = 0; sy >= yHead - cs * 0.3; sy -= stepY, idx++) {
+            ctx.save();
+            ctx.translate(x + (idx % 2 === 0 ? -cs * 0.08 : cs * 0.08), sy);
+            ctx.rotate(idx % 2 === 0 ? -0.34 : -0.26);
+            if (idx % 2 === 1) ctx.scale(-1, 1);
+            ctx.drawImage(im, -segW * 0.62, -segH * 0.55, segW * 1.24, segH * 1.1);
+            ctx.restore();
+          }
+          // Ponta principal encorpada na cabeca da subida
+          ctx.save();
+          ctx.translate(x, yHead + cs * 0.35);
+          ctx.rotate(-0.32);
+          ctx.drawImage(im, -segW * 0.68, -segH * 0.6, segW * 1.36, segH * 1.18);
+          ctx.restore();
+        }
+        ctx.restore();
+      } else if (f.kind === 'tambor') {
+        const im = v2Img('booster_tambor');
+        const cx0 = ox + cs * state.W / 2, cy0 = oy + cs * state.H / 2;
+        const beatPulse = [0, 0.25, 0.5].some((bt) => dt0 >= bt && dt0 < bt + 0.14) ? 1.18 : 1.0;
+        const sz = cs * 2.3 * beatPulse;
+        ctx.globalAlpha = q < 0.82 ? 1 : (1 - q) / 0.18;
+        if (im) ctx.drawImage(im, cx0 - sz / 2, cy0 - sz / 2, sz, sz);
+      } else if (f.kind === 'pedra') {
+        const im = v2Img('fx_pedra');
+        const tx = cellX(f.x), ty = cellY(f.y);
+        const x = tx - cs * 2.2 * (1 - q), y = ty - cs * 4.5 * (1 - q);
+        const sz = cs * (1.55 - 0.25 * q);
+        ctx.globalAlpha = q < 0.9 ? 1 : (1 - q) / 0.1;
+        if (im) ctx.drawImage(im, x - sz / 2, y - sz / 2, sz, sz);
+      }
+      if (q >= 1) v2FxList.splice(i, 1);
+    }
+    ctx.restore();
+  }
+  let vaseFlights = [], pendingStartSpecials = [];
+  const v1Imgs = {};
+  function v1Img(name) {
+    let im = v1Imgs[name];
+    if (!im) { im = v1Imgs[name] = new Image(); im.src = 'assets/v1/' + name + '.png'; }
+    return im.naturalWidth ? im : null;
+  }
+  const diffSealFile = (d) => d === 'superhard' ? 'selo_muito_dificil' : d === 'hard' ? 'selo_dificil' : d === 'easy' ? 'selo_facil' : null;
+  const diffSealSrc = (d) => { const f = diffSealFile(d); return f ? 'assets/v1/' + f + '.png' : ''; };
+  function triggerComboShake(px, dur) {
+    if (calm()) return;
+    if (px >= comboShakePx || comboShakeT <= 0) { comboShakePx = px; comboShakeDur = dur; comboShakeT = dur; }
+  }
+  // Fila explicita de modais de abertura de fase (evita colisao F11 tut+Lanca, F21 vasos, F32 chefe+Chuva)
+  function runModalQueue(steps, finalCb) {
+    const list = (steps || []).filter(Boolean);
+    let idx = 0;
+    const next = () => {
+      if (idx >= list.length) { if (finalCb) finalCb(); return; }
+      const fn = list[idx++];
+      fn(next);
+    };
+    next();
+  }
   function finishRun(result, extra) {
     if (runEnded || !level || !state) return;
     runEnded = true;
-    if (!level.rescue && !level.oncinha) save.matches = (save.matches || 0) + 1; // grava junto com o resultado da partida
+    if (!level.rescue && !level.oncinha) save.matches = (save.matches || 0) + 1;
+    const lid = Number.isInteger(level.id) ? level.id : 0;
+    save.attempts = save.attempts || {};
+    const attempt = lid ? (save.attempts[lid] = (save.attempts[lid] || 0) + 1) : 1;
+    const goalsLeft = (state.goals || []).reduce((n, gg) => n + goalLeft(gg), 0);
     track('level_end', Object.assign({
-      level: Number.isInteger(level.id) ? level.id : 0,
+      level: lid, attempt, won: result === 'win', diff: level.diff || 'normal',
       mode: runMode(), result, score: Math.max(0, Math.floor(state.score || 0)),
-      moves_left: Math.floor(state.moves || 0), duration_ms: Math.max(0, Date.now() - runStartedAt),
+      moves_left: Math.floor(state.moves || 0), goals_left: goalsLeft,
+      boosters_used: (proof.items ? proof.items.length : 0) + (proof.boosts ? proof.boosts.length : 0),
+      plus5_bought: coinConts, duration_ms: Math.max(0, Date.now() - runStartedAt),
     }, extra || {}));
   }
   function abandonRun(reason) {
@@ -1351,12 +1805,16 @@
 
   let runStats = { items: false, cascade: 0, left: 0, specials: 0 };
   // continuar com moedas: +5 jogadas por 300, 600, 900 (teto) na mesma tentativa; volta a 300 quando a fase recomeça ou é vencida
-  let coinConts = 0;
-  const CONT_STEP = 300, CONT_MAX = 900;
-  const contPrice = () => Math.min(CONT_MAX, CONT_STEP * (coinConts + 1));
+  let coinConts = 0, boardEnterT = -9, pendingAreaPopup = false;
+  const CONT_BASE = 300, CONT_MAX_OFFERS = 2;
+  const contPrice = () => Math.round(CONT_BASE * (coinConts === 0 ? 1 : 1.5));
   let rgEl = null, rgSeen = { open: 0 }, rgOver = '', rgAskIntro = false, rgNoteT = 0; // Resgate da Oncinha (tela)
   let startingLevel = false; // entre o "Jogar" e a fase abrir: nenhum aviso da Home pode surgir por cima
   async function startLevel(id, boosts, hard, charged) {
+    if (welcomeTimer) { clearTimeout(welcomeTimer); welcomeTimer = 0; }
+    welcomeHold = false;
+    document.querySelectorAll('.bg-ovl, .tk-ovl, .v3-new-pop').forEach((e) => e.remove());
+    if ($('modalCard') && $('modalCard').classList.contains('pop-inaug')) closeModal();
     startingLevel = true;
     try { return await startLevelRun(id, boosts, hard, charged); } finally { startingLevel = false; }
   }
@@ -1381,13 +1839,44 @@
     weeklyReplay = [];
     proof = { seed: 0, items: [], boosts: [], plus5: 0, clocks: 0, open: true };
     state = level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : LR.createState(level, proof.seed = level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
-    // aula de mecânica: garante um tabuleiro que tenha a jogada a demonstrar (sorteia de novo, no máximo 30 vezes)
+    // Tutorial enxuto v3: mao guiada SO nas fases 1, 2 e 3 (conta nova); F4+ sem jogada obrigatoria
     lessonKind = lessonKindOf(level);
-    for (let i = 0; lessonKind && i < 30 && !lessonMove(state, lessonKind); i++) state = LR.createState(level, proof.seed = ((Date.now() & 0x7fffffff) ^ ((i + 1) * 104729)) >>> 0);
-    runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0, specials: 0 };
+    if (lessonKind === 'v3f2') {
+      for (let i = 0; i < 35 && !lessonMove(state, 'line'); i++) state = LR.createState(level, proof.seed = ((Date.now() & 0x7fffffff) ^ ((i + 1) * 104729)) >>> 0);
+      if (!lessonMove(state, 'line')) {
+        // garante formacao de 4 em linha no centro da F2 na 1a partida
+        const c0 = 0, c1 = 1;
+        state.grid[3][2] = { id: 9101, kind: 'gem', color: c0, special: null, vine: false };
+        state.grid[3][3] = { id: 9102, kind: 'gem', color: c0, special: null, vine: false };
+        state.grid[3][4] = { id: 9103, kind: 'gem', color: c1, special: null, vine: false };
+        state.grid[3][5] = { id: 9104, kind: 'gem', color: c0, special: null, vine: false };
+        state.grid[4][4] = { id: 9105, kind: 'gem', color: c0, special: null, vine: false };
+      }
+    } else if (lessonKind === 'v3f3') {
+      // garante 2 especiais adjacentes no centro da F3 na 1a partida
+      if (state.grid[3]?.[3] && state.grid[3]?.[4]) {
+        state.grid[3][3].special = 'lineH'; state.grid[3][3].color = 0;
+        state.grid[3][4].special = 'barrel'; state.grid[3][4].color = 1;
+      }
+    } else {
+      for (let i = 0; lessonKind && i < 30 && !lessonMove(state, lessonKind); i++) state = LR.createState(level, proof.seed = ((Date.now() & 0x7fffffff) ^ ((i + 1) * 104729)) >>> 0);
+    }
+    const v3NewItem = window.LRV3 ? LRV3.newItemInfo(level, {
+      save, T,
+      iconOf: (L0, k0) => {
+        const rk = { nest: rkPaths['cabana-parada'], pillar: rkPaths['pilar-4'], orb: rkPaths['veu-fechado'], quartz: rkPaths['piso-quartzo'], fire: rkPaths['braseiro-aceso'], battle: 'assets/v2/golem_parado.png', battleTotem: 'assets/v2/inimigo_totem.png' }[k0];
+        return rk || tutV7(k0) || (k0 === 'beetle' && BEETLE_ICON) || (TUT_ART[k0] && ART.nodeImg(TUT_ART[k0])) || ART.icon(TUT_ICON[k0] || 'barrel', 108);
+      },
+    }) : null;
+    runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0, specials: 0, corridaFlames: 0 };
     pfAttempt(id, Ld);
     coinConts = 0;
-    if (level.run) applyBoosts(boosts || {}); // desafio: só o poder escolhido entre as etapas
+    loseDim = 0; vaseFlights = []; pendingStartSpecials = [];
+    activeBooster = null; boostHover = null; v2FxList = []; battleSparks = []; battleTrans = null; battleEnemyFx = new Map();
+    preloadV2(['vida_moldura_esq', 'vida_moldura_meio', 'vida_moldura_dir', 'vida_segmento_cheio', 'vida_segmento_vazio', 'vida_escudo', 'vida_barra_5_vazia', 'booster_lanca', 'booster_raiz', 'booster_tambor', 'booster_chuva', 'fx_lanca', 'fx_raiz', 'fx_pedra']);
+    if (level.battle) preloadV2(['campo_batalha', 'faisca', 'golem_parado', 'golem_dano', 'golem_rachado', 'golem_destruido', 'templo_inteiro', 'templo_rachado', 'templo_quebrado', 'templo_ruina', 'inimigo_totem', 'inimigo_totem_rachado']);
+    if (Sound.setIntensity) Sound.setIntensity(level.diff === 'superhard' ? 2 : level.diff === 'hard' ? 1 : 0);
+    if (level.run) applyBoosts(boosts || {});
     else if (!level.rescue && !level.weekly && !level.hard && !level.puzzle && !(level.hook && f1UmaOn())) { applyBoosts(boosts || {}); applyStreak(); applyRelicPower(); } // modos competitivos são iguais pra todos: sem loja nem trilha
     proof.open = false; // daqui em diante, poder usado conta como item
     hammerMode = false;
@@ -1407,6 +1896,14 @@
     // prévia v7: a tela da fase nova espera o pacote da arte carregar (com a logo de espera, se demorar)
     await withSpin(v7Ready(), () => V7.p); // 18/12: a logo enche pelos bytes (antes ficava parada em 0% e parecia travada)
     if (level !== Ld || scene !== 'play' || !state) return;
+    if (v3NewItem && window.LRV3) {
+      await LRV3.showItemLoadingCard(v3NewItem, {
+        T,
+        gemSrc: (idx) => ART.skinGem(idx, save.skins.gem) || ART.icon('gem' + idx, 64),
+        nodeImg: (k) => ART.nodeImg(k) || '',
+      });
+      if (level !== Ld || scene !== 'play' || !state) return;
+    }
     refreshBackdrop();
     paintV7HUD();
     $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; tutState.open = false; $('hud').hidden = false;
@@ -1417,6 +1914,8 @@
     f1Setup();
     renderHUD();
     fitBoard();
+    boardEnterT = now;
+    if (window.LRV3) LRV3.runBoardEntrance({ hud: $('hud'), bar: $('boostBar'), goals: $('goals') });
     Ads.gameplay(true);
     track('level_start', { level: Number.isInteger(level.id) ? level.id : 0, mode: runMode(), moves: state.moves });
     busy = true;
@@ -1436,72 +1935,157 @@
       const p = state.grid[y][x];
       if (!p) continue;
       const v = V(p, x, y - state.H - 1);
-      proms.push(tween(v, { y }, 0.42, 'in', x * 0.025 + (state.H - y) * 0.035).then(() => { v.sq = 0.1; tween(v, { sq: 0 }, 0.14); }));
+      // v3 entrada: joias caem coluna por coluna de fora para dentro (ate 1,5s do toque em Jogar)
+      const colDist = Math.min(x, state.W - 1 - x);
+      const delay = 0.08 + colDist * 0.03 + (state.H - 1 - y) * 0.02;
+      proms.push(tween(v, { y }, 0.34, 'in', delay).then(() => { v.sq = 0.12; tween(v, { sq: 0 }, 0.12); }));
     }
     if (level.rescue) {} // sem aviso: a entrada tem a própria janela
     else if (level.weekly) showPraise(T('weekly.hint'), 'info');
-    else if (!firstLesson()) announceLevel(level);
+    else if (!firstLesson() && !lessonKind) announceLevel(level);
     intro = null;
     if (level.boss || level.bossKind) startIntro(level);
     await Promise.all(proms);
-    if (intro) await wait(Math.max(0, intro.t0 + INTRO_DUR - now)); // sem jogar durante a entrada do chefe
+    if (pendingStartSpecials.length && scene === 'play' && level === Ld) await flyStartSpecials();
+    if (intro) await wait(Math.max(0, intro.t0 + INTRO_DUR - now));
     busy = false;
     // resumo de 3 s quando o tabuleiro fica pronto (depois da entrada do chefe, pra não brigar com ela)
     if (level.rescue) { if (rgAskIntro && scene === 'play' && level === Ld) rgIntro(); }
     else if (level.hook && scene === 'play' && level === Ld) f1Guide();
-    else if (scene === 'play' && level === Ld && firstLesson()) {
-      // O primeiro movimento já marca tutorialDone, antes de sabermos o resultado.
-      runStats.tutorial = true;
-      hint = LR.findMove(state);
-      track('tutorial_begin', { level: 1, mode: 'normal' });
-      showTutorialTip(T('tutorial.firstSwap'), true);
+    else if (scene === 'play' && level === Ld && (firstLesson() || lessonKind === 'v3f1' || lessonKind === 'v3f2' || lessonKind === 'v3f3')) {
+      const lm = lessonKind === 'v3f3' ? [[3, 3], [4, 3]] : lessonKind === 'v3f2' ? lessonMove(state, 'line') : LR.findMove(state);
+      if (lm) {
+        runStats.tutorial = true;
+        tutorialMove = lm; hint = lm;
+        const tipKey = lessonKind === 'v3f3' ? 'v3.tut.f3' : lessonKind === 'v3f2' ? 'v3.tut.f2' : 'v3.tut.f1';
+        track('tutorial_begin', { level: level.id, mode: 'normal' });
+        showTutorialTip(T(tipKey), true);
+      } else {
+        lessonKind = null;
+      }
     }
     else if (!level.weekly && scene === 'play' && level === Ld) {
-      // Etapa 1 (B): reforço que acabou de liberar ganha o aviso antes do resumo da fase
-      // Etapa 1 (E): por volta da fase 8, quem ainda não tem nome é convidado a escolher um (uma vez só)
       const brief = () => { if (scene === 'play' && level === Ld) briefLevel(level); };
-      const next = () => { if (scene !== 'play' || level !== Ld) return; if (pfNameDue(Ld)) { busy = true; askProfileName(() => { if (level === Ld) busy = false; brief(); }); } else brief(); };
-      if (level.id === 1 && !level.hard && !save.stars[1]) return brief();
-      const lm = lessonKind && lessonMove(state, lessonKind);
-      if (lm) { // a placa substitui o resumo (a janela da fase já abriu explicada); só a jogada mostrada vale
-        // 18/12 (Chefe): a aula só começa depois do voo do letreiro "FASE N" (antes a mão e a placa surgiam por baixo dele)
-        const espera = Math.max(0, (announcedAt || 0) + ANNOUNCE_MS - performance.now());
-        const teach = () => {
-        busy = true;
-        setTimeout(() => {
-          if (scene !== 'play' || level !== Ld || !lessonKind) return;
-          busy = false;
-          tutorialMove = lm; hint = lm;
-          track('tutorial_begin', { level: level.id, mode: 'normal' });
-          showTutorialTip(T('lesson.' + lessonKind), true);
-        }, espera);
-        };
-        if (boostGiftNext()) showBoostGift(teach); else teach();
-        return;
-      }
+      const next = () => {
+        if (scene !== 'play' || level !== Ld) return;
+        if (v3NewItem && window.LRV3) {
+          save.v3NewSeen = Object.assign({}, save.v3NewSeen, { [v3NewItem.key]: 1 }); persist();
+          LRV3.showNewItemPopup(v3NewItem, { T });
+          return;
+        }
+        if (pfNameDue(Ld)) { busy = true; askProfileName(() => { if (level === Ld) busy = false; brief(); }); } else brief();
+      };
       lessonKind = null;
-      if (boostGiftNext()) showBoostGift(next);
-      else next();
+      const q = [];
+      if (streak5IntroDue()) q.push((done) => showStreak5Intro(done));
+      if (boostGiftNext()) q.push((done) => showBoostGift(done));
+      runModalQueue(q, next);
     }
   }
 
-  // Trilha do Explorador: 1 vitória seguida = 1 Joia Flecha grátis; 2 = + Joia Selo; 3 = + Orbe Solar
+  function streak5IntroDue() {
+    return !!(level && !level.hard && !level.weekly && !level.rescue && !level.run && Number.isInteger(level.id) && level.id >= LRTrilha.ABRE_NA_FASE && !save.streak5IntroSeen);
+  }
+  function showStreak5Intro(done) {
+    save.streak5IntroSeen = 1; persist();
+    const vases = Array.from({ length: 5 }, () => '<img alt="" src="assets/v1/vaso_aceso.png">').join('');
+    const card = openModal(
+      '<h2 class="plaque-title">' + T('streak5.introTitle') + '</h2><div class="orn"><i></i></div>' +
+      '<div class="streak5-row">' + vases + '</div>' +
+      '<p>' + T('streak5.introBody') + '</p>' +
+      '<div class="btns"><button class="btn" id="mS5Ok" type="button">' + T('menu.continue') + '</button></div>'
+    );
+    Sound.play('chest');
+    card.querySelector('#mS5Ok').onclick = () => { Sound.play('click'); closeModal(); if (done) done(); };
+  }
   function applyStreak() {
-    const n = Math.min(3, save.streak || 0);
-    if (!n) return;
-    const l = []; for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) { const p = state.grid[y][x]; if (p && p.kind === 'gem' && !p.special && !p.vine) l.push(p); }
-    const take = () => l.splice(Math.floor(Math.random() * l.length), 1)[0];
-    if (n >= 1 && l.length) take().special = Math.random() < 0.5 ? 'lineH' : 'lineV';
-    if (n >= 2 && l.length) take().special = 'barrel';
-    if (n >= 3 && l.length) { const p = take(); p.special = 'idol'; p.color = null; }
+    const list = [];
+    if (level && level.easySpecials && level.easySpecials.length) list.push(...level.easySpecials);
+    if (window.LRTrilha && level && Number.isInteger(level.id)) {
+      list.push(...LRTrilha.especiaisDaTrilha(save.streak || 0, level.id, runMode()));
+    }
+    if (!list.length) return;
+    const livres = [];
+    for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
+      const p = state.grid[y][x];
+      if (p && p.kind === 'gem' && !p.special && !p.vine) livres.push([x, y]);
+    }
+    list.forEach((esp, idx) => {
+      if (!livres.length) return;
+      const [x, y] = livres.splice(Math.floor(Math.random() * livres.length), 1)[0];
+      const sp = esp === 'lineH' ? (Math.random() < 0.5 ? 'lineH' : 'lineV') : esp;
+      pendingStartSpecials.push({ x, y, special: sp, vaseIdx: Math.min(4, idx) });
+    });
+  }
+  async function flyStartSpecials() {
+    const items = pendingStartSpecials.splice(0);
+    if (!items.length || !state) return;
+    const quiet = calm();
+    const proms = items.map((it, i) => {
+      const delay = quiet ? 0 : i * 0.15;
+      const dur = quiet ? 0.05 : 0.40;
+      const src = vaseCenter(it.vaseIdx);
+      const f = { x0: src.x, y0: src.y, x1: cellX(it.x), y1: cellY(it.y), t: -delay, dur };
+      vaseFlights.push(f);
+      return anim(dur, (_, q) => { f.t = q * dur; }, 'inout', delay).then(() => {
+        const fi = vaseFlights.indexOf(f); if (fi >= 0) vaseFlights.splice(fi, 1);
+        const p = state && state.grid[it.y] && state.grid[it.y][it.x];
+        if (p && p.kind === 'gem') {
+          p.special = it.special;
+          if (it.special === 'idol') p.color = null;
+          const v = V(p, it.x, it.y); v.s = 1.25; tween(v, { s: 1 }, 0.22, 'back');
+          ring(it.x, it.y, 'rgba(255,230,140,0.95)', 1.2);
+          Sound.play('create');
+        }
+      });
+    });
+    await Promise.all(proms);
+  }
+  function vaseRowGeom() {
+    const isBattle = !!(level && level.battle && state && state.battle);
+    const size = isBattle ? 22 : 34, gap = isBattle ? 6 : 8;
+    const totalW = 5 * size + 4 * gap;
+    const x0 = Math.round(W / 2 - totalW / 2);
+    const y0 = Math.round(playTop + (isBattle ? 2 : 2));
+    return { x0, y0, size, gap };
+  }
+  function vaseCenter(idx) {
+    const g0 = vaseRowGeom();
+    return { x: g0.x0 + idx * (g0.size + g0.gap) + g0.size / 2, y: g0.y0 + g0.size / 2 };
+  }
+  function drawVases() {
+    if (!level || level.hard || level.weekly || level.rescue || level.run || level.puzzle) return;
+    if (!Number.isInteger(level.id) || level.id < (window.LRTrilha ? LRTrilha.ABRE_NA_FASE : 21)) return;
+    const n = Math.min(5, save.streak || 0);
+    const g0 = vaseRowGeom();
+    const imOn = v1Img('vaso_aceso'), imOff = v1Img('vaso_apagado');
+    for (let i = 0; i < 5; i++) {
+      const im = i < n ? imOn : imOff;
+      if (im) ctx.drawImage(im, g0.x0 + i * (g0.size + g0.gap), g0.y0, g0.size, g0.size);
+    }
+    if (vaseFlights.length) {
+      const orb = v1Img('presente_luz');
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const f of vaseFlights) {
+        if (f.t < 0) continue;
+        const q = Math.min(1, f.t / f.dur), e = EASE.inout(q);
+        const x = f.x0 + (f.x1 - f.x0) * e;
+        const y = f.y0 + (f.y1 - f.y0) * e - Math.sin(Math.PI * q) * cs * 0.6;
+        const sz = cs * (0.95 - 0.15 * q);
+        if (orb) ctx.drawImage(orb, x - sz / 2, y - sz / 2, sz, sz);
+      }
+      ctx.restore();
+    }
   }
   const breakStreak = () => { if (!(level && (level.weekly || level.hard || level.rescue)) && save.streak) { save.streak = 0; persist(); } };
-  // fileira da trilha na janela antes da fase: 3 vantagens, acesas até a sequência atual
-  const streakHTML = () => {
-    const n = Math.min(3, save.streak || 0);
-    return '<div class="streak"><div class="moves-line">' + T('streak.title') + '</div><div class="streak-row">' +
-      ['ixarrow', 'ixseal', 'ixorb'].map((k, i) => '<img alt="" class="' + (i < n ? 'on' : '') + '" src="' + ART.nodeImg(k) + '">').join('<i></i>') +
-      '</div><small>' + (n ? T('streak.n', { n }) : T('streak.0')) + (ENERGY_ON && INFINITE_ON ? ' · ∞ 30:00 (' + T('energy.infinite') + ')' : '') + '</small></div>';
+  const streakHTML = (lvlId) => {
+    const id = lvlId || (preOpen && preOpen.id) || 1;
+    if (id < (window.LRTrilha ? LRTrilha.ABRE_NA_FASE : 21)) return '';
+    const n = Math.min(5, save.streak || 0);
+    return '<div class="streak"><div class="moves-line">' + T('streak5.title') + (n >= 5 ? '<span class="streak5-double">' + T('streak5.double') + '</span>' : '') + '</div><div class="streak5-row">' +
+      Array.from({ length: 5 }, (_, i) => '<img alt="" src="assets/v1/' + (i < n ? 'vaso_aceso' : 'vaso_apagado') + '.png">').join('') +
+      '</div><small>' + (n ? T('streak5.n', { n }) : T('streak5.0')) + '</small></div>';
   };
   // vantagens da loja aplicadas no começo da fase
   function applyBoosts(b) {
@@ -1528,20 +2112,21 @@
   function showTutorialTip(text, first = false) {
     if (tutTip) return;
     tutTip = document.createElement('div');
-    tutTip.className = first ? 'tut-tip first-swap-tip' : 'tut-tip';
+    tutTip.className = (first ? 'tut-tip first-swap-tip' : 'tut-tip') + ' v3-tip-box';
     tutTip.setAttribute('role', 'status');
     tutTip.textContent = text || T('tutorial.follow');
     document.body.appendChild(tutTip);
     placeTutorialTip();
   }
   function hideTutorialTip() { if (tutTip) { tutTip.remove(); tutTip = null; } }
-  // 18/12 (Crítico): flecha e areia estreiam com UMA jogada demonstrada (mão + casas destacadas + placa fora da grade), uma vez só
+  // Tutorial enxuto v3: mao guiada SO nas fases 1, 2 e 3 (conta nova); F4+ sem jogada travada
   let lessonKind = null;
   const lessonKindOf = (L) => {
     if (!L || L.hard || L.weekly || L.rescue || L.run || L.puzzle || L.hook || L.boss || (save.stars && save.stars[L.id])) return null;
-    if (L.campo && !['barrel','moss','vine'].includes(L.tut)) return null;
-    const k = L.campo ? L.tut : L.tut === 'line' ? 'line' : (L.goals || []).some((g) => g.type === 'sand') ? 'sand' : null;
-    return k && !(save.tutSeen && save.tutSeen['lesson.' + k]) ? k : null;
+    if (L.id === 1 && !(save.tutSeen && save.tutSeen['lesson.v3f1'])) return 'v3f1';
+    if (L.id === 2 && !(save.tutSeen && save.tutSeen['lesson.v3f2'])) return 'v3f2';
+    if (L.id === 3 && !(save.tutSeen && save.tutSeen['lesson.v3f3'])) return 'v3f3';
+    return null;
   };
   // flecha: troca que alinha 4; areia: troca cuja combinação cobre mais casas de areia
   function lessonMove(s, k) {
@@ -1663,8 +2248,13 @@
     if (scene !== 'play' || busy || modalOpen()) return;
     idle = 0; hint = tutorialMove || null;
     const c = cellAt(e.clientX, e.clientY);
+    if (activeBooster) {
+      if (!c) { cancelBooster(); return; }
+      selected = null;
+      confirmBooster(activeBooster, c);
+      return;
+    }
     if (!c) { selected = null; return; }
-    if (hammerMode) { const hp = state.grid[c[1]][c[0]]; if (hp && hp.kind !== 'artifact') { selected = null; useHammer(c); } return; }
     if (selected && adj(selected, c)) { const a = selected; selected = null; trySwap(a, c); return; }
     const p = state.grid[c[1]][c[0]];
     if (!LR.swappable(p)) { selected = null; if (p) nudge(p, c); return; }
@@ -1673,6 +2263,7 @@
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (activeBooster && scene === 'play' && !busy) { boostHover = cellAt(e.clientX, e.clientY); return; }
     if (!drag || busy) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < cs * 0.3) return;
@@ -1784,13 +2375,15 @@
     const va = V(pa, a[0], a[1]);
     const vb = V(pb, b[0], b[1]);
     Sound.play('swap');
-    await Promise.all([tween(va, { x: b[0], y: b[1] }, 0.19, 'back'), tween(vb, { x: a[0], y: a[1] }, 0.19, 'back')]);
+    const validCheck = LR.swapIsValid(state, a, b);
+    const goDur = validCheck ? 0.17 : 0.22;
+    await Promise.all([tween(va, { x: b[0], y: b[1] }, goDur, 'back'), tween(vb, { x: a[0], y: a[1] }, goDur, 'back')]);
     const partner = pa.special === 'nova' ? pb.special : pa.special;
     const start = LR.doSwap(state, a, b);
     if (start?.combo === 'nova+x') start.visualPartner = /^line/.test(partner) ? 'line' : partner;
     if (!start) {
       Sound.play('bad'); buzz(10);
-      await Promise.all([tween(va, { x: a[0], y: a[1] }, 0.17, 'back'), tween(vb, { x: b[0], y: b[1] }, 0.17, 'back')]);
+      await Promise.all([tween(va, { x: a[0], y: a[1] }, 0.19, 'back'), tween(vb, { x: b[0], y: b[1] }, 0.19, 'back')]);
       busy = false; return;
     }
     weeklyReplay.push([a[0], a[1], b[0], b[1]]);
@@ -1803,6 +2396,8 @@
   function beetleIntro() {
     // O guia da primeira partida tem prioridade. O escaravelho continua pendente.
     if (level?.id === 1 && !level.hard && !save.stars[1]) return Promise.resolve();
+    // Tutorial enxuto v3: da fase 4 em diante nenhuma jogada e obrigatoria
+    if (level && Number.isInteger(level.id) && level.id >= 4) return Promise.resolve();
     if (save.beetleTut || !state || !level || level.hook || level.rescue || state.cursed || state.moves <= 0 || LR.isWon(state)) return Promise.resolve();
     const move = LR.allMoves(state).find(pair => pair.some(([x,y]) => state.grid[y][x]?.special === 'beetle'));
     if (move && !level.hard && !level.weekly && !level.run && !level.puzzle) {
@@ -1814,6 +2409,7 @@
   }
 
   async function play(gen, start) {
+    battleMoveCtx = { comboDone: false, cascHits: 0 };
     for (const ev of gen) {
       await handle(ev, start);
       if (ev.type === 'clear') start = null;
@@ -1862,10 +2458,13 @@
     const pair = start?.combo?.includes('+') && start.combo !== 'idol+gem';
     const timing = fx && (ev.blasts.length || pair) ? fx.impactTimes(ev,WAVE,pair && start.at) : null;
     if (timing) {
-      hitPause = fx.tempo.pausa * (pair ? 2 : 1);
+      hitPause = pair ? 0.08 : fx.tempo.pausa;
       hitShake = fx.tempo.tremor;
       shake = 0;
+    } else if (pair && !calm()) {
+      hitPause = 0.08;
     }
+    if (ev.removed.length) lastOriginCol = ev.removed.reduce((acc, r) => acc + r.x, 0) / ev.removed.length;
     let lastHit = 0;
     if (ev.kind !== 'armed') Sound.play('match', ev.cascade);
     if (ev.removed.length) Sound.play('glass', Math.min(3, 1 + Math.floor(ev.removed.length / 6) + (ev.blasts.length ? 1 : 0)));
@@ -1891,6 +2490,20 @@
 
       dust(r.x, r.y);
       if (!rockSnd) { rockSnd = true; Sound.play('rock'); }
+      if (r.p.rk === 'h') { r.p.shakeUntil = now + 0.28; rkEffect(r, 'cabana-poeira'); }
+      if (r.p.dir) rkEffect(r, 'pilar-pedacos');
+      if (r.opening) rkEffect({ ...r, x: r.x + 0.5, y: r.y + 0.5 }, 'veu-abrindo', null, 2);
+      if (r.p.rk === 'f' && r.dead) { rkEffect(r, 'braseiro-quebrado'); rkEffect(r, 'braseiro-cacos'); }
+      if (r.colorRK != null) {
+        rkEffect(r, 'veu-estilhacos');
+        const board = state, hud = birdFlights.get(board);
+        const flight = rkEffect(r, 'esfera-' + ['vermelha', 'verde', 'azul', 'laranja', 'roxa'][r.colorRK], chipEls[state.goals.findIndex((g0) => g0.type === 'orb')]?.querySelector('img')).then(() => {
+          if (!hud || !hud.pending.delete(flight)) return;
+          hud.orbs++;
+          if (board === state && scene === 'play') renderHUD();
+        });
+        if (hud) hud.pending.add(flight);
+      }
       if (r.release === 'bird') animateHouse(r);
       if (r.release === 'cup') {
         ring(r.x,r.y,'#f7e2a1',1.25);
@@ -1904,7 +2517,7 @@
       if (r.dead) { vis.delete(r.p.id); dying.push({ p: Object.assign({}, r.p, { hp: 1 }), v: { x: r.x, y: r.y, s: 1, a: 1, sq: 0 }, t: 0, dur: 0.25 }); }
       else { const v = V(r.p, r.x, r.y); v.s = 1.15; tween(v, { s: 1 }, 0.22, 'back'); }
     });
-    for (const s of ev.sand) later(s.wave * WAVE + 0.04, () => { sandPuff(s.x, s.y); if (!sandSnd) { sandSnd = true; Sound.play('sand'); } });
+    for (const s of ev.sand) later(s.wave * WAVE + 0.04, () => { if (s.rk) { if (s.covered && !s.left) rkEffect(s, 'piso-quartzo-rachado'); rkEffect(s, s.covered && s.left ? 'piso-areia-poeira' : 'piso-quartzo-cacos'); } sandPuff(s.x, s.y); if (!sandSnd) { sandSnd = true; Sound.play('sand'); } });
     proof.clocks += (ev.clocks || []).length;
     for (const c of ev.clocks || []) later(0.05, () => { floats.push({ x: cellX(c.x), y: cellY(c.y), text: '+2', num: 2, color: '#8ff3ea', t: 0 }); sparks(c.x, c.y, 14, '#7ff3ea'); Sound.play('star', 2); later(0.15, renderHUD); });
     for (const s of ev.vines) later(s.wave * WAVE, () => { leaves(s.x, s.y); if (!vineSnd) { vineSnd = true; Sound.play('vine'); } });
@@ -1921,13 +2534,21 @@
       const g = top != null ? ART.GEMS[+top] : null;
       floats.push({ x: cellX(sx / ev.removed.length), y: cellY(sy / ev.removed.length), text: '+' + ev.score, num: ev.score, color: g ? ART.hsl(g.h, g.s, Math.max(62, g.l + 22)) : '#ffe08a', t: 0 });
     }
+    if (ev.cascade >= 4) kaiHappy(1.2);
     if (ev.cascade >= 7) praise(3); else if (ev.cascade >= 5) praise(2); else if (ev.cascade >= 3) praise(1);
     for (const b of ev.bosses || []) bossHit(b);
     // ídolo: combinação comum ou golpe durante o escudo só faz o escudo de runas brilhar
     for (const im of ev.immune || []) { bossFlash[im.idx] = now; later(0.05, () => Sound.play('click')); }
     if (level.rescue) rgCombo(ev);
+    const sparkProms = [];
+    if (state.battle && !state.battle.done) {
+      const bHits = LR.battleClearHits(state, ev, start, battleMoveCtx);
+      bHits.forEach((h, idx) => {
+        sparkProms.push(launchBattleSpark(h.x, h.y, h.fonte, h.wave * WAVE + Math.min(0.18, idx * 0.04)));
+      });
+    }
     later(Math.max(.12, lastHit + .06), renderHUD);
-    await wait(0.2 + Math.max(ev.waves * WAVE, lastHit) + ((ev.bosses || []).length ? 0.35 : 0));
+    await Promise.all([wait(0.2 + Math.max(ev.waves * WAVE, lastHit) + ((ev.bosses || []).length ? 0.35 : 0)), ...sparkProms]);
   }
 
   // ---------- chefes (escaravelho, onça, ídolo, serpente) ----------
@@ -2079,6 +2700,7 @@
     Sound.play('rock'); buzz([40, 30, 60]); addShake(kind === 'statue' ? 0.8 : 0.5);
     for (const [cx, cy] of cells) ring(cx, cy, 'rgba(255,215,110,0.95)', 1.4);
     if (kind === 'serpent') { for (const [cx, cy] of cells) feathers(cx, cy); serpTrail[b.idx] = []; }
+    if (boss) { boss._prevHp = (boss.hp || 0) + 1; boss._hitAt = now; }
     bossAnims[b.idx] = { type: 'hit', t0: now, from, cells };
     if (b.dead) {
       later(0.35, () => { bossAnims[b.idx] = { type: 'dead', t0: now, from }; Sound.play('glass', 3); praise(state.bosses.every((x) => x.hp <= 0) ? 3 : 2); });
@@ -2210,8 +2832,10 @@
   // Vários chefes (escaravelhos) = soma das vidas. Canal e medalhão em px da moldura (926x211).
   const HPB = { w: 926, h: 211, cx0: 205, cx1: 872, cy0: 66, cy1: 136, mx: 112, my: 100, mr: 58 };
   let barShown = null, barHp = null, barHitT = -9;
-  const hasBossBar = () => !!((V7.done && nodeImgObj('v7_bossbar')) || (nodeImgObj('hpbar') && nodeImgObj('hpgreen')));
+  const hasBossBar = () => true; // Barra de vida v2 modular ativa em todos os chefes de tabuleiro (evita duplicacao)
   function drawBossBar() {
+    // Quando a barra de vida v2 esta ativa nos chefes de tabuleiro, nao desenhar a v7_bossbar larga duplicada no topo
+    return;
     const v7f = V7.done && nodeImgObj('v7_bossbar');
     const frame = nodeImgObj('hpbar'), green = nodeImgObj('hpgreen'), red = nodeImgObj('hpred'), crack = nodeImgObj('hpcrack');
     if (!state.bosses.length) return;
@@ -2377,7 +3001,10 @@
     // Kukulkán: corpo articulado em peças (a morte continua com a explosão de penas pintada)
     if (kind === 'serpent' && !(an && an.type === 'dead')) {
       const at = drawSerpent(boss, i, an, K);
-      if (at) { if (at !== 'hide' && boss.hp > 0 && !hasBossBar()) drawBossLives(boss, K, kind, at[0], at[1]); return; }
+      if (at) {
+        if (at !== 'hide' && boss.hp > 0) drawHpBarV2(at[0], at[1] - 8, boss.hp, boss.max, { maxW: cs * 2.35, hitAt: boss._hitAt, prevHp: boss._prevHp });
+        return;
+      }
     }
     const cells = boss.hp > 0 ? bossScreenCells(boss) : [];
     // 18/10: sapo também parado (pedido dele), como o ídolo e a jiboia
@@ -2460,9 +3087,11 @@
         ctx.drawImage(sh, -sw / 2, -sw / 2, sw, sw); ctx.restore();
       }
     }
-    // vidas em cima: carapaças (escaravelho), garras (onça), máscaras (ídolo), penas (serpente)
-    if (key === K.dead || hasBossBar()) return;
-    drawBossLives(boss, K, kind, x, y - (vert ? w / 2 : h * anchor));
+    if (key === K.dead) return;
+    drawHpBarV2(x, y - (vert ? w / 2 : h * anchor) - 8, boss.hp, boss.max, {
+      maxW: cs * 2.35, hitAt: boss._hitAt, prevHp: boss._prevHp,
+      shield: boss.kind === 'statue' && boss.shield > 0, shieldFlash: bossFlash[i],
+    });
   }
   // vidas em fileira acima de 'topY' (centro x)
   function drawBossLives(boss, K, kind, x, topY) {
@@ -2480,31 +3109,59 @@
     }
   }
 
+  let landSoundFrame = -1, landSoundCount = 0;
   async function onFall(ev) {
-    const CELL = 0.05, paths = new Map();
+    const paths = new Map();
     ev.steps.forEach((step, k) => {
       for (const m of step) {
         let e = paths.get(m.p.id);
         if (!e) {
-          e = { p: m.p, pts: [[m.fx, m.fy]], start: k };
+          const startY = m.spawn ? Math.min(-1, m.fy) : m.fy;
+          e = { p: m.p, pts: [[m.fx, startY]], start: k, spawn: !!m.spawn };
           paths.set(m.p.id, e);
-          if (m.spawn) vis.set(m.p.id, { x: m.fx, y: m.fy, s: 1, a: 1, sq: 0 });
+          if (m.spawn) vis.set(m.p.id, { x: m.fx, y: startY, s: 1, a: 1, sq: 0 });
         }
         e.pts.push([m.tx, m.ty]);
-        if (m.portal) (e.jumps = e.jumps || new Set()).add(e.pts.length - 2); // passagem secreta: some numa ponta e aparece na outra
+        if (m.portal) (e.jumps = e.jumps || new Set()).add(e.pts.length - 2);
       }
     });
+    // Identifica a peca mais baixa de cada coluna para o amassadinho no pouso
+    const bottomByCol = new Map();
+    for (const e of paths.values()) {
+      const last = e.pts[e.pts.length - 1];
+      const prev = bottomByCol.get(last[0]);
+      if (!prev || last[1] > prev.y) bottomByCol.set(last[0], { id: e.p.id, y: last[1] });
+    }
+    const Q = window.LRQueda;
     const proms = [];
     for (const e of paths.values()) {
       const v = V(e.p, e.pts[0][0], e.pts[0][1]);
-      v.x = e.pts[0][0]; v.y = e.pts[0][1];
+      v.x = e.pts[0][0]; v.y = e.pts[0][1]; v.sx = 1; v.sy = 1;
       const n = e.pts.length - 1;
-      proms.push(anim(n * CELL + 0.04, (q) => {
+      const last = e.pts[n];
+      const isBottom = bottomByCol.get(last[0])?.id === e.p.id;
+      const colDelay = Q ? Q.columnDelay(last[0], lastOriginCol) : 0;
+      const dur = Q ? Math.max(0.06, Q.fallTime(n)) : (n * 0.05 + 0.04);
+      const startDelay = colDelay + Math.min(0.12, e.start * 0.015);
+      proms.push(anim(dur, (_, rawP) => {
+        const q = Q ? Q.fallProgress(n, rawP * dur) : rawP;
         const f = q * n, i = Math.min(n - 1, Math.floor(f)), fr = f - i, A = e.pts[i], B = e.pts[i + 1];
-        if (e.jumps && e.jumps.has(i)) { portalPulse.set(A[0]+","+A[1],performance.now()); v.x = fr < 0.5 ? A[0] : B[0]; v.y = fr < 0.5 ? A[1] : B[1]; v.s = Math.abs(1 - 2 * fr); return; }
+        if (e.jumps && e.jumps.has(i)) { portalPulse.set(A[0] + ',' + A[1], performance.now()); v.x = fr < 0.5 ? A[0] : B[0]; v.y = fr < 0.5 ? A[1] : B[1]; v.s = Math.abs(1 - 2 * fr); return; }
         if (e.jumps) v.s = 1;
         v.x = A[0] + (B[0] - A[0]) * fr; v.y = A[1] + (B[1] - A[1]) * fr;
-      }, 'fall', e.start * CELL).then(() => { v.sq = 0.17; tween(v, { sq: 0 }, 0.22, 'back'); }));
+      }, 'lin', startDelay).then(() => {
+        v.x = last[0]; v.y = last[1];
+        const fId = Math.floor(now * 60);
+        if (fId !== landSoundFrame) { landSoundFrame = fId; landSoundCount = 0; }
+        if (isBottom && landSoundCount < (Q ? Q.Q.maxLandSoundsPerFrame : 3)) { landSoundCount++; Sound.play('land'); }
+        if (isBottom && Q && !calm()) {
+          const totalSquash = Q.Q.squashT + Q.Q.backT;
+          anim(totalSquash, (_, p2) => {
+            const sc = Q.landScale(p2 * totalSquash);
+            v.sx = sc.sx; v.sy = sc.sy;
+          }, 'lin').then(() => { v.sx = 1; v.sy = 1; });
+        }
+      }));
     }
     await Promise.all(proms);
   }
@@ -2628,16 +3285,22 @@
     RelicsImpact.house(r,{...origin89(r.x,r.y),finish},target);
   }
   function comboFx(start) {
+    if (window.LRCorrida && runStats) {
+      const cm = start.combo || '';
+      const pts = cm.startsWith('idol') || cm === 'nova+x' ? 4 : cm.includes('barrel') || cm.includes('beetle') ? 3 : 2;
+      runStats.corridaFlames = (runStats.corridaFlames || 0) + pts;
+    }
     RelicsImpact.combo(start,origin89(...start.at),state.mask);
     const [ax, ay] = start.at;
     specialPulse(ax, ay, start.combo === 'nova+x' ? 'runering' : 'halo20', start.combo === 'nova+x' ? 5 : 2.8);
-    kaiHappy(); // prévia v7: combo sai, Kai comemora
-    // prévia v7: TODO combo de duas especiais começa com a fusão; as animações vêm do pacote (07_animacoes/combos)
+    kaiHappy(1.2);
+    if (start.combo === 'idol+idol') triggerComboShake(10, 0.4);
+    else if (start.combo === 'barrel+barrel' || start.combo === 'line+barrel' || start.combo === 'nova+x') triggerComboShake(6, 0.25);
+    else if (start.combo === 'line+line') triggerComboShake(3, 0.15);
     if (start.combo.startsWith('idol')) {
       Sound.play('idol');
       if (start.combo === 'idol+idol' && v7Anim('v7c_eclipse', 12, cellX(ax), cellY(ay), { w0: cs * 2.4, w1: Math.max(state.W, state.H) * cs * 1.12 })) {
-        // sol + sol: o eclipse cresce e limpa o tabuleiro (a mais bonita do jogo)
-        v7SolDark(1.5); parts.push({ type: 'flash', life: 0, max: 0.4 }); addShake(0.8); praise(3);
+        v7SolDark(1.5); parts.push({ type: 'flash', life: 0, max: 0.4 }); praise(3);
         return;
       }
       if (start.combo !== 'idol+idol' && ART.fx('v7c_soltransforma_01')) {
@@ -2716,6 +3379,9 @@
   }
 
   function blastFx(b) {
+    if (window.LRCorrida && runStats && b && b.special) {
+      runStats.corridaFlames = (runStats.corridaFlames || 0) + LRCorrida.flamesForSpecial(b.special);
+    }
     const fx = !calm() && window.LREspeciais;
     if (fx && b.special !== 'lineH' && b.special !== 'lineV') {
       const key = b.special === 'nova' ? 'runering' : b.special === 'beetle' ? 'halo19' : 'halo18';
@@ -2723,7 +3389,7 @@
     }
     if (b.special === 'lineH' || b.special === 'lineV') {
       const v = b.special === 'lineH';
-      Sound.play('line'); addShake(0.15);
+      Sound.play('line'); triggerComboShake(3, 0.15);
       if (fx && fx.sprite('dart') && b.area?.length) {
         const rays = fx.rays(b,state.W,state.H);
         const max = (Math.max(0,...rays.map(r => r.length))+.6)*fx.tempo.casa;
@@ -2739,7 +3405,7 @@
         if (ART.fx('dart')) for (const dir of [1, -1]) parts.push({ type: 'dart', h: v, at: v ? b.y : b.x, dir, life: 0, max: 0.42 });
       }
     } else if (b.special === 'barrel') {
-      Sound.play('barrel'); addShake(0.35);
+      Sound.play('barrel'); triggerComboShake(6, 0.25);
       // urna: a explosão vem do pacote de especiais (LREspeciais.PACOTE); sem ele, a prévia v7 de antes
       const urna = fx && fx.explosao?.(b);
       if (urna) parts.push(urna);
@@ -3408,13 +4074,12 @@
     }
     return best;
   }
-  // com a jogada travada, o resto do tabuleiro escurece e as duas casas ganham contorno
+  // com a jogada travada, o resto do tabuleiro escurece 60% e as casas da jogada ficam acesas
   function drawTutorialFocus() {
     if (!tutorialMove || busy) return;
     const [a, b] = tutorialMove, x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), w = Math.abs(a[0] - b[0]) + 1, h = Math.abs(a[1] - b[1]) + 1;
     const X = ox + x0 * cs, Y = oy + y0 * cs;
-    // 18/12: escurece só as casas do tabuleiro (antes pintava também os cantos vazios de fora da moldura); mais leve
-    ctx.fillStyle = 'rgba(4,8,6,.4)';
+    ctx.fillStyle = 'rgba(4,8,6,.6)';
     for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
       if (!LR.inside(state, x, y) || (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h)) continue;
       ctx.fillRect(ox + x * cs, oy + y * cs, cs, cs);
@@ -3422,35 +4087,50 @@
     ctx.strokeStyle = 'rgba(255,226,140,' + (0.75 + 0.25 * Math.sin(now * 6)) + ')'; ctx.lineWidth = Math.max(2, cs * 0.07);
     ART.roundRect(ctx, X + 1, Y + 1, w * cs - 2, h * cs - 2, cs * 0.2); ctx.stroke();
   }
-  // 04/12: quem é novo e ainda não mexeu na fase 1 vê a mesma mão apontando uma jogada boa, depois do resumo do objetivo
+  // Tutorial enxuto v3: pata dourada guiada SO nas fases 1, 2 e 3
   let firstHand = null, firstHandKey = '';
+  function removeFirstHand() {
+    if (firstHand) {
+      if (firstHand._arrow) firstHand._arrow.remove();
+      firstHand.remove();
+      firstHand = null;
+    }
+  }
   function firstHandTick() {
-    const want = scene === 'play' && state && level && level.id === 1 && !level.hook && !level.hard && !level.weekly && !level.rescue && !level.puzzle &&
-      !busy && !drag && hint && !modalOpen() && (firstLesson() || idle > 8) ||
-      !!(lessonKind && tutorialMove && scene === 'play' && state && !busy && !drag && !modalOpen());
-    const key = want ? [cs, ox, oy, hint].join() : '';
+    const allowedLvl = level && Number.isInteger(level.id) && level.id >= 1 && level.id <= 3;
+    const want = scene === 'play' && state && allowedLvl && !level.hook && !level.hard && !level.weekly && !level.rescue && !level.puzzle &&
+      !busy && !drag && tutorialMove && !modalOpen();
+    const key = want ? [cs, ox, oy, tutorialMove].join() : '';
     if (key === firstHandKey) return;
-    if (firstHand) { firstHand.remove(); firstHand = null; }
+    removeFirstHand();
     firstHandKey = key;
-    if (want) firstHand = handAt(hint);
+    if (want) firstHand = handAt(tutorialMove);
   }
   function f1Hand(on, mv) {
-    if (f1 && f1.hand) { f1.hand.remove(); f1.hand = null; }
+    if (f1 && f1.hand) { if (f1.hand._arrow) f1.hand._arrow.remove(); f1.hand.remove(); f1.hand = null; }
     if (!on || !f1 || !mv) return;
     f1.hand = handAt(mv);
   }
   function handAt(mv) {
-    const h = document.createElement('div'); h.className = 'f1-hand'; h.setAttribute('aria-hidden', 'true');
+    const h = document.createElement('div'); h.className = 'f1-hand v3-paw'; h.setAttribute('aria-hidden', 'true');
     const cr = canvas.getBoundingClientRect();
     const ax = cr.left + ox + (mv[0][0] + 0.5) * cs, ay = cr.top + oy + (mv[0][1] + 0.5) * cs, bx = cr.left + ox + (mv[1][0] + 0.5) * cs, by = cr.top + oy + (mv[1][1] + 0.5) * cs;
     h.style.cssText = 'left:' + ax + 'px;top:' + ay + 'px;--dx:' + (bx - ax) + 'px;--dy:' + (by - ay) + 'px';
-    h.innerHTML = '<svg viewBox="0 0 64 64"><path d="M26 6c3 0 5 2 5 5v18l2-1c2-1 5 0 6 2l1 2 2-1c2-1 5 0 6 2l1 2 2-1c3-1 6 1 6 4v10c0 9-6 16-15 16h-6c-5 0-9-2-12-6L10 40c-2-2-2-5 0-7s5-2 7 0l4 4V11c0-3 2-5 5-5z" fill="#fff" stroke="#3a2a12" stroke-width="3" stroke-linejoin="round"/></svg>';
+    h.innerHTML = '<img alt="" src="assets/v3/tutorial_pata.png">';
     document.body.appendChild(h);
+    const arr = document.createElement('img');
+    arr.className = 'v3-tut-arrow'; arr.alt = ''; arr.src = 'assets/v3/tutorial_seta.png'; arr.setAttribute('aria-hidden', 'true');
+    const ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI;
+    arr.style.left = Math.round((ax + bx) / 2 - 25) + 'px';
+    arr.style.top = Math.round((ay + by) / 2 - 16) + 'px';
+    arr.style.transform = 'rotate(' + ang.toFixed(1) + 'deg)';
+    document.body.appendChild(arr);
+    h._arrow = arr;
     return h;
   }
   async function afterMove() {
     const board = state;
-    if (board.goals.some(g=>g.type==='bird') && LR.isWon(board)) {
+    if (board.goals.some((g0) => g0.type === 'bird' || g0.type === 'orb') && LR.isWon(board)) {
       await Promise.all(birdFlights.get(board)?.pending || []);
       if (state !== board || scene !== 'play') return;
     }
@@ -3464,25 +4144,45 @@
       if (level !== L || scene !== 'play' || !state) return;
       state.score = Math.max(state.score + Math.min(state.moves, 6) * 40, L.stars[2]); renderHUD(); showWin(); return;
     }
+    if (state.battle && !state.battle.done && state.battle.enemies.every((e) => e.hp <= 0)) {
+      await wait(calm() ? 0.15 : 0.65);
+      if (state !== board || scene !== 'play') return;
+      if (LR.battleAdvanceField(state)) {
+        battleEnemyFx = new Map();
+        battleTrans = { t0: now, dur: calm() ? 0.15 : 1.0 };
+        Sound.play('announce');
+        showPraise(T('battle.nextField'), 'gold-word');
+        await wait(calm() ? 0.2 : 1.05);
+        if (state !== board || scene !== 'play') return;
+        renderHUD();
+      }
+    }
     if (LR.isWon(state)) { runStats.left = state.moves; if (!level.run && !level.rescue) await treasureRush(); showWin(); return; } // nos desafios as jogadas que sobram seguem pra próxima etapa
     if (level.hook && (state.drowned || state.moves <= 0)) { await f1Defeat(); return; } // fase 1 do filhote: água no alto ou sem jogadas
-    if (state.moves <= 0) { showLose(); return; }
+    if (state.moves <= 0) { await loseSequence(); return; }
     busy = false;
     if (level.hook && f1 && f1.pend) { f1.pend = false; f1Step(); }
   }
 
   async function treasureRush() {
+    const leftBefore = state.moves;
+    KAI.seqUntil = now + 1.2;
     await wait(0.25);
-    if (state.moves > 0) {
+    if (leftBefore > 0) {
       const rushArt = paintedWord('rush');
-      showPraise(T('rush'), rushArt ? 'art rush' : 'banner', rushArt);
+      showPraise(T('rush'), rushArt ? 'art rush' : 'gold-word', rushArt);
       Sound.play('rush');
-      Sound.voice('rush', I18N.lang);
-      await wait(0.7);
+      await wait(Math.min(0.45, leftBefore * 0.12));
+      const t0 = performance.now();
+      const capMs = Math.min(2400, leftBefore * 300);
+      for (const ev of LR.treasureRush(state)) {
+        if (performance.now() - t0 > capMs) { LR.runAll([ev]); continue; }
+        await handle(ev, null);
+      }
+      renderHUD();
+      if (leftBefore >= 10) praise(3); else if (leftBefore >= 6) praise(2); else if (leftBefore >= 3) praise(1);
+      if (leftBefore >= 3) await wait(0.65);
     }
-    await play(LR.treasureRush(state));
-    renderHUD();
-    await wait(0.35);
   }
 
   // ---------- transição entre telas (24/11) ----------
@@ -3512,7 +4212,7 @@
     // passo 1 (resposta imediata ao toque): a tela atual escurece em 130 ms. Montar o mapa/fase pesa no celular, e esse
     // trabalho acontece escondido atrás do escuro, sem a imagem "congelar" à vista.
     el.style.pointerEvents = 'auto';
-    const a = veil.animate([{ opacity: 0 }, { opacity: .94 }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
+    const a = veil.animate([{ opacity: 0 }, { opacity: .94 }], { duration: from === 2 ? 250 : 130, easing: 'ease-out', fill: 'forwards' });
     a.onfinish = () => {
       // passo 2: troca a tela. Com View Transitions a tela nova entra com zoom suave + brilho; sem suporte, o escuro só clareia.
       const finish = () => { veil.getAnimations().forEach((x) => x.cancel()); el.style.pointerEvents = 'none'; wiping = false; if (homeVisible() && (homePending() || save.gemChoice === 1 || firstTicketDue())) menuPops(); };
@@ -3544,26 +4244,30 @@
   // ---------- efeitos ----------
   const addShake = (v) => { if (!REDUCED && !hitShake) shake = Math.max(shake, v); };
   function praise(n) {
-    if (n <= praiseLevel) return;
+    if (n <= praiseLevel || $('winV7')) return;
     praiseLevel = n;
     // em português: palavra pintada estilo Solar (Ótimo/Incrível/Lendário); senão, texto
     const art = paintedWord('p' + n);
-    showPraise(T('praise.' + n), art ? 'art p' + n : '', art);
+    showPraise(T('praise.' + n), art ? 'art p' + n : 'gold-word', art);
     Sound.voice('p' + n, I18N.lang);
   }
   function showPraise(text, cls, img) {
+    if ($('winV7')) return;
+    if (!/^#evento-/.test(location.hash)) document.querySelectorAll('.praise').forEach((p) => p.remove());
     const el = document.createElement('div');
     el.className = 'praise' + (cls ? ' ' + cls : '');
     if (scene === 'play' && level && level.rescue && state) { el.classList.add('rg-over'); el.style.top = Math.round(oy + cs * 3.4) + 'px'; }
     if (img) { el.innerHTML = '<img alt="" src="' + img + '">'; el.setAttribute('aria-label', text); } else el.textContent = text;
     document.body.appendChild(el);
-    if(scene==='play' && state && !level.rescue && el.classList.contains('art')){
-      const upper=$('goals').getBoundingClientRect().bottom+8;
-      const lower=canvas.getBoundingClientRect().top+oy-8;
-      const room=lower-upper;
-      if(room<24){el.remove();return}
-      el.style.top=(upper+room/2)+'px';
-      el.querySelector('img').style.cssText='max-height:'+Math.floor(room/1.7)+'px;object-fit:contain';
+    if (scene === 'play' && state && !level.rescue && (el.classList.contains('art') || el.classList.contains('gold-word'))) {
+      // Posiciona sobre o tabuleiro (abaixo dos 5 vasos e do campo de batalha), nunca cobrindo os 5 vasos
+      const boardTop = canvas.getBoundingClientRect().top + oy;
+      const targetY = Math.round(boardTop + cs * Math.max(2.2, state.H * 0.42));
+      el.style.top = targetY + 'px';
+      if (el.classList.contains('art')) {
+        const imEl = el.querySelector('img');
+        if (imEl) imEl.style.cssText = 'max-height:' + Math.round(cs * 2.1) + 'px;object-fit:contain';
+      }
     }
     setTimeout(() => { if (!/^#evento-/.test(location.hash)) el.remove(); }, 1150);
   }
@@ -3630,10 +4334,216 @@
   // Escolha dele (15/10): todas as casas com o mesmo bloco, o de musgo (misturado ficou bagunçado)
   const RUIN_KEYS = ['ruin2'];
   const ruinPick = () => 0;
+  // ---------- tabuleiro v2 (lavanda + borda fina de pedra em peças, auditoria Design aplicada) ----------
+  const TABV2 = {
+    casaClara: null, casaEscura: null, faixa: null, canto: null,
+    ready: false, started: false,
+    load() {
+      if (this.started || typeof Image === 'undefined') return;
+      this.started = true;
+      const items = [
+        ['casaClara', 'assets/tabuleiro_v2/casas/casa_clara.png'],
+        ['casaEscura', 'assets/tabuleiro_v2/casas/casa_escura.png'],
+        ['faixa', 'assets/tabuleiro_v2/borda/faixa_horizontal.png'],
+        ['canto', 'assets/tabuleiro_v2/borda/canto_externo.png'],
+      ];
+      for (const [k, src] of items) {
+        const im = new Image();
+        im.onload = () => {
+          this[k] = im;
+          this.ready = !!(this.casaClara && this.casaEscura && this.faixa && this.canto);
+          if (state && scene === 'play') buildBoardLayer();
+        };
+        im.src = src;
+      }
+    }
+  };
+  function buildTabuleiroV2Board() {
+    TABV2.load();
+    if (!TABV2.ready) return buildV7Board();
+    const BW = state.W, BH = state.H, cell = cs;
+    const band = Math.max(4, Math.round(cell * 0.21));
+    const blurPx = Math.max(2, Math.round(cell * 0.15));
+    const dy = Math.round(cell * 0.15);
+    const cz = Math.round(band * 1.3);
+    const M = Math.ceil(band + dy + blurPx * 2 + cz * 0.4 + 4);
+    const cv = document.createElement('canvas');
+    cv.width = Math.round((BW * cell + M * 2) * dpr);
+    cv.height = Math.round((BH * cell + M * 2) * dpr);
+    const g = cv.getContext('2d');
+    g.scale(dpr, dpr);
+    g.imageSmoothingQuality = 'high';
+    const tem = (l, c) => l >= 0 && l < BH && c >= 0 && c < BW && !!state.mask[l][c];
+    const x0 = M, y0 = M;
+
+    // 1) Sombra: cor #0A0814, opacidade 0.65, desce 15% da casa, desfoque 15% da casa, silhueta unica
+    g.save();
+    if ('filter' in g) {
+      g.filter = 'blur(' + blurPx + 'px)';
+      g.globalAlpha = 0.65;
+      g.fillStyle = '#0A0814';
+    } else {
+      g.shadowColor = 'rgba(10,8,20,0.65)';
+      g.shadowBlur = blurPx * 2;
+      g.shadowOffsetY = dy;
+      g.fillStyle = '#0A0814';
+    }
+    g.beginPath();
+    for (let l = 0; l < BH; l++) for (let c = 0; c < BW; c++) {
+      if (!tem(l, c)) continue;
+      g.rect(x0 + c * cell - band, y0 + l * cell - band + (('filter' in g) ? dy : 0), cell + 2 * band, cell + 2 * band);
+    }
+    g.fill('nonzero');
+    g.restore();
+
+    // 2) Fundo solido escuro sob todas as casas + casas lavanda em xadrez (clara se l+c par, escura se impar)
+    g.fillStyle = '#2d2842';
+    for (let l = 0; l < BH; l++) for (let c = 0; c < BW; c++) {
+      if (!tem(l, c)) continue;
+      g.fillRect(x0 + c * cell - 1, y0 + l * cell - 1, cell + 2, cell + 2);
+    }
+    for (let l = 0; l < BH; l++) for (let c = 0; c < BW; c++) {
+      if (!tem(l, c)) continue;
+      g.drawImage((l + c) % 2 === 0 ? TABV2.casaClara : TABV2.casaEscura, x0 + c * cell, y0 + l * cell, cell, cell);
+    }
+
+    // 3) Faixas retas continuas por segmento (sem risco vertical entre casas; pedra fora, friso dourado nas casas)
+    const fw = TABV2.faixa.naturalWidth || TABV2.faixa.width;
+    const fh = TABV2.faixa.naturalHeight || TABV2.faixa.height;
+    const srcPerPx = fh / band;
+    let seed = 7 + (level ? (level.id || 0) * 13 : 0);
+    const nextOff = () => { seed = (seed * 9301 + 49297) % 233280; return Math.floor((seed / 233280) * fw); };
+    function drawStripSeg(rot, px, py, segPx, sxStart) {
+      g.save();
+      if (rot === 0) { g.translate(px, py); }
+      else if (rot === 180) { g.translate(px, py + band); g.scale(1, -1); }
+      else if (rot === -90) { g.translate(px, py + segPx); g.rotate(-Math.PI / 2); }
+      else if (rot === 90) { g.translate(px + band, py); g.rotate(Math.PI / 2); }
+      let drawn = 0, sx = ((sxStart % fw) + fw) % fw;
+      while (drawn < segPx - 0.05) {
+        const remainPx = segPx - drawn;
+        const availPx = (fw - sx) / srcPerPx;
+        const stepPx = Math.min(remainPx, availPx);
+        const stepSrc = Math.min(fw - sx, stepPx * srcPerPx);
+        if (stepPx > 0.01 && stepSrc > 0.01) {
+          g.drawImage(TABV2.faixa, sx, 0, stepSrc, fh, drawn, 0, stepPx + 0.3, band);
+        }
+        drawn += stepPx;
+        sx = 0;
+      }
+      g.restore();
+    }
+
+    // Agrupa segmentos horizontais (topo e baixo) e guarda metadados para mitragem 45° dos cantos internos
+    const topSeg = new Map(), botSeg = new Map();
+    for (let l = 0; l < BH; l++) {
+      // Topo
+      let c = 0;
+      while (c < BW) {
+        if (!tem(l, c) || tem(l - 1, c)) { c++; continue; }
+        const c0 = c;
+        while (c < BW && tem(l, c) && !tem(l - 1, c)) c++;
+        const seg = { rot: 0, px: x0 + c0 * cell, py: y0 + l * cell - band, segPx: (c - c0) * cell, sxStart: nextOff() };
+        drawStripSeg(seg.rot, seg.px, seg.py, seg.segPx, seg.sxStart);
+        for (let cc = c0; cc < c; cc++) topSeg.set(l + ',' + cc, seg);
+      }
+      // Baixo
+      c = 0;
+      while (c < BW) {
+        if (!tem(l, c) || tem(l + 1, c)) { c++; continue; }
+        const c0 = c;
+        while (c < BW && tem(l, c) && !tem(l + 1, c)) c++;
+        const seg = { rot: 180, px: x0 + c0 * cell, py: y0 + (l + 1) * cell, segPx: (c - c0) * cell, sxStart: nextOff() };
+        drawStripSeg(seg.rot, seg.px, seg.py, seg.segPx, seg.sxStart);
+        for (let cc = c0; cc < c; cc++) botSeg.set(l + ',' + cc, seg);
+      }
+    }
+    // Agrupa segmentos verticais (esquerda e direita)
+    for (let c = 0; c < BW; c++) {
+      // Esquerda
+      let l = 0;
+      while (l < BH) {
+        if (!tem(l, c) || tem(l, c - 1)) { l++; continue; }
+        const l0 = l;
+        while (l < BH && tem(l, c) && !tem(l, c - 1)) l++;
+        drawStripSeg(-90, x0 + c * cell - band, y0 + l0 * cell, (l - l0) * cell, nextOff());
+      }
+      // Direita
+      l = 0;
+      while (l < BH) {
+        if (!tem(l, c) || tem(l, c + 1)) { l++; continue; }
+        const l0 = l;
+        while (l < BH && tem(l, c) && !tem(l, c + 1)) l++;
+        drawStripSeg(90, x0 + (c + 1) * cell, y0 + l0 * cell, (l - l0) * cell, nextOff());
+      }
+    }
+
+    // 4) Mitragem 45° nos cantos internos (buracos e degraus concavos):
+    // redesenha o triangulo da faixa horizontal por cima da vertical para o friso dourado dobrar limpo em 90°
+    function miterH(seg, pts) {
+      if (!seg) return;
+      g.save();
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      g.lineTo(pts[1][0], pts[1][1]);
+      g.lineTo(pts[2][0], pts[2][1]);
+      g.closePath();
+      g.clip();
+      drawStripSeg(seg.rot, seg.px, seg.py, seg.segPx, seg.sxStart);
+      g.restore();
+    }
+    for (let hl = -1; hl <= BH; hl++) for (let hc = -1; hc <= BW; hc++) {
+      if (tem(hl, hc)) continue;
+      // A: casa abaixo e casa a direita -> topo de (hl+1, hc) cruza esquerda de (hl, hc+1)
+      if (tem(hl + 1, hc) && tem(hl, hc + 1)) {
+        const vx = x0 + (hc + 1) * cell, vy = y0 + (hl + 1) * cell;
+        miterH(topSeg.get((hl + 1) + ',' + hc), [[vx, vy], [vx - band - 0.5, vy + 0.5], [vx - band - 0.5, vy - band]]);
+      }
+      // B: casa abaixo e casa a esquerda -> topo de (hl+1, hc) cruza direita de (hl, hc-1)
+      if (tem(hl + 1, hc) && tem(hl, hc - 1)) {
+        const vx = x0 + hc * cell, vy = y0 + (hl + 1) * cell;
+        miterH(topSeg.get((hl + 1) + ',' + hc), [[vx, vy], [vx + band + 0.5, vy + 0.5], [vx + band + 0.5, vy - band]]);
+      }
+      // C: casa acima e casa a direita -> baixo de (hl-1, hc) cruza esquerda de (hl, hc+1)
+      if (tem(hl - 1, hc) && tem(hl, hc + 1)) {
+        const vx = x0 + (hc + 1) * cell, vy = y0 + hl * cell;
+        miterH(botSeg.get((hl - 1) + ',' + hc), [[vx, vy], [vx - band - 0.5, vy - 0.5], [vx - band - 0.5, vy + band]]);
+      }
+      // D: casa acima e casa a esquerda -> baixo de (hl-1, hc) cruza direita de (hl, hc-1)
+      if (tem(hl - 1, hc) && tem(hl, hc - 1)) {
+        const vx = x0 + hc * cell, vy = y0 + hl * cell;
+        miterH(botSeg.get((hl - 1) + ',' + hc), [[vx, vy], [vx + band + 0.5, vy - 0.5], [vx + band + 0.5, vy + band]]);
+      }
+    }
+
+    // 5) Cantos externos (convexos): limpos, deslocados meio band para fora cobrindo band x band,
+    // espelhados corretamente nos 4 quadrantes (arte base = canto superior esquerdo com chanfro interno limpo)
+    const drawnCorners = new Set();
+    for (let l = 0; l < BH; l++) for (let c = 0; c < BW; c++) {
+      if (!tem(l, c)) continue;
+      for (const [dl, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+        if (tem(l + dl, c) || tem(l, c + dc)) continue;
+        const px = x0 + (dc > 0 ? (c + 1) * cell : c * cell);
+        const py = y0 + (dl > 0 ? (l + 1) * cell : l * cell);
+        const key = px + ',' + py + ',' + dl + ',' + dc;
+        if (drawnCorners.has(key)) continue;
+        drawnCorners.add(key);
+        const cx = px + dc * (band * 0.5);
+        const cy = py + dl * (band * 0.5);
+        g.save();
+        g.translate(cx, cy);
+        g.scale(dc < 0 ? 1 : -1, dl < 0 ? 1 : -1);
+        g.drawImage(TABV2.canto, -cz / 2, -cz / 2, cz, cz);
+        g.restore();
+      }
+    }
+
+    boardLayer = cv; boardLayerX = ox - M; boardLayerY = oy - M;
+  }
   function buildBoardLayer() {
     const G = window.ART_DATA && ART_DATA.boardGrid;
-    if (V7.done && ART.nodeImg('v7_casaD') && !(level && level.hook && f1UmaOn())) return buildV7Board();
     if (save.skins.board === 'forest' && FOREST.frame && FOREST.tile) return buildForestBoard();
+    if (V7.done && !(level && level.hook && f1UmaOn())) return buildTabuleiroV2Board();
     if (ART.board && G && state.W === 8 && state.H === 8) return buildPaintedBoard(G);
     buildCodeBoard();
   }
@@ -3886,6 +4796,7 @@
     for (let i = dying.length - 1; i >= 0; i--) { dying[i].t += dt; if (dying[i].t >= dying[i].dur) dying.splice(i, 1); }
     for (let i = glints.length - 1; i >= 0; i--) { glints[i].t += dt; if (glints[i].t > 0.7) glints.splice(i, 1); }
     shake = Math.max(0, shake - dt * 1.6);
+    if (comboShakeT > 0) comboShakeT = Math.max(0, comboShakeT - dt);
     if (scene === 'play' && state) {
       glintClock += dt;
       if (glintClock > 0.35) {
@@ -3896,7 +4807,7 @@
       }
       if (!busy && !modalOpen()) {
         idle += dt;
-        const limit = level.id === 1 ? 1.5 : level.id <= 3 ? 3 : 6;
+        const limit = level.id === 1 && firstLesson() ? 1.5 : level.id <= 10 ? 5 : 8;
         if (idle > limit && !hint) hint = level.hook ? f1BestMove() : LR.findMove(state);
         if (level.hook) f1Idle();
       }
@@ -4052,17 +4963,76 @@
       ctx.restore();
     }
   }
+  const rkPaths = {"arara-chegada-brilho":"assets/rk/01_cabana_arara/arara-chegada-brilho.png","arara-saindo":"assets/rk/01_cabana_arara/arara-saindo.png","arara-voo-1":"assets/rk/01_cabana_arara/arara-voo-1.png","arara-voo-2":"assets/rk/01_cabana_arara/arara-voo-2.png","arara-voo-3":"assets/rk/01_cabana_arara/arara-voo-3.png","cabana-batida":"assets/rk/01_cabana_arara/cabana-batida.png","cabana-fechada":"assets/rk/01_cabana_arara/cabana-fechada.png","cabana-parada":"assets/rk/01_cabana_arara/cabana-parada.png","cabana-poeira":"assets/rk/01_cabana_arara/cabana-poeira.png","icone-missao-arara":"assets/rk/01_cabana_arara/icone-missao-arara.png","pilar-1":"assets/rk/02_pilar/pilar-1.png","pilar-2":"assets/rk/02_pilar/pilar-2.png","pilar-3":"assets/rk/02_pilar/pilar-3.png","pilar-4":"assets/rk/02_pilar/pilar-4.png","pilar-pedacos":"assets/rk/02_pilar/pilar-pedacos.png","esfera-azul":"assets/rk/03_veu/esfera-azul.png","esfera-laranja":"assets/rk/03_veu/esfera-laranja.png","esfera-roxa":"assets/rk/03_veu/esfera-roxa.png","esfera-verde":"assets/rk/03_veu/esfera-verde.png","esfera-vermelha":"assets/rk/03_veu/esfera-vermelha.png","veu-aberto":"assets/rk/03_veu/veu-aberto.png","veu-abrindo":"assets/rk/03_veu/veu-abrindo.png","veu-estilhacos":"assets/rk/03_veu/veu-estilhacos.png","veu-fechado":"assets/rk/03_veu/veu-fechado.png","piso-areia-folhas":"assets/rk/04_piso/piso-areia-folhas.png","piso-areia-poeira":"assets/rk/04_piso/piso-areia-poeira.png","piso-quartzo-cacos":"assets/rk/04_piso/piso-quartzo-cacos.png","piso-quartzo-rachado":"assets/rk/04_piso/piso-quartzo-rachado.png","piso-quartzo":"assets/rk/04_piso/piso-quartzo.png","braseiro-aceso":"assets/rk/05_braseiro/braseiro-aceso.png","braseiro-apagado":"assets/rk/05_braseiro/braseiro-apagado.png","braseiro-cacos":"assets/rk/05_braseiro/braseiro-cacos.png","braseiro-fogo-01":"assets/rk/05_braseiro/braseiro-fogo-01.png","braseiro-fogo-02":"assets/rk/05_braseiro/braseiro-fogo-02.png","braseiro-fogo-03":"assets/rk/05_braseiro/braseiro-fogo-03.png","braseiro-fogo-04":"assets/rk/05_braseiro/braseiro-fogo-04.png","braseiro-quebrado":"assets/rk/05_braseiro/braseiro-quebrado.png"}, rkImages = {};
+  function rkEffect(r, name, target, size = 1) {
+    const im = new Image(), o = origin89(r.x, r.y), b = target?.getBoundingClientRect();
+    im.src = rkPaths[name];
+    im.style.cssText = 'position:fixed;pointer-events:none;z-index:60;object-fit:contain;width:' + cs + 'px;height:' + cs + 'px;left:' + (o.x - cs / 2) + 'px;top:' + (o.y - cs / 2) + 'px';
+    im.style.scale = String(size); document.body.append(im);
+    const dest = b ? 'translate(' + (b.left + b.width / 2 - o.x) + 'px,' + (b.top + b.height / 2 - o.y) + 'px) scale(.35)' : 'scale(1.7) rotate(18deg)';
+    return im.animate([{ transform: 'scale(.6)' }, { transform: 'translateY(-20%)' }, { transform: dest, opacity: b ? 1 : 0 }], { duration: calm() ? 120 : b ? 650 : 340 }).finished.catch(() => {}).finally(() => im.remove());
+  }
+  for (const name of ['cabana-parada','cabana-batida','cabana-fechada','cabana-poeira']) {
+    const im = rkImages[name] = new Image();
+    im.src = rkPaths[name];
+  }
+  function rkDraw(name, x, y, w = cs, h = cs) {
+    let im = rkImages[name];
+    if (!im) { im = rkImages[name] = new Image(); im.src = rkPaths[name]; }
+    if (im.naturalWidth) ctx.drawImage(im, x, y, w, h);
+  }
   function drawBoard() {
-    const sh = shake * cs * 0.22;
-    const kick = hitShake ? hitShake * 5 / window.LREspeciais.tempo.tremor : 0;
-    const sx = kick ? kick * Math.cos(hitShake * 125) : sh ? (Math.random() - 0.5) * sh : 0;
-    const sy = kick ? kick * Math.sin(hitShake * 125) : sh ? (Math.random() - 0.5) * sh : 0;
+    const sh = calm() ? 0 : shake * cs * 0.22;
+    const cSh = !calm() && comboShakeT > 0 && comboShakeDur > 0 ? comboShakePx * (comboShakeT / comboShakeDur) : 0;
+    const kick = !calm() && hitShake ? hitShake * 5 / window.LREspeciais.tempo.tremor : 0;
+    const sx = cSh ? cSh * Math.cos(now * 95) : kick ? kick * Math.cos(hitShake * 125) : sh ? (Math.random() - 0.5) * sh : 0;
+    const sy = cSh ? cSh * Math.sin(now * 115) : kick ? kick * Math.sin(hitShake * 125) : sh ? (Math.random() - 0.5) * sh : 0;
     ctx.save();
     ctx.translate(sx, sy);
     const BW = state.W, BH = state.H;
-    // tabuleiro de pedra com filete de ouro (pré-desenhado em fitBoard)
-    if (boardLayer) ctx.drawImage(boardLayer, boardLayerX, boardLayerY, boardLayer.width / dpr, boardLayer.height / dpr);
+    // tabuleiro de pedra com filete de ouro (pré-desenhado em fitBoard); entrada v3 desce 20px com mola
+    let boardDropY = 0;
+    if (!calm() && boardEnterT >= 0 && now - boardEnterT < 0.55) {
+      const q = Math.max(0, Math.min(1, (now - boardEnterT - 0.15) / 0.25));
+      boardDropY = -20 * (1 - EASE.back(q));
+    }
+    if (boardLayer) ctx.drawImage(boardLayer, boardLayerX, boardLayerY + boardDropY, boardLayer.width / dpr, boardLayer.height / dpr);
+    // v1 item 1: moldura com brilho vermelho suave em hard e mais forte em superhard; easy sem brilho
+    if (level && (level.diff === 'hard' || level.diff === 'superhard')) {
+      const strong = level.diff === 'superhard';
+      const pulse = calm() ? 0.7 : 0.6 + 0.4 * Math.sin(now * (strong ? 3.2 : 2));
+      const band = Math.max(4, Math.round(cs * 0.21));
+      ctx.save();
+      ctx.strokeStyle = strong ? 'rgba(235,62,38,' + (0.48 + 0.34 * pulse) + ')' : 'rgba(220,96,46,' + (0.28 + 0.2 * pulse) + ')';
+      ctx.lineWidth = strong ? 4 : 2.5;
+      ctx.shadowColor = strong ? 'rgba(255,55,30,0.85)' : 'rgba(220,90,40,0.55)';
+      ctx.shadowBlur = strong ? 18 : 10;
+      let fullRect = true;
+      for (let y = 0; y < BH && fullRect; y++) for (let x = 0; x < BW; x++) if (!state.mask[y][x]) { fullRect = false; break; }
+      if (fullRect) {
+        ART.roundRect(ctx, ox - band - 2, oy - band - 2, cs * BW + (band + 2) * 2, cs * BH + (band + 2) * 2, 12);
+        ctx.stroke();
+      } else {
+        const has = (x, y) => x >= 0 && y >= 0 && x < BW && y < BH && !!state.mask[y][x];
+        ctx.beginPath();
+        for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+          if (!has(x, y)) continue;
+          const X = ox + x * cs, Y = oy + y * cs;
+          if (!has(x, y - 1)) { ctx.moveTo(X - (has(x - 1, y) ? 0 : band), Y - band); ctx.lineTo(X + cs + (has(x + 1, y) ? 0 : band), Y - band); }
+          if (!has(x, y + 1)) { ctx.moveTo(X - (has(x - 1, y) ? 0 : band), Y + cs + band); ctx.lineTo(X + cs + (has(x + 1, y) ? 0 : band), Y + cs + band); }
+          if (!has(x - 1, y)) { ctx.moveTo(X - band, Y - (has(x, y - 1) ? 0 : band)); ctx.lineTo(X - band, Y + cs + (has(x, y + 1) ? 0 : band)); }
+          if (!has(x + 1, y)) { ctx.moveTo(X + cs + band, Y - (has(x, y - 1) ? 0 : band)); ctx.lineTo(X + cs + band, Y + cs + (has(x, y + 1) ? 0 : band)); }
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      let q = state.floorRK?.[y][x];
+      if (q && level.layout[y][x] === 'Q') q++;
+      if (q === 1) { ctx.save(); ctx.filter = 'contrast(165%) saturate(125%)'; }
+      if (q) rkDraw(['', 'piso-quartzo-rachado', 'piso-quartzo', 'piso-areia-folhas'][q], ox + x * cs, oy + y * cs);
+      if (q === 1) ctx.restore();
       if (state.mask[y][x] && state.sand[y][x] > 0) { ctx.globalAlpha = ART.board ? 0.82 : 1; ctx.drawImage(ART.sandSprite(state.sand[y][x], S), ox + x * cs, oy + y * cs, cs, cs); ctx.globalAlpha = 1; }
     }
     drawMechanics(BW, BH);
@@ -4089,12 +5059,26 @@
         ctx.restore();
       }
     }
-    // brilho da dica (prévia v7): pulsa por baixo das joias da jogada sugerida, 100%->106%->100% em ~0,9 s
+    // brilho da dica (prévia v7 + v3): pulsa as 3+ joias da jogada sugerida
+    const hintCells = (() => {
+      if (!hint) return [];
+      const set = new Map();
+      for (const [hx, hy] of hint) set.set(hx + ',' + hy, [hx, hy]);
+      try {
+        const c = LR.cloneState(state), a = hint[0], b = hint[1];
+        const pa = c.grid[a[1]]?.[a[0]], pb = c.grid[b[1]]?.[b[0]];
+        if (pa && pb) {
+          c.grid[a[1]][a[0]] = pb; c.grid[b[1]][b[0]] = pa;
+          for (const g of LR.findGroups(c)) for (const [gx, gy] of g.cells) set.set(gx + ',' + gy, [gx, gy]);
+        }
+      } catch (_) {}
+      return [...set.values()];
+    })();
     const hintPh = () => 0.5 - 0.5 * Math.cos(now * Math.PI * 2 / 0.9);
-    const hintGlow = V7.done && hint && !level.rescue && ART.fx('v7_dicabrilho');
+    const hintGlow = V7.done && hintCells.length && !level.rescue && ART.fx('v7_dicabrilho');
     if (hintGlow) {
       const ph = hintPh();
-      for (const [hx, hy] of hint) {
+      for (const [hx, hy] of hintCells) {
         if (!state.mask[hy] || !state.mask[hy][hx]) continue;
         const sz = cs * (1.12 + 0.2 * ph);
         ctx.save(); ctx.globalAlpha = 0.4 + 0.6 * ph;
@@ -4106,13 +5090,15 @@
     ctx.save();
     ctx.beginPath(); ctx.rect(ox - 6, oy - 3, cs * BW + 12, cs * BH + 10); ctx.clip();
     const glintMap = new Map(glints.map((g) => [g.id, g.t]));
+    const hintKeySet = hintCells.length ? new Set(hintCells.map(([hx, hy]) => hx + ',' + hy)) : null;
     for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
       const p = state.grid[y][x];
       if (!p) continue;
       const v = V(p, x, y);
       let extra = 1;
-      if (hint && ((hint[0][0] === x && hint[0][1] === y) || (hint[1][0] === x && hint[1][1] === y))) extra = 1 + 0.06 * (0.5 - 0.5 * Math.cos(now * Math.PI * 2 / 0.9));
+      if (hintKeySet && hintKeySet.has(x + ',' + y)) extra = 1 + 0.08 * (0.5 - 0.5 * Math.cos(now * Math.PI * 2 / 0.9));
       if (selected && selected[0] === x && selected[1] === y) extra = 1.08;
+      if (state.floorRK?.[y][x] === 1 && level.layout[y][x] === 'q' && p.kind === 'gem' && !p.special && Math.abs(v.x - x) < 0.01 && Math.abs(v.y - y) < 0.01) extra *= 0.76;
       drawPiece(p, v, extra, glintMap.get(p.id));
     }
     ctx.restore();
@@ -4147,7 +5133,40 @@
     drawParts();
     if (level.hook) { drawTutorialFocus(); drawGravel(); }
     else if (lessonKind) drawTutorialFocus();
+    if (loseDim > 0.01) {
+      ctx.fillStyle = 'rgba(0,0,0,' + loseDim + ')';
+      ctx.fillRect(ox - 6, oy - 6, cs * BW + 12, cs * BH + 12);
+    }
     ctx.restore();
+    // Pre-selecao de booster ativo: escurece 30% fora da area possivel e ilumina casa/linha/coluna sob o dedo
+    if (activeBooster && scene === 'play' && state) {
+      ctx.save();
+      const hc = boostHover || [Math.floor(BW / 2), Math.floor(BH / 2)];
+      const inArea = (x, y) => activeBooster === 'hammer' ? (x === hc[0] && y === hc[1])
+        : activeBooster === 'lanca' ? (y === hc[1])
+        : activeBooster === 'raiz' ? (x === hc[0])
+        : true;
+      for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+        if (!state.mask[y][x]) continue;
+        if (!inArea(x, y)) {
+          ctx.fillStyle = 'rgba(0,0,0,0.34)';
+          ctx.fillRect(ox + x * cs, oy + y * cs, cs, cs);
+        } else {
+          ctx.fillStyle = 'rgba(255,232,140,0.18)';
+          ctx.fillRect(ox + x * cs, oy + y * cs, cs, cs);
+        }
+      }
+      ctx.strokeStyle = '#ffd978'; ctx.lineWidth = 2.5;
+      if (activeBooster === 'hammer') ctx.strokeRect(ox + hc[0] * cs + 2, oy + hc[1] * cs + 2, cs - 4, cs - 4);
+      else if (activeBooster === 'lanca') ctx.strokeRect(ox + 2, oy + hc[1] * cs + 2, cs * BW - 4, cs - 4);
+      else if (activeBooster === 'raiz') ctx.strokeRect(ox + hc[0] * cs + 2, oy + 2, cs - 4, cs * BH - 4);
+      else ctx.strokeRect(ox + 2, oy + 2, cs * BW - 4, cs * BH - 4);
+      ctx.restore();
+    }
+    drawV2Fx();
+    drawBattleField();
+    drawBattleSparks();
+    drawVases();
     drawFloats();
   }
 
@@ -4159,7 +5178,8 @@
     const s = v.s * (extra || 1);
     if (s <= 0.01 || v.a <= 0.01) return;
     const cx = ox + (v.x + 0.5) * cs, cy = oy + (v.y + 0.5) * cs;
-    const w = cs * s * (1 + v.sq), h = cs * s * (1 - v.sq);
+    const sx0 = v.sx != null ? v.sx : (1 + v.sq), sy0 = v.sy != null ? v.sy : (1 - v.sq);
+    const w = cs * s * sx0, h = cs * s * sy0;
     ctx.globalAlpha = v.a;
     // joia que a onça transformou em pedra: pedra pintada com a marca verde da garra
     // joia engolida pela jiboia: bolo de escamas com a joia brilhando dentro
@@ -4288,15 +5308,35 @@
     let fr = 0;
     const NF = !ART.hasAI && window.GEM3D && GEM3D.ready ? GEM3D.FRAMES : 1;
     if (NF > 1 && p.kind === 'gem' && !p.special) { const k = Math.floor(now * 5 + (p.id * 2.37) % 14) % (NF * 2 - 2); fr = k < NF ? k : NF * 2 - 2 - k; }
+    if (p.rk) {
+      ctx.save(); ctx.translate(cx, cy); ctx.globalAlpha = v.a;
+      const a = -cs / 2;
+      if (p.rk === 'h') {
+        const dt = Math.max(0, (p.shakeUntil || 0) - now);
+        const closed = state.goals.some(g => g.type === 'bird' && (birdFlights.get(state)?.arrived || 0) >= g.target);
+        if (dt && !REDUCED) ctx.rotate(Math.sin(dt * 45) * dt * .55);
+        rkDraw(closed ? 'cabana-fechada' : dt ? 'cabana-batida' : 'cabana-parada', a, a);
+      }
+      if (p.rk === 'P') { ctx.scale(p.dir, 1); rkDraw('pilar-' + p.len, a, a, cs * p.len, cs); }
+      if (p.rk === 'f') {
+        rkDraw(p.hp === 2 ? 'braseiro-apagado' : 'braseiro-aceso', a, a);
+        if (p.hp === 1) rkDraw('braseiro-fogo-0' + (1 + Math.floor(now * 10) % 4), a, a - cs * 0.25);
+      }
+      if (p.rk === 'V') {
+        if (state.grid[p.ay][p.ax] === p) rkDraw(p.orb === -1 ? 'veu-fechado' : 'veu-aberto', a, a, 2 * cs, 2 * cs);
+        if (p.orb >= 0) rkDraw('esfera-' + ['vermelha', 'verde', 'azul', 'laranja', 'roxa'][p.orb], a * 0.75, a * 0.75, 0.75 * cs, 0.75 * cs);
+      }
+      ctx.restore(); ctx.globalAlpha = 1; return;
+    }
     const spr = ART.pieceSprite(p, S, fr);
     const selC = selected || (drag && drag.c);
     const isSel = selC && v === vis.get(p.id) && state && state.grid[selC[1]] && state.grid[selC[1]][selC[0]] === p;
-    // prévia v7: joia selecionada usa a arte clara do pacote (mesmo centro); solta, volta à normal
-    const selIm = isSel && p.kind === 'gem' && !p.special && p.color != null && ART.GEMS[p.color] ? ART.fx('sel_' + ART.GEMS[p.color].key) : null;
+    // prévia v7: joia selecionada usa a arte clara do pacote (só na skin padrão; respeita escala 84% da casa)
+    const selIm = isSel && !save.skins.gem && p.kind === 'gem' && !p.special && p.color != null && ART.GEMS[p.color] ? ART.fx('sel_' + ART.GEMS[p.color].key) : null;
     // joia parada e nítida; a cada ~7 s uma faixa de luz atravessa as facetas (cada joia no seu momento)
     const sweepU = ((now + p.id * 1.37) % 7) / 0.9;
     if (selIm) {
-      const k = 1 + 0.025 * Math.sin(now * 4);
+      const k = 0.84 * (1 + 0.025 * Math.sin(now * 4));
       ctx.drawImage(selIm, cx - w * k / 2, cy - h * k / 2 + (cs * v.sq) / 2, w * k, h * k);
     } else if (p.kind === 'gem' && !p.special && ART.hasAI && !REDUCED && !LITE && sweepU < 1) {
       const im = sweepFrame(spr, Math.min(SWEEP_N - 1, Math.floor(sweepU * SWEEP_N)));
@@ -4602,6 +5642,12 @@
     // Escaravelho Dourado em voo: asas batendo (quadros a/b a cada 70 ms), virado para onde vai, sombra no tabuleiro
     for (const p of parts) {
       if (p.type !== 'beetle' || p.life < 0) continue;
+      // v1 item 7: besouro marca o alvo com anel verde/jade durante o voo
+      {
+        const tx = cellX(p.x1), ty = cellY(p.y1), pulse = 0.5 + 0.5 * Math.sin(now * 14);
+        ctx.save(); ctx.strokeStyle = 'rgba(72,235,165,' + (0.65 + 0.35 * pulse) + ')';
+        ctx.lineWidth = Math.max(2.5, cs * 0.065); ctx.beginPath(); ctx.arc(tx, ty, cs * (0.38 + 0.08 * pulse), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
       const q = p.life / p.max, [x, y, ang, h] = beetlePos(p, q), e = EASE.inout(q);
       const gx = cellX(p.x0) + (cellX(p.x1) - cellX(p.x0)) * e, gy = cellY(p.y0) + (cellY(p.y1) - cellY(p.y0)) * e;
       // pacote de especiais: rastro e escaravelho com a assinatura do par (sozinho, + flecha, + urna)
@@ -4684,14 +5730,17 @@
   // musgo e Pedido do Sacerdote usam a arte pintada (bloco de musgo, ícones da loja)
   const MAKE_ART = { line: 'ixarrow', barrel: 'ixseal', idol: 'ixorb', nova: 'ixorb' };
   const MAKE_V7 = { line: 'v7_raioH', lineH: 'v7_raioH', lineV: 'v7_raioV', barrel: 'v7_dinamite', beetle: 'v7_besouro', idol: 'v7_sol' }; // prévia v7: ícones das metas "crie uma especial"
-  const goalIcon = (g, size, L) => (g.type === 'boss' && ART.nodeImg(BOSS_SPR[bossKindOf(L || level)].idle)) ||
+  const goalIcon = (g, size, L) => (g.type === 'battle' && 'assets/v2/golem_parado.png') ||
+    (g.type === 'boss' && ART.nodeImg(BOSS_SPR[bossKindOf(L || level)].idle)) ||
     (g.type === 'score' && (ART.nodeImg('v7_vestrela') || ART.nodeImg('vstar'))) ||
-    (g.type === 'bird' && 'assets/impacto/passarinho_icone_meta.png') ||
+    rkPaths[({ pillar: 'pilar-1', orb: 'esfera-verde', quartz: 'piso-quartzo', fire: 'braseiro-aceso', bird: 'icone-missao-arara' })[g.type]] ||
     (g.type === 'cup' && 'assets/impacto/calice.svg') ||
     (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && g.special === 'nova' && 'assets/ui-lr/especiais-fx/nova.png') || (g.type === 'make' && ART.nodeImg(MAKE_V7[g.special])) || (g.type === 'make' && g.special === 'beetle' && BEETLE_ICON) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
   const goalIconKey = (g) => (g.type === 'score' ? 'star' : g.type === 'collect' ? 'gem' + g.color : g.type === 'sand' ? 'sand' : g.type === 'rock' ? 'rock' : g.type === 'vine' ? 'vine' : g.type === 'ritual' ? 'gem' + g.order[0] : g.type === 'plate' ? 'sand' : g.type === 'light' ? 'idol' : 'chest');
   function goalLeft(g) {
-    if (g.type==='bird') return Math.max(0,g.target-(birdFlights.get(state)?.arrived||0));
+    if (g.type === 'battle') return LR.battleRemaining(state);
+    if (g.type === 'orb') return Math.max(0, g.target - (birdFlights.get(state)?.orbs || 0));
+    if (g.type === 'bird') return Math.max(0, g.target - (birdFlights.get(state)?.arrived || 0));
     if (g.f1) return f1Left(); // fase 1: quanto falta da coluna, em %
     if (g.type === 'score') return Math.max(0, g.target - state.score);
     if (g.type === 'sand') return LR.sandLeft(state);
@@ -4707,14 +5756,14 @@
     const hud = $('hud');
     const vars = { '--kai-frame': 'v7_moldura', '--moves-medal': 'v7_medalha', '--goals-panel': 'v7_painel', '--pill': 'v7_pilula', '--check': 'v7_check', '--pause-btn': 'v7_pausa' };
     for (const v in vars) hud.style.setProperty(v, 'url(' + (ART.nodeImg(vars[v]) || '') + ')');
-    const rosto = save.oncaPrize ? ART.nodeImg('v7_rosto1') : 'assets/loja-nova/booster_orbe_sol.webp';
+    const rosto = ART.nodeImg('v7_rosto1');
     if (rosto) $('kaiImg').src = rosto;
   }
   function buildGoalChips() {
     const box = $('goals');
     box.innerHTML = '';
     box.classList.toggle('many', state.goals.length >= 4);
-    if (!birdFlights.has(state)) birdFlights.set(state,{arrived:0,pending:new Set()});
+    if (!birdFlights.has(state)) birdFlights.set(state, { arrived: 0, orbs: 0, pending: new Set() });
     chipEls = state.goals.map((g) => {
       const el = document.createElement('div');
       el.className = 'chip';
@@ -4788,10 +5837,11 @@
     setNum('moves', state.moves);
     mv.classList.toggle('low', state.moves <= 5 && state.moves > 0 && !LR.isWon(state));
     updateHammerBtn();
+    updateHudDiffSeal();
     state.goals.forEach((g, i) => {
       const left = goalLeft(g), el = chipEls[i];
       if (!el) return;
-      const done = (g.f1 || g.type==="bird") ? left === 0 : LR.goalDone(state, g);
+      const done = (g.f1 || g.type === 'bird' || g.type === 'orb') ? left === 0 : LR.goalDone(state, g);
       el.classList.toggle('done', done);
       if (g.type === 'ritual') { const im = el.querySelector('img'), k = 'gem' + g.order[state.ritualI % g.order.length]; if (im && im.dataset.k !== k) { im.dataset.k = k; im.src = ART.icon(k, 80); } } // a cor pedida agora
       // meta de pontos mostra quanto FALTA (desce a cada jogada), como as outras metas
@@ -4805,7 +5855,17 @@
   // Parado pisca a cada 3-5 s; feliz ~1 s quando nasce especial ou sai combo; preocupado nas últimas 3 jogadas;
   // ao vencer: 05 a 08 (~0,15 s cada) com a moldura dando um pulinho, antes da tela de parabéns.
   const KAI = { blinkAt: 2, blinkUntil: 0, happyUntil: 0, seqUntil: 0, img: '' };
-  function kaiHappy() { KAI.happyUntil = Math.max(KAI.happyUntil, now + 1); }
+  function kaiHappy(dur) { KAI.happyUntil = Math.max(KAI.happyUntil, now + (dur || 1)); }
+  function updateHudDiffSeal() {
+    let el = document.getElementById('hudDiffSeal');
+    const show = scene === 'play' && level && level.diff && !$('hud').hidden;
+    if (!show) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'hudDiffSeal'; document.body.appendChild(el); }
+    el.className = 'hud-diff-seal ' + level.diff;
+    el.innerHTML = '<img alt="" src="' + diffSealSrc(level.diff) + '"><span>' + T('diff.' + level.diff) + '</span>';
+    el.style.left = Math.max(8, ox) + 'px';
+    el.style.top = Math.max(4, playTop + 4) + 'px';
+  }
   function kaiFace() {
     if (!save.oncaPrize) return;
     if (!V7.done || !ART.nodeImg('v7_rosto1') || scene !== 'play' || $('hud').hidden || (level && level.rescue)) return;
@@ -4830,12 +5890,14 @@
   }
   function openWinV7(o) {
     closeWinV7();
+    document.querySelectorAll('.praise').forEach((p) => p.remove());
     const ni = (k) => ART.nodeImg(k) || '';
     const loc = ({ pt: 'pt-BR', en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', id: 'id-ID', ja: 'ja-JP', hi: 'hi-IN' })[I18N.lang] || 'pt-BR';
     const fmt = (n) => Math.round(+n || 0).toLocaleString(loc);
     const band = ni('v7_vbandeiras'), tambor = ni('v7_vtambor'), tocha = ni('v7_vtocha');
     const el = document.createElement('div');
     el.id = 'winV7';
+    let skipBtn = null;
     el.innerHTML =
       '<div class="wv-dim"></div>' +
       '<div class="jewelWin">' + T('gem.win') + '</div>' +
@@ -4875,6 +5937,16 @@
       const ivf = setInterval(spawnFogo, 580);
       wvIvs.push(ivf);
     }
+    if (o && o.onSkip) {
+      wvT(() => {
+        if (!el.isConnected) return;
+        skipBtn = document.createElement('button');
+        skipBtn.type = 'button'; skipBtn.className = 'wv-skip'; skipBtn.id = 'btnWinSkip';
+        skipBtn.textContent = T('win.skip');
+        skipBtn.onclick = () => { Sound.play('click'); o.onSkip(); };
+        el.appendChild(skipBtn);
+      }, 1000);
+    }
     return { card: el, el };
   }
 
@@ -4898,6 +5970,7 @@
     card.className = 'card';
     card.innerHTML = html;
     $('modal').hidden = false;
+    const hg = document.getElementById('v2HandGuide'); if (hg) hg.remove();
     fitPlaque(card);
     const first = card.querySelector('.btn');
     if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
@@ -4907,6 +5980,7 @@
   // Se outra janela abre logo em seguida, ela nasce por cima e a antiga some por baixo (troca suave). A lógica do jogo não espera a cópia.
   function closeModal() {
     closeWinV7(); // tela de parabéns v7: sai junto com qualquer janela que abrir no lugar
+    if (window.LRV3) LRV3.closeWinV3();
     const m = $('modal');
     if (!m.hidden && m.animate && !(REDUCED || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches))) {
       try {
@@ -4987,45 +6061,74 @@
     const tutKey = tutKeyOf(L);
     prePuzzle = !!L.puzzle;
     const rows = goalRowsHTML(L);
-    const tutImg = (['nest','cups'].includes(L.tut) && goalIcon(L.goals[0],108,L)) || tutV7(L.tut) || (L.tut === 'beetle' && BEETLE_ICON) || ((L.boss || L.tut === 'boa' || L.tut === 'monkey' || L.tut === 'frog' || L.tut === 'spider') && L.tut && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || (TUT_ART[L.tut] && ART.nodeImg(TUT_ART[L.tut])) || ART.icon(TUT_ICON[L.tut] || 'barrel', 108);
+    const rkTutImg = { nest: rkPaths['cabana-parada'], pillar: rkPaths['pilar-4'], orb: rkPaths['veu-fechado'], quartz: rkPaths['piso-quartzo'], fire: rkPaths['braseiro-aceso'], battle: 'assets/v2/golem_parado.png', battleTotem: 'assets/v2/inimigo_totem.png' }[L.tut];
+    const tutImg = rkTutImg || (['nest','cups'].includes(L.tut) && goalIcon(L.goals[0],108,L)) || tutV7(L.tut) || (L.tut === 'beetle' && BEETLE_ICON) || ((L.boss || L.tut === 'boa' || L.tut === 'monkey' || L.tut === 'frog' || L.tut === 'spider') && L.tut && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || (TUT_ART[L.tut] && ART.nodeImg(TUT_ART[L.tut])) || ART.icon(TUT_ICON[L.tut] || 'barrel', 108);
     const infoHTML =
       (tutKey || L.weak ? '<div class="tut open"><img alt="" src="' + tutImg + '"><ul class="tut-list">' + tutBullets(tutKey, L) + '</ul></div>' : '') +
-      (ART.nodeImg('ixarrow') ? streakHTML() : '');
+      streakHTML(id);
+    const firstBlue = !(save.stars && save.stars[id])
+      ? (L.diff === 'superhard' ? 3 : L.diff === 'hard' ? 2 : 1) * (window.LRTrilha && LRTrilha.diamantesEmDobro(save.streak || 0, id, 'normal') ? 2 : 1)
+      : 0;
+    const preSlotsHTML = prePuzzle ? '' : '<div class="v3-pre-slots">' + PRE_BOOST_IDS.map((k) => {
+      const it = SHOP.find((x) => x.id === k);
+      const cnt = save.items[k] || 0;
+      const unlocked = cnt > 0 || id >= 6;
+      if (!unlocked) return '<button type="button" class="v3-pre-slot locked" disabled aria-label="' + T('item.' + k) + '"></button>';
+      return '<button type="button" class="v3-pre-slot boost" aria-pressed="false" aria-label="' + T('item.' + k) + '" data-k="' + k + '"' + (cnt < 1 ? ' disabled' : '') + '><img alt="" src="' + itemImg(it, 80) + '"><b>' + cnt + '</b></button>';
+    }).join('') + '</div>';
+    const corridaSt = window.LRCorrida ? LRCorrida.status(save) : null;
+    const corridaStripHTML = corridaSt && corridaSt.unlocked && corridaSt.state === 'ready'
+      ? '<div class="v3-pre-corrida-strip"><img alt="" src="assets/v3/corrida_icone_evento.png"><span>' + T(corridaSt.stage === 'corridaElite' ? 'v3.corrida.eliteTitle' : 'v3.corrida.title') + '</span><button type="button" class="v3-btn-green" id="mPreCorrida">' + T('v3.corrida.start') + '</button></div>'
+      : '';
     const card = openModal(
-      '<h2 class="pre-title" style="text-align:center">' + T('level') + ' ' + id + '</h2>' +
-      '<div class="mode-pick">' +
-      '<button type="button" id="mInfo" class="info-dot" aria-label="' + T('info.btn') + '" aria-expanded="false">i</button></div>' +
+      '<button type="button" class="v3-btn-close" id="mMap" aria-label="' + T('close') + '"></button>' +
+      '<div class="v3-pre-head">' +
+        '<button type="button" id="mInfo" class="v3-pre-info-btn" aria-label="' + T('info.btn') + '" aria-expanded="false">i</button>' +
+        '<h2 class="pre-title">' + T('level') + ' ' + id + '</h2>' +
+      '</div>' +
       '<div class="pre-body"><div class="pre-main">' +
+        (L.diff ? '<div class="diff-badge ' + L.diff + '"><img alt="" src="' + diffSealSrc(L.diff) + '"><span>' + T('diff.' + L.diff) + '</span></div>' : '') +
         (L.boss ? '<div class="boss-tag">' + T('boss') + '</div>' : '') +
-        (!(L.hook && f1UmaOn()) ? sealLine(L) : '') +
-        '<div class="goal-list">' + rows + '</div>' +
-        (L.dificil ? oncaPreHTML() : '') +
-        (L.hook && f1UmaOn() ? '' : '<div class="pre-moves">' + T('pre.moves', { n: '<b>' + L.moves + '</b>' }) + '</div>' +
-        boostPicker()) +
+        '<div class="v3-pre-box">' +
+          '<div class="goal-list">' + rows + '</div>' +
+          '<div class="v3-pre-meta">' +
+            (L.hook && f1UmaOn() ? '' : '<span>' + T('pre.moves', { n: '<b>' + L.moves + '</b>' }) + '</span>') +
+            (firstBlue > 0 ? '<span class="v3-pre-reward"><img alt="" src="' + BLUE_IMG + '">+' + firstBlue + '</span>' : '') +
+          '</div>' +
+        '</div>' +
+        (L.hook && f1UmaOn() ? '' : preSlotsHTML) +
+        corridaStripHTML +
       '</div><div class="pre-info">' + infoHTML + '</div></div>' +
-      '<div class="btns"><button class="btn" id="mPlay" type="button">' + T('play') + '</button>' +
-      '<button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
-    card.classList.add('pre');
+      '<div class="btns"><button class="v3-btn-green" id="mPlay" type="button">' + T('play') + '</button></div>');
+    card.classList.add('pre', 'v3-pre');
     const tl = card.querySelector('.tut-list'), info = card.querySelector('#mInfo');
     const showInfo = (open) => {
       card.classList.toggle('info-open', open);
       info.setAttribute('aria-expanded', open);
-      // se a explicação passar da caixa, mostra um degradê embaixo (só ela rola)
       if (open && tl) requestAnimationFrame(() => { tl.classList.toggle('more', tl.scrollHeight > tl.clientHeight + 2); tl.onscroll = () => tl.classList.toggle('more', tl.scrollTop + tl.clientHeight < tl.scrollHeight - 4); });
     };
     info.onclick = () => { Sound.play('click'); showInfo(!card.classList.contains('info-open')); };
-    // 18/12: mecânica nova já abre explicada (uma vez, até a pessoa jogar); depois fica no "i" como antes
-    const isNew = !!tutKey && !(save.stars && save.stars[id]) && !(save.tutSeen && save.tutSeen[tutKey]);
-    if (isNew && !(L.campo && lessonKindOf(L))) showInfo(true);
     const picked = {};
-    card.querySelectorAll('.boost').forEach((b) => { b.onclick = () => { const k = b.dataset.k; picked[k] = !picked[k]; b.classList.toggle('on', picked[k]); b.setAttribute('aria-pressed', picked[k]); Sound.play('click'); }; });
-    const shopLink = card.querySelector('#mShop'); if (shopLink) shopLink.onclick = () => { Sound.play('click'); openShop(() => openPre(id, false)); };
+    card.querySelectorAll('.boost').forEach((b) => { b.onclick = () => { if (b.disabled) return; const k = b.dataset.k; picked[k] = !picked[k]; b.classList.toggle('on', picked[k]); b.setAttribute('aria-pressed', picked[k]); Sound.play('click'); }; });
+    const corBtn = card.querySelector('#mPreCorrida');
+    if (corBtn) corBtn.onclick = async () => {
+      corBtn.disabled = true;
+      const synced = navigator.onLine !== false && await LRCorrida.syncClock();
+      if (!corBtn.isConnected) return;
+      if (!synced || !LRCorrida.start(save)) {
+        corBtn.disabled = false;
+        corBtn.previousElementSibling.textContent = T('champ.offline');
+        return;
+      }
+      Sound.play('chest');
+      persist();
+      corBtn.closest('.v3-pre-corrida-strip')?.remove();
+      paintEnergy();
+    };
     card.querySelector('#mPlay').onclick = () => {
       Sound.init(); Sound.play('click');
-      // A nuvem pode avançar a campanha enquanto a janela estiver aberta.
       if (!window.LR_TESTE && id !== nextLevel()) { closeModal(); return openMap(); }
       payEnergy(id, false, (c) => {
-        if (isNew) (save.tutSeen || (save.tutSeen = {}))[tutKey] = 1;
         for (const k in picked) if (picked[k] && save.items[k] > 0) save.items[k]--; else delete picked[k];
         persist(); closeModal(); wipe(() => startLevel(id, picked, false, c));
       }, () => openPre(id));
@@ -5048,6 +6151,7 @@
     const firstHome = firstWin && !save.homeLesson;
     const ticketWin = firstClear && id === TICKET_AFTER_WIN && !!window.TicketAventura;
     const prevBest = hardMode ? (weeklyBest[id] || 0) : (save.best[id] || 0), isNew = state.score > prevBest && prevBest > 0;
+    let streakAntes = save.streak || 0;
     if (hardMode) {
       save.hardBest[id] = Math.max(save.hardBest[id] || 0, state.score);
       weeklyBest[id] = Math.max(prevBest, state.score);
@@ -5060,9 +6164,9 @@
       if (world > LRHome.worldOf(prevUnlocked)) track('map_unlock', { map: world + 1 });
       sendLevelWin(id);
       save.wins = (save.wins || 0) + 1;
-      const streakAntes = save.streak || 0;
-      save.streak = Math.min(3, streakAntes + 1);
-      if (streakAntes === 2 && !level.weekly && !level.rescue) premioEnergia('trilha:' + save.wins, 30);
+      const streakOn = Number.isInteger(id) && id >= (window.LRTrilha ? LRTrilha.ABRE_NA_FASE : 21) && !level.weekly && !level.rescue;
+      save.streak = streakOn ? Math.min(5, streakAntes + 1) : streakAntes;
+      if (streakOn && streakAntes === 2) premioEnergia('trilha:' + save.wins, 30);
       pfWin(id, firstClear, level);
     }
     const sealNew = !hardMode && sealCheck(level);
@@ -5073,8 +6177,12 @@
     if (!hardMode) save.coins += earned;
     const rescuedJaguar = !hardMode && id === TEMPLE_AT && !level.weekly && !level.rescue && !level.puzzle && !level.run && !!sanctuary()?.claimJaguarRescue(TEMPLE_AT);
     // diamante azul do templo: 1 por fase, só na primeira vitória (o módulo Restaurar pode assumir a regra)
-    const blueGot = firstClear && Number.isInteger(id) && !level.puzzle && !level.run
-      ? (window.LRRestaurar && LRRestaurar.reward ? LRRestaurar.reward(save, id, level.blueBonus) : LR.blueWin(save, id)) || 0 : 0;
+    const dbl = !hardMode && window.LRTrilha && LRTrilha.diamantesEmDobro(streakAntes, id, runMode());
+    const blueGot = firstClear && Number.isInteger(id) && !level.run
+      ? (window.LRRestaurar && LRRestaurar.reward ? LRRestaurar.reward(save, id, { diff: level.diff, extra: level.blueBonus || 0, double: !!dbl }) : LR.blueWin(save, id)) || 0 : 0;
+    if (!hardMode && window.LRCorrida) LRCorrida.recordWin(save, runStats.corridaFlames || 0, runStats.left || 0, level);
+    if (!hardMode && dbl && window.LRColecao && LRColecao.isUnlocked(save)) LRColecao.grantPack(save, 1);
+    if (blueGot > 0 && typeof pendingAreaPopup !== 'undefined') pendingAreaPopup = true;
     if (firstHome) save.homeLesson = 1;
     if (firstWin && !save.gemChoice && !save.skins?.gem) save.gemChoice = 1;
     persist();
@@ -5083,16 +6191,22 @@
     if (!hardMode && level.boss) { maybeReview(); if (window.LRSantuario) LRSantuario.bossWin(bossKindOf(level)); }
     Sound.play('win'); buzz([30, 60, 30, 60, 90]);
     setTimeout(() => Sound.voice('win', I18N.lang), 350);
-    // comemoração rápida (~4 s), automática, sem botões, sem popup/estrelas/tigre: só fundo de festa e ganho de diamante (todos os modos)
-    const WIN_AUTO_MS = 4000;
+    // comemoração: v3 (parapeito, placa jaguar, conchas, fogos, confete, tela de recompensa com Kai + Continuar)
+    if (Sound.setIntensity) Sound.setIntensity(0);
+    const WIN_AUTO_MS = 3500;
     const wonState = state;
     const winStartedAt = Date.now();
-    if (typeof openWinV7 === 'function' && typeof document !== 'undefined') {
-      openWinV7({ blueGot });
-    } else {
-      openModal(blueGot ? '<div class="blue-got" aria-label="' + T('blue.name') + ' +' + blueGot + '"><img alt="" src="' + BLUE_IMG + '"><b>+' + blueGot + '</b></div>' : '');
+    let winSkipped = false, wakeSkip = null;
+    const onSkip = () => { winSkipped = true; if (wakeSkip) wakeSkip(); };
+    const useWinV3 = !!(window.LRV3 && typeof document !== 'undefined');
+    if (!useWinV3) {
+      if (typeof openWinV7 === 'function' && typeof document !== 'undefined') {
+        openWinV7({ blueGot, onSkip });
+      } else {
+        openModal(blueGot ? '<div class="blue-got" aria-label="' + T('blue.name') + ' +' + blueGot + '"><img alt="" src="' + BLUE_IMG + '"><b>+' + blueGot + '</b></div>' : '');
+      }
+      winBurst(hardMode ? 18 : 16 + stars * 4);
     }
-    winBurst(hardMode ? 18 : 16 + stars * 4);
     // 29/11: o convite de login saiu da fase 3 (bem no começo) para depois do 1º chefe; continua sendo uma vez só
     const loginDue = !hardMode && id >= LOGIN_PROMPT_LEVEL && APP && CLOUD_ON && !MESA_ACCOUNT && !cloud && !save.loginPrompted && !lsGet('lr.loginAsked');
     let markDue = rescuedJaguar || (firstClear && (id === 3 || id === TEMPLE_AT) && !(save.marks || {})[id]);
@@ -5126,8 +6240,17 @@
         track('score_submit', { mode: 'hard', level: id, result: s });
       } });
     }
-    const restMs = Math.max(0, WIN_AUTO_MS - (Date.now() - winStartedAt));
-    if (restMs > 0) await gainFrames(restMs);
+    if (useWinV3) {
+      document.querySelectorAll('.brief').forEach(el => el.remove());
+      await window.LRV3.playWinV3({
+        T, fmt: fmtNum, blueGot, coinsGot: earned, movesLeft: runStats.left || 0,
+        coinImg: COIN_IMG,
+        sound: (k) => Sound.play(k),
+      });
+    } else {
+      const restMs = Math.max(0, WIN_AUTO_MS - (Date.now() - winStartedAt));
+      if (restMs > 0 && !winSkipped) await Promise.race([gainFrames(restMs), new Promise((r) => { wakeSkip = r; })]);
+    }
     if (scene !== 'play' || state !== wonState) return;
     closeModal();
     if (rescuedJaguar) {
@@ -5162,82 +6285,113 @@
     const later = card.querySelector('#mWelcomePlay'); if (later) later.onclick = seguir;
   }
 
-  // again = voltou da loja de moedas para a mesma tela (sem tocar o som nem encerrar a tentativa de novo)
-  function showLose(again) {
+  async function loseSequence() {
+    if (level.run || level.rescue) { showLose(); return; }
+    if (!calm()) {
+      loseDim = 0.3;
+      const mv = $('movesBox') || $('moves');
+      if (mv && mv.animate) mv.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0.25, transform: 'scale(1.16)' }, { opacity: 1, transform: 'scale(1)' }, { opacity: 0.25, transform: 'scale(1.16)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 400 });
+      const ki = $('kaiImg'), sad = ART.nodeImg('v7_rosto4');
+      if (ki && sad) ki.src = sad;
+      await wait(0.4);
+    } else {
+      loseDim = 0.3;
+    }
+    showLose();
+  }
+  function loseGoalLabel(g) {
+    if (level.rk && ['fire', 'pillar', 'quartz', 'orb'].includes(g.type)) return T('goal.' + g.type, { n: '' }).trim();
+    if (g.type === 'battle') return T('goal.battle', { n: '' }).trim();
+    return goalText(g);
+  }
+  function showLose(again, refused) {
     if (level.run) return runLost();
     if (level.rescue) return rescueEnd(false);
-    if (!again) {
+    if (!again && !refused) {
       Ads.gameplay(false);
-      if (level.hard || state.cursed || usedExtra) finishRun('lose', { reason: state.cursed ? 'cursed' : 'moves' });
+      if (Sound.setIntensity) Sound.setIntensity(0);
+      if (level.hard || state.cursed || coinConts >= CONT_MAX_OFFERS) finishRun('lose', { reason: state.cursed ? 'cursed' : 'moves' });
       Sound.play('lose');
     }
     const id = level.id;
-    // continuar com moedas: nunca no Difícil nem quando a derrota não é por falta de jogadas
-    const coinOk = !level.hard && !level.weekly && !level.oncinha && !state.cursed && !(level.hook && f1UmaOn());
+    const canOffer = !refused && !level.hard && !level.weekly && !level.oncinha && !state.cursed && !(level.hook && f1UmaOn()) && coinConts < CONT_MAX_OFFERS;
+    const freeMoves = canOffer && (save.items.moves || 0) > 0 ? save.items.moves : 0;
     const price = contPrice();
-    const rows = state.goals.filter((g) => !LR.goalDone(state, g)).map((g) =>
-      '<div class="goal-row"><img alt="" src="' + goalIcon(g, 80) + '"><span>' + goalText(g) + '</span><b>' + (g.type === 'score' ? fmtNum(goalLeft(g)) : goalLeft(g)) + '</b></div>').join('');
+    const pending = state.goals.filter((g) => !LR.goalDone(state, g)).map((g) => {
+      const left = goalLeft(g), tot = Math.max(left, g.target || left || 1);
+      return { g, left, tot, pct: Math.min(96, Math.max(12, Math.round(((tot - left) / tot) * 100))) };
+    }).sort((a, b) => b.left - a.left);
+    const topGoal = pending[0];
+    const restGoals = pending.slice(1);
+    const focusHTML = topGoal ? (
+      '<div class="lose-focus-goal"><img alt="" src="' + goalIcon(topGoal.g, 80) + '">' +
+      '<div class="lose-focus-info"><div class="lose-focus-head"><span>' + loseGoalLabel(topGoal.g) + '</span><b>' + topGoal.left + '</b></div>' +
+      '<div class="lose-focus-bar"><i style="width:' + topGoal.pct + '%"></i></div></div></div>'
+    ) : '';
+    const rows = restGoals.map(({ g, left }) =>
+      '<div class="goal-row"><img alt="" src="' + goalIcon(g, 80) + '"><span>' + loseGoalLabel(g) + '</span><b>' + left + '</b></div>').join('');
+    const hasStreakVases = !level.hard && !level.weekly && !level.rescue && (save.streak || 0) > 0;
+    const litN = Math.min(5, save.streak || 0);
+    const streakVasesHTML = hasStreakVases ? ('<div class="streak5-row" id="loseVases">' +
+      Array.from({ length: 5 }, (_, i) => '<img alt="" data-lit="' + (i < litN ? '1' : '0') + '" src="assets/v1/' + (i < litN ? 'vaso_aceso' : 'vaso_apagado') + '.png">').join('') +
+      '</div><div class="moves-line streak-lost">' + T('streak.lost') + '</div>') : '';
+    const kaiSad = ART.nodeImg('v7_rosto4') || '';
     const card = openModal(
       '<div class="eyebrow">' + T('level') + ' ' + id + '</div>' +
       '<h2 class="plaque-title">' + T('lose.title') + '</h2><div class="orn"><i></i></div>' +
+      (kaiSad ? '<div class="lose-kai-wrap"><img alt="" src="' + kaiSad + '">' + (refused ? '<p>' + T('lose.encourage') + '</p>' : '') + '</div>' : '') +
+      (level.diff === 'superhard' ? '<div class="lose-superhard">' + T('lose.superhard') + '</div>' : '') +
       (state.cursed ? '<p>' + T(state.escaped ? 'lose.escaped' : 'lose.cursed') + '</p>' : '') +
-      '<div class="moves-line">' + T(coinOk ? 'lose.almost' : 'lose.left') + '</div>' +
-      '<div class="goal-list">' + rows + '</div>' +
-      (!level.hard && save.streak ? '<div class="moves-line streak-lost">' + T('streak.lost') + '</div>' : '') +
+      focusHTML +
+      (rows ? '<div class="goal-list">' + rows + '</div>' : '') +
+      streakVasesHTML +
       '<div class="btns">' +
-      '<button class="btn stack" id="mExtra" type="button" hidden>' + T('lose.extra') + '<span class="sub">' + T('lose.extraAd') + '</span></button>' +
-      (coinOk ? '<button class="btn stack lose-coins' + ((save.coins || 0) < price ? ' short' : '') + '" id="mCoins" type="button" aria-label="' + T('lose.coins.aria', { n: nf(price) }) + '">' + T('lose.coins') + '<span class="sub"><img class="coin" alt="" src="' + COIN_IMG + '">' + nf(price) + '</span></button>' : '') +
-      '<button class="btn' + (id === 1 || usedExtra ? '' : ' stone') + '" id="mRetry" type="button">' + T('retry') + '</button>' +
+      (freeMoves ? '<button class="btn" id="mFreeMoves" type="button">' + T('lose.freeMoves', { n: freeMoves }) + '</button>' : '') +
+      (canOffer && !freeMoves ? '<button class="btn stack lose-coins' + ((save.coins || 0) < price ? ' short' : '') + '" id="mCoins" type="button" aria-label="' + T('lose.coins.aria', { n: nf(price) }) + '">' + T('lose.coins') + '<span class="sub"><img class="coin" alt="" src="' + COIN_IMG + '">' + nf(price) + '</span></button>' : '') +
+      '<button class="btn' + (canOffer ? ' stone' : '') + '" id="mRetry" type="button">' + T('retry') + '</button>' +
       '<button class="btn dark small" id="mMap" type="button">' + T('menu.back') + '</button></div>');
     card.classList.add('lose-card');
+    if (hasStreakVases && !again) {
+      const imgs = [...card.querySelectorAll('#loseVases img[data-lit="1"]')].reverse();
+      imgs.forEach((im, idx) => setTimeout(() => { if (im.isConnected) { im.src = 'assets/v1/vaso_apagado.png'; im.classList.add('extinguish'); } }, calm() ? 20 : 180 + idx * 150));
+    }
+    const grantPlus5 = () => {
+      loseDim = 0; coinConts++; proof.plus5++; persist();
+      Sound.play('create');
+      state.moves += 5;
+      // Em batalha: continua no campo atual (nunca volta ao campo 1)
+      closeModal(); renderHUD();
+      if (Sound.setIntensity) Sound.setIntensity(level.diff === 'superhard' ? 2 : level.diff === 'hard' ? 1 : 0);
+      Ads.gameplay(true);
+      busy = false;
+    };
+    const freeBtn = card.querySelector('#mFreeMoves');
+    if (freeBtn) freeBtn.onclick = () => {
+      save.items.moves = Math.max(0, (save.items.moves || 0) - 1);
+      track('continue_free_stock', { level: id, left: save.items.moves });
+      grantPlus5();
+    };
     const coinBtn = card.querySelector('#mCoins');
     if (coinBtn) coinBtn.onclick = () => {
       const p = contPrice(), have = save.coins || 0;
-      if (have < p) { // sem moedas: loja de moedas; ao fechar, volta para esta mesma tela (a fase e a tentativa continuam)
+      if (have < p) {
         track('continue_coins_short', { level: id, price: p, coins: have });
         openShop(() => { if (scene === 'play' && level && level.id === id && state && state.moves <= 0 && !LR.isWon(state)) showLose(true); }, 'coins', p - have);
         return;
       }
-      save.coins = have - p; coinConts++; proof.plus5++; persist();
-      track('continue_coins', { level: id, price: p, n: coinConts });
-      Sound.play('create');
-      state.moves += 5;
-      closeModal(); renderHUD();
-      Ads.gameplay(true);
-      busy = false;
+      save.coins = have - p;
+      track('continue_coins', { level: id, price: p, n: coinConts + 1 });
+      grantPlus5();
     };
-    // perdeu e desistiu (tentar de novo ou mapa) = trilha zera; se pegar +5 movimentos e vencer, mantém
     card.querySelector('#mRetry').onclick = () => {
-      Sound.play('click'); finishRun('lose', { reason: state.cursed ? 'cursed' : 'moves' }); breakStreak();
+      Sound.play('click'); loseDim = 0; finishRun('lose', { reason: state.cursed ? 'cursed' : 'moves' }); breakStreak();
       const hd = !!level.hard;
-      const retryNow = () => payEnergy(id, hd, (c) => { closeModal(); wipe(() => startLevel(id, {}, hd, c)); }, () => wipe(openMap));
-      if (id >= 4) Ads.interstitial(retryNow, { level: id, placement: 'lose_retry' }); else retryNow();
+      payEnergy(id, hd, (c) => { closeModal(); startLevel(id, {}, hd, c); }, () => wipe(openMap));
     };
     card.querySelector('#mMap').onclick = () => {
-      Sound.play('click'); finishRun('lose', { reason: state.cursed ? 'cursed' : 'moves' }); breakStreak(); closeModal();
-      const go = () => wipe(openMap);
-      if (id >= 4) Ads.interstitial(go, { level: id, placement: 'lose_map' }); else go();
+      Sound.play('click'); loseDim = 0; finishRun('lose', { reason: state.cursed ? 'cursed' : 'moves' }); breakStreak(); closeModal();
+      wipe(openMap);
     };
-    if (id > 1 && !level.hard && !usedExtra && !state.cursed) { // mantém a primeira fase focada em jogar e tentar novamente
-      Ads.offerReward({
-        level: id,
-        placement: 'lose_extra_moves',
-        anchor: card.querySelector('#mExtra'),
-        onAvailable(show) {
-          const b = card.querySelector('#mExtra');
-          if (!b) return;
-          b.hidden = false;
-          b.onclick = () => { Sound.play('click'); show(); };
-        },
-        onReward() {
-          usedExtra = true; proof.plus5++;
-          state.moves += 5;
-          closeModal(); renderHUD();
-          Ads.gameplay(true);
-          busy = false;
-        },
-      });
-    }
   }
 
   function openPause() {
@@ -5344,9 +6498,10 @@
 
   // ---------- loja do templo e vantagens ----------
   let prePuzzle = false; // quebra-cabeça é igual pra todos: sem itens na largada
+  const PRE_BOOST_IDS = ['dyn', 'seal', 'orb'];
   function boostPicker() {
     if (prePuzzle) return '';
-    const owned = SHOP.filter((it) => it.id !== 'hammer' && save.items[it.id] > 0);
+    const owned = SHOP.filter((it) => PRE_BOOST_IDS.includes(it.id) && save.items[it.id] > 0);
     // 25/10: só os ícones dos itens que ele tem (nome no aria-label); sem item, nada (a loja fica no menu)
     if (!owned.length) return '';
     return '<div class="boosts"><div class="boost-row">' +
@@ -5379,6 +6534,8 @@
   const BACK_CLOSERS = ['mBack', 'mDrX', 'mWelcomeX', 'rgBack', 'mResume', 'mFbBack', 'mEnBack', 'mFbnLater', 'mAcSkip', 'mUpdLater', 'mDrClose', 'mPrizeOk', 'mMap'];
   function androidBack() {
     if (document.hidden || document.getElementById('loading')) return 'ignorado';
+    if (document.getElementById('winV3')) { const b = document.getElementById('btnWinContinue'); if (b) b.click(); return 'winV3'; }
+    const np = document.querySelector('.v3-new-pop'); if (np) { np.remove(); return 'newPop'; }
     if (!$('modal').hidden && $('modalCard').classList.contains('jewelCard')) { finishGemChoice(null); return 'jewels'; }
     if ($('hmGuide')) { finishHomeTour(); return 'tour'; }
     if (introDone) { introDone('back'); return 'abertura'; }
@@ -5446,23 +6603,20 @@
   // tocar mostra "Libera na fase X". Quem já tem unidades (comprou na loja) pode usar antes da fase, menos o martelo:
   // ele é o 1º a liberar (fase 3) e os martelos guardados antes disso (presente de lançamento, ticket, loja) só aparecem nessa hora.
   // lote 1 (18/12, crítica): martelo sai da fase 3 (prática sem dica) pra 6 e o +3 movimentos sai da 5 pra 14
-  const BOOST_AT = { hammer: 6, moves: 14, dyn: 8, seal: 12, orb: 16 };
-  const BAR_ORDER = ['moves', 'dyn', 'hammer', 'seal', 'orb'];
-  const boostReached = (k) => reached() >= BOOST_AT[k];
-  // saves antigos: quem já tinha passado da fase de um item não recebe o aviso de "reforço novo" dele (marca uma vez só)
+  const BOOST_AT = { hammer: 6, lanca: 11, raiz: 16, tambor: 23, chuva: 32 };
+  const BAR_ORDER = ['hammer', 'lanca', 'raiz', 'tambor', 'chuva'];
+  const giftFlying = new Set();
+  const boostReached = (k) => {
+    const lv = typeof level !== 'undefined' ? level : null;
+    const cur = Math.max(reached(), (lv && Number.isInteger(lv.id) && !lv.hard && !lv.weekly) ? lv.id : 0);
+    return (typeof window !== 'undefined' && window.__lrForceReached != null ? window.__lrForceReached : cur) >= BOOST_AT[k];
+  };
   function boostGifts() {
-    if (!save.boostGift) {
-      save.boostGift = {};
-      const veteran = reached() > 1 || (save.wins || 0) > 0;
-      // martelo: quem já passou da fase 3 continua com ele liberado, sem popup retroativo
-      for (const k in BOOST_AT) if (veteran && (k === 'hammer' ? reached() > BOOST_AT.hammer : boostReached(k))) save.boostGift[k] = 1;
-      persist();
-    }
+    if (!save.boostGift) save.boostGift = {};
     return save.boostGift;
   }
   const boostGiftDue = (k) => boostReached(k) && !boostGifts()[k];
-  // quem já resgatou o presente de um reforço (save antigo) não perde o reforço quando a fase dele muda
-  const boostOpen = (k) => (k !== 'hammer' && (save.items[k] || 0) > 0) || !!boostGifts()[k] || (boostReached(k) && !boostGiftDue(k));
+  const boostOpen = (k) => !!boostGifts()[k] && !giftFlying.has(k);
   const boostBarOff = () => scene !== 'play' || !level || !state || !!(level.weekly || level.hard || level.run || level.rescue || level.puzzle || (level.hook && f1UmaOn())) || document.documentElement.classList.contains('f1-ativa');
   function boostBar() {
     let bar = $('boostBar'); if (bar) return bar;
@@ -5506,38 +6660,153 @@
       const hlk = $('btnHammer') && $('btnHammer').querySelector('.bb-lock');
       if (hlk && ART.nodeImg('v7_cadeado')) hlk.src = ART.nodeImg('v7_cadeado');
     }
+    bar.classList.add('v2-bar');
+    let anyVisible = false;
+    let firstGuideSlot = null;
     bar.querySelectorAll('.bb-slot').forEach((b) => {
-      const k = b.dataset.k, open = boostOpen(k) && !giftFlying.has(k), n = save.items[k] || 0, nEl = b.querySelector('.bb-n');
-      b.classList.toggle('locked', !open); b.classList.toggle('empty', open && !n);
-      b.querySelector('.bb-lock').hidden = open; nEl.hidden = !open;
-      b.setAttribute('aria-label', T('item.' + k) + (open ? ' ×' + n : '. ' + T('boost.at', { n: BOOST_AT[k] })));
-      if (open && nEl.dataset.n !== String(n)) { nEl.dataset.n = n; if (b.classList.contains('painted') && ART.nodeImg('s0')) { nEl.innerHTML = digitsHTML(n); nEl.classList.add('digits'); } else nEl.textContent = '×' + n; }
+      const k = b.dataset.k, open = boostOpen(k), n = save.items[k] || 0, nEl = b.querySelector('.bb-n');
+      b.hidden = !open;
+      b.classList.remove('locked');
+      b.classList.toggle('empty', open && !n);
+      b.classList.toggle('on', activeBooster === k);
+      const needGuide = open && n > 0 && !(save.boostUsed && save.boostUsed[k]);
+      b.classList.toggle('first-glow', needGuide && !activeBooster);
+      if (needGuide && !firstGuideSlot) firstGuideSlot = b;
+      if (open) anyVisible = true;
+      const lk = b.querySelector('.bb-lock'); if (lk) lk.hidden = true;
+      nEl.hidden = !open;
+      b.setAttribute('aria-label', T('item.' + k) + ' ×' + n);
+      if (open) {
+        const label = n > 0 ? String(n) : '+';
+        if (nEl.dataset.n !== label) {
+          nEl.dataset.n = label;
+          if (n > 0 && b.classList.contains('painted') && ART.nodeImg('s0')) { nEl.innerHTML = digitsHTML(n); nEl.classList.add('digits'); }
+          else { nEl.classList.remove('digits'); nEl.textContent = label; }
+        }
+      }
     });
-    const hb = $('btnHammer'), hOpen = boostOpen('hammer') && !giftFlying.has('hammer');
-    hb.classList.toggle('locked', !hOpen);
-    if (!hOpen) hb.classList.remove('empty');
-    hb.querySelector('.bb-lock').hidden = hOpen; $('hammerCount').hidden = !hOpen;
-    hb.setAttribute('aria-label', T('item.hammer') + (hOpen ? ' ×' + (save.items.hammer || 0) : '. ' + T('boost.at', { n: BOOST_AT.hammer })));
+    const hb = $('btnHammer'), hOpen = boostOpen('hammer'), hn = save.items.hammer || 0;
+    hb.hidden = !hOpen;
+    hb.classList.remove('locked');
+    hb.classList.toggle('empty', hOpen && !hn);
+    hb.classList.toggle('on', activeBooster === 'hammer');
+    const hGuide = hOpen && hn > 0 && !(save.boostUsed && save.boostUsed.hammer);
+    hb.classList.toggle('first-glow', hGuide && !activeBooster);
+    if (hGuide && !firstGuideSlot) firstGuideSlot = hb;
+    if (hOpen) anyVisible = true;
+    const hlk = hb.querySelector('.bb-lock'); if (hlk) hlk.hidden = true;
+    $('hammerCount').hidden = !hOpen;
+    if (hOpen && hn === 0) { $('hammerCount').classList.remove('digits'); $('hammerCount').textContent = '+'; }
+    hb.setAttribute('aria-label', T('item.hammer') + ' ×' + hn);
+    bar.hidden = off || !anyVisible;
+    updateBoostGuideHand(firstGuideSlot && !activeBooster && !off && !busy && !modalOpen() ? firstGuideSlot : null);
+    updateBoostHint();
+  }
+  function updateBoostGuideHand(slotEl) {
+    let h = document.getElementById('v2HandGuide');
+    if (!slotEl || calm()) { if (h) h.remove(); return; }
+    const r = slotEl.getBoundingClientRect();
+    if (!r.width) { if (h) h.remove(); return; }
+    if (!h) {
+      h = document.createElement('div'); h.id = 'v2HandGuide'; h.className = 'v2-hand-guide'; h.setAttribute('aria-hidden', 'true');
+      h.innerHTML = '<svg viewBox="0 0 64 72"><defs><linearGradient id="lrGoldPtr" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff6c4"/><stop offset="42%" stop-color="#eab342"/><stop offset="100%" stop-color="#8b5211"/></linearGradient><linearGradient id="lrStonePtr" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4e4033"/><stop offset="100%" stop-color="#1e1610"/></linearGradient><radialGradient id="lrJadePtr" cx="45%" cy="35%" r="60%"><stop offset="0%" stop-color="#b8ffea"/><stop offset="55%" stop-color="#38c49a"/><stop offset="100%" stop-color="#145c47"/></radialGradient></defs><path d="M32 68 L10 38 L21 38 L21 10 C21 6 25 4 32 4 C39 4 43 6 43 10 L43 38 L54 38 Z" fill="url(#lrStonePtr)" stroke="url(#lrGoldPtr)" stroke-width="4" stroke-linejoin="round"/><path d="M32 61 L16 40 L25 40 L25 12 L39 12 L39 40 L48 40 Z" fill="url(#lrGoldPtr)" stroke="#2c1907" stroke-width="1.8" stroke-linejoin="round"/><polygon points="32,18 38,26 32,34 26,26" fill="url(#lrJadePtr)" stroke="#241608" stroke-width="1.6"/></svg>';
+      document.body.appendChild(h);
+    }
+    h.style.left = Math.round(r.left + r.width / 2) + 'px';
+    h.style.top = Math.round(r.top - 52) + 'px';
+  }
+  function updateBoostHint() {
+    let el = document.getElementById('v2BoostHint');
+    if (!activeBooster || scene !== 'play' || modalOpen()) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'v2BoostHint'; el.className = 'v2-boost-hint'; document.body.appendChild(el); }
+    el.textContent = T('item.' + activeBooster) + ' · ' + T('boost.cancelHint');
+    el.style.top = Math.max(8, oy - 34) + 'px';
+  }
+  function cancelBooster() {
+    if (!activeBooster) return;
+    activeBooster = null; hammerMode = false; boostHover = null;
+    Sound.play('click'); updateHammerBtn();
   }
   function useBoostSlot(k) {
     if (scene !== 'play' || !state || boostBarOff()) return;
-    if (!boostOpen(k)) { Sound.play('click'); showPraise(T('boost.at', { n: BOOST_AT[k] }), 'info'); return; }
-    if (busy || LR.isWon(state) || state.moves <= 0) return;
-    if (!(save.items[k] > 0)) { Sound.play('click'); openBoostBuy(k); return; }
+    if (!boostOpen(k)) return;
+    if (busy || battleTrans || LR.isWon(state) || state.moves <= 0) return;
+    if (activeBooster === k) { cancelBooster(); return; }
+    if (!(save.items[k] > 0)) { activeBooster = null; hammerMode = false; Sound.play('click'); openBoostBuy(k); return; }
     Sound.play('click');
-    if (k === 'hammer') { hammerMode = !hammerMode; updateHammerBtn(); return; }
-    hammerMode = false;
-    save.items[k]--; runStats.items = true; persist();
-    proof.items.push({ k, at: weeklyReplay.length });
-    if (k === 'moves') state.moves += 3;
-    else {
-      const had = new Set();
-      for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) { const p = state.grid[y][x]; if (p && p.special) had.add(p); }
-      applyBoosts({ [k]: 1 });
-      for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) { const p = state.grid[y][x]; if (p && p.special && !had.has(p)) ring(x, y, 'rgba(255,215,110,0.95)', 1.3); }
+    activeBooster = k;
+    hammerMode = k === 'hammer';
+    boostHover = [Math.floor(state.W / 2), Math.floor(state.H / 2)];
+    updateHammerBtn();
+  }
+  async function confirmBooster(k, c) {
+    if (!state || busy || !(save.items[k] > 0)) { cancelBooster(); return; }
+    if (k === 'hammer') {
+      const hp = state.grid[c[1]][c[0]];
+      if (!hp || hp.kind === 'artifact') { cancelBooster(); return; }
     }
-    Sound.play('create');
-    renderHUD();
+    activeBooster = null; hammerMode = false; boostHover = null;
+    save.boostUsed = Object.assign({}, save.boostUsed, { [k]: 1 });
+    if (k === 'hammer') { updateHammerBtn(); await useHammer(c); return; }
+    save.items[k]--; runStats.items = true; persist(); updateHammerBtn();
+    proof.items.push({ k, at: weeklyReplay.length, c: [c[0], c[1]] });
+    busy = true; praiseLevel = 0;
+    if (k === 'lanca') {
+      const row = c[1];
+      v2FxList.push({ kind: 'lanca', row, t0: now, dur: calm() ? 0.15 : 0.5 });
+      Sound.play('spear'); triggerComboShake(3, 0.18);
+      for (let x = 0; x < state.W; x++) sparks(x, row, 4, '#56f0c4');
+      await wait(calm() ? 0.12 : 0.35);
+      const hits = [];
+      for (let x = 0; x < state.W; x++) if (LR.inside(state, x, row)) hits.push({ x, y: row, src: 'blast' });
+      if (state.battle) await launchBattleSpark(c[0], row, 'joia', 0);
+      await play(LR.resolve(state, { hits }));
+    } else if (k === 'raiz') {
+      const col = c[0];
+      v2FxList.push({ kind: 'raiz', col, t0: now, dur: calm() ? 0.15 : 0.62, emittedRow: state.H });
+      Sound.play('root'); triggerComboShake(3, 0.22);
+      await wait(calm() ? 0.12 : 0.42);
+      const hits = [];
+      for (let y = 0; y < state.H; y++) if (LR.inside(state, col, y)) hits.push({ x: col, y, src: 'blast' });
+      if (state.battle) await launchBattleSpark(col, c[1], 'joia', 0);
+      await play(LR.resolve(state, { hits }));
+    } else if (k === 'tambor') {
+      v2FxList.push({ kind: 'tambor', t0: now, dur: calm() ? 0.2 : 1.0 });
+      [0, 0.25, 0.5].forEach((dt0) => later(calm() ? 0 : dt0, () => { Sound.play('drum'); triggerComboShake(3, 0.12); }));
+      const prevPos = new Map();
+      for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) { const p = state.grid[y][x]; if (p) prevPos.set(p.id, [x, y]); }
+      await wait(calm() ? 0.1 : 0.45);
+      LR.tamborShuffle(state);
+      const proms = [];
+      for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
+        const p = state.grid[y][x]; if (!p) continue;
+        const from = prevPos.get(p.id) || [x, y];
+        const v = V(p, from[0], from[1]);
+        if (!calm()) proms.push(anim(0.55, (e) => { v.x = from[0] + (x - from[0]) * e; v.y = from[1] + (y - from[1]) * e - Math.sin(Math.PI * e) * 0.65; }, 'inout'));
+        else { v.x = x; v.y = y; }
+      }
+      await Promise.all(proms);
+    } else if (k === 'chuva') {
+      const targets = LR.chuvaTargets(state);
+      const hits = [];
+      const seen = new Set();
+      for (let i = 0; i < targets.length; i++) {
+        const tg = targets[i];
+        const delay = calm() ? 0 : i * 0.2;
+        v2FxList.push({ kind: 'pedra', x: tg.x, y: tg.y, t0: now + delay, dur: calm() ? 0.15 : 0.42 });
+        later(delay + (calm() ? 0.05 : 0.32), () => { Sound.play('meteor'); triggerComboShake(6, 0.25); fire(tg.x, tg.y, 16); ring(tg.x, tg.y, 'rgba(255,140,40,0.95)', 1.8); });
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = tg.x + dx, ny = tg.y + dy, key = ny * state.W + nx;
+          if (LR.inside(state, nx, ny) && !seen.has(key)) { seen.add(key); hits.push({ x: nx, y: ny, src: 'blast' }); }
+        }
+      }
+      await wait(calm() ? 0.2 : 0.95);
+      if (state.battle) {
+        await Promise.all(targets.map((tg, i) => launchBattleSpark(tg.x, tg.y, 'especial', i * 0.08)));
+      }
+      await play(LR.resolve(state, { hits }));
+    }
+    await afterMove();
   }
   // loja nova: reforço avulso só se compra aqui, com moedas, durante a fase
   function openBoostBuy(k) {
@@ -5567,24 +6836,26 @@
   // ---------- Etapa 1 (B): "Novo reforço desbloqueado!" ----------
   // Na 1ª fase em que o item libera: raios girando, painel de ouro com o item grande, nome e x3. Tocar resgata
   // 3 unidades grátis, que voam até o espaço do item na barra (o espaço só destrava quando elas chegam).
-  const BOOST_GIFT = 3, giftFlying = new Set();
+  const BOOST_GIFT = 3;
   const boostGiftNext = () => (boostBarOff() ? null : BAR_ORDER.find((k) => boostGiftDue(k)) || null);
   // 19/12 (Crítico): um card só com todos os reforços devidos, e só antes da 1ª jogada da fase.
   // A arte é a mesma da barra (v7, com alpha); a ix* tem fundo preto e virava um quadrado voando sobre o tabuleiro.
-  const boostImg = (it, size) => (V7.done && ART.nodeImg('v7_ic_' + it.id)) || itemImg(it, size);
+  const boostImg = (it, size) => (it && it.img) || (V7.done && it && ART.nodeImg('v7_ic_' + it.id)) || itemImg(it, size);
   function showBoostGift(done) {
     const ks = boostGiftNext() && !(state.moves < level.moves) ? BAR_ORDER.filter(boostGiftDue) : [];
     if (!ks.length) { if (done) done(); return; }
     if (document.querySelector('.bg-ovl')) return;
     const its = ks.map((k) => SHOP.find((x) => x.id === k)), wasBusy = busy;
+    const isVet = ks.length > 1;
     busy = true;
     const ovl = document.createElement('div');
-    ovl.className = 'bg-ovl'; ovl.setAttribute('role', 'dialog'); ovl.setAttribute('aria-modal', 'true'); ovl.setAttribute('aria-label', T('boost.new'));
-    ovl.innerHTML = '<h2 class="bg-title">' + T('boost.new') + '</h2>' +
+    ovl.className = 'bg-ovl'; ovl.setAttribute('role', 'dialog'); ovl.setAttribute('aria-modal', 'true'); ovl.setAttribute('aria-label', T(isVet ? 'boost.vetTitle' : 'boost.new'));
+    ovl.innerHTML = '<h2 class="bg-title">' + T(isVet ? 'boost.vetTitle' : 'boost.new') + '</h2>' +
       '<div class="bg-stage"><img class="bg-rays" alt="" src="assets/ui-lr/reforco/popup-raios-1024.webp"><img class="bg-panel" alt="" src="assets/ui-lr/reforco/popup-painel-ouro.webp">' +
       (its.length > 1 ? '<div class="bg-many">' + its.map((it) => '<span><img class="bg-item" alt="" src="' + boostImg(it, 128) + '"><b>x' + BOOST_GIFT + '</b></span>').join('') + '</div></div>'
         : '<img class="bg-item" alt="" src="' + boostImg(its[0], 128) + '"><b class="bg-x">x' + BOOST_GIFT + '</b></div>') +
       '<p class="bg-name">' + ks.map((k) => T('item.' + k)).join(' · ') + '</p>' +
+      '<p class="bg-desc" style="max-width:300px;margin:4px auto 10px;color:#f7f2e4;font-size:13px;text-align:center">' + (isVet ? T('boost.vetBody') : T('boost.desc.' + ks[0])) + '</p>' +
       '<button type="button" class="btn bg-claim">' + T('boost.claim') + '</button>';
     document.body.appendChild(ovl);
     Sound.play('chest');
@@ -5619,7 +6890,9 @@
   const boostSlotEl = (k) => (k === 'hammer' ? $('btnHammer') : document.querySelector('#boostBar [data-k="' + k + '"]'));
   // n cópias do ícone saem do item grande e pousam no espaço da barra, uma atrás da outra
   function flyToSlot(k, img, src, n, done) {
-    const dst = rectOf(boostSlotEl(k));
+    const slotEl = boostSlotEl(k);
+    if (slotEl) { slotEl.hidden = false; const bar = $('boostBar'); if (bar) bar.hidden = false; }
+    const dst = rectOf(slotEl);
     if (!src || !dst || calm()) { done(); return; }
     const sx = src.left + src.width / 2, sy = src.top + src.height / 2, tx = dst.left + dst.width / 2, ty = dst.top + dst.height / 2;
     let left = n;
@@ -5633,7 +6906,7 @@
       const end = () => { if (ended) return; ended = true; f.remove(); land(); };
       if (!f.animate) { end(); continue; }
       f.animate([{ transform: at(sx, sy, 1.5), opacity: 1 }, { transform: at(mx, my, 1.15), opacity: 1, offset: 0.4 }, { transform: at(tx, ty, 0.7), opacity: 1 }],
-        { duration: 820, delay: i * 140, easing: 'cubic-bezier(.5,.05,.35,1)', fill: 'both' }).onfinish = end;
+        { duration: 600, delay: i * 110, easing: 'cubic-bezier(.5,.05,.35,1)', fill: 'both' }).onfinish = end;
       setTimeout(end, 1300 + i * 140);
     }
   }
@@ -5809,17 +7082,21 @@
     const c = card.querySelector('#mPopHide');
     if (c) c.onchange = () => { if (c.checked) { popHide(id); Sound.play('click'); close(); } };
   }
-  let welcomeSync;
+  let welcomeSync, welcomeTimer = 0;
   async function maybeWelcome() {
+    if (scene === 'play') { welcomeHold = false; return; }
     // quem ainda não recebeu o presente e entra com Google: primeiro vê o que a nuvem sabe
     if (LR.welcomeDue(save, localDay())) await Promise.race([Promise.resolve(welcomeSync).catch(() => {}), new Promise((ok) => setTimeout(ok, 5000))]);
+    if (scene === 'play') { welcomeHold = false; return; }
     let tries = 0;
     const tryShow = () => {
+      welcomeTimer = 0;
+      if (scene === 'play') { welcomeHold = false; return; }
       if (!festaDue()) return popQueueEnd();
       if (popFree()) return openWelcome();
-      if (++tries < 40) setTimeout(tryShow, 700); else welcomeHold = false; // está jogando: fica para a próxima abertura
+      if (++tries < 40) welcomeTimer = setTimeout(tryShow, 700); else welcomeHold = false; // está jogando: fica para a próxima abertura
     };
-    setTimeout(tryShow, 500);
+    welcomeTimer = setTimeout(tryShow, 500);
   }
   function popQueueEnd() {
     welcomeHold = false;
@@ -5827,6 +7104,7 @@
     else queueTicket();
   }
   function openWelcome() {
+    if (scene === 'play' || !popFree()) { welcomeHold = false; return; }
     if (!festaDue()) return popQueueEnd();
     welcomeHold = true;
     popHide('festa'); // vista hoje
@@ -6664,12 +7942,26 @@
     if (immediate) enter(); else wipe(enter);
   }
   function openMenu() {
+    clearPlayOverlays();
     tutState.open = false;
     scene = 'menu'; state = null; updateHammerBtn();
     $('hud').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; $('screen-menu').hidden = false;
     paintMenu();
     if (window.LRHome) LRHome.show();
+    paintHomeEvents();
     flushHomeGain();
+    if (pendingAreaPopup && window.LRV3 && window.LRRestaurar) {
+      pendingAreaPopup = false;
+      const prog = LRHome.templeProgress(save);
+      if (prog && prog.includes('/')) {
+        const [done, total] = prog.split('/').map(Number);
+        setTimeout(() => {
+          if (scene === 'menu' && !modalOpen()) {
+            LRV3.showAreaProgressPopup({ title: T('v3.areaProgress'), subtitle: T('home.missions'), done, total });
+          }
+        }, 550);
+      }
+    }
     showConversion();
     settleMissions();
     settleRemovedRewards();
@@ -6920,12 +8212,87 @@
     if (!templeOpen()) return showPraise(lockText('temple', TEMPLE_AT), 'info');
     if (window.LRTemple) LRTemple.open(tab);
   }
+  function grantV3Reward(rew) {
+    if (!rew) return;
+    if (rew.coins > 0) { save.coins = (save.coins || 0) + rew.coins; homeGain.coins += rew.coins; }
+    if (rew.blue > 0) {
+      save.blueWins = save.blueWins || {};
+      save.blueWins['corrida:' + save.corrida.day + ':' + save.corrida.stage] = rew.blue;
+      if (window.LRRestaurar) LRRestaurar.sync(save);
+      else save.blue = (save.blue || 0) + rew.blue;
+      homeGain.blue += rew.blue;
+    }
+    if (rew.boosters > 0) {
+      const ks = ['hammer', 'lanca', 'raiz', 'tambor', 'chuva'];
+      for (let i = 0; i < rew.boosters; i++) {
+        const k = ks[i % ks.length];
+        save.items[k] = (save.items[k] || 0) + 1;
+      }
+    }
+    if (rew.pack > 0 && window.LRColecao && LRColecao.isUnlocked(save)) {
+      LRColecao.grantPack(save, rew.pack);
+    }
+    persist();
+    paintWallet();
+    paintHomeEvents();
+    flushHomeGain();
+  }
+  function openCorrida() {
+    if (!window.LRCorrida) return;
+    if (!LRCorrida.isUnlocked(save)) return showPraise(lockText('corrida', LRCorrida.ABRE_NA_FASE), 'info');
+    LRCorrida.openModalUI({
+      save, T, openModal, closeModal,
+      sound: (k) => Sound.play(k),
+      onStart: () => { persist(); paintEnergy(); paintHomeEvents(); },
+      onClaim: (res) => {
+        grantV3Reward(res.reward);
+        if (res.openedElite) showPraise(T('v3.corrida.eliteOpen'), 'info');
+      },
+    });
+  }
+  function openColecao() {
+    if (!window.LRColecao) return;
+    if (!LRColecao.isUnlocked(save)) return showPraise(lockText('colecao', LRColecao.ABRE_NA_FASE), 'info');
+    LRColecao.openAlbumUI({
+      save, T, openModal, closeModal, persist,
+      sound: (k) => Sound.play(k),
+      onReward: (rew) => grantV3Reward(rew),
+    });
+  }
+  function paintHomeEvents() {
+    if (!window.LREventos || $('screen-menu').hidden) return;
+    const tkDue = !!(ticketUnlocked() && window.TicketAventura && LR.ticketState && LR.ticketState(save, Date.now()).due);
+    LREventos.paint({
+      save, T, now: window.LRCorrida ? LRCorrida.nowMs() : Date.now(),
+      templeOpen: templeOpen(),
+      ticketUnlocked: ticketUnlocked(),
+      ticketDue: tkDue,
+      canRestore: canRestore(),
+      hasRescue: true,
+      corridaStatus: window.LRCorrida ? LRCorrida.status(save) : null,
+      colUnlocked: !!(window.LRColecao && LRColecao.isUnlocked(save)),
+      colProgress: window.LRColecao ? LRColecao.totalProgress(save) : { owned: 0, total: 81 },
+      colAttention: !!(window.LRColecao && LRColecao.hasAttention(save)),
+    }, (evId) => {
+      Sound.init(); Sound.play('click');
+      if (evId === 'corridaDoSol') openCorrida();
+      else if (evId === 'jogadaDoDia') wipe(() => startLevel('weekly'));
+      else if (evId === 'dificilSemanal') openChampions();
+      else if (evId === 'ticket') HOME_OPEN.ticket();
+      else if (evId === 'missoes') HOME_OPEN.missions();
+      else if (evId === 'resgateDoFilhote') wipe(() => startLevel('resgate'));
+      else if (evId === 'horta') HOME_OPEN.harvest();
+      else if (evId === 'santuario') HOME_OPEN.sanctuary();
+      else if (evId === 'colecao') openColecao();
+    });
+  }
   function openWorldMap() {
     if (!window.LRMapa) return HOME_OPEN.restore(availableTemple());
     if (LRMapa.isOpen()) return LRMapa.close();
     const sync = () => { persist(); LRHome.paint(); };
     LRMapa.open({
       world: [1,2,3,4].find(n=>!save.areaProgress?.[n+':finished'] && !save.areaProgress?.[n+':8:chest']) || 5, getSave: () => save, persist: sync, saveOnly: () => persist(), commitChest: next => {
+        if (window.LRColecao && LRColecao.isUnlocked(next)) LRColecao.grantPack(next, 1);
         next.savedAt = Date.now();
         try { LRStorage.setItem(SAVE_KEY, JSON.stringify(next)); } catch (_) { return false; }
         Object.assign(save, next); cloudPush(); return true;
@@ -6995,6 +8362,7 @@
       level, coins: homeShown('coins'), blue: homeShown('blue'), showStarter: !LRShop.hasStarter(save), showTicket: ticketUnlocked(),
       avatar: pfSrc(pfData().av, false), templeProgress: LRHome.templeProgress(save),
       play: T('level') + ' ' + (playable || level), canPlay: !!playable,
+      diff: (playable || level) && LEVELS[(playable || level) - 1] && LEVELS[(playable || level) - 1].v1Diff ? LEVELS[(playable || level) - 1].v1Diff.diff : '',
       labels: T2({ profile: 'home.profile', coins: 'shop.coins', blue: 'blue.name', energy: 'home.energy', settings: 'map.settings',
         harvest: 'home.harvest', sanctuary: 'home.sanctuary', ticket: 'home.ticket', starter: 'home.starter', shop: 'home.shop',
         missions: 'home.missions', home: 'home.home', guild: 'home.guild', champions: 'home.champions' }),
@@ -7003,6 +8371,10 @@
     };
   }
   function homeEnergy() {
+    if (window.LRCorrida && LRCorrida.isInfiniteLivesActive(save)) {
+      const st = LRCorrida.status(save);
+      return { n: '∞', t: energyClock(st.remaining), inf: true };
+    }
     if (!ENERGY_ON) return { n: '∞', t: '', off: true, inf: true };
     const n = energyNow(), left = energyNextIn(), inf = INFINITE_ON ? energiaInfinita.restante(save) : 0;
     const waiting = INFINITE_ON && inf === null && (!!save.energiaInfinitaAte || Object.values(save.energiaInfinitaEventos || {}).some((e) => e && !e.ate));
@@ -7022,12 +8394,21 @@
     },
     state: homeState,
     energy: homeEnergy,
+    paintEvents: paintHomeEvents,
   });
   $('btnSfx').onclick = () => { Sound.init(); Sound.setSfx(!Sound.sfx); paintMenu(); Sound.play('click'); };
   $('btnMusic').onclick = () => { Sound.init(); Sound.setMusic(!Sound.music); paintMenu(); };
 
   // ---------- o mapa saiu (12/2026): quem "voltava pro mapa" cai na tela inicial ----------
+  function clearPlayOverlays() {
+    const ds = document.getElementById('hudDiffSeal'); if (ds) ds.remove();
+    const bp = document.getElementById('battleFieldPill'); if (bp) bp.remove();
+    const bh = document.getElementById('v2BoostHint'); if (bh) bh.remove();
+    const hg = document.getElementById('v2HandGuide'); if (hg) hg.remove();
+    if (Sound.setIntensity) Sound.setIntensity(0);
+  }
   function openMap() {
+    clearPlayOverlays();
     Ads.gameplay(false);
     f1Close();
     openMenu();
@@ -7113,6 +8494,8 @@
       if (scene === 'play' && state) { paintV7HUD(); paintBoostBar(); fitBoard(); }
     };
     const merge = () => {
+      TABV2.load();
+      loadTabV2Fundos();
       const P = window.ART_V7;
       if (!P) return finish();
       for (const k in P.fundos || {}) {
@@ -7242,9 +8625,19 @@
     swap(a, b) { if (!busy) trySwap(a, b); },
     tap(c) { if (!busy) tryActivateSpecial(c); },
     cellPos(x, y) { const cr = canvas.getBoundingClientRect(); return { x: cr.left + ox + (x + 0.5) * cs, y: cr.top + oy + (y + 0.5) * cs, cs }; },
-    get state() { return state; }, get busy() { return busy; }, get scene() { return scene; },
-    get save() { return save; }, get tutorialMove() { return tutorialMove; }, openPre, startLevel, openRelics, openChallenges, openAccount, startRun, openChampions, openShop, openTutorial, closeTutorial, showUpdateNotice, openMenu, openMap,
+    get state() { return state; }, get level() { return level; }, get busy() { return busy; }, get scene() { return scene; },
+    get save() { return save; }, get activeBooster() { return activeBooster; }, get tutorialMove() { return tutorialMove; },
+    openPre, startLevel, useBoostSlot, confirmBooster, cancelBooster, showLose, loseSequence, showWin, openCorrida, openColecao, paintHomeEvents, openRelics, openChallenges, openAccount, startRun, openChampions, openShop, openTutorial, closeTutorial, showUpdateNotice, openMenu, openMap, renderHUD,
     findMove() { return state && LR.findMove(state); },
+    setupFreshAccount(lvl) {
+      window.__lrForceReached = lvl;
+      save.unlocked = lvl; save.peak = 0; save.wins = Math.max(0, lvl - 1); save.stars = {};
+      save.boostGift = {}; save.boostUsed = {};
+      save.items = { moves: 0, dyn: 0, seal: 0, orb: 0, hammer: 0, lanca: 0, raiz: 0, tambor: 0, chuva: 0 };
+      for (const k of BAR_ORDER) if (BOOST_AT[k] < lvl) { save.boostGift[k] = 1; save.items[k] = 3; save.boostUsed[k] = 1; }
+      save.streak = lvl >= 21 ? 2 : 0; save.streak5IntroSeen = lvl > 21 ? 1 : 0;
+      persist();
+    },
   };
 
   function startWebPay() {
@@ -7285,7 +8678,74 @@
     if (!window.ART_DATA) GEM3D.init();
     ART.clearCache();
     if (save.gemChoice === 1) loadV7();
+    if (window.LRCorrida) LRCorrida.syncClock();
     const loadingDone = LRCarga.fim(); // 100% só com o jogo montado
+    if (window.LR_TESTE && location.hash) {
+      const hh = location.hash;
+      const mNova = /^#nova(\d+)$/.exec(hh);
+      const mJogar = /^#jogar(\d+)$/.exec(hh);
+      const mVasos = /^#vasos(\d+)$/.exec(hh);
+      const mPre = /^#pre(\d+)$/.exec(hh);
+      const mSkin = /^#skin(obsidian|gold)(\d+)?$/i.exec(hh);
+      const mHome = /^#home(\d+)$/.exec(hh);
+      const isCorrida = hh === '#corrida';
+      const isColecao = hh === '#colecao';
+      const isWinV3 = hh === '#winv3';
+      if (mNova || mJogar || mVasos || mPre || mSkin || mHome || isCorrida || isColecao || isWinV3) {
+        loadingDone.then(async () => {
+          await v7Ready();
+          if (mNova) {
+            const lid = +mNova[1];
+            window.__lr.setupFreshAccount(lid);
+            save.tutSeen = {}; save.v3NewSeen = {}; save.tutorialDone = 0; persist();
+            startLevel(lid, {}, false, false);
+          } else if (mHome) {
+            const lid = +mHome[1];
+            save.unlocked = Math.max(save.unlocked || 1, lid); save.peak = Math.max(save.peak || 1, lid);
+            save.stars = Object.assign({ 1: 3, 2: 3 }, save.stars || {});
+            save.homeLesson = 3; save.gemChoice = 2; ticketShownDay = drDayKey(new Date()); persist();
+            openMenu();
+          } else if (isCorrida) {
+            save.unlocked = Math.max(save.unlocked || 1, 40); save.peak = Math.max(save.peak || 1, 40);
+            save.stars = Object.assign({ 1: 3, 2: 3 }, save.stars || {});
+            save.homeLesson = 3; save.gemChoice = 2; ticketShownDay = drDayKey(new Date()); persist();
+            openMenu(); setTimeout(() => openCorrida(), 120);
+          } else if (isColecao) {
+            save.unlocked = Math.max(save.unlocked || 1, 30); save.peak = Math.max(save.peak || 1, 30);
+            save.stars = Object.assign({ 1: 3, 2: 3 }, save.stars || {});
+            save.homeLesson = 3; save.gemChoice = 2; ticketShownDay = drDayKey(new Date());
+            if (window.LRColecao) { LRColecao.ensureData(save); if ((save.colecao.packs || 0) < 1) LRColecao.grantPack(save, 2); }
+            persist();
+            openMenu(); setTimeout(() => openColecao(), 120);
+          } else if (isWinV3) {
+            save.unlocked = Math.max(save.unlocked || 1, 14); save.stars = Object.assign({ 1: 3, 2: 3 }, save.stars || {});
+            save.homeLesson = 3; save.gemChoice = 2; persist();
+            await startLevel(14, {}, false, false);
+            setTimeout(() => { if (state) { runStats.left = 6; showWin(); } }, 650);
+          } else if (mVasos) {
+            const lid = +mVasos[1];
+            save.streak = 5; save.streak5IntroSeen = 0; persist();
+            startLevel(lid, {}, false, false);
+          } else if (mPre) {
+            openMenu(); setTimeout(() => openPre(+mPre[1]), 150);
+          } else if (mSkin) {
+            const sk = mSkin[1].toLowerCase();
+            const lid = +(mSkin[2] || 13);
+            if (!save.owned.includes('gem.' + sk)) save.owned.push('gem.' + sk);
+            save.skins.gem = sk;
+            persist();
+            applySkins();
+            await skinsReady();
+            for (const k of BAR_ORDER) { save.boostGift = save.boostGift || {}; save.boostGift[k] = 1; save.items[k] = Math.max(3, save.items[k] || 0); }
+            startLevel(lid, {}, false, false);
+          } else if (mJogar) {
+            const lid = +mJogar[1];
+            for (const k of BAR_ORDER) { save.boostGift = save.boostGift || {}; save.boostGift[k] = 1; save.items[k] = Math.max(3, save.items[k] || 0); }
+            startLevel(lid, {}, false, false);
+          }
+        });
+      }
+    }
     Ads.loading(false);
     // Não disputar o decodificador e a memória com as artes de outras fases durante a abertura.
     const firstBoot = needsFirstEntry(); // jogador novo vai direto da abertura para a fase 1
