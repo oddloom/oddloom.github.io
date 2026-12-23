@@ -1,8 +1,8 @@
-// Lost Relics Gameplay v3 — Item 5b: Colecao de Reliquias (abre na fase 30, 60 dias, 9 conjuntos x 9 cartas, baus 100/250/500)
+// Lost Relics Gameplay v3 — Item 5b: Colecao de Reliquias (abre na fase 20, 60 dias, 9 conjuntos x 9 cartas, baus 100/250/500)
 (function (root) {
   'use strict';
 
-  const ABRE_NA_FASE = 30;
+  const ABRE_NA_FASE = 20;
   const SEASON_DAYS = 60;
   const SEASON_MS = SEASON_DAYS * 24 * 3600 * 1000;
   const STAR_CHESTS = [
@@ -185,7 +185,7 @@
         (sp.done && !sp.claimed
           ? '<button type="button" class="v3-btn-green" id="v3ClaimSet" style="margin-bottom:8px">' + T('v3.col.claimSet') + '</button>'
           : '') +
-        '<div class="btns"><button type="button" class="btn dark small" id="v3ColBack">' + T('menu.back') + '</button></div>';
+        '<div class="btns"><button type="button" class="btn dark small" id="v3ColBack">' + T('v3.col.title') + '</button></div>';
     } else {
       const chestsHTML = STAR_CHESTS.map((ch, idx) => {
         const ok = (col.stars || 0) >= ch.cost;
@@ -276,24 +276,40 @@
     };
   }
 
+  // Itens 13-20: cartas entram viradas e abrem uma por vez, com brilho
   function showPackResultUI(opts, res) {
     const { T, openModal, sound } = opts;
     const html = res.drawn.map((d) => {
-      const stars = Array.from({ length: d.rarity }, () => '<img alt="" src="assets/v3/colecao_estrela.png">').join('');
-      return '<div class="v3-card-tile">' +
-        '<div class="v3-card-stars">' + stars + '</div>' +
-        '<img class="v3-card-med" alt="" src="' + d.set.img + '">' +
-        '<div class="v3-card-num">' + (d.isDup ? ('+' + d.rarity + ' ★') : T('v3.col.new')) + '</div>' +
-      '</div>';
+      const stars = '<img alt="" src="assets/v3/colecao_estrela.png">'.repeat(d.rarity);
+      const badge = d.isDup
+        ? '<span class="v3-card-badge v3-card-badge-dup">+' + d.rarity + '<img alt="★" src="assets/v3/colecao_estrela.png"></span>'
+        : '<span class="v3-card-badge v3-card-badge-new"><span>' + T('v3.col.new') + '</span></span>';
+      return '<div class="v3-flip"><div class="v3-flip-in"><div class="v3-flip-back" aria-hidden="true"></div>' +
+        '<div class="v3-card-tile' + (d.isDup ? ' is-dup' : ' is-new') + '">' +
+          '<div class="v3-card-stars">' + stars + '</div>' +
+          '<img class="v3-card-med" alt="' + T('v3.col.set.' + d.set.id) + '" src="' + d.set.img + '">' +
+          badge +
+        '</div></div></div>';
     }).join('');
     const card = openModal(
-      '<button type="button" class="v3-btn-close" id="mBack" aria-label="' + T('close') + '"></button>' +
-      '<h2 class="plaque-title" style="margin-bottom:8px">' + T('v3.col.packTitle') + '</h2>' +
-      '<div class="v3-col-cards">' + html + '</div>' +
-      (res.starsAdded > 0 ? '<p class="v3-corrida-rules">+' + res.starsAdded + ' ★</p>' : '') +
-      '<button type="button" class="v3-btn-green" id="v3PackOk">' + T('menu.continue') + '</button>'
+      '<button type="button" class="v3-btn-close v3-canto-x" id="mBack" aria-label="' + T('close') + '"></button>' +
+      '<h2 class="lr-faixa"><span>' + T('v3.col.packTitle') + '</span></h2>' +
+      '<div class="v3-col-cards v3-pack-cards">' + html + '</div>' +
+      '<button type="button" class="v3-btn-green v3-pack-ok" id="v3PackOk">' + T('v3.continue') + '</button>'
     );
-    card.classList.add('v3-col-card');
+    card.classList.add('v3-col-card', 'v3-pack-card', 'lr-moldura');
+    const flips = [...card.querySelectorAll('.v3-flip')];
+    const title = card.querySelector('.lr-faixa');
+    for (let px = 21, s = title.firstChild; px > 11 && s.offsetWidth > title.clientWidth * 0.76; ) title.style.fontSize = (px -= 0.5) + 'px';
+    card.querySelectorAll('.v3-card-badge-new').forEach((b) => {
+      const s = b.firstChild;
+      for (let px = 12; px > 7 && s.offsetWidth > b.clientWidth; ) b.style.fontSize = (px -= 0.5) + 'px';
+    });
+    const quiet = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    flips.forEach((f, i) => {
+      if (quiet) return f.classList.add('aberta');
+      setTimeout(() => { if (!f.isConnected) return; f.classList.add('aberta'); if (sound) sound('create'); }, 520 + i * 620);
+    });
     const back = () => { if (sound) sound('click'); openAlbumUI(opts); };
     card.querySelector('#mBack').onclick = back;
     card.querySelector('#v3PackOk').onclick = back;

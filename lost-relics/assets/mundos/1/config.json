@@ -3,14 +3,23 @@
   "nome_chave": "mundo_selva",
   "versao_arte": "ilha_v5",
   "mapa": {
-    "arquivo": "01_mapa/mapa_mundo1_ruinas.webp",
+    "arquivo": "01_mapa/mapa_mundo1_ilha.webp",
     "largura": 1024,
     "altura": 1536,
     "cor_fora_do_mapa": "#0b84ae",
     "tamanho_real_do_arquivo": [
       2048,
       3072
-    ]
+    ],
+    "costa": {
+      "arquivo": "01_mapa/costa_mundo1.webp",
+      "caixa": [
+        -160,
+        0,
+        1184,
+        1536
+      ]
+    }
   },
   "camera": {
     "inicio": "encaixar_largura",
@@ -90,7 +99,7 @@
       "construcoes": 5,
       "templo": 1,
       "ambiente": {
-        "arquivo": "07_ambiente/ambiente_area1.webp",
+        "arquivo": "07_ambiente/ambiente_area1_costa.webp",
         "caixa": [
           2,
           810,
@@ -250,11 +259,11 @@
         880
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area2.webp",
+        "arquivo": "02_nuvens/nuvem_area_2_costa.webp",
         "caixa": [
           535,
-          709,
-          1024,
+          705,
+          1089,
           1057
         ]
       },
@@ -262,7 +271,7 @@
       "construcoes": 4,
       "templo": "1:2",
       "ambiente": {
-        "arquivo": "07_ambiente/ambiente_area2.webp",
+        "arquivo": "07_ambiente/ambiente_area2_costa.webp",
         "caixa": [
           535,
           678,
@@ -391,19 +400,19 @@
         860
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area3.webp",
+        "arquivo": "02_nuvens/nuvem_area_3_costa.webp",
         "caixa": [
-          0,
-          691,
+          -64,
+          692,
           481,
-          1039
+          1049
         ]
       },
       "libera_quando": "area 2 completa",
       "construcoes": 4,
       "templo": "1:3",
       "ambiente": {
-        "arquivo": "07_ambiente/ambiente_area3.webp",
+        "arquivo": "07_ambiente/ambiente_area3_costa.webp",
         "caixa": [
           0,
           664,
@@ -532,11 +541,11 @@
         600
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area4.webp",
+        "arquivo": "02_nuvens/nuvem_area_4_costa.webp",
         "caixa": [
           669,
-          460,
-          1024,
+          456,
+          1096,
           722
         ]
       },
@@ -544,7 +553,7 @@
       "construcoes": 3,
       "templo": "1:4",
       "ambiente": {
-        "arquivo": "07_ambiente/ambiente_area4.webp",
+        "arquivo": "07_ambiente/ambiente_area4_costa.webp",
         "caixa": [
           649,
           470,
@@ -649,19 +658,19 @@
         520
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area5.webp",
+        "arquivo": "02_nuvens/nuvem_area_5_costa.webp",
         "caixa": [
-          0,
-          375,
+          -63,
+          354,
           378,
-          713
+          712
         ]
       },
       "libera_quando": "area 4 completa",
       "construcoes": 3,
       "templo": "1:5",
       "ambiente": {
-        "arquivo": "07_ambiente/ambiente_area5.webp",
+        "arquivo": "07_ambiente/ambiente_area5_costa.webp",
         "caixa": [
           0,
           405,
@@ -766,19 +775,19 @@
         370
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area6.webp",
+        "arquivo": "02_nuvens/nuvem_area_6_costa.webp",
         "caixa": [
           555,
-          182,
-          1024,
-          503
+          159,
+          1090,
+          502
         ]
       },
       "libera_quando": "area 5 completa",
       "construcoes": 4,
       "templo": "1:6",
       "ambiente": {
-        "arquivo": "07_ambiente/ambiente_area6.webp",
+        "arquivo": "07_ambiente/ambiente_area6_costa.webp",
         "caixa": [
           553,
           2,
@@ -907,11 +916,11 @@
         280
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area7.webp",
+        "arquivo": "02_nuvens/nuvem_area_7_costa.webp",
         "caixa": [
-          0,
-          92,
-          525,
+          -13,
+          89,
+          524,
           450
         ]
       },
@@ -919,7 +928,7 @@
       "construcoes": 4,
       "templo": "1:7",
       "ambiente": {
-        "arquivo": "07_ambiente/ambiente_area7.webp",
+        "arquivo": "07_ambiente/ambiente_area7_costa.webp",
         "caixa": [
           0,
           0,
@@ -1048,10 +1057,10 @@
         250
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area8.webp",
+        "arquivo": "02_nuvens/nuvem_area_8_costa.webp",
         "caixa": [
-          219,
-          0,
+          144,
+          18,
           935,
           351
         ]
@@ -1060,7 +1069,7 @@
       "construcoes": 4,
       "templo": "1:8",
       "ambiente": {
-        "arquivo": "07_ambiente/ambiente_area8.webp",
+        "arquivo": "07_ambiente/ambiente_area8_costa.webp",
         "caixa": [
           231,
           0,

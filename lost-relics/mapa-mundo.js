@@ -2188,15 +2188,39 @@
   function camera(w, vw, vh, safe = null) {
     // Cover em tela cheia: zoom mínimo (1) sempre cobre toda a viewport sem faixas de fundo nem deformação.
     const { largura: W, altura: H } = w.mapa, scale = Math.max(vw / W, vh / H);
-    const { zoom_min: min, zoom_max: max, zoom_inicial: initial = min } = w.camera;
-    const z0 = clamp(initial, min, max);
+    const { zoom_min: rawMin, zoom_max: max, zoom_inicial: initial = rawMin } = w.camera;
+    const wid = Number(w.mundo || w.id || 1);
+    const hasSea = (wid === 1 || wid === 2 || wid === 3);
     const topPad = Math.max(0, safe?.top || 0), botPad = Math.max(0, safe?.bottom || 0);
     const usableH = Math.max(1, vh - topPad - botPad);
     const centerY = topPad + usableH / 2;
+    const coast = (hasSea && Array.isArray(w.mapa.costa?.caixa)) ? w.mapa.costa.caixa : [0, 0, W, H];
+    const [cx1, cy1, cx2, cy2] = coast;
+    const cW = Math.max(1, cx2 - cx1), cH = Math.max(1, cy2 - cy1);
+    const seaMinScale = hasSea ? Math.min((vw * 0.95) / cW, (usableH * 0.96) / cH) : 0;
+    const min = hasSea ? Math.min(rawMin, seaMinScale / scale) : rawMin;
+    const z0 = clamp(initial, min, max);
     const limit = (d, extent) => clamp(d, Math.min(0, extent), Math.max(0, extent));
     function frame(z, x, y) {
-      const s = z * scale;
-      return { z, s, x: limit(x, vw - W * s), y: limit(y, vh - H * s) };
+      const cz = clamp(z, min, max), s = cz * scale;
+      const sw = W * s, sh = H * s;
+      const scw = cW * s, sch = cH * s;
+      let fx, fy;
+      if (hasSea && scw <= vw) {
+        const centerFx = (vw - scw) / 2 - cx1 * s;
+        const padX = Math.max(0, (vw - scw) / 2);
+        fx = clamp(x, centerFx - padX, centerFx + padX);
+      } else { fx = limit(x, vw - sw); }
+      if (hasSea && sch <= usableH) {
+        const centerFy = centerY - ((cy1 + cy2) / 2) * s;
+        const minFy = topPad - cy1 * s;
+        const maxFy = (vh - botPad) - cy2 * s;
+        fy = (minFy <= maxFy) ? clamp(y, minFy, maxFy) : centerFy;
+      } else if (hasSea) {
+        // Ilha maior que a área livre: o arrasto vai até as duas costas saírem de trás do topo e do menu.
+        fy = clamp(y, (vh - botPad) - cy2 * s, topPad - cy1 * s);
+      } else { fy = limit(y, vh - sh); }
+      return { z: cz, s, x: fx, y: fy };
     }
     function focus(a, zoom) {
       const [x1, y1, x2, y2] = a.caixa;
@@ -2221,7 +2245,7 @@
       const z = clamp(c.z * to.distance / from.distance, min, max);
       return frame(z, to.x - (from.x - c.x) * z / c.z, to.y - (from.y - c.y) * z / c.z);
     }
-    return { focus, focusBox, move };
+    return { focus, focusBox, move, frame, min, max, scale, hasSea };
   }
   function target(w, x, y) {
     // As áreas vêm em ordem de id. Nas interseções, a primeira fica na frente.

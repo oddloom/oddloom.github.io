@@ -272,7 +272,7 @@
     if (D.field && D.field.zones) D.field.zones.forEach((z, i) => {
       if (!i) return;
       const n = z.rects.reduce((a, r) => a + r[2] * r[3], 0), base = Math.floor((z.cost || 0) / n);
-      for (let k = 0; k < n; k++) SCHEDULE.push({ cost: base + (k < (z.cost || 0) - base * n ? 1 : 0), buildMin: z.buildMin || 0, reqKingdom: z.reqKingdom || 0 });
+      for (let k = 0; k < n; k++) SCHEDULE.push({ cost: base + (k < (z.cost || 0) - base * n ? 1 : 0), buildMin: z.buildMin || 0, reqKingdom: 0 });
     });
     function quote(id) {
       const pend = pendingZone();
@@ -281,7 +281,7 @@
       const n = zoneCellKeys(FIELD.zones[id]).length;
       const from = Math.max(0, Math.min(bought, SCHEDULE.length - n));
       const units = SCHEDULE.slice(from, from + n), last = units[units.length - 1];
-      return { id, rects: FIELD.zones[id].rects, cost: units.reduce((a, u) => a + u.cost, 0), buildMin: last.buildMin, reqKingdom: last.reqKingdom };
+      return { id, rects: FIELD.zones[id].rects, cost: units.reduce((a, u) => a + u.cost, 0), buildMin: last.buildMin, reqKingdom: 0 };
     }
     function firstClosed() {
       const pend = pendingZone();
@@ -414,8 +414,7 @@
         if (Number.isInteger(id) && id > 0 && id < FIELD.zones.length && !isOpenZone(id)) ex = quote(id);
       } else ex = nextExpansion();
       if (!ex) return fail('expand');
-      if (ex.reqKingdom && S.kingdom.built < ex.reqKingdom) return fail('kingdom', { need: ex.reqKingdom });
-      if (!spend(ex.cost, 'expand', 'area')) return fail('coins');
+            if (!spend(ex.cost, 'expand', 'area')) return fail('coins');
       const readyAt = now() + (ex.buildMin || 0) * MIN;
       if (FIELD && id !== S.area.done + 1) S.area.xpending = { zone: id, readyAt };
       else S.area.pending = { add: ex.add || null, readyAt };

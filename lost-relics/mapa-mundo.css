@@ -107,3 +107,27 @@ html[lang="hi"] #lrMapa .wm-go { line-height:1.25; overflow:visible; }
   100% { transform:translate(-50%,-152%) scale(.25); opacity:0; }
 }
 
+
+/* PARTE B v2: fundo de mar parado (Mundos 1, 2 e 3) + mascara organica da ilha */
+.mm-sea {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  background-color: #0b5d78;
+}
+.mm-sea-a {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+.mm-island-mask {
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  mask-mode: luminance;
+  z-index: 1;
+}

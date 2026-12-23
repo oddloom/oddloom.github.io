@@ -303,7 +303,7 @@
       '<header class="sp-wallet lj-head"><div class="sp-coins">' + img('contador_moedas', 'lj-bg') + '<b style="--digits:' + nf(coins).length + '">' + nf(coins) + '</b></div>' +
       '<button type="button" class="lj-x" id="mBack" aria-label="' + T('close') + '">' + img('botao_fechar') + '</button></header>' +
       (opts && opts.need ? '<p class="lj-need">' + T('shop.short.coins', { n: opts.need }) + '</p>' : '') +
-      '<div class="lj-scroll">' + offers() + visual() + '</div>');
+      '<div class="lj-scroll">' + offers() + visual() + '</div>' + (ctx.nav && root.LRHome && root.LRHome.screenNav ? '<nav class="lrw-nav" aria-label="Menu"></nav>' : ''));
     card.classList.add('shop-page', 'loja');
     fitRibbon(card);
     const scroll = card.querySelector('.lj-scroll');
@@ -319,6 +319,8 @@
       if (ctx.isOpen()) render(ctx);
     }; });
     card.querySelector('#mBack').onclick = () => { ctx.sound(); ctx.close(); };
+    const nav = card.querySelector('.lrw-nav');
+    if (nav) root.LRHome.screenNav(nav, ctx.nav.labels, 'shop', ctx.nav.onSelect);
   }
   function open(ctx, tab, opts) {
     state.tab = tab;

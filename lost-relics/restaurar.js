@@ -425,7 +425,8 @@
           '<h2><span></span><small></small></h2>' +
           '<button type="button" class="lrr-nav next" aria-label="' + esc(tr('next')) + '">' + NEXT_SVG + '</button></div>' +
         '<div class="lrr-purse" data-lr-blue-box role="img" aria-label="' + esc(tr('blue')) + '"><img alt="" draggable="false" src="' + blueImg() + '"><b data-lr-blue>' + fmtNum(whole(save.blue)) + '</b></div>' +
-      '</header>';
+      '</header>' + (S.opts.nav && root.LRHome ? '<nav class="lrw-nav lrr-navbar" aria-label="' + esc(S.opts.nav.labels.home) + '"></nav>' : '');
+    if (S.opts.nav && root.LRHome) { r.classList.add('com-nav'); root.LRHome.screenNav(r.querySelector('.lrr-navbar'), S.opts.nav.labels, S.opts.nav.current, (key) => { if (S && S.scene && S.scene.busy) return; S.opts.nav.onSelect(key); }); }
     document.body.appendChild(r);
     S.root = r; S.area = r.querySelector('.lrr-area'); S.head = r.querySelector('.lrr-head');
     r.querySelector('.lrr-back').onclick = () => { click(); close(); };
@@ -924,7 +925,7 @@
   function handleBack() { if (!S) return false; close(); return true; }
   function refresh() { if (!S) return; const save = get(); sync(save); S.pages = pagesFor(save); if (!S.pages.includes(S.page)) S.page = S.pages[0]; if (S.scene && S.scene.busy) S.dirty = true; else render(); }
 
-  const api = { refundLegacyM2, open, close: () => close(), isOpen, handleBack, refresh, reward, fly, sync, world, status, restore, retro, RETRO, STR, sfx: SND, unlockAudio: ac, _scene: () => S && S.scene };
+  const api = { refundLegacyM2, open, close: (silent) => close(silent), isOpen, handleBack, refresh, reward, fly, sync, world, status, restore, retro, RETRO, STR, sfx: SND, unlockAudio: ac, _scene: () => S && S.scene };
   root.LRRestaurar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

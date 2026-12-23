@@ -9,11 +9,11 @@ html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-sel
 .home .hm-dots i { width: 18px; height: 18px; transform: rotate(45deg); background: #7a6a48; border: 4px solid #2a1a08; box-shadow: 0 3px 6px #000a; }
 .home .hm-dots i.on { background: #ffd968; box-shadow: 0 0 16px #ffd968, 0 3px 6px #000a; }
 .home .hm-bg { position: absolute; inset: 0; background: center / cover no-repeat; }
-.home .hm-slice { position: absolute; left: 0; top: 0; width: 941px; transform-origin: 0 0; pointer-events: none; background: url(assets/inicio/interface.webp?v=84) no-repeat; }
+.home .hm-slice { position: absolute; left: 0; top: 0; width: 941px; transform-origin: 0 0; pointer-events: none; background: url(assets/inicio/interface.webp?v=92) no-repeat; }
 .home #hmTop { height: 200px; background-position: 0 0; }
 .home #hmMid { height: 1192px; background: none; }
 /* Só o fundo perde o presente e o cadeado antigos. As novas artes ficam inteiras. */
-.home #hmMid::before { content: ''; position: absolute; inset: 0; background: url(assets/inicio/interface.webp?v=84) no-repeat 0 -200px; clip-path: polygon(0 0,100% 0,100% 125px,710px 125px,710px 679px,100% 679px,100% 100%,0 100%); }
+.home #hmMid::before { content: ''; position: absolute; inset: 0; background: url(assets/inicio/interface.webp?v=92) no-repeat 0 -200px; clip-path: polygon(0 0,100% 0,100% 125px,710px 125px,710px 679px,100% 679px,100% 100%,0 100%); }
 .home #hmBot { height: 280px; background-position: 0 -1392px; }
 
 .home .hm-hit { position: absolute; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
@@ -73,11 +73,11 @@ html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-sel
 .home .hm-nav { top: 66px; width: 172px; height: 200px; }
 .home #btnShop { left: 20px; }
 .home #btnMissions { left: 196px; }
-.home #hmBuilt { position: absolute; top: -34px; left: 50%; transform: translate(-50%,-50%);
-  display: grid; place-items: center; min-width: 110px; height: 58px; padding: 0 12px 3px; border-radius: 32px;
-  border: 4px solid #ffda72; background: linear-gradient(#226456,#0a3029 72%);
-  box-shadow: inset 0 0 0 3px #422308, 0 0 0 3px #472407, 0 5px 5px #201203ad;
-  font: 700 40px/1 'Comico', var(--f-body); color: #fff9dc; white-space: nowrap; pointer-events: none;
+.home #hmBuilt { position: absolute; top: -21px; left: 74px; transform: translate(-50%,-50%); box-sizing: border-box;
+  display: grid; place-items: center; width: 134px; height: 66px; padding: 0 0 3px;
+  background: url(assets/inicio/contador-tarefas.webp) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 4px #1a0f0499);
+  font: 700 37px/1 'Comico', var(--f-body); color: #fff9dc; white-space: nowrap; pointer-events: none;
   paint-order: stroke fill; -webkit-text-stroke: 6px #241604; text-shadow: 0 3px 1px #231406; }
 .home #btnRestore { left: 384px; top: 6px; height: 260px; }
 .home #btnWeekly { left: 574px; }

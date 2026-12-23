@@ -57,6 +57,8 @@
     return new Promise((resolve) => {
       const ovl = document.createElement('div');
       ovl.className = 'v3-load-ovl';
+      const fundos = ['por-do-sol', 'ponte', 'lua', 'caverna'];
+      ovl.style.backgroundImage = 'url(assets/carregamento/carregamento-' + fundos[(showItemLoadingCard.n = (showItemLoadingCard.n || 0) + 1) % 4] + '.webp)';
       ovl.setAttribute('role', 'status');
       ovl.innerHTML =
         '<div class="v3-load-card">' +
@@ -66,7 +68,7 @@
           '<p class="v3-load-desc">' + info.desc + '</p>' +
           '<div class="v3-load-title">' + info.title + '</div>' +
         '</div>' +
-        '<div class="v3-load-tap">' + T('v3.tapContinue') + '</div>';
+        '<div class="v3-load-tap">' + T('v3.tapSkip') + '</div>';
       document.body.appendChild(ovl);
       let done = false, canTap = false;
       const finish = () => {
@@ -76,8 +78,8 @@
         ovl.classList.add('out');
         setTimeout(() => { ovl.remove(); resolve(); }, reduced() ? 20 : 200);
       };
-      const tMin = setTimeout(() => { canTap = true; }, reduced() ? 150 : 800);
-      const tMax = setTimeout(finish, reduced() ? 500 : 1500);
+      const tMin = setTimeout(() => { canTap = true; }, 300); // evita que o toque do Jogar já feche
+      const tMax = setTimeout(finish, 3200);
       ovl.onclick = () => { if (canTap) finish(); };
     });
   }
@@ -93,7 +95,7 @@
     pop.setAttribute('aria-label', info.title);
     pop.innerHTML =
       '<div class="v3-new-pop-card">' +
-        '<h3>' + T('v3.newItem') + ' · ' + info.title + '</h3>' +
+        '<h3>' + (info.title === T('v3.newItem') ? info.title : T('v3.newItem') + ' · ' + info.title) + '</h3>' +
         (info.icon ? '<img alt="" src="' + info.icon + '">' : '') +
         '<p>' + info.desc + '</p>' +
         '<small>' + T('v3.tapClose') + '</small>' +
@@ -147,6 +149,9 @@
         '</div>' +
       '</div>';
     document.body.appendChild(el);
+    // item 7: nunca cobre a faixa do topo; com a Corrida do Sol na tela, desce para baixo dela, entre as colunas
+    const strip = document.getElementById('v3EvBar'), sr = strip && !strip.hidden && strip.getBoundingClientRect();
+    if (sr && sr.height > 0) { el.classList.add('sob-faixa'); el.style.setProperty('top', Math.round(sr.bottom + 8) + 'px', 'important'); }
     const rm = () => { if (el.isConnected) el.remove(); };
     el.onclick = rm;
     setTimeout(rm, 3200);
@@ -251,6 +256,7 @@
         clearAll();
         const rw = document.createElement('div');
         rw.className = 'wv3-reward';
+        el.classList.add('no-premio'); // palavra, placa e "toque para pular" saem: não aparecem atrás do prêmio
         rw.innerHTML =
           '<h2 class="wv3-reward-title">' + T('gem.win') + '</h2>' +
           '<div class="wv3-hero">' +

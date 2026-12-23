@@ -80,12 +80,11 @@
     }
     if (level.rk) {
       s.floorRK = rows.map((row) => Array.from(row, (c) => (c === 'Q' || c === 'q' ? 2 : 0)));
-      rows.forEach((row, y) => {
-        for (const m of row.matchAll(/Pppp|pppP/g)) {
-          const dir = m[0][0] === 'P' ? 1 : -1, ax = m.index + (dir === 1 ? 0 : 3);
-          for (let i = 0; i < 4; i++) Object.assign(s.grid[y][ax + i * dir], { ax, dir, len: 4 });
-        }
-      });
+      // pilar em pé: na coluna, de cima para baixo, p p p P (P = base, que não sai do lugar)
+      for (let x = 0; x < W; x++) for (let y = 3; y < H; y++) {
+        const c = [0, 1, 2, 3].map((i) => s.grid[y - i][x]);
+        if (c[0]?.rk === 'P' && c.slice(1).every((p) => p?.rk === 'p')) c.forEach((p) => Object.assign(p, { ax: x, ay: y, pilar: true, len: 4 }));
+      }
     }
     if (s.artifactsLeft < 0) s.artifactsLeft = 0;
     // joias sem combinação pronta
@@ -549,6 +548,7 @@
       g.count++;
     }
   }
+  function litFires(s) { let n = 0; for (const row of s.grid) for (const p of row) if (p && p.rk === 'f' && p.hp === 1) n++; return n; }
   function sandLeft(s) { let n = 0; for (const row of s.sand) for (const v of row) n += v; return n; }
   // ---------- Resgate da Oncinha (01/12) ----------
   // Desafio fora das fases: cada limpeza do tabuleiro enche a barra da barreira da vez (areia, pedras, portão).
@@ -595,6 +595,52 @@
 
   // ---------- acertos (combinação, explosão) ----------
   // hits: [{x,y,src:'match'|'blast'}]. Cada casa leva no máximo 1 acerto por chamada.
+  // Véu 2x2: a combinação encostada em QUALQUER lado do bloco quebra a esfera da mesma cor (não precisa ser do lado dela).
+  // Explosão de especial em cima do véu ou encostada nele quebra 1 esfera de qualquer cor. Cada combinação de uma cor e
+  // cada explosão (h.by) quebra no máximo 1 por onda; escolhe a mais perto do golpe. Véu fechado só abre.
+  function hitVeils(s, cur, wave, opened, res) {
+    const veils = new Map();
+    const at = (x, y) => { const p = inside(s, x, y) ? s.grid[y][x] : null; return p?.rk === 'V' ? p : null; };
+    const strike = (p, h, id, color) => {
+      const key = p.ay * s.W + p.ax;
+      if (opened.has(key)) return;
+      if (!veils.has(key)) veils.set(key, new Map());
+      const strikes = veils.get(key);
+      if (!strikes.has(id)) strikes.set(id, { color, cells: [] });
+      strikes.get(id).cells.push(h);
+    };
+    for (const h of cur) {
+      const p = at(h.x, h.y);
+      if (h.src === 'adj') { if (p) strike(p, h, 'cor' + h.nearColor, h.nearColor); continue; }
+      if (h.src !== 'blast') { if (p) strike(p, h, 'golpe', null); continue; }
+      const near = new Set([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => at(h.x + dx, h.y + dy)).filter(Boolean).map((q) => s.grid[q.ay][q.ax]));
+      if (inside(s, h.x, h.y)) for (const q of near) strike(q, h, 'explosao' + (h.by ?? ''), null);
+    }
+    for (const [key, strikes] of veils) {
+      const ax = key % s.W, ay = (key - ax) / s.W;
+      const cells = [[ax, ay], [ax + 1, ay], [ax, ay + 1], [ax + 1, ay + 1]];
+      if (s.grid[ay][ax].orb === -1) {
+        opened.add(key);
+        res.rocks.push({ x: ax, y: ay, p: s.grid[ay][ax], wave, dead: false, opening: true });
+        for (const [x, y] of cells) s.grid[y][x].orb = randInt(s, Math.min(5, s.colors));
+        continue;
+      }
+      for (const { color, cells: hits } of strikes.values()) {
+        const dist = ([x, y]) => Math.min(...hits.map((h) => Math.abs(h.x - x) + Math.abs(h.y - y)));
+        const c = cells.filter(([x, y]) => { const o = s.grid[y][x].orb; return o >= 0 && (color == null || o === color); })
+          .sort((a, b) => dist(a) - dist(b))[0];
+        if (!c) continue;
+        const p = s.grid[c[1]][c[0]], colorRK = p.orb;
+        p.orb = -2; bump(s, 'orb');
+        if (cells.some(([x, y]) => s.grid[y][x].orb >= 0)) { res.rocks.push({ x: c[0], y: c[1], p, wave, dead: false, colorRK }); continue; }
+        for (const [x, y] of cells) {
+          res.rocks.push({ x, y, p: s.grid[y][x], wave, dead: true, colorRK: x === c[0] && y === c[1] ? colorRK : null });
+          s.grid[y][x] = null;
+        }
+        break;
+      }
+    }
+  }
   function applyHits(s, hits, creates) {
     const done = new Set();
     const res = { removed: [], sand: [], rocks: [], vines: [], blasts: [], created: [], clocks: [], score: 0 };
@@ -617,12 +663,13 @@
           const [tx, ty] = t;
           claimed.add(ty * s.W + tx);
           f.blast.fly.push({ x: tx, y: ty, wave, carry: f.carry || null });
-          cur.push({ x: tx, y: ty, src: 'blast' });
+          const by = 'voo' + res.blasts.length + '.' + f.blast.fly.length; // uma explosão só, mesmo levando carga
+          cur.push({ x: tx, y: ty, src: 'blast', by });
           if (f.carry) { // leva a linha / o barril até o alvo e dispara lá
             const area = specialArea(s, { special: f.carry, color: f.color }, tx, ty);
             res.blasts.push({ x: tx, y: ty, special: f.carry, color: f.color, wave, area, carried: true });
             res.score += SCORE[f.carry === 'lineH' || f.carry === 'lineV' ? 'line' : f.carry];
-            for (const [ax, ay] of area) cur.push({ x: ax, y: ay, src: 'blast' });
+            for (const [ax, ay] of area) cur.push({ x: ax, y: ay, src: 'blast', by });
           }
         }
       }
@@ -630,51 +677,33 @@
         const strikes = new Map();
         for (const { x, y } of cur) {
           const p = s.grid[y]?.[x], k = y * s.W + x;
-          if (!p?.dir || done.has(k)) continue;
+          if (!p?.pilar || done.has(k)) continue;
           done.add(k);
-          const head = s.grid[y][p.ax];
-          const entry = strikes.get(head) || { y, n: 0 };
+          const head = s.grid[p.ay][p.ax];
+          const entry = strikes.get(head) || { n: 0 };
           entry.n++; strikes.set(head, entry);
         }
-        for (const [head, { y, n }] of strikes) {
-          const row = s.grid[y], left = head.len - n;
+        for (const [head, { n }] of strikes) { // cada casa batida tira uma casa do topo
+          const x = head.ax, left = head.len - n;
           for (let i = head.len - 1; i >= left; i--) {
-            const x = head.ax + i * head.dir;
-            res.rocks.push({ x, y, p: row[x], wave, dead: true }); row[x] = null;
+            const y = head.ay - i;
+            res.rocks.push({ x, y, p: s.grid[y][x], wave, dead: true }); s.grid[y][x] = null;
           }
-          for (let i = 0; i < left; i++) row[head.ax + i * head.dir].len = left;
+          for (let i = 0; i < left; i++) s.grid[head.ay - i][x].len = left;
           if (!left) bump(s, 'pillar');
         }
       }
+      if (s.level.rk) hitVeils(s, cur, wave, opened, res);
       for (const h of cur) {
         const { x, y } = h;
         if (h.src === 'blast') s.bosses.forEach((b, i) => { if (b.kind === 'statue') blasted.add(i); });
         if (!inside(s, x, y)) continue;
         const k = y * s.W + x;
         if (done.has(k)) continue;
+        if (s.grid[y][x]?.rk === 'V') continue; // já tratado em hitVeils
         done.add(k);
         const p = s.grid[y][x];
         if (p && (p.kind === 'rock' || p.kind === 'moss')) {
-          if (p.rk === 'V') {
-            const key = p.ay * s.W + p.ax;
-            if (opened.has(key)) continue;
-            const group = s.grid.flat().filter((a) => a?.rk === 'V' && a.ax === p.ax && a.ay === p.ay);
-            if (p.orb === -1) {
-              opened.add(key);
-              res.rocks.push({ x: p.ax, y: p.ay, p: group[0], wave, dead: false, opening: true });
-              for (const a of group) a.orb = randInt(s, Math.min(5, s.colors));
-            } else if (p.orb >= 0 && (h.src !== 'adj' || cur.some((a) => a.x === x && a.y === y && (a.src === 'blast' || a.nearColor === p.orb)))) {
-              const colorRK = p.orb; p.orb = -2; bump(s, 'orb');
-              const dead = group.every((a) => a.orb === -2);
-              if (dead) {
-                for (let j = p.ay; j < p.ay + 2; j++) for (let i = p.ax; i < p.ax + 2; i++) {
-                  res.rocks.push({ x: i, y: j, p: s.grid[j][i], wave, dead, colorRK: i === x && j === y ? colorRK : null });
-                  s.grid[j][i] = null;
-                }
-              } else res.rocks.push({ x, y, p, wave, dead: false, colorRK });
-            }
-            continue;
-          }
           if (p.house || p.rk === 'h') {
             const bird = s.goals.find(g => g.type === 'bird');
             if (bird && !goalDone(s, bird)) {
@@ -684,11 +713,20 @@
             }
             continue;
           }
+          if (p.rk === 'f') { // braseiro: um acerto acende (hp 1), outro apaga (hp 2). Fica no tabuleiro; vence quem deixa todos acesos
+            if (p.hp === 1 && isWon(s)) continue; // fase já vencida: a sobra de explosões não apaga mais nada
+            p.hp = 3 - p.hp;
+            res.rocks.push({ x, y, p, dead: false, wave });
+            const acesos = litFires(s);
+            for (const g of s.goals) if (g.type === 'fire') g.count = acesos;
+            if (p.hp === 1 && !p.pago) { p.pago = true; res.score += SCORE.rock; } // só a 1ª vez pontua: acender e apagar não rende
+            continue;
+          }
           p.hp--;
           const dead = p.hp <= 0;
           res.rocks.push({ x, y, p, dead, wave, ...(dead && p.cup ? {release:'cup'} : {}) });
           if (p.kind === 'moss') s.mossHit = true;
-          if (dead) { s.grid[y][x] = null; bump(s, p.rk === 'f' ? 'fire' : p.cup ? 'cup' : p.kind); res.score += SCORE.rock; }
+          if (dead) { s.grid[y][x] = null; bump(s, p.cup ? 'cup' : p.kind); res.score += SCORE.rock; }
           continue;
         }
         if (p && p.kind === 'artifact') continue;
@@ -698,15 +736,15 @@
           s.grid[y][x] = null; res.score += SCORE.barrel;
           const area = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) area.push([x + dx, y + dy]);
           res.blasts.push({ x, y, special: 'barrel', color: null, wave, area, second: true });
-          for (const [ax, ay] of area) next.push({ x: ax, y: ay, src: 'blast' });
+          for (const [ax, ay] of area) next.push({ x: ax, y: ay, src: 'blast', by: res.blasts.length });
           continue;
         }
         // Ídolo de Pedra: combinação comum não faz nada; explosão de joia especial machuca mesmo longe dele (ver acima)
         if (p && p.kind === 'statue') continue;
         if (p && p.vine) {
           if (p.slime > 1) { p.slime--; res.vines.push({ x, y, wave, slime: true }); res.score += SCORE.vine; continue; } // gosma: 1ª combinação só afrouxa
+          res.vines.push({ x, y, wave, era: p.slime || 0 });
           p.vine = false; p.slime = 0; bump(s, 'vine'); res.score += SCORE.vine;
-          res.vines.push({ x, y, wave });
           continue;
         }
         if (s.floorRK?.[y][x] > 0) {
@@ -721,7 +759,7 @@
           const bl = { x, y, special: p.special, color: p.color, wave, area, second: p.armed };
           res.blasts.push(bl);
           res.score += SCORE[p.special === 'lineH' || p.special === 'lineV' ? 'line' : p.special];
-          for (const [ax, ay] of area) next.push({ x: ax, y: ay, src: 'blast' });
+          for (const [ax, ay] of area) next.push({ x: ax, y: ay, src: 'blast', by: res.blasts.length });
           if (p.special === 'beetle') { // depois da cruz, voa (1 ou 3 com o combo de dois escaravelhos)
             bl.fly = []; bl.carry = p.carry || null; bl.swarm = p.swarm || 1;
             for (let i = 0; i < bl.swarm; i++) flights.push({ wave: wave + BEETLE_FLY + i, blast: bl, carry: p.carry || null, color: p.color });
@@ -820,7 +858,8 @@
     const breakable = (p) => !!p && (p.kind === 'gem' || p.kind === 'rock' || p.kind === 'moss' || p.kind === 'pebble' || p.kind === 'keg');
     for (const g of s.goals) {
       if (goalDone(s, g)) continue;
-      if (['bird','cup','rock'].includes(g.type)) add(cells((p) => !!p && p.kind === 'rock'));
+      if (['bird','cup','rock'].includes(g.type)) add(cells((p) => !!p && p.kind === 'rock' && p.rk !== 'f'));
+      else if (g.type === 'fire') add(cells((p) => !!p && p.rk === 'f' && p.hp === 2)); // só os apagados
       else if (g.type === 'moss') add(cells((p) => !!p && p.kind === 'moss'));
       else if (g.type === 'vine') add(cells((p) => gem(p) && p.vine));
       else if (g.type === 'sand') add(cells((p, x, y) => s.sand[y][x] > 0 && (!p || (gem(p) && !p.vine))));
@@ -951,14 +990,7 @@
         // em cima está bloqueado: escorrega na diagonal
         const roof = s.level.rk && s.level.id === 24 && y === 5 && (x === 3 || x === 4)
           && [x - 1, x, x + 1].every((i) => s.grid[y - 1][i]?.rk === 'h');
-        let slide = roof ? [x === 3 ? -2 : 2] : order;
-        if (s.level.rk && s.level.id === 17 && (y === 6 || y === 7)) {
-          const beam = s.grid[y - 1][x];
-          if (beam?.dir) {
-            const edge = beam.ax + beam.dir * beam.len;
-            slide = [edge - x];
-          }
-        }
+        const slide = roof ? [x === 3 ? -2 : 2] : order;
         for (const dx of slide) {
           const nx = x + dx, ny = y - 1;
           if (ny < 0 || !inside(s, nx, ny)) continue;
@@ -1722,7 +1754,7 @@
       let w = 0;
       if (battleCols.has(x)) w += 4;
       if (s.bosses && s.bosses.some((b) => b.hp > 0 && bossCells(s, b).some(([bx, by]) => bx === x && by === y))) w += 4;
-      if (p && (p.kind === 'rock' || p.kind === 'moss' || p.vine || p.bomb || p.rk)) w += 3;
+      if (p && !(p.rk === 'f' && p.hp === 1) && (p.kind === 'rock' || p.kind === 'moss' || p.vine || p.bomb || p.rk)) w += 3;
       if (s.sand[y][x] > 0 || (s.floorRK && s.floorRK[y][x] > 0)) w += 3;
       if (p && p.kind === 'gem' && collectColors.has(p.color)) w += 1;
       return w;

@@ -1,6 +1,7 @@
-/* Fundo vivo da Home (Mundo 1): um canvas WebGL sobre #hmBg, usando a própria arte + uma máscara de 19 KB.
-   Máscara: R = cachoeiras, G = lago, B = folhagem (parada; só evita sombra em cima dela). Ciclo exato de 12 s.
-   Integração: copiar este arquivo e mascara-m1.webp; incluir <script src="fundo-vivo.js"></script> depois de home.js.
+/* Fundo vivo da Home (Mundos 1 e 2): um canvas WebGL sobre #hmBg, usando a própria arte + máscara RGB opaca.
+   Máscara: R = cachoeiras, G = lagoa, B = folhagem do chão (parada; só evita sombra em cima dela)
+   e, no cenário 2, cristais acima da linha do chão. Sem alfa: WebP com alfa 0 apaga o RGB e a água para. Ciclo exato de 12 s.
+   Um só canvas e um só contexto WebGL: trocar de cenário só troca as duas texturas e solta as antigas.
    Opções: window.LR_FUNDO = { nivel: 'suave' | 'viva', mascara: 'assets/inicio/mascara-m1.webp' }.
    Sem WebGL, com "reduzir movimento" ou em aparelho lento demais, fica o fundo parado de sempre. */
 (function (root) {
@@ -10,21 +11,57 @@
     suave: { agua: 0.55, lago: 0.6, raio: 0.20, sombra: 0.14, n: 22 },
     viva:  { agua: 0.90, lago: 1.0, raio: 0.38, sombra: 0.22, n: 40 }
   };
-  var W = 941, H = 1671, CICLO = 12, MAXN = 40;
+  var CICLO = 12, MAXN = 40;
+  var CENAS = {
+    '1': {
+      arte: 'assets/inicio/fundo-1.webp',
+      mascara: cfg.mascara || 'assets/inicio/mascara-m1.webp',
+      w: 941, h: 1671,
+      bruma: [[495, 812, 75, 48], [652, 835, 80, 46], [668, 655, 65, 34]],
+      chaoY: [1015, 1090],
+      raioOrig: [735, -30],
+      raioPerto: [40, 170],
+      raioLonge: [1150, 160],
+      raioAng1: [0.55, -0.10],
+      raioAng2: [-1.35, -0.80],
+      brilhoAb: [720, 40, 230, 230],
+      cristal: 0.0
+    },
+    '2': {
+      arte: 'assets/inicio/fundo-2.webp',
+      mascara: 'assets/inicio/mascara-m2.webp',
+      w: 942, h: 1670,
+      bruma: [
+        [360, 735, 45, 26], [470, 738, 60, 26], [560, 738, 55, 26],
+        [670, 735, 40, 24], [755, 745, 35, 20], [560, 645, 45, 20], [560, 565, 40, 18]
+      ],
+      chaoY: [1000, 1080],
+      raioOrig: [560, 40],
+      raioPerto: [40, 170],
+      raioLonge: [950, 160],
+      raioAng1: [0.65, 0.30],
+      raioAng2: [-0.75, -0.40],
+      brilhoAb: [560, 70, 200, 160],
+      cristal: 1.0
+    }
+  };
 
   var VS = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
   var FS = [
     '#ifdef GL_FRAGMENT_PRECISION_HIGH', 'precision highp float;', '#else', 'precision mediump float;', '#endif',
     'uniform sampler2D uArt, uMask, uNoise;',
-    'uniform vec2 uOff, uSize; uniform float uCanvasH, p;',
+    'uniform vec2 uOff, uSize, uArtSize, uChaoY, uRaioOrig, uRaioPerto, uRaioLonge, uRaioAng1, uRaioAng2;',
+    'uniform vec4 uBruma[7], uBrilhoAb;',
+    'uniform int uBrumaN;',
+    'uniform float uCanvasH, p, uCristal;',
     'uniform float kAgua, kLago, kRaio, kSombra;',
-    'const vec2 ART = vec2(941.0, 1671.0); const float TAU = 6.2831853;',
+    'const float TAU = 6.2831853;',
     'float n(vec2 u){ return texture2D(uNoise, u).r; }',
     'float n2(vec2 u){ return texture2D(uNoise, u).g; }',
     'float bruma(vec2 px, vec2 c, vec2 r){ vec2 d = (px - c) / r; return max(0.0, 1.0 - dot(d, d)); }',
     'void main(){',
     '  vec2 frag = vec2(gl_FragCoord.x, uCanvasH - gl_FragCoord.y);',
-    '  vec2 uv = (frag - uOff) / uSize; vec2 px = uv * ART;',
+    '  vec2 uv = (frag - uOff) / uSize; vec2 px = uv * uArtSize;',
     '  vec3 m = texture2D(uMask, uv).rgb;',
     /* folhas e cipós ficam parados (pedido do Moa) */
     '  vec2 d = vec2(0.0);',
@@ -35,7 +72,7 @@
     /* lago: ondulação horizontal */
     '  float onda = sin(px.y * 0.21 - TAU * 8.0 * p + n(px / 900.0) * 6.0);',
     '  d.x += onda * 2.6 * kLago * m.g;',
-    '  vec3 c = texture2D(uArt, uv + d / ART).rgb;',
+    '  vec3 c = texture2D(uArt, uv + d / uArtSize).rgb;',
     '  float fio = smoothstep(0.52, 0.82, f1 * 0.55 + f2 * 0.45);',
     '  float vale = smoothstep(0.48, 0.18, f1 * 0.45 + f2 * 0.55);',
     '  c += vec3(0.75, 0.92, 1.0) * fio * m.r * kAgua * 0.75;',
@@ -46,21 +83,27 @@
     '  c += vec3(0.85, 1.0, 0.92) * smoothstep(0.40, 0.62, g1 * g2) * m.g * kLago * 0.85;',
     /* bruma no pé das quedas */
     '  float nb = n(vec2(px.x / 500.0 + p, px.y / 500.0 - p * 2.0));',
-    '  float br = bruma(px, vec2(495.0, 812.0), vec2(75.0, 48.0)) + bruma(px, vec2(652.0, 835.0), vec2(80.0, 46.0)) + bruma(px, vec2(668.0, 655.0), vec2(65.0, 34.0));',
+    '  float br = 0.0;',
+    '  for (int i = 0; i < 7; i++) { if (i < uBrumaN) br += bruma(px, uBruma[i].xy, uBruma[i].zw); }',
     '  c = mix(c, vec3(0.90, 0.98, 1.0), clamp(br * smoothstep(0.3, 0.75, nb) * kAgua * 0.75, 0.0, 0.8));',
-    /* luz no chão de pedra: não desliza (nada de "folha mexendo"), só muda de intensidade bem devagar */
-    '  float chao = smoothstep(1015.0, 1090.0, px.y) * (1.0 - m.b);',
+    /* luz no chão de pedra: não desliza, só muda de intensidade bem devagar */
+    '  float chao = smoothstep(uChaoY.x, uChaoY.y, px.y) * (1.0 - m.b);',
     '  float s = mix(n(px / 2100.0), n2(px / 1700.0 + 0.31), 0.5 + 0.5 * sin(TAU * p));',
     '  c *= 1.0 - vec3(0.85, 0.75, 0.95) * smoothstep(0.50, 0.70, s) * chao * kSombra;',
     '  c += vec3(1.0, 0.85, 0.45) * smoothstep(0.46, 0.28, s) * chao * kSombra * 0.35;',
-    /* raios de sol do topo direito */
-    '  vec2 r = px - vec2(735.0, -30.0); float dist = length(r); float ang = atan(r.x, r.y);',
+    /* raios de sol */
+    '  vec2 r = px - uRaioOrig; float dist = length(r); float ang = atan(r.x, r.y);',
     '  float a1 = smoothstep(0.50, 0.80, n(vec2(ang * 0.42, 0.13)));',
     '  float a2 = smoothstep(0.52, 0.82, n2(vec2(ang * 0.60 + 0.3, 0.71)));',
     '  float luz = a1 * (0.55 + 0.45 * sin(TAU * 2.0 * p)) + a2 * (0.55 + 0.45 * sin(TAU * 3.0 * p + 2.1));',
-    '  luz *= smoothstep(1150.0, 160.0, dist) * smoothstep(40.0, 170.0, dist) * smoothstep(0.55, -0.1, ang) * smoothstep(-1.35, -0.8, ang);',
-    '  luz += bruma(px, vec2(720.0, 40.0), vec2(230.0, 230.0)) * (0.25 + 0.25 * sin(TAU * 2.0 * p));',
+    '  luz *= smoothstep(uRaioLonge.x, uRaioLonge.y, dist) * smoothstep(uRaioPerto.x, uRaioPerto.y, dist) * smoothstep(uRaioAng1.x, uRaioAng1.y, ang) * smoothstep(uRaioAng2.x, uRaioAng2.y, ang);',
+    '  luz += bruma(px, uBrilhoAb.xy, uBrilhoAb.zw) * (0.25 + 0.25 * sin(TAU * 2.0 * p));',
     '  c = 1.0 - (1.0 - clamp(c, 0.0, 1.0)) * (1.0 - vec3(1.0, 0.93, 0.62) * clamp(luz * kRaio, 0.0, 1.0));',
+    /* cristais (cenário 2): canal B acima da linha do chão */
+    '  float cr = m.b * (1.0 - step(uChaoY.x - 16.0, px.y)) * uCristal;',
+    '  float ph = n(px / 260.0);',
+    '  float tw = smoothstep(0.80, 1.0, 0.5 + 0.5 * sin(TAU * (p * 2.0 + ph * 3.0)));',
+    '  c += vec3(0.55, 1.0, 1.0) * tw * cr * 0.45;',
     '  gl_FragColor = vec4(c, 1.0);',
     '}'
   ].join('\n');
@@ -83,7 +126,7 @@
     '  float a = (g * g * 0.6 + smoothstep(0.4, 0.1, d)) * vA; gl_FragColor = vec4(vec3(1.0, 0.95, 0.62) * a, a); }'
   ].join('\n');
 
-  function ruido() { /* textura 256x256 que se repete sem emenda, gerada no aparelho (0 KB de download) */
+  function ruido() {
     var S = 256, C = 32, cel = S / C, semente = 1234567;
     function rnd() { semente = (semente * 16807) % 2147483647; return semente / 2147483647; }
     var grade = [0, 1].map(function () { var a = []; for (var i = 0; i < C * C; i++) a.push(rnd()); return a; });
@@ -103,11 +146,10 @@
 
   function imagem(src) { return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = no; i.src = src; }); }
 
-  function criar(alvo, arte, mascara, nivel) {
+  function criar(alvo) {
     var cv = document.createElement('canvas');
     cv.className = 'hm-vivo'; cv.setAttribute('aria-hidden', 'true');
     cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
-    // Um buffer vazio é transparente. A arte original continua no CSS por baixo.
     var gl = cv.getContext('webgl', { alpha: true, antialias: false, depth: false, powerPreference: 'low-power' });
     if (!gl) return null;
     function prog(v, f) {
@@ -122,15 +164,30 @@
       return pr;
     }
     var fundo = prog(VS, FS), pontos = prog(VSP, FSP);
-    function tex(unidade, fonte, repetir) {
-      var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unidade); gl.bindTexture(gl.TEXTURE_2D, t);
+    var texturas = [null, null, null], def = null, W = 1, H = 1, brumaArr = new Float32Array(28);
+    function tex(unidade, fonte, repetir, rgba) {
+      if (texturas[unidade]) gl.deleteTexture(texturas[unidade]);
+      var t = texturas[unidade] = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unidade); gl.bindTexture(gl.TEXTURE_2D, t);
       var w = repetir ? gl.REPEAT : gl.CLAMP_TO_EDGE;
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       if (fonte.length) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, fonte);
-      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, fonte);
+      else {
+        var fmt = rgba ? gl.RGBA : gl.RGB;
+        gl.texImage2D(gl.TEXTURE_2D, 0, fmt, fmt, gl.UNSIGNED_BYTE, fonte);
+      }
     }
-    tex(0, arte, false); tex(1, mascara, false); tex(2, ruido(), true);
+    // a máscara guarda dados, não cor: sem conversão
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    tex(2, ruido(), true, true);
+    function trocar(arte, mascara, nova) {
+      tex(0, arte, false, false); tex(1, mascara, false, false);
+      def = nova; W = def.w; H = def.h;
+      brumaArr.fill(0);
+      for (var b = 0; b < def.bruma.length && b < 7; b++) brumaArr.set(def.bruma[b], b * 4);
+      if (gl.getError() !== gl.NO_ERROR) throw new Error('WebGL');
+    }
     var quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     var semente = 7; function rnd() { semente = (semente * 16807) % 2147483647; return semente / 2147483647; }
@@ -145,17 +202,28 @@
       var cw = alvo.clientWidth, ch = alvo.clientHeight;
       if (!cw || !ch) return false;
       var dpr = Math.min(root.devicePixelRatio || 1, 2);
-      var k = Math.min(dpr, 760 / cw) * escala; /* teto de ~1,2 milhão de pixels */
+      var k = Math.min(dpr, 760 / cw) * escala;
       var w = Math.round(cw * k), h = Math.round(ch * k);
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      var s = Math.max(w / W, h / H), ox = (w - W * s) / 2, oy = (h - H * s) / 2; /* igual a background: center/cover */
+      var s = Math.max(w / W, h / H), ox = (w - W * s) / 2, oy = (h - H * s) / 2;
       var N = NIVEIS[api.nivel] || NIVEIS.suave, p = (seg % CICLO) / CICLO;
       gl.viewport(0, 0, w, h); gl.disable(gl.BLEND);
       gl.useProgram(fundo); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
       gl.enableVertexAttribArray(aF); gl.vertexAttribPointer(aF, 2, gl.FLOAT, false, 0, 0);
       gl.uniform1i(u(fundo, 'uArt'), 0); gl.uniform1i(u(fundo, 'uMask'), 1); gl.uniform1i(u(fundo, 'uNoise'), 2);
       gl.uniform2f(u(fundo, 'uOff'), ox, oy); gl.uniform2f(u(fundo, 'uSize'), W * s, H * s);
+      gl.uniform2f(u(fundo, 'uArtSize'), W, H);
+      gl.uniform2f(u(fundo, 'uChaoY'), def.chaoY[0], def.chaoY[1]);
+      gl.uniform2f(u(fundo, 'uRaioOrig'), def.raioOrig[0], def.raioOrig[1]);
+      gl.uniform2f(u(fundo, 'uRaioPerto'), def.raioPerto[0], def.raioPerto[1]);
+      gl.uniform2f(u(fundo, 'uRaioLonge'), def.raioLonge[0], def.raioLonge[1]);
+      gl.uniform2f(u(fundo, 'uRaioAng1'), def.raioAng1[0], def.raioAng1[1]);
+      gl.uniform2f(u(fundo, 'uRaioAng2'), def.raioAng2[0], def.raioAng2[1]);
+      gl.uniform4f(u(fundo, 'uBrilhoAb'), def.brilhoAb[0], def.brilhoAb[1], def.brilhoAb[2], def.brilhoAb[3]);
+      gl.uniform4fv(u(fundo, 'uBruma'), brumaArr);
+      gl.uniform1i(u(fundo, 'uBrumaN'), def.bruma.length);
       gl.uniform1f(u(fundo, 'uCanvasH'), h); gl.uniform1f(u(fundo, 'p'), p);
+      gl.uniform1f(u(fundo, 'uCristal'), def.cristal);
       gl.uniform1f(u(fundo, 'kAgua'), N.agua); gl.uniform1f(u(fundo, 'kLago'), N.lago);
       gl.uniform1f(u(fundo, 'kRaio'), N.raio); gl.uniform1f(u(fundo, 'kSombra'), N.sombra);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -167,26 +235,33 @@
       gl.drawArrays(gl.POINTS, 0, N.n);
       return true;
     }
-    return { cv: cv, gl: gl, desenhar: desenhar, reduzir: function () { escala *= 0.66; return escala > 0.4; } };
+    return { cv: cv, gl: gl, trocar: trocar, desenhar: desenhar, reduzir: function () { escala *= 0.66; return escala > 0.4; } };
   }
 
-  var api = { nivel: cfg.nivel || 'suave', ativo: false, manual: false, render: null };
-  var cena = null, raf = 0, montando = false, falhou = false;
+  var api = { nivel: cfg.nivel || 'suave', ativo: false, manual: false, render: null, cenas: CENAS };
+  var cena = null, cenaW = null, raf = 0, montandoW = null, falhou = false, semArte = {};
+  function semImagem(w, e) { semArte[w] = 1; if (root.console) console.warn('Fundo vivo: cenário ' + w + ' ficou parado:', (e && e.message) || 'imagem'); }
   var quieto = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   function parar() {
     cancelAnimationFrame(raf); raf = 0; api.ativo = false;
     if (cena) cena.cv.style.display = 'none';
   }
+  function destruir() {
+    parar();
+    if (cena) {
+      var velha = cena; cena = null; cenaW = null;
+      velha.cv.remove();
+      var solta = !velha.gl.isContextLost() && velha.gl.getExtension('WEBGL_lose_context'); if (solta) solta.loseContext(); api.canvas = null; api.render = null; }
+  }
   function falha(e) {
     falhou = true;
-    parar();
-    if (cena) cena.cv.remove();
+    destruir();
     if (e && root.console) console.warn('Fundo vivo desligado:', e.message);
   }
   function quadro(seg, verificar) {
     try {
-      if (cena.gl.isContextLost() || !cena.desenhar(seg)) return false;
+      if (!cena || cena.gl.isContextLost() || !cena.desenhar(seg)) return false;
       if (verificar && cena.gl.getError() !== cena.gl.NO_ERROR) throw new Error('WebGL');
       return true;
     } catch (e) { falha(e); return false; }
@@ -196,27 +271,30 @@
     function passo(t) {
       raf = requestAnimationFrame(passo);
       var dt = ultimo ? t - ultimo : 0;
-      if (ultimo && dt < 30) return; /* 30 quadros por segundo */
+      if (ultimo && dt < 30) return;
       ultimo = t;
       if (api.manual) return;
       if (dt) { soma += Math.min(dt, 500); q++; }
-      if (q === 90) { /* aparelho lento: baixa a resolução; se ainda assim travar, volta ao fundo parado */
-        if (soma / q > 55 && !cena.reduzir()) { falhou = true; parar(); return; }
+      if (q === 90) {
+        if (cena && soma / q > 55 && !cena.reduzir()) { falhou = true; parar(); return; }
         soma = 0; q = 0;
       }
+      if (!cena) return parar();
       if (!quadro(t / 1000, q === 0)) falha();
     }
     raf = requestAnimationFrame(passo);
   }
 
   function permitido(bg) {
-    return bg && bg.dataset.w === '1' && !quieto.matches && !document.hidden && !falhou &&
+    return bg && !!CENAS[bg.dataset.w] && !quieto.matches && !document.hidden && !falhou && !semArte[bg.dataset.w] &&
       !document.querySelector('#loading, #screen-menu[hidden], #intro:not([hidden]), #modal:not([hidden]), .tk-ovl, #lr-ranking, #lrRestaurar');
   }
   function avaliar() {
     var tela = document.getElementById('screen-menu'), bg = document.getElementById('hmBg');
     if (!tela || !permitido(bg)) return parar();
-    if (cena) {
+    var w = bg.dataset.w;
+    if (cena && cenaW !== w) parar();
+    if (cena && cenaW === w) {
       if (api.ativo) return;
       if (!quadro(performance.now() / 1000, true)) return falha();
       cena.cv.style.display = '';
@@ -225,15 +303,22 @@
       laco();
       return;
     }
-    if (montando) return;
-    montando = true;
-    var url = (/url\(["']?([^"')]+)/.exec(bg.style.backgroundImage) || [])[1];
-    Promise.all([imagem(url), imagem(cfg.mascara || 'assets/inicio/mascara-m1.webp')]).then(function (im) {
-      montando = false;
-      if (!permitido(bg)) return;
-      cena = criar(bg, im[0], im[1], api.nivel);
-      if (!cena) return falha();
-      cena.cv.addEventListener('webglcontextlost', function () { falha(); });
+    if (montandoW === w) return;
+    montandoW = w;
+    var def = CENAS[w];
+    var url = (/url\(["']?([^"')]+)/.exec(bg.style.backgroundImage) || [])[1] || def.arte;
+    Promise.all([imagem(url), imagem(def.mascara)]).catch(function (e) { if (montandoW === w) montandoW = null; semImagem(w, e); }).then(function (im) {
+      if (!im || montandoW !== w) return;
+      montandoW = null;
+      if (!permitido(bg) || bg.dataset.w !== w) return;
+      if (!cena) {
+        cena = criar(bg);
+        if (!cena) return falha();
+        var minha = cena;
+        cena.cv.addEventListener('webglcontextlost', function () { if (cena === minha) falha(); });
+      }
+      cena.trocar(im[0], im[1], def);
+      cenaW = w;
       api.render = function (seg) { return api.ativo && quadro(seg, true); };
       api.canvas = cena.cv;
       avaliar();

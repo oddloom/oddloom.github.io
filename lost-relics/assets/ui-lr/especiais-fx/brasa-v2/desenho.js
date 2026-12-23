@@ -51,7 +51,7 @@ function desenharVoo(ctx, atlas, imagens, evento) {
       for (let j = 0; j < n; j++) {
         const u0 = Math.max(0, q-st.rastro*(1-j/n)), u1 = Math.max(0, q-st.rastro*(1-(j+1)/n));
         const [x0,y0] = pos(u0), [x1,y1] = pos(u1);
-        ctx.lineWidth = Math.max(1, st.larguras[k]*casa*(.4+.6*(j+1)/n));
+        ctx.lineWidth = Math.max(1, st.larguras[k]*casa*(.08+.92*(j+1)/n));
         ctx.beginPath(); ctx.moveTo(x0+desloc[0],y0+desloc[1]); ctx.lineTo(x1+desloc[0],y1+desloc[1]); ctx.stroke();
       }
     }

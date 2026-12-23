@@ -242,6 +242,7 @@
     $('hmBlue').setAttribute('aria-label', s.labels.blue + ': ' + s.blue);
     $('hmEnergy').setAttribute('aria-label', s.labels.energy);
     $('hmGear').setAttribute('aria-label', s.labels.settings);
+    $('hmJoia').setAttribute('aria-label', s.labels.jewels);
     paintEnergy();
     slot('hmHarvest', s.labels.harvest, false, s.locks.temple);
     slot('btnTemple', s.labels.sanctuary, false, s.locks.temple);
@@ -290,10 +291,12 @@
     on('btnTemple', () => api.open('sanctuary'));
     on('hmTicket', () => api.open('ticket'));
     on('hmStarter', () => api.open('starter'));
+    on('hmJoia', () => api.open('jewels'));
     on('btnShop', () => api.open('shop'));
     on('btnMissions', () => api.open('missions'));
     swipeInit();
-    on('btnRestore', () => backToCurrent());
+    // no mapa e nas telas do templo o botão do meio volta para a Home; na Home, volta ao cenário atual
+    on('btnRestore', () => ((root.LRMapa && root.LRMapa.isOpen()) || (root.LRRestaurar && root.LRRestaurar.isOpen()) ? api.open('home') : backToCurrent()));
     on('btnWeekly', () => api.open('champions'));
     on('btnChallenges', () => api.open('guild'));
     root.addEventListener('resize', layout);

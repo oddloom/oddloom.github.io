@@ -43,8 +43,9 @@
   }
 
   async function open(ctx, previous = null) {
+    window.LRTransicaoArea?.carregar();
     if (active) return false;
-    const id = ctx.world || 1, base = 'assets/mundos/' + id + '/';
+    const id = ctx.world || 1, base = 'assets/mundos/' + id + '/', hasSea = (id === 1 || id === 2 || id === 3);
     const host = document.getElementById('screen-menu');
     const board = document.createElement('section');
     board.id = 'lrMapa';
@@ -175,8 +176,10 @@
       scene.style.transition = animated && !calm() ? 'transform 460ms cubic-bezier(.25,.8,.25,1)' : 'none';
       scene.style.transform = 'translate3d(' + next.x + 'px,' + next.y + 'px,0) scale(' + next.s + ')';
       // Se o WebView atrasar a pintura da camada ampliada, o fundo parado mostra a própria arte (nunca o verde vazio).
-      view.style.backgroundSize = (w.mapa.largura * next.s) + 'px ' + (w.mapa.altura * next.s) + 'px';
-      view.style.backgroundPosition = next.x + 'px ' + next.y + 'px';
+      if (!hasSea) {
+        view.style.backgroundSize = (w.mapa.largura * next.s) + 'px ' + (w.mapa.altura * next.s) + 'px';
+        view.style.backgroundPosition = next.x + 'px ' + next.y + 'px';
+      }
     }
     // ---------- partículas no canvas nativo 1024x1536 do mapa ----------
     function fxLoop() {
@@ -792,6 +795,24 @@
       if (!w || !view.clientWidth || !view.clientHeight) return;
       const topH = Math.max(58, (topUi?.offsetHeight || 64) + 4);
       cam = M.camera(w, view.clientWidth, view.clientHeight, { top: topH, bottom: botH });
+      if (hasSea && !view.querySelector('.mm-sea')) {
+        view.style.backgroundImage = 'none';
+        const seaUrl = 'assets/restaurar/mar/mar_mundo' + id + '.webp';
+        const seaEl = document.createElement('div');
+        seaEl.className = 'mm-sea';
+        seaEl.innerHTML = '<div class="mm-sea-a" style="background-image:url(' + seaUrl + ')"></div>';
+        view.insertBefore(seaEl, scene);
+      }
+      window._LRMapaDebug = {
+        id, hasSea,
+        getCam: () => ({ min: cam.min, max: cam.max, scale: cam.scale, pos, W: w.mapa.largura, H: w.mapa.altura, vw: view.clientWidth, vh: view.clientHeight }),
+        setZoom: (z) => {
+          const s = z * cam.scale;
+          const cx = (view.clientWidth - w.mapa.largura * s) / 2;
+          const cy = (view.clientHeight - w.mapa.altura * s) / 2;
+          paint(cam.frame(z, cx, cy), false);
+        }
+      };
       if (selectedArea && selectedArea.mapa_unico) {
         focusAreaWithPanel(selectedArea, false);
       } else {
@@ -970,7 +991,7 @@
       syncPieces();
       focus = M.current(s, w);
       if (!selectedArea) {
-        paint(cam.focus(focus, false), true);
+        if (!locked.has(focus.id)) paint(cam.focus(focus, false), true); // área nova: quem leva a câmera é o portal
       } else {
         renderPanel(selectedArea);
       }
@@ -995,9 +1016,9 @@
             anchorEl.hidden = true;
             board.classList.remove('area-open');
           }
-          paint(cam.focus(a, false), true);
         }
-        await delay(calm() ? 0 : 450);
+        // portal padrão primeiro (a câmera troca atrás dele); depois a névoa da área abre. Nenhum bicho entra.
+        await LRTransicaoArea(() => { if (!disposed) paint(cam.focus(a, false), false); });
         if (disposed) return;
         await reveal(a.id);
         if (disposed || save() !== s) break;
@@ -1123,6 +1144,7 @@
       fxCtx = fxCanvas.getContext('2d');
       fxCtx?.scale(0.5, 0.5);
       scene.prepend(image(base + w.mapa.arquivo, 'wm-base'));
+      if (w.mapa.costa) scene.prepend(place(image(base + w.mapa.costa.arquivo, 'wm-costa'), w.mapa.costa.caixa));
       view.style.backgroundImage = 'url("' + base + w.mapa.arquivo + '")'; view.style.backgroundRepeat = 'no-repeat';
       buildPieceLayers();
       await scenery(false,true);
@@ -1136,7 +1158,7 @@
         btn.onclick = e => { if (!e.detail) openArea(a.id); };
         scene.append(btn); buttons.set(a.id, btn);
       }
-      const baseAndFog = [...scene.querySelectorAll('.wm-base, .wm-fog, .wm-lock')].map(img => img.decode().catch(() => {}));
+      const baseAndFog = [...scene.querySelectorAll('.wm-base, .wm-costa, .wm-fog, .wm-lock')].map(img => img.decode().catch(() => {}));
       await Promise.all([...baseAndFog, ...pieceDecodes]);
       while (!disposed && (!board.clientWidth || !board.clientHeight || document.getElementById('loading'))) {
         await new Promise(requestAnimationFrame);

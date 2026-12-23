@@ -2,9 +2,11 @@
 (function (root) {
   'use strict';
   const Q = {
-    v0: 6, a: 60, vmax: 22,
-    stagger: 0.03, diagWait: 0.02,
-    squashH: 0.08, stretchW: 0.06, squashT: 0.06, backT: 0.10,
+    // v2 item 11: parte parada e acelera (8 casas = 0,55 s, cerca de 0,07 s por casa); colunas com 0,02 s entre si;
+    // no pouso achata até 0,9 da altura em 0,08 s e volta com um quique leve
+    v0: 0, a: 150, vmax: 16,
+    stagger: 0.02, diagWait: 0.02,
+    squashH: 0.10, stretchW: 0.06, squashT: 0.08, backT: 0.10,
     maxLandSoundsPerFrame: 3,
   };
 
@@ -34,11 +36,11 @@
   function landScale(tSinceLand) {
     if (tSinceLand < 0) return { sx: 1, sy: 1 };
     if (tSinceLand < Q.squashT) {
-      const k = tSinceLand / Q.squashT;
+      const k = Math.sin((Math.PI / 2) * tSinceLand / Q.squashT);
       return { sx: 1 + Q.stretchW * k, sy: 1 - Q.squashH * k };
     }
     const k = Math.min(1, (tSinceLand - Q.squashT) / Q.backT);
-    const e = 1 - Math.pow(1 - k, 3);
+    const e = 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2); // passa um pouco do tamanho e assenta
     return { sx: 1 + Q.stretchW * (1 - e), sy: 1 - Q.squashH * (1 - e) };
   }
 

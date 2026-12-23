@@ -65,7 +65,7 @@
 .lrw-level { left: 83%; font-size: 3.1cqw; white-space: nowrap; color: #ffe39a; font-family: Georgia, serif; text-shadow: 0 .3cqw 0 #5a3305, 0 0 .5cqw #06402f, 0 0 1.6cqw #19c79a; }
 .lrw .lrw-animal { left: 19.3%; width: 12%; height: 100%; }
 .lrw .lrw-profile { left: 43%; width: 35%; height: 100%; }
-.lrw-nav { position: absolute; inset: auto 0 0; height: var(--lrw-nav-h); background: url(assets/inicio/interface.webp?v=84) center bottom/100% auto no-repeat; pointer-events: none; }
+.lrw-nav { position: absolute; inset: auto 0 0; height: var(--lrw-nav-h); background: url(assets/inicio/interface.webp?v=92) center bottom/100% auto no-repeat; pointer-events: none; }
 .lrw-nav button { position: absolute; top: 24%; width: 19%; height: 71%; border-radius: 20%; pointer-events: auto; }
 .lrw-nav .lrw-shop { left: 1.5%; }
 .lrw-nav .lrw-missions { left: 20%; }
