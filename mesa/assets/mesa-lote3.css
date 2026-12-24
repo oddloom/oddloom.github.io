@@ -1,0 +1,40 @@
+/* Lote 3. Entra depois das folhas das Damas e do lote 2. */
+
+/* BUG-08 Domino, celular em pe: o placar ganha a faixa livre logo abaixo dos botoes (a mesma de "Duplas"), sem empurrar a mesa. */
+@media (max-width:560px) and (orientation:portrait){
+:root:root:root:root body .domino-mesa .domino-cabecalho .placar-cabecalho{position:absolute;top:100%;left:8px;max-width:calc(100vw - 130px);height:30px;min-height:30px;margin:0;padding:0 12px;gap:6px;font-size:13px;overflow:visible;white-space:nowrap}
+:root:root:root:root:root:root:root:root:root body .domino-mesa .domino-cabecalho>.atalhos{margin-left:auto}
+/* Rodada dobrada: o "x2" nao fica mais em cima do nome da modalidade. */
+:root:root:root:root body .domino-mesa .topo-jogo:has(.dobro) .domino-modalidade{right:50px;translate:0}
+/* O relogio termina antes do botao de figurinhas, que flutua a direita. */
+:root:root:root:root body .domino-mesa .domino-status{padding-right:58px}
+}
+
+/* BUG-09 Bomb: "Como jogar" fechado vira um "?" redondo dentro da barra, ao lado de voltar. Aberto continua o mesmo painel. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .topo-espera>.bomb-regras:not([open]){position:static;flex:none}
+:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .topo-espera>.bomb-regras:not([open]) summary{box-sizing:border-box;width:34px;height:34px;min-height:34px;padding:0;justify-content:center;border-radius:50%}
+:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .topo-espera>.bomb-regras:not([open]) summary::after{content:"?";font-size:15px}
+
+/* BUG-10 Stop e Desenhe: icones escuros no fundo claro. Uma regra comum a todos os jogos pintava de branco por cima. */
+:root:root:root:root:root:root:root:root:root body :is(.gartic-tela,.stop-tela) :is(.atalhos>button,.atalhos>a,.atalhos>.domino-mais,.atalhos>.domino-mais>summary,.atalhos>.partida-pessoas,.atalhos>.partida-pessoas>summary,.topo-espera>.com-icone){color:#1f2d36!important}
+:root:root:root:root:root:root:root:root:root body :is(.gartic-tela,.stop-tela) :is(.atalhos>button:not(.recolher-atalhos),.atalhos>a,.atalhos>.domino-mais,.atalhos>.partida-pessoas,.topo-espera>.com-icone){background:radial-gradient(120% 90% at 28% 0,#ffffffe6,#fff0 60%),linear-gradient(#fffc,#eef4f6b3)!important}
+
+/* BUG-11 Ludo, celular em pe: nomes em duas colunas, inteiros. */
+@media (max-width:560px) and (orientation:portrait){
+:root:root:root:root body .ludo-tela .ludo-jogadores{grid-template-columns:repeat(2,minmax(0,1fr))}
+:root:root:root:root body .ludo-tela .ludo-jogador span{max-width:none}
+/* O tabuleiro e 28px mais largo que a coluna e saia so pela direita; agora sobra igual dos dois lados. */
+:root:root:root:root:root:root:root body .ludo-tela>.ludo-tabuleiro.ludo-tabuleiro{margin-inline:calc((100% - min(100% + 28px,100dvh - var(--ludo-resto)))/2)}
+}
+
+/* BUG-12 Japones em tela estreita: palavra inteira na mesma linha. */
+@media (max-width:400px){
+:root:root:lang(ja) .barra.barra-moderna .aba-rotulo{font-size:10px;letter-spacing:-.05em;white-space:nowrap}
+:root:root:lang(ja) .jogos-colorido .card-jogo strong{word-break:keep-all;font-size:15px;letter-spacing:-.07em;max-width:86px}
+}
+
+/* Conferencia do topo: a frase de estado do Bomb passava 10px da tela, e o titulo do Desenhe caia em 3 linhas em 360. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-estado{max-width:calc(100% - 20px)}
+@media (max-width:380px){
+:root:root .gartic-tela .topo-espera :is(h1,h2){font-size:13px}
+}
