@@ -1,0 +1,13 @@
+/* Lote 2 - Truco: no celular em pe, placar + 8 botoes nao cabem numa linha; os botoes descem para a segunda. */
+@media (max-width:560px){
+:root:root:root:root body .tela-truco .topo-jogo{flex-wrap:wrap;row-gap:6px}
+:root:root:root:root body .tela-truco .topo-jogo>.atalhos{margin-left:auto}
+}
+/* Tela baixa: a mesa passa a comecar embaixo dos botoes, sem os robos encostarem neles. */
+@media (max-width:560px) and (max-height:700px){
+:root:root:root:root body .tela-truco .topo-jogo{row-gap:2px}
+:root:root:root:root body .tela-truco .arena{align-content:safe center;padding-top:10px}
+}
+/* Lote 2 - Stop: verde proprio atras da imagem do botao. Sem ela (carregando ou falhou) o texto creme sumia no creme. */
+.stop-tela.stop-premium :is(.stop-confirmar,.stop-voltar)::after{content:"";z-index:-2;position:absolute;inset:4px 3px 5px;border-radius:999px;background:linear-gradient(#1c6b4c,#0b3a29);pointer-events:none}
+.stop-tela.stop-premium .stop-confirmar:disabled::after{background:linear-gradient(#5f7f73,#4a6a5e)}

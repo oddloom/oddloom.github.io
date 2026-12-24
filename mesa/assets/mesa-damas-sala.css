@@ -1,0 +1,10 @@
+/* Damas no celular: o selo da regra ganha uma linha propria e nao fica mais embaixo dos botoes do topo.
+   Com os botoes recolhidos ha espaco na mesma linha, entao nada muda. */
+@media (max-width: 600px) {
+  :root:root:root:root:root:root:not([data-atalhos-recolhidos="1"]) body .damas-mesa .topo-damas:has(.damas-regra-selo) { flex-wrap: wrap; row-gap: 6px; }
+  :root:root:root:root:root:root:not([data-atalhos-recolhidos="1"]) body .damas-mesa .topo-damas > div:first-of-type:has(> .damas-regra-selo) { display: contents; }
+  :root:root:root:root:root:root:not([data-atalhos-recolhidos="1"]) body .damas-mesa .topo-damas .damas-regra-selo { order: 3; }
+  /* Em tela baixa (360x640) o conteudo centralizado passava do topo e cortava os botoes, sem como rolar ate eles.
+     "safe" so muda algo quando o conteudo nao cabe. */
+  :root:root:root:root:root:root body .tela-damas.damas-mesa { justify-content: safe center; }
+}
