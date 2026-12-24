@@ -1,0 +1,13 @@
+/* Portal de pedra: transicao unica entre areas. So transform/opacity (leve na GPU). */
+.lr-portal { position: fixed; inset: 0; z-index: 90; overflow: hidden; pointer-events: auto; contain: strict; }
+.lr-portal .pf { position: absolute; top: 0; bottom: 0; left: 0; width: 50.2%; transform: translateX(-125%); will-change: transform; }
+.lr-portal .pf.d { left: auto; right: 0; transform: translateX(125%); }
+.lr-portal .pf::before { content: ''; position: absolute; inset: 0; background: url(assets/transicao/portal-folha.webp) right center / cover no-repeat; }
+.lr-portal .pf.d::before { transform: scaleX(-1); }
+/* aro partido ao meio: cada metade anda com a sua folha */
+.lr-portal { --aro: min(56vw, 34vh, 300px); }
+.lr-portal .pf::after { content: ''; position: absolute; right: 0; top: calc(50% - var(--aro) / 2); width: calc(var(--aro) / 2); height: var(--aro);
+  background: url(assets/ui-lr/aro.webp) left center / var(--aro) var(--aro) no-repeat; }
+.lr-portal .pf.d::after { right: auto; left: 0; background-position: right center; }
+.lr-portal .ps { position: absolute; left: 50%; top: 50%; width: calc(var(--aro) * .66); margin: calc(var(--aro) * -.33) 0 0 calc(var(--aro) * -.33);
+  opacity: 0; will-change: transform, opacity; }
