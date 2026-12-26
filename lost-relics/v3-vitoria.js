@@ -72,7 +72,7 @@
     const formation = {
       line: { count: 4, special: 'lineH' },
       barrel: { count: 5, special: 'barrel' },
-      idol: { count: 5, special: 'v7_sol' },
+      idol: { count: 5, special: 'idol' },
       beetle: { count: 4, special: 'beetle', square: true },
     }[key] || null;
     return { key, title, desc: lines[0], lines, icon, formation };

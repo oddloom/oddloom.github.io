@@ -424,44 +424,6 @@
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
-  function drawIdol(ctx, S) {
-    ctx.save();
-    const halo = ctx.createRadialGradient(0, 0, S * 0.1, 0, 0, S * 0.5);
-    halo.addColorStop(0, 'rgba(255,220,120,0.55)'); halo.addColorStop(1, 'rgba(255,200,80,0)');
-    ctx.fillStyle = halo; ctx.fillRect(-S / 2, -S / 2, S, S);
-    const gold = ctx.createRadialGradient(-S * 0.12, -S * 0.2, S * 0.02, 0, 0, S * 0.45);
-    gold.addColorStop(0, '#fff4c2'); gold.addColorStop(0.35, '#f5c94f'); gold.addColorStop(0.8, '#b67b14'); gold.addColorStop(1, '#6e4708');
-    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = S * 0.08; ctx.shadowOffsetY = S * 0.05;
-    ctx.beginPath();
-    ctx.moveTo(-S * 0.3, -S * 0.12);
-    ctx.bezierCurveTo(-S * 0.32, -S * 0.46, S * 0.32, -S * 0.46, S * 0.3, -S * 0.12);
-    ctx.lineTo(S * 0.26, S * 0.2);
-    ctx.quadraticCurveTo(S * 0.2, S * 0.42, 0, S * 0.43);
-    ctx.quadraticCurveTo(-S * 0.2, S * 0.42, -S * 0.26, S * 0.2);
-    ctx.closePath();
-    ctx.fillStyle = gold; ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.lineWidth = Math.max(1, S * 0.02); ctx.strokeStyle = '#6b470a'; ctx.stroke();
-    // orelhas
-    for (const sx of [-1, 1]) { roundRect(ctx, sx * S * 0.3 - S * 0.05, -S * 0.08, S * 0.1, S * 0.22, S * 0.04); ctx.fillStyle = '#c99027'; ctx.fill(); ctx.stroke(); }
-    // faixa da testa
-    ctx.fillStyle = 'rgba(110,70,8,0.55)'; ctx.fillRect(-S * 0.28, -S * 0.2, S * 0.56, S * 0.05);
-    ctx.fillStyle = 'rgba(255,240,190,0.6)'; for (let i = -2; i <= 2; i++) ctx.fillRect(i * S * 0.1 - S * 0.015, -S * 0.2, S * 0.03, S * 0.05);
-    // olhos
-    for (const sx of [-1, 1]) {
-      ctx.beginPath(); ctx.ellipse(sx * S * 0.12, -S * 0.04, S * 0.075, S * 0.04, 0, 0, Math.PI * 2);
-      ctx.fillStyle = '#2b1b05'; ctx.fill();
-      ctx.beginPath(); ctx.arc(sx * S * 0.12, -S * 0.04, S * 0.022, 0, Math.PI * 2);
-      ctx.fillStyle = '#ff5a3c'; ctx.fill();
-    }
-    // nariz e boca
-    ctx.strokeStyle = 'rgba(90,58,6,0.8)'; ctx.lineWidth = Math.max(1, S * 0.018);
-    ctx.beginPath(); ctx.moveTo(0, -S * 0.02); ctx.lineTo(-S * 0.03, S * 0.1); ctx.lineTo(S * 0.03, S * 0.1); ctx.stroke();
-    roundRect(ctx, -S * 0.1, S * 0.18, S * 0.2, S * 0.05, S * 0.02); ctx.fillStyle = '#4a2f04'; ctx.fill();
-    sparkle(ctx, -S * 0.14, -S * 0.28, S * 0.08, 0.9);
-    ctx.restore();
-  }
-
   function drawChest(ctx, S) {
     ctx.save();
     const halo = ctx.createRadialGradient(0, 0, S * 0.1, 0, 0, S * 0.52);
@@ -732,15 +694,15 @@
       ctx.restore();
     });
     const v4 = p.special && window.LREspeciais?.peca(p.special); // foguete, bomba e escaravelho (assets/especiais-v4)
-    if (v4) return sprite('v4' + p.special, S, (ctx) => { const w = S * 100 / 78; ctx.drawImage(v4, -w / 2, -w / 2, w, w); });
+    if (v4) return sprite('v4' + p.special, S, (ctx) => { const w = p.special === 'idol' ? S * 0.92 : S * 100 / 78; ctx.drawImage(v4, -w / 2, -w / 2, w, w); });
     if (p.special === 'nova' && p.color != null) return sprite('nova' + p.color, S, (ctx) => drawNova(ctx, S, p.color));
     if (AI.pieces.chest) {
       if (p.kind === 'rock') return sprite('ar' + p.hp, S, (ctx) => drawAIPiece(ctx, 'rock' + Math.min(3, Math.max(1, p.hp)), S, 1.08));
       if (p.kind === 'artifact') return sprite('achest', S, (ctx) => drawAIPiece(ctx, 'chest', S, 1.12));
-      if (p.special === 'idol' || p.color == null) return sprite('aorb', S, (ctx) => { const o = AI.fx.sunorb; if (o) { const k = S * 1.25 / Math.max(o.width, o.height); ctx.drawImage(o, -o.width * k / 2, -o.height * k / 2, o.width * k, o.height * k); } else drawAIPiece(ctx, 'orb', S, 1.12); });
+      if (p.special === 'idol' || p.color == null) { const b = window.LREspeciais?.peca('idol'); if (b) return sprite('v4idol', S, (ctx) => { const w = S * 0.92; ctx.drawImage(b, -w / 2, -w / 2, w, w); }); }
     }    if (p.kind === 'rock') return sprite('r' + p.hp, S, (ctx) => drawRock(ctx, S, p.hp));
     if (p.kind === 'artifact') return sprite('chest', S, (ctx) => drawChest(ctx, S));
-    if (p.special === 'idol' || p.color == null) return sprite('idol', S, (ctx) => drawIdol(ctx, S)); // ídolo já usado numa combinação perde o "special" mas continua sendo ídolo
+    if (p.special === 'idol' || p.color == null) { const b = window.LREspeciais?.peca('idol'); if (b) return sprite('v4idol', S, (ctx) => { const w = S * 0.92; ctx.drawImage(b, -w / 2, -w / 2, w, w); }); }
     return gemSprite(p.color, S, f);
   }
   const vineSprite = (S) => sprite('seal', S, (ctx) => drawSeal(ctx, S));
@@ -761,13 +723,11 @@
     else if (key === 'rock' && drawAIPiece(ctx, 'rock3', px, 1)) {}
     else if (key === 'vine') { paintGem(ctx, GEMS[1], px * 0.3); drawSeal(ctx, px * 0.95); }
     else if (key === 'chest' && drawAIPiece(ctx, 'chest', px, 1)) {}
-    else if (key === 'idol' && drawAIPiece(ctx, 'orb', px, 1)) {}
-    else if (key === 'idol' && AI.fx.sunorb) { const o = AI.fx.sunorb, k = px * 1.1 / o.width; ctx.drawImage(o, -o.width * k / 2, -o.height * k / 2, o.width * k, o.height * k); }
+    else if (key === 'idol') { const b = window.LREspeciais?.peca('idol'); if (b) ctx.drawImage(b, -px * 0.46, -px * 0.46, px * 0.92, px * 0.92); else return 'assets/especiais-v4/bola_luz.webp'; }
     else if (key === 'sand') drawSand(ctx, px * 0.9, 1);
     else if (key === 'rock') drawRock(ctx, px, 2);
     else if (key === 'vine') { paintGem(ctx, GEMS[1], px * 0.32); drawVine(ctx, px * 0.95); }
     else if (key === 'chest') drawChest(ctx, px * 1.1);
-    else if (key === 'idol') drawIdol(ctx, px);
     else if (key === 'coin' && drawAIPiece(ctx, 'coin', px, 1.05)) {}
     // energia (30/10): o orbe solar pintado; sem ele, um sol dourado desenhado
     else if (key === 'sun' && AI.fx.sunorb) { const o = AI.fx.sunorb, k = px * 1.15 / Math.max(o.width, o.height); ctx.drawImage(o, -o.width * k / 2, -o.height * k / 2, o.width * k, o.height * k); }

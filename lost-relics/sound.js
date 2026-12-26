@@ -226,14 +226,18 @@
     idolCharge(opt) {
       if (!canPlay('idolCharge', 0.05)) return;
       const dur = typeof opt === 'object' && opt && opt.dur ? opt.dur : 0.30;
-      const t = ctx.currentTime, peakT = t + Math.max(0.06, dur - 0.01);
+      const t = ctx.currentTime, peakT = t + Math.max(0.06, dur - 0.012), longo = dur > 0.6;
       const o1 = ctx.createOscillator(), g1 = ctx.createGain(); g1.gain.value = 0.0001;
-      o1.type = 'sine'; o1.frequency.setValueAtTime(340, t); o1.frequency.exponentialRampToValueAtTime(1020, peakT);
-      g1.gain.setValueAtTime(0.015, t); g1.gain.exponentialRampToValueAtTime(0.24, peakT); g1.gain.linearRampToValueAtTime(0.0001, t + dur);
+      o1.type = 'sine'; o1.frequency.setValueAtTime(longo ? 310 : 340, t); o1.frequency.exponentialRampToValueAtTime(longo ? 1120 : 1020, peakT);
+      g1.gain.setValueAtTime(0.012, t);
+      if (longo) g1.gain.exponentialRampToValueAtTime(0.085, t + dur * 0.72);
+      g1.gain.exponentialRampToValueAtTime(longo ? 0.17 : 0.24, peakT); g1.gain.linearRampToValueAtTime(0.0001, t + dur);
       o1.connect(g1); g1.connect(sfxBus); o1.start(t); o1.stop(t + dur + 0.03);
       const o2 = ctx.createOscillator(), g2 = ctx.createGain(); g2.gain.value = 0.0001;
-      o2.type = 'triangle'; o2.frequency.setValueAtTime(510, t); o2.frequency.exponentialRampToValueAtTime(1530, peakT);
-      g2.gain.setValueAtTime(0.01, t); g2.gain.exponentialRampToValueAtTime(0.14, peakT); g2.gain.linearRampToValueAtTime(0.0001, t + dur);
+      o2.type = 'triangle'; o2.frequency.setValueAtTime(longo ? 465 : 510, t); o2.frequency.exponentialRampToValueAtTime(longo ? 1680 : 1530, peakT);
+      g2.gain.setValueAtTime(0.008, t);
+      if (longo) g2.gain.exponentialRampToValueAtTime(0.05, t + dur * 0.72);
+      g2.gain.exponentialRampToValueAtTime(longo ? 0.10 : 0.14, peakT); g2.gain.linearRampToValueAtTime(0.0001, t + dur);
       o2.connect(g2); g2.connect(sfxBus); o2.start(t); o2.stop(t + dur + 0.03);
     },
     idolBurst(mode) {

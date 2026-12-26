@@ -37,10 +37,11 @@
     { id: 'gem.ticket1', slot: 'gem', own: 'gem.ticket1', value: 'ticket1', art: 'assets/skins-lr/ticket1/topaz.webp', name: 'codex.gem.ticket1' },
     { id: 'gem.ticket2', slot: 'gem', own: 'gem.ticket2', value: 'ticket2', art: 'assets/skins-lr/ticket2/topaz.webp', name: 'codex.gem.ticket2' },
   ];
-  const ITEM_ART = { hammer: 'booster_martelo', orb: 'booster_orbe_sol', moves: 'booster_ampulheta' };
+  const ITEM_ART = { hammer: 'booster_martelo', moves: 'booster_ampulheta' };
   const boostIcons = Object.fromEntries(Object.entries(ITEM_ART).map(([key, name]) => [key, BASE + name + '.webp']));
   const FOGUETE = 'assets/especiais-v4/foguete.webp'; // a chave histórica dyn entrega Foguetes
-  const boostIcon = (key) => (key === 'dyn' ? FOGUETE : boostIcons[key]);
+  const BOLA_LUZ = 'assets/especiais-v4/bola_luz.webp';
+  const boostIcon = (key) => (key === 'dyn' ? FOGUETE : key === 'orb' ? BOLA_LUZ : boostIcons[key]);
   const K = ['offers', 'visual', 'packs', 'coins', 'jewels', 'effects', 'popular', 'best', 'soon', 'app', 'equip', 'equipped', 'buy', 'cancel'];
   const TXT = {
     pt: ['Ofertas', 'Visual', 'PACOTES', 'MOEDAS', 'JOIAS', 'EFEITOS', 'MAIS POPULAR', 'MELHOR VALOR', 'EM BREVE', 'NO APP', 'EQUIPAR', 'EQUIPADO', 'COMPRAR REFORÇO', 'CANCELAR'],

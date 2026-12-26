@@ -15,7 +15,10 @@
   function preload() {
     if (pedido || typeof Image === 'undefined') return pedido;
     for (const key of ['nova', 'estrela', 'halo18']) abrirImagem('assets/ui-lr/especiais-fx/' + key + '.png').then(b => { arte[key] = b; }, () => {});
-    pedido = Promise.all(Object.keys(PECAS).map(k => abrirImagem(PECAS[k]).then(b => { pecas[k] = b; }, () => {})));
+    pedido = Promise.all([
+      ...Object.keys(PECAS).map(k => abrirImagem(PECAS[k]).then(b => { pecas[k] = b; }, () => {})),
+      ...Object.values(COR).map(c => abrirImagem(PASTA + 'joia_marcada_' + c + '.webp').then(b => { marcadas[c] = b; }, () => {})),
+    ]);
     pedido.then(baixar);
     return pedido;
   }
@@ -39,6 +42,7 @@
     ctx.restore();
   }
   function idle(ctx, kind, x, y, size, now) {
+    if (kind === 'idol') return;
     const pulse = .5 + .5 * Math.sin(now * 3);
     stamp(ctx, 'halo18', x, y, size*(1.33+.14*pulse), .45+.35*pulse);
   }
@@ -50,18 +54,19 @@
     foguete: { sai: .22, anda: .27, vel: 20, cauda: 45 },                   // foguetinhos aparecem / partem / casas por segundo
     bomba: { estouro: .32, estouroArte: .55, repoe: .77, tremor: [8, .34] },
     escaravelho: { cruz: .18, sai: .2, voo: .6, alvo: .1, tremorSai: [.13, 2.5, .12], tremorPousa: [.1, 3, .16] },
+    bola: { inicio: .3, dupla: .3, primeiroRaio: .15, intervaloMax: .13, janelaRaios: 1.6, raioDur: .417, marcaApos: .04, puloDur: .1, estouro: 1.95, repoe: .45, comprimentoBase: 312, tremor: [4, .22] },
   };
   // instante em que o foguetinho passa pelo centro da casa que está a d casas da partida
   const passa = d => V4.foguete.anda + Math.max(0, d - .15) / V4.foguete.vel;
   const PASTA = 'assets/especiais-v4/';
   // peça parada = recorte do quadro 0 do próprio efeito: a troca para a animação não dá salto
-  const PECAS = { lineH: 'assets/especiais-v4/foguete.webp', lineV: 'assets/especiais-v4/foguete-v.webp', barrel: 'assets/especiais-v4/bomba.webp', beetle: 'assets/especiais-v4/escaravelho.webp' };
-  const pecas = {};
+  const PECAS = { lineH: 'assets/especiais-v4/foguete.webp', lineV: 'assets/especiais-v4/foguete-v.webp', barrel: 'assets/especiais-v4/bomba.webp', beetle: 'assets/especiais-v4/escaravelho.webp', idol: 'assets/especiais-v4/bola_luz.webp' };
+  const pecas = {}, marcadas = {};
   const peca = kind => pecas[kind] || null;
   const iconeDe = kind => PECAS[kind === 'line' ? 'lineH' : kind] || null;
   // Os quadros ficam comprimidos na memória e só são abertos (~4 bytes por ponto) quando a peça está no tabuleiro.
-  const GRUPO = nome => nome.startsWith('estouro') ? 'estouro' : nome.startsWith('fog') ? 'foguete' : nome.startsWith('escaravelho') ? 'escaravelho' : 'bomba';
-  const ORDEM = ['estouro', 'foguete', 'escaravelho', 'bomba'], GUARDA = 20; // segundos sem uso até liberar
+  const GRUPO = nome => nome.startsWith('estouro_joia') ? 'estouro' : nome.startsWith('fog') ? 'foguete' : nome.startsWith('escaravelho') ? 'escaravelho' : (nome.startsWith('bola_luz') || nome.startsWith('raio') || nome === 'bolha_centro' || nome.startsWith('estouro_alvo_')) ? 'bola' : 'bomba';
+  const ORDEM = ['estouro', 'foguete', 'escaravelho', 'bomba', 'bola'], GUARDA = 20; // segundos sem uso até liberar
   const grupos = {};
   let indice = null;
   const agora = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
@@ -111,7 +116,7 @@
   function precisa(kinds) {
     if (!indice) return;
     const t = agora(), quer = new Set(['estouro']);
-    for (const k of kinds) quer.add(k === 'barrel' ? 'bomba' : k === 'beetle' ? 'escaravelho' : k === 'lineH' || k === 'lineV' ? 'foguete' : 'estouro');
+    for (const k of kinds) quer.add(k === 'barrel' ? 'bomba' : k === 'beetle' ? 'escaravelho' : k === 'idol' ? 'bola' : k === 'lineH' || k === 'lineV' ? 'foguete' : 'estouro');
     for (const g of quer) if (grupos[g]) { grupos[g].uso = t; if (grupos[g].estado === 'fechado' || !grupos[g].querer) abrir(g); }
     for (const g of ORDEM) if (!quer.has(g) && t - grupos[g].uso > GUARDA) fechar(g);
   }
@@ -121,19 +126,21 @@
     for (const g of ORDEM) { const im = grupos[g]?.novas.shift(); if (im) { const a = ctx.globalAlpha; ctx.globalAlpha = .004; ctx.drawImage(im, 0, 0, 1, 1, 0, 0, 1, 1); ctx.globalAlpha = a; return; } }
   }
   const COR = { ruby: 'vermelho', emerald: 'verde', sapphire: 'azul', topaz: 'amarelo', amethyst: 'roxo', diamond: 'branco' };
+  const corDe = key => COR[key] || 'vermelho';
   const estouroDe = key => COR[key] ? 'estouro_joia_' + COR[key] : null;
+  const estouroAlvoDe = key => 'estouro_alvo_' + corDe(key);
   const duracao = nome => { const d = indice?.[nome]?.dur || .4; return nome === 'bomba' ? Math.max(.1, d - (V4.bomba.estouroArte - V4.bomba.estouro)) : d; };
   // k = quadro; (x, y) = ponto do tabuleiro onde fica a âncora
   function quadro(ctx, nome, k, x, y, casa, o = {}) {
     const f = indice?.[nome], q = f?.quadros[k], g = q && grupos[GRUPO(nome)], im = g?.abertas[f.arquivos[q[0]]];
     if (!im) return false;
     g.uso = agora();
-    const s = casa / V4.casa * (o.escala || 1);
+    const base = casa / V4.casa, sx = base * (o.escalaX ?? o.escala ?? 1), sy = base * (o.escalaY ?? o.escala ?? 1);
     ctx.save(); ctx.translate(x, y);
     if (o.rot) ctx.rotate(o.rot);
     if (o.flip) ctx.scale(-1, 1);
     if (o.alfa != null) ctx.globalAlpha *= o.alfa;
-    ctx.drawImage(im, q[1], q[2], q[3], q[4], (q[5] - f.ax) * s, (q[6] - f.ay) * s, q[3] * s, q[4] * s);
+    ctx.drawImage(im, q[1], q[2], q[3], q[4], (q[5] - f.ax) * sx, (q[6] - f.ay) * sy, q[3] * sx, q[4] * sy);
     ctx.restore();
     return true;
   }
@@ -237,25 +244,40 @@
       if (c) criado.set(c, ritmo.voa);
     }
     for (const c of ev.created || []) if (!criado.has(c)) criado.set(c, ritmo.voa);
-    // 2) troca de dois especiais (e sol + joia): o efeito sai da casa da troca
-    let fogo = 0; const alvosSol = [];
+    // 2) troca de dois especiais (e bola de luz + joia): o efeito sai da casa da troca
+    const ordemBola = (lista, ox, oy) => lista.slice().sort((a, b) => (((a[0] * 73 + a[1] * 37 + ox * 19 + oy * 11) % 97) - ((b[0] * 73 + b[1] * 37 + ox * 19 + oy * 11) % 97)) || (a[1] - b[1]) || (a[0] - b[0]));
+    let fogo = 0; const alvosSol = []; const marcadaEm = new Map();
     if (start && start.hits && at) {
-      const dist = ([x, y]) => Math.hypot(x - at[0], y - at[1]);
       if (combo && combo.startsWith('idol') && combo !== 'idol+idol') {
-        const alvos = (start.converted || start.hits.map(h => [h.x, h.y])).filter(([x, y]) => x !== at[0] || y !== at[1]).sort((a, b) => dist(a) - dist(b));
-        fogo = ritmo.carga + ritmo.entreRaios * alvos.length + .1;
-        alvos.forEach(([x, y], i) => {
-          const t = ritmo.carga + ritmo.entreRaios * i + ritmo.tiro;
-          alvosSol.push({ x, y, t });
-          if (duplo) virou.set(K(x, y), t);
-          acerta(x, y, duplo ? fogo + ritmo.entreRaios * i : t);
-        });
-        acerta(at[0], at[1], duplo ? fogo : ritmo.carga);
+        const B = V4.bola;
+        const alvos = ordemBola((start.converted || start.hits.map(h => [h.x, h.y])).filter(([x, y]) => x !== at[0] || y !== at[1]), at[0], at[1]);
+        const n = alvos.length;
+        if (duplo) {
+          const step = n > 1 ? Math.min(.09, 1.0 / (n - 1)) : 0;
+          fogo = Math.max(.65, B.primeiroRaio + step * Math.max(0, n - 1) + .25);
+          alvos.forEach(([x, y], i) => {
+            const tRaio = B.primeiroRaio + step * i, tMarca = tRaio + B.marcaApos;
+            alvosSol.push({ x, y, tRaio, tMarca, t: tMarca });
+            virou.set(K(x, y), tMarca);
+            acerta(x, y, fogo + ritmo.entreRaios * i);
+          });
+          acerta(at[0], at[1], fogo, true);
+        } else {
+          const step = n > 1 ? Math.min(B.intervaloMax, B.janelaRaios / (n - 1)) : 0;
+          fogo = B.estouro;
+          alvos.forEach(([x, y], i) => {
+            const tRaio = B.primeiroRaio + step * i, tMarca = tRaio + B.marcaApos;
+            alvosSol.push({ x, y, tRaio, tMarca, t: B.estouro });
+            marcadaEm.set(K(x, y), tMarca);
+            acerta(x, y, B.estouro, true);
+          });
+          acerta(at[0], at[1], B.estouro, true);
+        }
       } else for (const h of start.hits) {
         const dx = Math.abs(h.x - at[0]), dy = Math.abs(h.y - at[1]);
         if (combo === 'barrel+barrel') acerta(h.x, h.y, V4.bomba.estouro, true);
         else acerta(h.x, h.y,
-          combo === 'idol+idol' ? .1 + Math.hypot(h.x - (W - 1) / 2, h.y - (H - 1) / 2) * ritmo.solSol
+          combo === 'idol+idol' ? V4.bola.dupla + Math.hypot(h.x - (W - 1) / 2, h.y - (H - 1) / 2) * ritmo.solSol
             : combo === 'line+line' ? passa(Math.max(dx, dy))
               : combo === 'line+barrel' ? Math.min(dy <= 1 ? passa(dx) : Infinity, dx <= 1 ? passa(dy) : Infinity) // três fileiras e três colunas
                 : combo === 'nova+x' ? Math.max(dx, dy) * ritmo.raio3x3 : 0);
@@ -283,11 +305,19 @@
       } else if (b.special === 'beetle') {
         hora = () => V4.escaravelho.cruz;
       } else if (b.special === 'idol') {
-        const ordem = area.filter(([x, y]) => x !== b.x || y !== b.y).sort((p, q) => Math.hypot(p[0] - b.x, p[1] - b.y) - Math.hypot(q[0] - b.x, q[1] - b.y));
-        const pos = new Map(ordem.map((c, i) => [c, i]));
-        hora = c => pos.has(c) ? ritmo.carga + ritmo.tiro + pos.get(c) * ritmo.entreRaios : 0;
+        const B = V4.bola;
+        const ordem = ordemBola(area.filter(([x, y]) => x !== b.x || y !== b.y), b.x, b.y);
+        const n = ordem.length, step = n > 1 ? Math.min(B.intervaloMax, B.janelaRaios / (n - 1)) : 0;
+        ordem.forEach(([x, y], i) => {
+          const tRaio = inicio + B.primeiroRaio + step * i, tMarca = tRaio + B.marcaApos;
+          info.alvos.push({ x, y, tRaio, tMarca, t: inicio + B.estouro });
+          const k2 = K(x, y);
+          if (!marcadaEm.has(k2) || tMarca < marcadaEm.get(k2)) marcadaEm.set(k2, tMarca);
+          acerta(x, y, inicio + B.estouro, true);
+        });
+        hora = null;
       } else hora = c => cheb(c) * ritmo.raio3x3;
-      for (const c of area) {
+      if (hora) for (const c of area) {
         const t = inicio + hora(c);
         info.alvos.push({ x: c[0], y: c[1], t });
         if (c[0] !== b.x || c[1] !== b.y) acerta(c[0], c[1], t, b.special === 'barrel' || b.special === 'beetle');
@@ -339,10 +369,12 @@
     for (const s of ev.sand || []) fim = Math.max(fim, marca(s, naCasa(s.x, s.y)));
     for (const s of ev.vines || []) fim = Math.max(fim, marca(s, naCasa(s.x, s.y)));
     // a reposição espera a explosão (1,0 s) e o pouso; o jogo soma 0,2 s de folga depois do fim
-    for (const [b, i] of blasts) fim = Math.max(fim, i.inicio + (b.special === 'barrel' ? V4.bomba.repoe - .2 : 0),
+    for (const [b, i] of blasts) fim = Math.max(fim, i.inicio + (b.special === 'barrel' ? V4.bomba.repoe - .2 : b.special === 'idol' ? V4.bola.estouro + V4.bola.repoe - .2 : 0),
       b.special === 'beetle' && !i.voos.length ? i.inicio + .5 : 0, ...i.voos.map(v => v.fim + V4.escaravelho.alvo));
     if (combo === 'barrel+barrel') fim = Math.max(fim, V4.bomba.repoe - .2);
-    return { hora, blasts, criado, leva, virou, alvosSol, fogo, fim, seco };
+    if (combo === 'idol+gem') fim = Math.max(fim, V4.bola.estouro + V4.bola.repoe - .2);
+    if (combo === 'idol+idol') fim = Math.max(fim, V4.bola.dupla + V4.bola.repoe - .2);
+    return { hora, blasts, criado, leva, virou, alvosSol, marcadaEm, fogo, fim, seco };
   }
 
   // ---------- desenhos por código (feixe, sol, anel, fumaça) ----------
@@ -395,36 +427,54 @@
     const q = p.life / .22; if (q < 1) stamp(ctx, 'estrela', x, y, size * (1 + q), 1 - q, q);
     ctx.restore();
   }
-  // raio do sol até uma joia: cresce em 0,05 s, segura e some. dx/dy em casas
-  function desenharRaioSol(ctx, p, x, y, size) {
-    const L = Math.hypot(p.dx, p.dy) * size, sai = Math.min(1, p.life / ritmo.tiro), some = Math.max(0, (p.life - ritmo.tiro) / (p.max - ritmo.tiro));
-    const im = faixa('ouro', false), h = size * .5 * (1 - some * .7);
-    ctx.save(); ctx.globalAlpha *= 1 - some;
-    ctx.translate(x, y); ctx.rotate(Math.atan2(p.dy, p.dx));
-    ctx.drawImage(im, 0, 0, 256, 64, 0, -h / 2, L * sai, h);
-    ctx.restore();
-    if (sai === 1) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; stamp(ctx, 'halo18', x + p.dx * size, y + p.dy * size, size * (1 + .5 * some), 1 - some); stamp(ctx, 'estrela', x + p.dx * size, y + p.dy * size, size * (.7 + .5 * some), 1 - some, some * 2); ctx.restore(); }
+  // Bola de Luz v5: inicio (0,30 s) + giro em loop ate o estouro, 60 fps
+  function desenharBola(ctx, p, x, y, size) {
+    const t = p.life, B = V4.bola, esc = p.escala || 1;
+    if (p.sx != null && p.slideDur > 0 && t < p.slideDur) {
+      const q = Math.max(0, Math.min(1, t / p.slideDur)), e = 1 - (1 - q) * (1 - q);
+      x += (p.sx - p.x) * (1 - e) * size; y += (p.sy - p.y) * (1 - e) * size;
+    }
+    if (t < B.inicio) {
+      const f = indice?.bola_luz_inicio;
+      const k = f ? Math.min(f.quadros.length - 1, Math.max(0, Math.floor(t * V4.fps))) : 0;
+      if (!quadro(ctx, 'bola_luz_inicio', k, x, y, size, { escala: esc })) {
+        const im = pecas.idol; if (im) { const w = size * .92 * esc; ctx.drawImage(im, x - w / 2, y - w / 2, w, w); }
+      }
+      return;
+    }
+    const f = indice?.bola_luz_giro_loop;
+    const k = f ? Math.floor((t - B.inicio) * V4.fps) % f.quadros.length : 0;
+    if (!quadro(ctx, 'bola_luz_giro_loop', k, x, y, size, { escala: esc })) {
+      const im = pecas.idol; if (im) { const w = size * .92 * esc; ctx.drawImage(im, x - w / 2, y - w / 2, w, w); }
+    }
   }
-  // sol carregando: raios girando que crescem, o disco pulsa e encolhe no fim. p.im = arte do sol; p.carga = fim da carga
-  function desenharSol(ctx, p, x, y, size) {
-    const t = p.life, c = Math.min(1, t / ritmo.carga), sai = Math.min(1, (p.max - t) / .2), e = (1 - (1 - c) * (1 - c)) * sai, k = p.escala || 1;
-    const im = faixa('ouro', true);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    stamp(ctx, 'halo18', x, y, size * k * (1.3 + 1.7 * e), .8 * e);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(t * 3.4 + t * t * 3);
-    for (let i = 0; i < 10; i++) {
-      ctx.rotate(Math.PI / 5);
-      const L = size * k * (i % 2 ? 1.25 : .9) * e, h = size * k * .22;
-      ctx.globalAlpha = .85 * e;
-      if (L > 1) { ctx.save(); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, 256, 64, -size * k * .2 - L, -h / 2, L, h); ctx.restore(); } // cheio no disco, some na ponta
-    }
-    ctx.restore();
-    ctx.restore();
-    if (p.im) {
-      const w = size * k * (1 + .22 * e + .04 * Math.sin(t * 40) * c) * Math.min(1, sai * 1.2);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(t * (1 + 5 * c)); ctx.drawImage(p.im, -w / 2, -w / 2, w, w); ctx.restore();
-    }
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; stamp(ctx, 'estrela', x, y, size * k * 1.1 * e, .75 * e, -t * 2); ctx.restore();
+  // Raio v5: sai da borda da bola e estica so na horizontal ate o centro da joia alvo
+  function desenharRaioV5(ctx, p, x, y, size) {
+    const dx = (p.tx - p.x) * size, dy = (p.ty - p.y) * size, len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const off = size * (.45 * Math.abs(ux) + .25 * Math.abs(uy)) * (p.escala || 1);
+    const sx0 = x + ux * off, sy0 = y + uy * off;
+    const dist = Math.max(4, len - off);
+    const f = indice?.raio;
+    const k = f ? Math.min(f.quadros.length - 1, Math.max(0, Math.floor(p.life * V4.fps))) : 0;
+    const basePx = V4.bola.comprimentoBase * (size / V4.casa);
+    quadro(ctx, 'raio', k, sx0, sy0, size, { rot: Math.atan2(dy, dx), escalaX: dist / basePx, escalaY: 1 });
+  }
+  // Estrela na ponta do raio, no centro da joia alvo, sem esticar
+  function desenharRaioPonta(ctx, p, x, y, size) {
+    const f = indice?.raio_ponta;
+    const k = f ? Math.min(f.quadros.length - 1, Math.max(0, Math.floor(p.life * V4.fps))) : 0;
+    quadro(ctx, 'raio_ponta', k, x, y, size, { rot: p.rot || 0 });
+  }
+  // Joia marcada pelo raio: pulo 1,0 -> 1,09 -> 1,0 em 0,10 s e pulsacao +-3% ate o estouro
+  function desenharMarcada(ctx, p, x, y, size) {
+    const im = marcadas[p.cor];
+    if (!im) return;
+    const t = p.life, B = V4.bola;
+    const esc = t < B.puloDur ? 1 + .09 * Math.sin(Math.PI * t / B.puloDur) : 1 + .03 * Math.sin((t - B.puloDur) * Math.PI * 9);
+    const w = (im.naturalWidth || im.width) * (size / V4.casa) * esc;
+    const h = (im.naturalHeight || im.height) * (size / V4.casa) * esc;
+    ctx.drawImage(im, x - w / 2, y - h / 2, w, h);
   }
   // anel de choque/luz: p.r em casas
   function desenharAnel(ctx, p, x, y, size) {
@@ -441,9 +491,9 @@
     ctx.save(); ctx.globalAlpha = .62 * Math.min(1, q / .15) * (1 - q); ctx.translate(x + p.dx * size * q, y + (p.dy * q - .35 * q) * size); ctx.rotate(p.rot + q);
     ctx.drawImage(fumacaSprite(), -w / 2, -w / 2, w, w); ctx.restore();
   }
-  const novos = { feixe: desenharFeixe, raiosol: desenharRaioSol, sol: desenharSol, anel: desenharAnel, fumaca: desenharFumaca, seq: desenharSeq, foguetinho: desenharFoguetinho, voo: desenharVoo };
+  const novos = { feixe: desenharFeixe, anel: desenharAnel, fumaca: desenharFumaca, seq: desenharSeq, foguetinho: desenharFoguetinho, voo: desenharVoo, bola: desenharBola, raiov5: desenharRaioV5, raioponta: desenharRaioPonta, marcada: desenharMarcada };
   const draw = (ctx, p, x, y, size) => novos[p.type]?.(ctx, p, x, y, size);
-  const fx = { preload, sprite, idle, escala, draw, ritmo, cronograma, novos, V4, passa, peca, iconeDe, precisa, pronto, aquecer, estouroDe, duracao, quadro, medida };
+  const fx = { preload, sprite, idle, escala, draw, ritmo, cronograma, novos, V4, passa, peca, iconeDe, precisa, pronto, aquecer, corDe, estouroDe, estouroAlvoDe, duracao, quadro, medida };
   if (typeof module !== 'undefined') module.exports = fx;
   else root.LREspeciais = fx;
 })(globalThis);

@@ -105,7 +105,7 @@
     { id: 'moves', price: 150, icon: 'hourglass', art: 'ixmoves' },
     { id: 'dyn', price: 200, img: PECA('foguete') },
     { id: 'seal', price: 250, img: PECA('bomba') },
-    { id: 'orb', price: 400, icon: 'idol', art: 'ixorb' },
+    { id: 'orb', price: 400, icon: 'idol', img: PECA('bola_luz') },
     { id: 'hammer', price: 250, icon: 'hammer', art: 'hham' },
     { id: 'lanca', price: 300, icon: 'hammer', img: 'assets/v2/booster_lanca.png' },
     { id: 'raiz', price: 300, icon: 'vine', img: 'assets/fx/serpente/booster_serpente.png' },
@@ -2592,9 +2592,11 @@
     buzz(ev.blasts.length ? 35 : 12);
     if (level.hook) later(0.1, () => f1Hit(ev.removed));
     const daCasa = new Map();
+    const corPorCasa = new Map();
+    for (const r of ev.removed) if (r.piece && r.piece.color != null) corPorCasa.set(chave(r), ART.GEMS[r.piece.color]?.key);
     for (const b of ev.blasts) {
       if (!daCasa.has(chave(b)) || !b.carried) daCasa.set(chave(b), b);
-      later(C ? C.blasts.get(b).inicio : b.wave * WAVE, () => blastFx(b, C && C.blasts.get(b), naChuva));
+      later(C ? C.blasts.get(b).inicio : b.wave * WAVE, () => blastFx(b, C && C.blasts.get(b), naChuva, corPorCasa));
     }
     // ---- joias: brilho, estouro em onda, cacos; as que formam um especial voam até ele
     for (const r of ev.removed) {
@@ -2611,13 +2613,23 @@
         later(0.05, () => sparks(r.x, r.y, 2, '#fff3b0'));
         continue;
       }
-      if (C && start?.combo === 'idol+gem' && r.x === start.at[0] && r.y === start.at[1]) { // o sol sai da peça: quem desenha é o efeito
-        dying.push(Object.assign(d1, { p: Object.assign({}, p, { special: 'idol' }), t: 0, dur: 0.08, kind: 'corta' })); continue;
+      if (C && start?.combo === 'idol+gem' && r.x === start.at[0] && r.y === start.at[1]) { // bola de luz v5: esconde o sprite parado no quadro 0
+        continue;
+      }
+      const tMarca = C && C.marcadaEm && C.marcadaEm.get(chave(r));
+      if (tMarca != null) {
+        dying.push(Object.assign(d1, { t: -tMarca, dur: 0.01, kind: 'sai', seco: true }));
+        continue;
       }
       const virou = C && C.virou.get(chave(r));
       if (virou != null && virou < d) d1.vira = { em: virou - d, antes: Object.assign({}, p, { special: null, armed: false }) };
       const proprio = daCasa.get(chave(r));
-      if (C && proprio && !proprio.carried && (p.special === 'nova' || p.special === 'idol')) d1.kind = 'corta', d1.dur = 0.08; // o efeito dele já desenha a peça
+      if (C && proprio && !proprio.carried && p.special === 'idol') {
+        const tIni = C.blasts.get(proprio)?.inicio ?? 0;
+        if (tIni > 0) dying.push(Object.assign(d1, { t: -tIni, dur: 0.01, kind: 'sai', seco: true }));
+        continue;
+      }
+      if (C && proprio && !proprio.carried && p.special === 'nova') d1.kind = 'corta', d1.dur = 0.08; // o efeito dele já desenha a peça
       dying.push(d1);
       // C.seco: os quadros da bomba e do escaravelho já trazem as lascas; a joia só some
       if (p.kind === 'pebble') later(d, () => pedraCai(r.x, r.y, 5));
@@ -3550,11 +3562,24 @@
   }
   // tremor do especiais.json: pixels medidos numa casa de 78 px
   const treme = ([px, dur]) => triggerComboShake(px * cs / 78, dur);
-  function solDispara(x, y, alvos, dur, escala) { // sol (item 16): carrega 0,3 s e solta um raio por joia
-    const R = LREspeciais.ritmo;
-    parts.push({ type: 'sol', x, y, im: nodeImgObj('v7_sol'), escala, life: 0, max: dur });
-    parts.push({ type: 'clarao', life: -R.carga, max: 0.2 });
-    alvos.forEach((a, i) => { parts.push({ type: 'raiosol', x, y, dx: a.x - x, dy: a.y - y, life: -(a.t - R.tiro), max: 0.2 }); later(a.t, () => Sound.play('idolRay', i)); });
+  function bolaDispara(x, y, alvos, tEstouro, corPorCasa, opt) { // Bola de Luz v5 (bola_luz.json)
+    const B = LREspeciais.V4.bola, o = opt || {}, esc = o.escala || 1;
+    parts.push({ type: 'bola', camada: 2, x, y, sx: o.sx, sy: o.sy, slideDur: o.slideDur || 0, escala: esc, life: 0, max: tEstouro });
+    alvos.forEach((a, i) => {
+      const tRaio = a.tRaio ?? 0.15, tMarca = a.tMarca ?? (tRaio + B.marcaApos);
+      const rot = Math.atan2(a.y - y, a.x - x);
+      parts.push({ type: 'raiov5', camada: 3, x, y, tx: a.x, ty: a.y, escala: esc, life: -tRaio, max: B.raioDur });
+      parts.push({ type: 'raioponta', camada: 4, x: a.x, y: a.y, rot, life: -tRaio, max: B.raioDur });
+      later(tRaio, () => Sound.play('idolRay', i));
+      if (!o.converte) {
+        const gk = (corPorCasa && corPorCasa.get(a.x + ',' + a.y)) || o.corPadrao || 'ruby';
+        const cor = LREspeciais.corDe(gk);
+        parts.push({ type: 'marcada', camada: 1, x: a.x, y: a.y, cor, life: -tMarca, max: Math.max(0.05, tEstouro - tMarca) });
+        toca(LREspeciais.estouroAlvoDe(gk), a.x, a.y, { camada: 5, life: -tEstouro });
+      }
+    });
+    toca('bolha_centro', x, y, { camada: 5, life: -tEstouro, escala: o.escalaBolha || esc });
+    later(tEstouro, () => treme(B.tremor));
   }
   function comboFx(start) {
     const cm = start.combo;
@@ -3567,13 +3592,15 @@
     const nota = { 'idol+idol': 3, 'idol+gem': 2, 'line+line': 1, 'line+barrel': 2, 'nova+x': 3, 'barrel+barrel': 2, 'beetle+beetle': 2, 'beetle': 0 }[cm] ?? (cm.startsWith('idol') ? 3 : 1);
     if (nota) praise(nota);
     const hp = vivo && start.meio ? 0.08 : 0;
+    const C = vivo ? LREspeciais.cronograma({ removed: [], rocks: [], blasts: [] }, { start, W: state.W, H: state.H }) : null;
+    const dDupla = vivo ? LREspeciais.V4.bola.dupla : 0.30;
     if (cm === 'idol+idol') {
       if (!vivo) Sound.play('combo', 'idol+idol-burst');
-      else { Sound.play('idolCharge', { dur: 0.10 + hp }); later(0.10, () => Sound.play('combo', 'idol+idol-burst')); }
+      else { Sound.play('idolCharge', { dur: dDupla + hp }); later(dDupla, () => Sound.play('combo', 'idol+idol-burst')); }
     } else if (cm.startsWith('idol')) {
       const m = cm === 'idol+gem' ? 'gem' : 'combo';
       if (!vivo) Sound.play('idol', m);
-      else { Sound.play('idolCharge', { dur: R.carga + hp }); later(R.carga, () => Sound.play('idolBurst', m)); }
+      else { const tEst = C.fogo || LREspeciais.V4.bola.estouro; Sound.play('idolCharge', { dur: tEst + hp }); later(tEst, () => Sound.play('idolBurst', m)); }
     } else if (cm === 'line+line') {
       if (!vivo) Sound.play('line', 'cross');
       else { Sound.play('lineCharge', { dur: LREspeciais.V4.foguete.sai + hp }); later(LREspeciais.V4.foguete.sai, () => Sound.play('lineFire', 'cross')); }
@@ -3587,21 +3614,28 @@
     if (!vivo) return;
     if (start.meio) { // as duas peças se fundem: clarão, pausa de impacto e tremor maior
       const [mx, my] = start.meio;
-      parts.push({ type: 'clarao1', x: cellX(mx), y: cellY(my), life: 0, max: 0.2 }, { type: 'anel', x: mx, y: my, r: 1.6, color: 'rgba(255,232,170,.95)', life: 0, max: 0.35 });
+      const destF = cm === 'idol+idol' ? [(state.W - 1) / 2, (state.H - 1) / 2] : cm.startsWith('idol') ? [ax, ay] : null;
+      const c1 = destF ? { type: 'clarao1', x: cellX(mx), y: cellY(my), toX: cellX(destF[0]), toY: cellY(destF[1]), slideDur: 0.1, life: 0, max: 0.2 } : { type: 'clarao1', x: cellX(mx), y: cellY(my), life: 0, max: 0.2 };
+      parts.push(c1, { type: 'anel', x: mx, y: my, r: 1.6, color: 'rgba(255,232,170,.95)', life: 0, max: 0.35 });
       sparks(mx, my, APP || LITE ? 8 : 14, '#ffe3a0');
       hitPause = 0.08;
       if (cm === 'nova+x') triggerComboShake(6, 0.25);
     }
-    const C = LREspeciais.cronograma({ removed: [], rocks: [], blasts: [] }, { start, W: state.W, H: state.H });
-    if (cm === 'idol+idol') { // onda do centro para fora
+    if (cm === 'idol+idol') { // onda do centro para fora com bola v5
       const x = (state.W - 1) / 2, y = (state.H - 1) / 2, r = Math.hypot(x, y) + 0.6, d = r * R.solSol;
-      parts.push({ type: 'sol', x, y, im: nodeImgObj('v7_sol'), escala: 2.2, life: 0, max: d + 0.25 });
-      for (const at of [0, 0.09]) parts.push({ type: 'anel', x, y, r, reto: 1, color: 'rgba(255,214,120,.95)', life: -0.1 - at, max: d });
-      parts.push({ type: 'clarao', life: -0.1, max: 0.2 });
-      later(0.1, () => triggerComboShake(6, 0.25));
+      parts.push({ type: 'bola', camada: 2, x, y, sx: start.meio?.[0], sy: start.meio?.[1], slideDur: start.meio ? 0.1 : 0, escala: 1.6, life: 0, max: dDupla });
+      toca('bolha_centro', x, y, { camada: 5, life: -dDupla, escala: 2.4 });
+      for (const at of [0, 0.09]) parts.push({ type: 'anel', x, y, r, reto: 1, color: 'rgba(255,214,120,.95)', life: -dDupla - at, max: d });
+      parts.push({ type: 'clarao', life: -dDupla, max: 0.2 });
+      later(dDupla, () => triggerComboShake(6, 0.25));
     } else if (cm.startsWith('idol')) {
-      const ult = C.alvosSol.length ? C.alvosSol[C.alvosSol.length - 1].t : R.carga;
-      solDispara(ax, ay, C.alvosSol, Math.max(ult, start.converted && cm !== 'idol+gem' ? C.fogo : 0) + 0.2, 1);
+      const corPorCasa = new Map();
+      for (const h of start.hits || []) {
+        const p0 = state.grid[h.y]?.[h.x];
+        if (p0 && p0.color != null) corPorCasa.set(h.x + ',' + h.y, ART.GEMS[p0.color]?.key);
+      }
+      const corPadrao = start.color != null ? ART.GEMS[start.color]?.key : (corPorCasa.values().next().value || 'ruby');
+      bolaDispara(ax, ay, C.alvosSol, C.fogo || LREspeciais.V4.bola.estouro, corPorCasa, { converte: cm !== 'idol+gem', corPadrao, sx: start.meio?.[0], sy: start.meio?.[1], slideDur: start.meio ? 0.1 : 0 });
       if (cm !== 'idol+gem') later(C.fogo, () => triggerComboShake(6, 0.25));
     } else if (cm === 'line+line') foguete(ax, ay, 'hv', [0]);
     else if (cm === 'line+barrel') { // a bomba aparece e vira três fileiras e três colunas de foguetinhos
@@ -3612,7 +3646,7 @@
   }
 
   // info = hora de cada parte (LREspeciais.cronograma); sem ela (movimento reduzido) só som e um anel
-  function blastFx(b, info, naChuva) {
+  function blastFx(b, info, naChuva, corPorCasa) {
     if (window.LRCorrida && runStats && b && b.special) {
       if (!naChuva) runStats.corridaFlames = (runStats.corridaFlames || 0) + LRCorrida.flamesForSpecial(b.special);
     }
@@ -3632,9 +3666,10 @@
       Sound.play('nova'); triggerComboShake(4, 0.2);
       feixe(b.x, b.y, 'debc', [0], 1 / R.raio3x3); explode(b, 5 / 3); fire(b.x, b.y, 20);
     } else if (b.special === 'idol') {
-      Sound.play('idolCharge', { dur: R.carga }); later(R.carga, () => Sound.play('idolBurst'));
-      const alvos = info.alvos.filter((a) => a.x !== b.x || a.y !== b.y).map((a) => ({ x: a.x, y: a.y, t: a.t - info.inicio }));
-      solDispara(b.x, b.y, alvos, Math.max(R.carga, ...alvos.map((a) => a.t)) + 0.2, 1);
+      const B = fx.V4.bola;
+      Sound.play('idolCharge', { dur: B.estouro }); later(B.estouro, () => Sound.play('idolBurst', 'gem'));
+      const alvos = info.alvos.filter((a) => a.x !== b.x || a.y !== b.y).map((a) => ({ x: a.x, y: a.y, tRaio: a.tRaio - info.inicio, tMarca: a.tMarca - info.inicio, t: a.t - info.inicio }));
+      bolaDispara(b.x, b.y, alvos, B.estouro, corPorCasa, {});
     } else if (b.special === 'beetle') {
       // limpa a cruz, decola e voa até o alvo (no enxame, os outros dois abrem em curva)
       const E = fx.V4.escaravelho;
@@ -5171,7 +5206,7 @@
   function brancaDe(p) {
     let im = null;
     if (p.kind !== 'gem' || p.vine || p.cocoon || p.claw || p.lump) return null;
-    if (p.special) im = p.special === 'nova' ? window.LREspeciais?.sprite('nova') : p.special === 'idol' ? V7.done && nodeImgObj('v7_sol') : window.LREspeciais?.peca(p.special);
+    if (p.special) im = p.special === 'nova' ? window.LREspeciais?.sprite('nova') : window.LREspeciais?.peca(p.special);
     else im = ART.pieceSprite(p, S, 0);
     if (!im) return null;
     let c = brancas.get(im);
@@ -5603,7 +5638,7 @@
     }
     // bola de luz e Sol Ardente: halo, contorno e reflexo próprios, preenchendo a casa
     const fxSp = window.LREspeciais, livre = p.kind === 'gem' && p.special && !p.vine && !p.claw && !p.lump && !p.cocoon && !p.skull;
-    const v7Sp = !livre ? null : p.special === 'nova' ? fxSp?.sprite('nova') : p.special === 'idol' && V7.done ? nodeImgObj('v7_sol') : null;
+    const v7Sp = !livre ? null : p.special === 'nova' ? fxSp?.sprite('nova') : null;
     if (v7Sp) {
       const sw = w, sh = h;
       const rc = realceEsp(p.special, v7Sp);
@@ -5613,25 +5648,11 @@
       // reflexo a cada 3,5 s (cada peça defasada pelo id), 0,5 s cruzando; fora no modo leve e no movimento reduzido
       const tr = (now + (p.id % 7) * 0.5) % 3.5, sh0 = rc && !LITE && !calm() && tr < 0.5 ? rc.shine[Math.min(9, Math.floor(tr / 0.05))] : null;
       const pic = rc ? rapida(rc.base) : v7Sp;
-      if (p.special === 'idol') { // sol de ouro: gira devagar preenchendo a casa
-        ctx.save(); ctx.translate(cx, cy + (cs * v.sq) / 2); ctx.rotate(now * 0.5);
-        ctx.drawImage(pic, -sw * 0.5, -sh * 0.5, sw, sh);
-        ctx.restore();
-        if (sh0) ctx.drawImage(sh0, cx - sw * 0.5, cy - sh * 0.5 + (cs * v.sq) / 2, sw, sh);
-      } else {
-        const dx = cx - sw * 0.5, dy = cy - sh * 0.5 + (cs * v.sq) / 2;
-        ctx.drawImage(pic, dx, dy, sw, sh);
-        if (sh0) ctx.drawImage(sh0, dx, dy, sw, sh);
-      }
+      const dx = cx - sw * 0.5, dy = cy - sh * 0.5 + (cs * v.sq) / 2;
+      ctx.drawImage(pic, dx, dy, sw, sh);
+      if (sh0) ctx.drawImage(sh0, dx, dy, sw, sh);
     }
     if (v7Sp) { ctx.globalAlpha = 1; return; }
-    if (p.special === 'idol') {
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(now * 0.8);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = 'rgba(255,210,100,0.16)';
-      for (let i = 0; i < 6; i++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(cs * 0.62 * s, -cs * 0.1); ctx.lineTo(cs * 0.62 * s, cs * 0.1); ctx.closePath(); ctx.fill(); }
-      ctx.restore();
-    }
     if (p.armed) {
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cs * 0.6);
       g.addColorStop(0, 'rgba(255,90,40,' + (0.5 + 0.3 * Math.sin(now * 20)) + ')'); g.addColorStop(1, 'rgba(255,90,40,0)');
@@ -5873,7 +5894,7 @@
     for (const p of parts) {
       const q = p.life / p.max;
       if (window.LREspeciais?.novos[p.type]) {
-        if (p.life >= 0 && !p.cima) LREspeciais.draw(ctx,p,cellX(p.x),cellY(p.y),cs);
+        if (p.life >= 0 && !p.cima && !p.camada) LREspeciais.draw(ctx,p,cellX(p.x),cellY(p.y),cs);
       } else if (p.type === 'shard') {
         ctx.save(); ctx.globalAlpha = 1 - q; ctx.translate(p.x, p.y); ctx.rotate(p.rot);
         ctx.fillStyle = p.color; ctx.beginPath(); ctx.moveTo(0, -p.size); ctx.lineTo(p.size * 0.8, p.size * 0.6); ctx.lineTo(-p.size * 0.8, p.size * 0.6); ctx.closePath(); ctx.fill();
@@ -5909,7 +5930,9 @@
         ctx.globalAlpha = 1 - q; if (p.g) ctx.globalCompositeOperation = 'source-over'; // na casa clara, somar luz viraria só branco
         ctx.drawImage(brilho(p.color), p.x - r * 2.2, p.y - r * 2.2, r * 4.4, r * 4.4); if (p.g) ctx.globalCompositeOperation = 'lighter';
       } else if (p.type === 'clarao1') { // clarão curto na casa
-        const w = cs * (1.1 + 1.3 * EASE.out(q)); ctx.globalAlpha = 1 - q; ctx.drawImage(brilho('#ffe9b0'), p.x - w / 2, p.y - w / 2, w, w);
+        let px = p.x, py = p.y;
+        if (p.toX != null && p.slideDur > 0) { const sq = Math.max(0, Math.min(1, p.life / p.slideDur)), se = 1 - (1 - sq) * (1 - sq); px += (p.toX - px) * se; py += (p.toY - py) * se; }
+        const w = cs * (1.1 + 1.3 * EASE.out(q)); ctx.globalAlpha = 1 - q; ctx.drawImage(brilho('#ffe9b0'), px - w / 2, py - w / 2, w, w);
       } else if (p.type === 'clarao') { // a tela clareia 15% (sol)
         if (p.life >= 0) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.15 * Math.sin(Math.PI * Math.sqrt(q)); ctx.fillStyle = '#fff'; ctx.fillRect(-20, -20, innerWidth + 40, innerHeight + 40); ctx.restore(); }
       } else if (p.type === 'ring') {
@@ -5921,6 +5944,8 @@
       }
     }
     ctx.restore();
+    // camadas ordenadas da Bola de Luz v5 (1: joias marcadas, 2: bola, 3: raios, 4: estrelas ponta, 5: bolha e estouros)
+    for (let cm = 1; cm <= 5; cm++) for (const p of parts) if (p.camada === cm && p.life >= 0) LREspeciais.draw(ctx, p, cellX(p.x), cellY(p.y), cs);
     // foguetinhos e escaravelhos passam por cima dos estouros
     for (const p of parts) if (p.cima && p.life >= 0) LREspeciais.draw(ctx, p, cellX(p.x), cellY(p.y), cs);
   }
@@ -5977,13 +6002,13 @@
   };
   const bossKindOf = (L) => (L && (L.bossKind || (L.scarab ? 'scarab' : null))) || 'scarab';
   // musgo e Pedido do Sacerdote usam a arte pintada (bloco de musgo, ícones da loja)
-  const MAKE_ART = { idol: 'ixorb', nova: 'ixorb' };
+  const MAKE_ART = { idol: PECA('bola_luz'), nova: 'assets/ui-lr/especiais-fx/nova.png' };
   const goalIcon = (g, size, L) => (g.type === 'battle' && 'assets/v2/golem_parado.png') ||
     (g.type === 'boss' && ART.nodeImg(BOSS_SPR[bossKindOf(L || level)].idle)) ||
     (g.type === 'score' && (ART.nodeImg('v7_vestrela') || ART.nodeImg('vstar'))) ||
     rkPaths[({ pillar: 'pilar-pe-1', orb: 'esfera-verde', quartz: 'piso-quartzo', fire: 'braseiro-aceso', bird: 'icone-missao-arara' })[g.type]] ||
     (g.type === 'cup' && 'assets/impacto/calice.svg') ||
-    (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && g.special === 'nova' && 'assets/ui-lr/especiais-fx/nova.png') || (g.type === 'make' && (window.LREspeciais?.iconeDe(g.special) || (g.special === 'idol' && ART.nodeImg('v7_sol')))) || (g.type === 'make' && ART.nodeImg(MAKE_ART[g.special])) || ART.icon(goalIconKey(g), size);
+    (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && g.special === 'nova' && 'assets/ui-lr/especiais-fx/nova.png') || (g.type === 'make' && window.LREspeciais?.iconeDe(g.special)) || (g.type === 'make' && MAKE_ART[g.special]) || ART.icon(goalIconKey(g), size);
   const goalIconKey = (g) => (g.type === 'score' ? 'star' : g.type === 'collect' ? 'gem' + g.color : g.type === 'sand' ? 'sand' : g.type === 'rock' ? 'rock' : g.type === 'vine' ? 'vine' : g.type === 'ritual' ? 'gem' + g.order[0] : g.type === 'plate' ? 'sand' : g.type === 'light' ? 'idol' : 'chest');
   // cru = o que falta no motor; sem ele, soma o que ainda está voando até o topo (item 18)
   function goalLeft(g, cru) {
@@ -6286,10 +6311,10 @@
     const s = T('goal.' + g.type, { n: g.type === 'score' ? fmtNum(g.target) : g.target });
     return s.replace('baú(s)', g.target === 1 ? 'baú' : 'baús').replace('chest(s)', g.target === 1 ? 'chest' : 'chests');
   };
-  const TUT_ART = { moss: 'ruin2', bomb: 'ixorb', nova: 'ixorb', portal: 'ixorb', clock: 'ixorb' }; // tutoriais das fases 21+ com arte pintada
+  const TUT_ART = { moss: 'ruin2', bomb: 'ixorb', portal: 'ixorb', clock: 'ixorb' }; // tutoriais das fases 21+ com arte pintada
   // a explicação da fase mostra a peça como ela está no tabuleiro
-  const TUT_PECA = { line: PECA('foguete'), make: PECA('foguete'), barrel: PECA('bomba'), river: PECA('bomba'), puzzle: PECA('bomba'), beetle: PECA('escaravelho'), nova: 'assets/ui-lr/especiais-fx/nova.png' };
-  const tutV7 = (t) => TUT_PECA[t] || (t === 'idol' && ART.nodeImg('v7_sol')) || null;
+  const TUT_PECA = { line: PECA('foguete'), make: PECA('foguete'), barrel: PECA('bomba'), river: PECA('bomba'), puzzle: PECA('bomba'), beetle: PECA('escaravelho'), idol: PECA('bola_luz'), nova: 'assets/ui-lr/especiais-fx/nova.png' };
+  const tutV7 = (t) => TUT_PECA[t] || (t === 'idol' && window.LREspeciais?.iconeDe('idol')) || null;
   const TUT_ICON = { swap: 'gem3', collect: 'gem0', sand: 'sand', artifact: 'chest', idol: 'idol', rock: 'rock', diamond: 'gem5', vine: 'vine', storm: 'sand', cavein: 'rock', mirror: 'gem3', spin: 'gem0' };
 
   // desenho de cada mecânica: a mesma arte que aparece no tabuleiro
@@ -6362,7 +6387,7 @@
     prePuzzle = !!L.puzzle;
     const rows = goalRowsHTML(L);
     const tutAuto = L.tut || autoLessons(id)[0];
-    const tutImg = (['nest', 'cups'].includes(tutAuto) && !L.rk && goalIcon(L.goals[0], 108, L)) || (tutKey === 'tip.combo' ? ART.nodeImg('v7_sol') : null) || (!tutAuto && L.weak && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || lessonImg(L, tutAuto);
+    const tutImg = (['nest', 'cups'].includes(tutAuto) && !L.rk && goalIcon(L.goals[0], 108, L)) || (tutKey === 'tip.combo' ? window.LREspeciais?.iconeDe('idol') : null) || (!tutAuto && L.weak && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || lessonImg(L, tutAuto);
     const infoHTML =
       (tutKey || L.weak ? '<div class="tut open"><img alt="" src="' + tutImg + '"><ul class="tut-list">' + tutBullets(tutKey, L) + '</ul></div>' : '') +
       streakHTML(id);
@@ -6973,7 +6998,8 @@
       bar.style.setProperty('--v7-lock', 'url(' + (ART.nodeImg('v7_cadeado') || '') + ')');
       bar.querySelectorAll('.bb-slot').forEach((b) => {
         const k = b.dataset.k, ic = b.querySelector('.bb-ic');
-        if (k !== 'hammer' && k !== 'raiz' && ic && ART.nodeImg('v7_ic_' + k)) ic.src = ART.nodeImg('v7_ic_' + k); // foguete e bomba usam it.img
+        const it = SHOP.find((x) => x.id === k);
+        if (!it?.img && k !== 'hammer' && k !== 'raiz' && ic && ART.nodeImg('v7_ic_' + k)) ic.src = ART.nodeImg('v7_ic_' + k); // foguete, bomba e bola usam it.img
         const lk = b.querySelector('.bb-lock');
         if (lk && ART.nodeImg('v7_cadeado')) lk.src = ART.nodeImg('v7_cadeado');
       });
