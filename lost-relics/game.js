@@ -2579,8 +2579,16 @@
     const chave = (r) => r.x + ',' + r.y;
     if (ev.removed.length) lastOriginCol = ev.removed.reduce((acc, r) => acc + r.x, 0) / ev.removed.length;
     let fim = C ? C.fim : ev.waves * WAVE;
-    if (ev.kind !== 'armed') Sound.play('match', ev.cascade);
-    if (ev.removed.length) Sound.play('glass', Math.min(3, 1 + Math.floor(ev.removed.length / 6) + (ev.blasts.length ? 1 : 0)));
+    const temEsp = !!(ev.blasts.length || start?.combo);
+    if (!temEsp) {
+      if (ev.kind !== 'armed') Sound.play('match', ev.cascade);
+      if (ev.removed.length) Sound.play('glass', Math.min(3, 1 + Math.floor(ev.removed.length / 6)));
+    } else if (ev.removed.length) {
+      const hs = ev.removed.map(hora).filter((t) => t > 0.02);
+      const tVidro = hs.length ? Math.min(...hs) : 0;
+      if (tVidro > 0) later(tVidro, () => Sound.play('glass', 0.35));
+      else Sound.play('glass', 0.35);
+    }
     buzz(ev.blasts.length ? 35 : 12);
     if (level.hook) later(0.1, () => f1Hit(ev.removed));
     const daCasa = new Map();
@@ -2692,7 +2700,7 @@
           anim(LREspeciais.ritmo.nasce, (_, q) => { v.s = q >= 1 ? 1 : mola(q); }, 'lin');
           parts.push({ type: 'clarao1', x: cellX(c.x), y: cellY(c.y), life: 0, max: 0.18 }, { type: 'anel', x: c.x, y: c.y, r: 1.15, color: 'rgba(255,226,150,.95)', life: 0, max: 0.35 });
         } else v.s = 1;
-        Sound.play('create');
+        Sound.play('create', c.piece.special);
       });
     }
     if ((ev.created || []).length) kaiHappy(); // prévia v7: Kai fica feliz quando nasce uma especial
@@ -3531,11 +3539,12 @@
       for (const lado of faixas) borda[e].forEach((alcance, i) => parts.push({ type: 'foguetinho', cima: 1, x, y, gira: e === 'v', flip: i === 1, lado, alcance, life: -sai, max: 0.7 }));
     }
   }
-  function bomba(x, y, escala) {
+  function bomba(x, y, escala, extraFuse) {
     const B = LREspeciais.V4.bomba;
+    Sound.play('barrelFuse', { scale: escala, dur: B.estouro + (extraFuse || 0) });
     toca('bomba', x, y, { escala, espera: B.estouro, parada: 'barrel' });
     later(B.estouro, () => {
-      Sound.play('barrel'); treme(B.tremor);
+      Sound.play('barrel', escala); treme(B.tremor);
       if (!LREspeciais.pronto('bomba')) explode({ x, y }, 5 / 3 * escala);
     });
   }
@@ -3545,7 +3554,7 @@
     const R = LREspeciais.ritmo;
     parts.push({ type: 'sol', x, y, im: nodeImgObj('v7_sol'), escala, life: 0, max: dur });
     parts.push({ type: 'clarao', life: -R.carga, max: 0.2 });
-    for (const a of alvos) parts.push({ type: 'raiosol', x, y, dx: a.x - x, dy: a.y - y, life: -(a.t - R.tiro), max: 0.2 });
+    alvos.forEach((a, i) => { parts.push({ type: 'raiosol', x, y, dx: a.x - x, dy: a.y - y, life: -(a.t - R.tiro), max: 0.2 }); later(a.t, () => Sound.play('idolRay', i)); });
   }
   function comboFx(start) {
     const cm = start.combo;
@@ -3557,7 +3566,24 @@
     kaiHappy(1.2);
     const nota = { 'idol+idol': 3, 'idol+gem': 2, 'line+line': 1, 'line+barrel': 2, 'nova+x': 3, 'barrel+barrel': 2, 'beetle+beetle': 2, 'beetle': 0 }[cm] ?? (cm.startsWith('idol') ? 3 : 1);
     if (nota) praise(nota);
-    for (const s of cm.startsWith('idol') ? ['idol'] : cm === 'line+line' ? ['line'] : cm === 'line+barrel' ? ['line', 'barrel'] : cm === 'nova+x' ? ['barrel', 'line'] : cm === 'barrel+barrel' ? ['barrel'] : ['create']) Sound.play(s);
+    const hp = vivo && start.meio ? 0.08 : 0;
+    if (cm === 'idol+idol') {
+      if (!vivo) Sound.play('combo', 'idol+idol-burst');
+      else { Sound.play('idolCharge', { dur: 0.10 + hp }); later(0.10, () => Sound.play('combo', 'idol+idol-burst')); }
+    } else if (cm.startsWith('idol')) {
+      const m = cm === 'idol+gem' ? 'gem' : 'combo';
+      if (!vivo) Sound.play('idol', m);
+      else { Sound.play('idolCharge', { dur: R.carga + hp }); later(R.carga, () => Sound.play('idolBurst', m)); }
+    } else if (cm === 'line+line') {
+      if (!vivo) Sound.play('line', 'cross');
+      else { Sound.play('lineCharge', { dur: LREspeciais.V4.foguete.sai + hp }); later(LREspeciais.V4.foguete.sai, () => Sound.play('lineFire', 'cross')); }
+    } else if (cm === 'line+barrel') {
+      if (!vivo) Sound.play('combo', 'line+barrel-fire');
+      else { Sound.play('barrelFuse', { scale: 1.15, dur: LREspeciais.V4.foguete.sai + hp }); later(LREspeciais.V4.foguete.sai, () => Sound.play('combo', 'line+barrel-fire')); }
+    } else if (cm === 'nova+x') Sound.play('nova', 'combo');
+    else if (cm === 'barrel+barrel') { if (!vivo) Sound.play('barrel', 1.4); }
+    else if (cm.includes('beetle')) Sound.play('combo', 'beetle');
+    else Sound.play('create');
     if (!vivo) return;
     if (start.meio) { // as duas peças se fundem: clarão, pausa de impacto e tremor maior
       const [mx, my] = start.meio;
@@ -3582,7 +3608,7 @@
       foguete(ax, ay, 'hv', [-1, 0, 1]); toca('bomba', ax, ay, { max: LREspeciais.V4.foguete.sai });
     } else if (cm === 'nova+x') {
       feixe(ax, ay, 'debc', [-1, 0, 1], 1 / R.raio3x3); explode({ x: ax, y: ay }, 5 / 3); fire(ax, ay, 16);
-    } else if (cm === 'barrel+barrel') bomba(ax, ay, 1.4);
+    } else if (cm === 'barrel+barrel') bomba(ax, ay, 1.4, hp);
   }
 
   // info = hora de cada parte (LREspeciais.cronograma); sem ela (movimento reduzido) só som e um anel
@@ -3592,33 +3618,34 @@
     }
     const fx = window.LREspeciais, linha = b.special === 'lineH' || b.special === 'lineV';
     if (!info) {
-      Sound.play(linha ? 'line' : b.special === 'nova' ? 'barrel' : b.special === 'beetle' ? 'create' : b.special);
+      Sound.play(linha ? 'line' : b.special === 'nova' ? 'nova' : b.special === 'beetle' ? 'beetleTakeoff' : b.special);
       ring(b.x, b.y, 'rgba(255,215,110,0.9)', 1.3);
       for (const f of b.fly || []) later((f.wave - b.wave) * WAVE, () => ring(f.x, f.y, 'rgba(95,224,160,0.95)', 1.1));
       return;
     }
     const R = fx.ritmo;
     if (linha) {
-      Sound.play('line'); foguete(b.x, b.y, b.special === 'lineV' ? 'v' : 'h', [0]);
+      Sound.play('lineCharge'); later(fx.V4.foguete.sai, () => Sound.play('lineFire')); foguete(b.x, b.y, b.special === 'lineV' ? 'v' : 'h', [0]);
     } else if (b.special === 'barrel') {
       bomba(b.x, b.y, info.escala);
     } else if (b.special === 'nova') {
-      Sound.play('barrel'); Sound.play('line'); triggerComboShake(4, 0.2);
+      Sound.play('nova'); triggerComboShake(4, 0.2);
       feixe(b.x, b.y, 'debc', [0], 1 / R.raio3x3); explode(b, 5 / 3); fire(b.x, b.y, 20);
     } else if (b.special === 'idol') {
-      Sound.play('idol');
+      Sound.play('idolCharge', { dur: R.carga }); later(R.carga, () => Sound.play('idolBurst'));
       const alvos = info.alvos.filter((a) => a.x !== b.x || a.y !== b.y).map((a) => ({ x: a.x, y: a.y, t: a.t - info.inicio }));
       solDispara(b.x, b.y, alvos, Math.max(R.carga, ...alvos.map((a) => a.t)) + 0.2, 1);
     } else if (b.special === 'beetle') {
       // limpa a cruz, decola e voa até o alvo (no enxame, os outros dois abrem em curva)
       const E = fx.V4.escaravelho;
-      Sound.play('create');
+      Sound.play('beetleTakeoff', info.voos.length || 1);
       toca('escaravelho_decolagem', b.x, b.y, { cima: 1, espera: E.sai, parada: 'beetle' });
       later(E.tremorSai[0], () => treme(E.tremorSai.slice(1)));
       info.voos.forEach((f, i) => {
         parts.push({ type: 'voo', cima: 1, x: b.x, y: b.y, dx: f.x - b.x, dy: f.y - b.y, leva: f.carry, arco: [0, 0.8, -0.8][i % 3], life: -(f.ini - info.inicio), max: E.voo });
+        later(f.ini - info.inicio, () => Sound.play('beetleFly', i));
         later(f.fim - info.inicio, () => {
-          toca('escaravelho_impacto', f.x, f.y); Sound.play('glass', 1);
+          toca('escaravelho_impacto', f.x, f.y); Sound.play('beetleImpact');
           later(E.tremorPousa[0], () => treme(E.tremorPousa.slice(1)));
           if (!fx.pronto('escaravelho_impacto')) parts.push({ type: 'anel', x: f.x, y: f.y, r: 1.15, color: 'rgba(255,214,120,1)', life: 0, max: 0.35 });
         });

@@ -48,7 +48,7 @@
   const V4 = {
     casa: 78, fps: 60,
     foguete: { sai: .22, anda: .27, vel: 20, cauda: 45 },                   // foguetinhos aparecem / partem / casas por segundo
-    bomba: { estouro: .55, repoe: 1, tremor: [8, .34] },
+    bomba: { estouro: .32, estouroArte: .55, repoe: .77, tremor: [8, .34] },
     escaravelho: { cruz: .18, sai: .2, voo: .6, alvo: .1, tremorSai: [.13, 2.5, .12], tremorPousa: [.1, 3, .16] },
   };
   // instante em que o foguetinho passa pelo centro da casa que está a d casas da partida
@@ -122,7 +122,7 @@
   }
   const COR = { ruby: 'vermelho', emerald: 'verde', sapphire: 'azul', topaz: 'amarelo', amethyst: 'roxo', diamond: 'branco' };
   const estouroDe = key => COR[key] ? 'estouro_joia_' + COR[key] : null;
-  const duracao = nome => indice?.[nome]?.dur || .4;
+  const duracao = nome => { const d = indice?.[nome]?.dur || .4; return nome === 'bomba' ? Math.max(.1, d - (V4.bomba.estouroArte - V4.bomba.estouro)) : d; };
   // k = quadro; (x, y) = ponto do tabuleiro onde fica a âncora
   function quadro(ctx, nome, k, x, y, casa, o = {}) {
     const f = indice?.[nome], q = f?.quadros[k], g = q && grupos[GRUPO(nome)], im = g?.abertas[f.arquivos[q[0]]];
@@ -140,7 +140,9 @@
   // O quadro sai do tempo decorrido: com o jogo lento pula quadros, mas a duração não muda.
   function desenharSeq(ctx, p, x, y, size) {
     const f = indice?.[p.nome] || { quadros: { length: 1e3 } };
-    const k = Math.floor(p.life * V4.fps + 1e-6);
+    let t = p.life;
+    if (p.nome === 'bomba') { const B = V4.bomba; t = t < B.estouro ? t * (B.estouroArte / B.estouro) : B.estouroArte + (t - B.estouro); }
+    const k = Math.floor(t * V4.fps + 1e-6);
     if (k >= f.quadros.length || quadro(ctx, p.nome, k, x, y, size, p)) return;
     const im = p.life < p.espera && peca(p.parada); // quadros ainda chegando: segura a peça parada até a hora do efeito
     if (im) { const w = size * 100 / V4.casa; ctx.drawImage(im, x - w / 2, y - w / 2, w, w); }
