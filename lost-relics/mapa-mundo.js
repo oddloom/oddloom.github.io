@@ -2207,15 +2207,10 @@
       const scw = cW * s, sch = cH * s;
       let fx, fy;
       if (hasSea && scw <= vw) {
-        const centerFx = (vw - scw) / 2 - cx1 * s;
-        const padX = Math.max(0, (vw - scw) / 2);
-        fx = clamp(x, centerFx - padX, centerFx + padX);
+        fx = (vw - scw) / 2 - cx1 * s;
       } else { fx = limit(x, vw - sw); }
       if (hasSea && sch <= usableH) {
-        const centerFy = centerY - ((cy1 + cy2) / 2) * s;
-        const minFy = topPad - cy1 * s;
-        const maxFy = (vh - botPad) - cy2 * s;
-        fy = (minFy <= maxFy) ? clamp(y, minFy, maxFy) : centerFy;
+        fy = centerY - ((cy1 + cy2) / 2) * s;
       } else if (hasSea) {
         // Ilha maior que a área livre: o arrasto vai até as duas costas saírem de trás do topo e do menu.
         fy = clamp(y, (vh - botPad) - cy2 * s, topPad - cy1 * s);

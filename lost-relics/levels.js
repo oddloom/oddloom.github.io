@@ -95,7 +95,7 @@
     { /*38*/ fundo: 'templo_sol',  moves: 14, colors: 6, goals: [{ type: 'boss', target: 1 }], scarab: 1, scarabHp: 3, thief: 2, boss: true, tut: 'thief', layout: FULL },
     { /*39*/ fundo: 'selva',  moves: 34, colors: 5, goals: [{ type: 'make', special: 'nova', target: 1 }], tut: 'nova', layout: FULL,
       // Normal da trilha (Moa, 18/12): o Sol Ardente travava a fase; Difícil e Worker seguem com a meta acima
-      campaign: { goals: [{ type: 'make', special: 'line', target: 4 }], tut: 'make' } },
+      campaign: { moves: 13, goals: [{ type: 'make', special: 'line', target: 4 }], tut: 'make', stars: [7000, 20000, 36000] } }, // 13 + 3 do nível fácil = 16 (medido: robô casual vence perto de 9 em 10); estrelas só do Normal, ajustadas para 16 jogadas (3 estrelas em 36.000)
     // fase 18 (15/10, ideia dele): MACACO. Monta numa joia (golpe = joia dele ou encostada, ele pula pra longe);
     // a cada 3 jogadas sem apanhar troca 2 joias de lugar perto dele. Antes: só 7.500 pontos.
     { /*40*/ fundo: 'lagoa_lua',  weak: true, moves: 31, colors: 6, goals: [{ type: 'boss', target: 1 }, { type: 'score', target: 7500 }], bossKind: 'frog', bossHp: 3, layout: [
@@ -157,7 +157,8 @@
     { /*73*/ fundo: 'cenote',  moves: 46, colors: 6, goals: [{ type: 'sand' }, { type: 'moss' }], storm: { every: 5, n: 1, cap: 26 }, layout: ['m......m', '........', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', 'm......m'] },
     { /*74*/ fundo: 'floresta_nuvens',  moves: 23, colors: 6, goals: [{ type: 'ritual', order: [3, 0, 4, 2], target: 12 }], skullSpawn: 0.08, skullMax: 2, layout: FULL },
     { /*75*/ fundo: 'templo_sol',  moves: 30, colors: 6, goals: [{ type: 'rock', target: 12 }], portals: [[1, 2, 6, 4], [6, 2, 1, 4]], layout: ['........', '.RR..RR.', '........', '.xx..xx.', '........', '........', 'rr.rr.rr', '.r....r.'] },
-    { /*76*/ fundo: 'cenote',  moves: 38, colors: 5, goals: [{ type: 'make', special: 'nova', target: 1 }], clockSpawn: 0.06, clockMax: 2, layout: FULL },
+    { /*76*/ fundo: 'cenote',  moves: 38, colors: 5, goals: [{ type: 'make', special: 'nova', target: 1 }], clockSpawn: 0.06, clockMax: 2, layout: FULL,
+      campaign: { moves: 26, goals: [{ type: 'make', special: 'barrel', target: 4 }], tut: 'barrel', stars: [11500, 36500, 50500] } }, // só do Normal: 6 em linha não sai numa troca simples (máx. 5); medido: robô que não vê a queda vence 9 em 10; estrelas pela regra do calibrar.js
     { /*77*/ fundo: 'lagoa_lua',  moves: 30, colors: 5, goals: [{ type: 'boss', target: 1 }, { type: 'sand' }], bossKind: 'mummy', bossHp: 4, boss: true, tut: 'mummy', layout: ['m......m', '........', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', 'm......m'] },
     { /*78*/ fundo: 'selva',  moves: 44, colors: 6, goals: [{ type: 'vine', target: 12 }, { type: 'moss' }], flood: { every: 5, max: 3 }, layout: ['........', '.v.mm.v.', '.v.mm.v.', '..v..v..', '..v..v..', '.v.mm.v.', '.v.mm.v.', '........'] },
     { /*79*/ fundo: 'cenote',  moves: 29, colors: 6, goals: [{ type: 'artifact', target: 3 }], artifacts: 3, artifactMax: 1, bombSpawn: 0.04, bombMax: 1, bombTimer: 10, clockSpawn: 0.06, clockMax: 2, portals: [[1, 2, 6, 4], [6, 2, 1, 4]], layout: ['...a....', '........', '........', '.xx..xx.', '........', '........', '........', '........'] },

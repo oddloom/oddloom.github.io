@@ -58,7 +58,7 @@
     dots.setAttribute('aria-hidden', 'true');
     $('hmMid').appendChild(dots);
     sc.addEventListener('pointerdown', (e) => {
-      if (!visible || drag || sliding || !e.isPrimary || $('hmGuide') || e.target.closest('button') || currentWorld() < 2) return;
+      if (!visible || drag || sliding || !e.isPrimary || $('hmGuide') || root.LRGuilda?.isOpen() || e.target.closest('button') || currentWorld() < 2) return;
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, on: false };
     });
     sc.addEventListener('pointermove', (e) => {
@@ -94,6 +94,22 @@
     finish(cur, -1, 0, true, cur);
   }
   function reset() { seen = 0; if (api && $('hmBgNext')) { settle(); paint(); } }
+
+  // Os ícones da barra são recortes por cima dos nichos vazios (assets/inicio/barra-*.webp), na Home e nas outras telas.
+  // Nicho sem ícone fica só com a pedra: sem desenho, sem toque e sem leitura de tela.
+  const BAR = { btnShop: 'shop', btnMissions: 'missions', btnWeekly: 'champions', btnChallenges: 'guild' };
+  const shows = (id) => !(api && api.icon) || api.icon(id);
+  function barIcons(box) {
+    let layer = box.querySelector('.nv-ics');
+    if (!layer) {
+      layer = document.createElement('span');
+      layer.className = 'nv-ics';
+      layer.setAttribute('aria-hidden', 'true');
+      for (const id of Object.values(BAR)) layer.innerHTML += '<i class="nv-ic" data-ic="' + id + '" hidden><img alt="" src="' + BASE + 'barra-' + id + '.webp"></i>';
+      box.prepend(layer);
+    }
+    for (const el of layer.children) el.hidden = !shows(el.dataset.ic);
+  }
 
   // texto que encolhe até caber na largura da caixa
   function fit(el, size) {
@@ -238,11 +254,12 @@
     const fmt = (n) => (root.I18N && root.I18N.num ? root.I18N.num(n) : Number(n || 0).toLocaleString());
     coins.textContent = fmt(s.coins); fit(coins, 40);
     blue.textContent = fmt(s.blue); fit(blue, 40);
-    $('hmCoins').setAttribute('aria-label', s.labels.coins + ': ' + s.coins);
+    $('hmCoins').setAttribute('aria-label', s.labels.coins + ': ' + s.coins + ' - ' + s.labels.shop);
     $('hmBlue').setAttribute('aria-label', s.labels.blue + ': ' + s.blue);
     $('hmEnergy').setAttribute('aria-label', s.labels.energy);
     $('hmGear').setAttribute('aria-label', s.labels.settings);
-    $('hmJoia').setAttribute('aria-label', s.labels.jewels);
+    const hmJoia = $('hmJoia');
+    if (hmJoia) { hmJoia.setAttribute('aria-label', s.labels.jewels); hmJoia.hidden = !shows('jewels'); }
     paintEnergy();
     slot('hmHarvest', s.labels.harvest, false, s.locks.temple);
     slot('btnTemple', s.labels.sanctuary, false, s.locks.temple);
@@ -258,6 +275,8 @@
     const dFile = s.diff === 'superhard' ? 'selo_muito_dificil' : s.diff === 'hard' ? 'selo_dificil' : s.diff === 'easy' ? 'selo_facil' : '';
     play.innerHTML = '<span class="play-main">' + s.play + '</span>' + (dFile ? '<span class="hm-diff-seal ' + s.diff + '"><img alt="" src="assets/v1/' + dFile + '.png"></span>' : '');
     fit(play.firstChild, 64);
+    barIcons($('hmBot'));
+    for (const id in BAR) $(id).hidden = !shows(BAR[id]);
     for (const [id, label, badge] of [['btnShop', s.labels.shop, false], ['btnMissions', s.labels.missions, s.badges.missions], ['btnRestore', s.labels.home, false],
       ['btnWeekly', root.LRRanking.title(), false], ['btnChallenges', s.labels.guild, false]]) {
       const b = $(id), t = b.querySelector('.hm-tab');
@@ -265,13 +284,19 @@
       if (t) t.textContent = '';
       b.querySelector('.hm-dot').hidden = !badge;
     }
-    $('btnRestore').setAttribute('aria-current', 'page');
-    $('btnChallenges').setAttribute('aria-disabled', 'true');
+    // Guilda: cadeado antes da fase que libera; aberta, a aba das espadas fica acesa no lugar da casa
+    const guild = $('btnChallenges'), inGuild = !!root.LRGuilda?.isOpen(), lock = s.locks.guild;
+    guild.classList.toggle('locked', !!lock);
+    guild.querySelector('.hm-lockt').textContent = lock || '';
+    if (lock) guild.setAttribute('aria-label', s.labels.guild + ': ' + lock);
+    if (lock || !s.guildReady) guild.setAttribute('aria-disabled', 'true'); else guild.removeAttribute('aria-disabled');
+    for (const [b, on] of [[guild, inGuild], [$('btnRestore'), !inGuild]]) { if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
     if (api.paintEvents) api.paintEvents();
   }
 
   function show() {
     if (seen || drag || sliding) { seen = 0; settle(); }
+    if (!visible && api.visit) api.visit(); // uma visita = da chegada na Home até sair dela
     visible = true;
     paint(); layout(); paint();
     if (document.fonts?.status === 'loading') document.fonts.ready.then(paint);
@@ -285,6 +310,7 @@
     const on = (id, fn) => { const b = $(id); if (b) b.onclick = () => fn(b); };
     on('hmAvatar', () => api.open('profile'));
     on('hmEnergy', () => api.open('energy'));
+    on('hmCoins', () => api.open('coins'));
     on('hmBlue', () => api.open('restore'));
     on('hmGear', () => api.open('settings'));
     on('hmHarvest', () => api.open('harvest'));
@@ -296,7 +322,7 @@
     on('btnMissions', () => api.open('missions'));
     swipeInit();
     // no mapa e nas telas do templo o botão do meio volta para a Home; na Home, volta ao cenário atual
-    on('btnRestore', () => ((root.LRMapa && root.LRMapa.isOpen()) || (root.LRRestaurar && root.LRRestaurar.isOpen()) ? api.open('home') : backToCurrent()));
+    on('btnRestore', () => ((root.LRMapa && root.LRMapa.isOpen()) || (root.LRRestaurar && root.LRRestaurar.isOpen()) || root.LRGuilda?.isOpen() ? api.open('home') : backToCurrent()));
     on('btnWeekly', () => api.open('champions'));
     on('btnChallenges', () => api.open('guild'));
     root.addEventListener('resize', layout);
@@ -305,13 +331,15 @@
   }
 
   function screenNav(nav, labels, current, onSelect) {
+    barIcons(nav);
     for (const key of ['shop', 'missions', 'home', 'champions', 'guild']) {
+      if (key !== 'home' && !shows(key)) continue;
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.className = 'lrw-' + key;
       tab.setAttribute('aria-label', labels[key]);
       if (key === current) tab.setAttribute('aria-current', 'page');
-      if (key === 'guild') tab.setAttribute('aria-disabled', 'true');
+      if (key === 'guild') { const s = api.state(); if (s.locks.guild || !s.guildReady) tab.setAttribute('aria-disabled', 'true'); tab.classList.toggle('locked', !!s.locks.guild); }
       tab.onclick = () => onSelect(key);
       nav.append(tab);
     }

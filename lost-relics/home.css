@@ -14,7 +14,17 @@ html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-sel
 .home #hmMid { height: 1192px; background: none; }
 /* Só o fundo perde o presente e o cadeado antigos. As novas artes ficam inteiras. */
 .home #hmMid::before { content: ''; position: absolute; inset: 0; background: url(assets/inicio/interface.webp?v=92) no-repeat 0 -200px; clip-path: polygon(0 0,100% 0,100% 125px,710px 125px,710px 679px,100% 679px,100% 100%,0 100%); }
-.home #hmBot { height: 280px; background-position: 0 -1392px; }
+.home #hmBot { height: 280px; background: url(assets/inicio/barra-vazia.webp?v=1) no-repeat 0 -2px / 941px 280px; }
+/* ícones da barra: recortes sobre os nichos vazios. As medidas em % servem para a Home e para a barra das outras telas */
+.nv-ics { position: absolute; inset: 0; pointer-events: none; }
+.home #hmBot .nv-ics { top: -2px; bottom: 2px; }
+.nv-ic { position: absolute; display: block; pointer-events: none; }
+.nv-ic[hidden] { display: none; }
+.nv-ic img { display: block; width: 100%; height: 100%; }
+.nv-ic[data-ic="shop"] { left: 4.463%; top: 36.071%; width: 13.496%; height: 47.143%; }
+.nv-ic[data-ic="missions"] { left: 22.529%; top: 36.071%; width: 14.24%; height: 46.786%; }
+.nv-ic[data-ic="champions"] { left: 62.912%; top: 35.357%; width: 14.24%; height: 47.143%; }
+.nv-ic[data-ic="guild"] { left: 81.828%; top: 37.5%; width: 14.453%; height: 45.357%; }
 
 .home .hm-hit { position: absolute; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .home .hm-hit:disabled { cursor: default; }
@@ -38,6 +48,7 @@ html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-sel
   color: #fff5cc; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden;
   text-shadow: 0 3px 0 #391211, 1.5px 0 0 #391211, -1.5px 0 0 #391211, 0 0 5px #1e0706; }
 .home #hmCoins { left: 414px; top: 62px; width: 188px; height: 80px; }
+.home #hmCoins .hm-mais { position: absolute; left: 46px; top: 38px; width: 38px; height: 38px; object-fit: contain; pointer-events: none; }
 .home #hmBlue { left: 614px; top: 62px; width: 196px; height: 80px; }
 .home #hmCoinsN, .home #hmBlueN { position: absolute; left: 79px; top: 45%; transform: translateY(-50%); width: 101px; font: 400 42px/1.35 var(--f-amount); letter-spacing: .025em; color: #fff7c2; text-shadow: 0 4px 0 #291407, 0 0 6px #120902; }
 .home #hmBlueN { left: 86px; width: 96px; color: #e1fbff; text-shadow: 0 4px 0 #0a1e31, 0 0 6px #061323; }
@@ -71,6 +82,7 @@ html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-sel
 
 /* abas de baixo (y da arte menos 1392) */
 .home .hm-nav { top: 66px; width: 172px; height: 200px; }
+.home .hm-nav[hidden], .home #hmMid #hmJoia[hidden] { display: none; }
 .home #btnShop { left: 20px; }
 .home #btnMissions { left: 196px; }
 .home #hmBuilt { position: absolute; top: -21px; left: 74px; transform: translate(-50%,-50%); box-sizing: border-box;

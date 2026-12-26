@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const KEY = 'lostrelics.records.v1';
+  const REGRA = 2; // regra da bomba deste app (engine.js): o servidor confere a jogada com ela. Até a 1.90 ia 1.
   const API = String(root.LR_RECORDS_API || '').replace(/\/$/, '');
   let data = { name: '', playerId: '', token: '', scores: {}, levelScores: {}, nextChangeAt: 0 };
   try { data = Object.assign(data, JSON.parse(LRStorage.getItem(KEY)) || {}); } catch (e) {}
@@ -179,7 +180,7 @@
       try {
         await sendScore('/score', {
           name, week: w, score: Math.max(0, Math.floor(score)),
-          seed: meta && meta.seed, moves: meta && meta.moves, replay: meta && meta.replay, version: 1,
+          seed: meta && meta.seed, moves: meta && meta.moves, replay: meta && meta.replay, version: REGRA,
         });
       } catch (e) { /* mantém o recorde local e tenta novamente numa próxima partida */ }
     }
@@ -311,7 +312,7 @@
       try {
         await sendScore('/level-score', {
           name, week: w, level: id,
-          score: Math.max(0, Math.floor(score)), replay: meta && meta.replay, version: 1,
+          score: Math.max(0, Math.floor(score)), replay: meta && meta.replay, version: REGRA,
         });
         status('ok');
       } catch (e) { status(e.body && e.body.error === 'name_taken' ? 'name' : 'fail'); /* o melhor placar local continua disponível */ }
@@ -319,7 +320,15 @@
     return listLevel(id, w);
   }
   // 1.84: fila das fases vencidas, enviadas uma a uma e em ordem.
-  let flushing = false;
+  let flushing = false, winTimer = 0;
+  const flushLater = (ms) => { clearTimeout(winTimer); winTimer = setTimeout(flushWins, ms); };
+  // Vitória aceita mas ainda sem o ponto da Guilda: a mesma prova (mesmo matchId) fica na fila. Devolve quanto esperar, ou 0 para seguir.
+  function guildWait(win, body) {
+    if (!body || !body.guildPointPending) return 0;
+    if (body.guildReason === 'too_fast') return Math.min(120000, Math.max(1000, +body.retryMs || 5000)) + 500;
+    win.guildTries = (win.guildTries || 0) + 1; // server_error: 3 envios no total e desiste
+    return win.guildTries < 3 ? 5000 * win.guildTries : 0;
+  }
   async function flushWins() {
     if (flushing || !API) return;
     flushing = true;
@@ -328,17 +337,46 @@
         const session = getSession();
         if (!session && !(await ensureIdentity())) break;
         const auth = session ? { session } : { playerId: data.playerId, token: data.token };
-        try { await request('/level-win', { method: 'POST', body: JSON.stringify(Object.assign(auth, data.wins[0])) }); }
+        const win = data.wins[0];
+        let answer;
+        try { answer = await request('/level-win', { method: 'POST', body: JSON.stringify(Object.assign(auth, win, { guildTries: undefined })) }); }
         catch (e) {
-          if (e.status === 429) { setTimeout(flushWins, Math.min(120000, (e.body && e.body.retryMs) || 30000) + 500); break; }
+          if (e.status === 429) { flushLater(Math.min(120000, (e.body && e.body.retryMs) || 30000) + 500); break; }
           if (e.status !== 400 && e.status !== 409) break; // sem rede ou sessão: tenta depois
+          answer = e.body; // o 409 not_next (fase repetida) também traz a resposta da Guilda
         }
-        data.wins.shift(); save();
+        const wait = guildWait(win, answer);
+        if (wait) { save(); flushLater(wait); break; }
+        // a fila pode ter crescido (e cortado o começo) durante o envio: tira esta vitória, não a primeira
+        data.wins = data.wins.filter((w) => w !== win); save();
       }
     } catch (e) {} finally { flushing = false; }
   }
-  function levelWin(proof) {
-    data.wins = (data.wins || []).concat(proof).slice(-100);
+  function newId() {
+    if (root.crypto && crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    return Array.from(b, (x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join('');
+  }
+  // Guilda: única porta entre a tela e o servidor. Em erro rejeita com { error, retryMs }, como a tela espera.
+  async function guild(method, path, body) {
+    const fail = (error, retryMs) => { throw { error, retryMs }; };
+    const session = getSession();
+    if (!API) fail('offline');
+    if (!session && !(await ensureIdentity())) fail('offline');
+    const own = data.playerId && data.token;
+    const options = { method, headers: { 'Content-Type': 'application/json' } };
+    if (method === 'GET') {
+      if (session) options.headers.Authorization = 'Bearer ' + session;
+      if (own) options.headers['X-LR-Player'] = data.playerId + ':' + data.token;
+    } else options.body = JSON.stringify(Object.assign({}, body, session && { session }, own && { playerId: data.playerId, token: data.token }));
+    try { return await request(path, options); }
+    catch (e) {
+      const b = e.body || {};
+      return fail(b.error || (e.status === 401 ? 'unauthorized' : e.status === 404 ? 'not_found' : e.status ? 'server_error' : 'offline'), b.retryMs);
+    }
+  }
+  function levelWin(proof) { // a regra vai junto na fila: vitória guardada antes de atualizar segue sem ela (= regra 1)
+    data.wins = (data.wins || []).concat(Object.assign({ version: REGRA }, proof)).slice(-100);
     save();
     return flushWins();
   }
@@ -389,5 +427,5 @@
     if (result && result.me && result.me.animal && !data.animal) { data.animal = result.me.animal; save(); }
     return result;
   }
-  root.Records = { levelWin, flushWins, online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar, setPf, syncPf, getPf, getAutoAnimal, worldRanking };
+  root.Records = { guild, newId, levelWin, flushWins, online: !!API, week, getName, setName, rename, nameInfo, identity, syncAvatar, attachSession, validName, list, submit, listLevel, listLevelAll, submitLevel, featured, seasonKey, seasonRange, season, seasons, champions, champion, levelMedals, setAvatar, setPf, syncPf, getPf, getAutoAnimal, worldRanking };
 })(window);

@@ -83,6 +83,12 @@
     idol() { const t = ctx.currentTime; [0, 4, 7, 12, 16, 19, 24].forEach((s, k) => marimba(hz(s + 12), t + k * 0.045, 0.22)); noise(t, 0.6, 0.12, 'highpass', 5000); },
     rock() { const t = ctx.currentTime; noise(t, 0.18, 0.5, 'bandpass', 1800, 400); tone(90, t, 0.12, 'square', 0.12); },
     sand() { const t = ctx.currentTime; noise(t, 0.2, 0.18, 'lowpass', 2500, 500); },
+    // pedrinhas escorrendo: chiado grave + muitos estalinhos secos. n = quanta pedra (0,3 a 1,6)
+    pebbles(n) {
+      const t = ctx.currentTime, k = Math.max(0.3, Math.min(1.6, n || 1)), d = 0.3 + k * 0.7;
+      noise(t, d, 0.2 * Math.min(1, k), 'lowpass', 900, 260); noise(t + 0.03, d * 0.9, 0.09 * Math.min(1, k), 'bandpass', 2600, 1300);
+      for (let i = 0, m = Math.round(6 + k * 13); i < m; i++) { const q = t + Math.pow(Math.random(), 0.8) * d; noise(q, 0.018 + Math.random() * 0.02, 0.1 + Math.random() * 0.12, 'bandpass', 1500 + Math.random() * 2600, 1100); }
+    },
     vine() { const t = ctx.currentTime; noise(t, 0.06, 0.4, 'highpass', 3000); tone(520, t, 0.1, 'triangle', 0.15); },
     chest() { const t = ctx.currentTime; [0, 7, 12, 19].forEach((s, k) => tone(hz(s + 24), t + k * 0.07, 0.25, 'square', 0.08)); },
     create() { const t = ctx.currentTime; tone(hz(31), t, 0.25, 'sine', 0.18); tone(hz(36), t + 0.06, 0.3, 'sine', 0.14); },

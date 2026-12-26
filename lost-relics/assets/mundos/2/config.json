@@ -952,12 +952,12 @@
         250
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area_7_costa.webp",
+        "arquivo": "02_nuvens/nuvem_area_7_livre.webp",
         "caixa": [
-          -21,
-          46,
-          636,
-          396
+          -8,
+          52,
+          642,
+          384
         ]
       },
       "libera_quando": "area 6 completa",
@@ -1093,12 +1093,12 @@
         200
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area_8_costa.webp",
+        "arquivo": "02_nuvens/nuvem_area_8_livre.webp",
         "caixa": [
-          214,
-          16,
-          916,
-          322
+          296,
+          0,
+          711,
+          313
         ]
       },
       "libera_quando": "area 7 completa",

@@ -109,6 +109,7 @@
       disposed = true;
       clearTimeout(notice);
       timers.forEach(clearTimeout); timers.clear();
+      window.LRBauArea?.close();
       if (waterIv) { clearInterval(waterIv); waterIv = 0; }
       if (fxRaf) { cancelAnimationFrame(fxRaf); fxRaf = 0; }
       resize?.disconnect();
@@ -120,6 +121,7 @@
     }
     function handleBack() {
       if (disposed) return false;
+      if (window.LRBauArea?.active()) { LRBauArea.skip(); return true; } // voltar pula/fecha a abertura do baú
       if (building || (busy && w && !q('.wm-load'))) return true; // aguarda fim da animação de obra
       if (selectedArea) { closePanel(true); return true; }
       close();
@@ -930,6 +932,7 @@
       btn.className='area-chest';btn.setAttribute('aria-label',tr(a.nome_chave)+' +'+a.bau.blue);
       btn.style.cssText='position:absolute;right:4%;bottom:16%;width:22%;padding:0;border:none;background:transparent;z-index:55';
       const icon=image(base+w.icones.bau_area,'');icon.style.width='100%';btn.append(icon);board.append(btn);
+      window.LRBauArea?.preload();
       btn.onclick=async()=>{
         if(building||busy||btn.disabled)return;
         btn.disabled=true;
@@ -939,20 +942,17 @@
         if (ctx.commitChest) {
           if (!ctx.commitChest(next)) { btn.disabled=false; btn.setAttribute('aria-label',tr('retry')); return; }
         } else { Object.assign(save(),next); (ctx.saveOnly||ctx.persist)(); }
-        const r=btn.getBoundingClientRect();
+        const r=icon.getBoundingClientRect();
+        const paintSaldo=()=>{if(!disposed){syncBlueHud();ctx.paintHud?.();}};
         try {
-          const lid=icon.cloneNode();
-          lid.style.cssText='position:absolute;inset:0;width:100%;clip-path:inset(0 0 49%);transform-origin:50% 50%';
-          icon.style.clipPath='inset(50% 0 0)';
-          btn.append(lid);
-          await lid.animate([{transform:'none'},{transform:'perspective(180px) rotateX(-115deg) translateY(-8px)'}],{duration:340,fill:'forwards'}).finished;
-          if(disposed)return;
-          const glow=document.createElement('span');
-          glow.style.cssText='position:absolute;inset:-20%;pointer-events:none;background:radial-gradient(ellipse,#fffbd6 0%,#ffce4999 22%,transparent 65%)';
-          btn.insertBefore(glow,icon);
-          glow.animate([{opacity:0,transform:'scale(.3)'},{opacity:1,offset:.24},{opacity:0,transform:'scale(1.3)'}],{duration:760,fill:'forwards'});
-          const flight=ctx.gain?.('blue',reward.blue,r,100,true);
-          await Promise.all([flight,btn.animate([{opacity:1},{opacity:0,transform:'scale(.84)'}],{delay:560,duration:240,fill:'forwards'}).finished]);
+          // O prêmio já está salvo acima: a abertura é só apresentação e pode ser pulada.
+          // O baú do mapa fica à vista até a cena começar; se a arte falhar, o diamante voa dele mesmo.
+          const shown = window.LRBauArea && await LRBauArea.open({
+            from: r, reward, calm: calm(), hud: q('.wm-top-ui .rk-hud'), sound: k => ctx.sound?.play(k), onArrive: paintSaldo,
+            onStart: () => { btn.style.visibility='hidden'; },
+            before: { blue: whole(save().blue) - (reward.blue || 0), coins: whole(save().coins) - (reward.coins || 0) },
+          });
+          if (!shown && !disposed) await ctx.gain?.('blue',reward.blue,r,100,true);
         } finally {
           btn.remove();
           if(!disposed){syncBlueHud();ctx.paintHud?.();}

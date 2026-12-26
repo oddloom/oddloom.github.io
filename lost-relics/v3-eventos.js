@@ -3,21 +3,13 @@
   'use strict';
 
   const MAX_COL = 3;
-  const SEEN_KEY = 'lr.v3.iconsSeen';
-  function getSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {}; } catch (e) { return {}; } }
-  function putSeen(s) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch (e) {} }
-  function markSeen(id) { const s = getSeen(); s[id] = 1; putSeen(s); }
-  // Fase em que cada ícone aparece (config/liberacao_icones.json)
-  const OPEN_AT = { missoes: 5, starter_pack: 8, horta: 11, santuario: 11, ticket: 14, colecao: 20, jogadaDoDia: 25, resgateDoFilhote: 30, dificilSemanal: 35 };
-  // Quem já passou da fase do ícone não recebe "Novo!": vale para conta antiga (sem registro) e para save
-  // recuperado da nuvem (a fase salta). Só a liberação que acontece agora é novidade.
-  function seedSeen(lvl) {
-    const s = getSeen(), last = +s._n || 0;
-    if (last === lvl) return s;
-    if (!last || lvl - last > 5) for (const id of Object.keys(OPEN_AT)) if (OPEN_AT[id] < lvl) s[id] = 1;
-    s._n = lvl; putSeen(s);
-    return s;
-  }
+  // Quando cada ícone aparece é regra do save (engine.js, ICON_AT): fase da conta + liberações. Aqui só se desenha.
+  // iconsAnn: 1 = já foi anunciado, 2 = já foi tocado (ou não é novidade para esta conta).
+  const rules = () => root.LR || (typeof require === 'function' ? require('./engine.js') : null);
+  const BAR = ['shop', 'missions', 'champions', 'guild'];
+  // chegam junto do martelo e da lança: brilham, mas sem mais uma fala
+  const NO_TALK = { shop: 1, santuario: 1 };
+  const NAME = { shop: 'home.shop', missions: 'home.missions', jewels: 'home.jewels', champions: 'home.champions', guild: 'home.guild' };
 
   function fmtShortTime(ms) {
     const s = Math.max(0, Math.ceil(ms / 1000));
@@ -44,21 +36,23 @@
   }
 
   function buildEvents(ctx) {
-    const { save, T, now, ticketDue, canRestore, corridaStatus, colProgress, colUnlocked, colAttention } = ctx;
+    const { save, T, now, ticketDue, canRestore, corridaStatus, colProgress, colUnlocked, colAttention, names } = ctx;
     const t = now || Date.now();
     const dayRem = msUntilEndOfDay(t);
     const weekRem = msUntilEndOfWeek(t);
     const lvl = Math.max((save && save.unlocked) || 1, (save && save.peak) || 1);
-    const seen = seedSeen(lvl);
-    const isNew = (id) => !seen[id];
+    const LR = rules(), sv = save || {};
+    LR.iconsSync(sv);
+    const shows = (id) => LR.iconVisible(sv, id), ann = sv.iconsAnn;
+    const isNew = (id) => ann[id] !== 2;
     const newLabel = () => T('v3.ev.new');
 
     const leftAll = [];
     const rightAll = [];
     const drawer = [];
 
-    // Direita: missoes (5), starter_pack (8), colheita (11), santuario (11)
-    if (lvl >= 5) {
+    // Direita: missoes, starter_pack, santuario, horta
+    if (shows('missoes')) {
       rightAll.push({
         id: 'missoes',
         icon: 'assets/v3/bau_ouro.png',
@@ -68,7 +62,7 @@
         urgency: 10,
       });
     }
-    if (lvl >= 8 && !(root.LRShop && root.LRShop.hasStarter && root.LRShop.hasStarter(save))) {
+    if (shows('starter_pack') && !(root.LRShop && root.LRShop.hasStarter && root.LRShop.hasStarter(save))) {
       rightAll.push({
         id: 'starter_pack',
         icon: 'assets/inicio/icone_starter_pack.webp',
@@ -78,27 +72,29 @@
         urgency: 20,
       });
     }
-    if (lvl >= 11) {
-      rightAll.push({
-        id: 'horta',
-        icon: 'assets/v3/colecao_medalhao_3_cacau.png',
-        label: T('home.harvest'),
-        sealType: isNew('horta') ? 'pronto' : 'tempo',
-        sealText: isNew('horta') ? newLabel() : fmtShortTime(dayRem),
-        urgency: 30,
-      });
+    if (shows('santuario')) {
       rightAll.push({
         id: 'santuario',
         icon: 'assets/v3/colecao_medalhao_5_calendario.png',
         label: T('home.sanctuary'),
         sealType: isNew('santuario') ? 'pronto' : 'tempo',
         sealText: isNew('santuario') ? newLabel() : fmtShortTime(weekRem),
+        urgency: 30,
+      });
+    }
+    if (shows('horta')) {
+      rightAll.push({
+        id: 'horta',
+        icon: 'assets/v3/colecao_medalhao_3_cacau.png',
+        label: T('home.harvest'),
+        sealType: isNew('horta') ? 'pronto' : 'tempo',
+        sealText: isNew('horta') ? newLabel() : fmtShortTime(dayRem),
         urgency: 40,
       });
     }
 
-    // Esquerda: ticket_aventura (14), colecao (20), jogo_diario (25)
-    if (lvl >= 14) {
+    // Esquerda: ticket_aventura, colecao, jogo_diario
+    if (shows('ticket')) {
       leftAll.push({
         id: 'ticket',
         icon: 'assets/inicio/icone_ticket_aventura.webp?v=84',
@@ -108,7 +104,7 @@
         urgency: 10,
       });
     }
-    if (lvl >= 20) {
+    if (shows('colecao')) {
       const prog = colProgress || { owned: 0, total: 81 };
       leftAll.push({
         id: 'colecao',
@@ -119,36 +115,7 @@
         urgency: 20,
       });
     }
-    if (lvl >= 25) {
-      leftAll.push({
-        id: 'jogadaDoDia',
-        icon: 'assets/v3/corrida_chama.png',
-        label: T('v3.ev.daily'),
-        sealType: isNew('jogadaDoDia') ? 'pronto' : 'tempo',
-        sealText: isNew('jogadaDoDia') ? newLabel() : fmtShortTime(dayRem),
-        urgency: 30,
-      });
-    }
 
-    // Eventos (gaveta): resgate_filhote (30), desafio_dificil_semanal (35)
-    if (lvl >= 30) {
-      drawer.push({
-        id: 'resgateDoFilhote',
-        icon: 'assets/v3/colecao_medalhao_1_mascara_jade.png',
-        label: T('v3.ev.rescue'),
-        sealType: isNew('resgateDoFilhote') ? 'pronto' : 'tempo',
-        sealText: isNew('resgateDoFilhote') ? newLabel() : fmtShortTime(weekRem),
-      });
-    }
-    if (lvl >= 35) {
-      drawer.push({
-        id: 'dificilSemanal',
-        icon: 'assets/v3/colecao_medalhao_2_faca_obsidiana.png',
-        label: T('v3.ev.hardWeekly'),
-        sealType: isNew('dificilSemanal') ? 'pronto' : 'tempo',
-        sealText: isNew('dificilSemanal') ? newLabel() : fmtShortTime(weekRem),
-      });
-    }
 
     // Max 3 de cada lado; o que passar vai para o botao Eventos
     const rightSlice = rightAll.slice(0, MAX_COL);
@@ -186,13 +153,18 @@
       };
     }
 
-    // novidades que ainda não ganharam a frase: aponta para o ícone, ou para "Eventos" quando está na gaveta
+    // Novidades que ainda não chegaram, da fase mais baixa para a mais alta: aponta para o ícone, ou para "Eventos"
+    // quando está na gaveta. Quem mostra é announce(), uma por visita.
     const fresh = [];
     for (const it of [...leftSlice, ...rightSlice, ...drawer]) {
       if (it.id === 'eventosMenu' || !isNew(it.id)) continue;
       it.isNew = true;
-      if (!seen['a:' + it.id]) fresh.push({ id: it.id, label: it.label, at: drawer.includes(it) ? 'eventosMenu' : it.id });
+      if (!ann[it.id]) fresh.push({ id: it.id, label: it.label, at: drawer.includes(it) ? 'eventosMenu' : it.id });
     }
+    for (const id of [...BAR, 'jewels']) if (shows(id) && !ann[id]) fresh.push({ id, label: (names && names[id]) || T(NAME[id]), at: id });
+    const table = +sv.iconsV === 2 ? LR.ICON_AT : LR.ICON_AT_OLD, order = (f) => (table[f.id] == null ? 0 : table[f.id]) * 100 + LR.ICON_IDS.indexOf(f.id);
+    fresh.sort((a, b) => order(a) - order(b));
+    fresh.forEach((f) => { f.silent = !!NO_TALK[f.id]; });
 
     return {
       fresh,
@@ -250,7 +222,7 @@
     : '<img class="v3-ev-ic" alt="" src="' + (it.drawerItems ? it.drawerItems[0].icon : it.icon) + '">') +
     '<span class="v3-ev-seal ' + it.sealType + '"><span>' + esc(it.sealText) + '</span></span>';
 
-  function openDrawer(items, onOpen, T) {
+  function openDrawer(items, onOpen, T, markSeen) {
     const old = document.getElementById('v3EvDrawer');
     if (old) old.remove();
     const ovl = document.createElement('div');
@@ -258,7 +230,7 @@
     ovl.className = 'v3-ev-drawer-ovl';
     ovl.innerHTML = '<div class="v3-ev-drawer-card lr-moldura" role="dialog" aria-modal="true" aria-label="' + esc(T('v3.ev.more')) + '">' +
       '<button type="button" class="v3-btn-close v3-canto-x" aria-label="' + esc(T('close')) + '"></button>' +
-      '<h3 class="lr-faixa"><span>' + esc(T('v3.ev.more')) + '</span></h3>' +
+      '<h3 class="lr-faixa lr-faixa-svg" aria-label="' + esc(T('v3.ev.more')) + '"><svg viewBox="0 0 480 158" role="img" aria-hidden="true"><defs><path id="evFaixaArc" d="M52 111 Q240 41 428 111"/></defs><text class="lr-faixa-txt" font-size="52" text-anchor="middle"><textPath href="#evFaixaArc" startOffset="50%">' + esc(T('v3.ev.more')) + '</textPath></text></svg></h3>' +
       '<div class="v3-ev-drawer-grid">' +
       items.map((it) => '<div class="v3-ev-cell"><button type="button" class="v3-ev-btn" data-ev="' + it.id + '" aria-label="' + esc(it.label + ' - ' + it.sealText) + '">' + iconHTML(it) + '</button>' +
         '<span class="v3-ev-name">' + esc(it.label) + '</span></div>').join('') +
@@ -270,9 +242,11 @@
     });
     document.body.appendChild(ovl);
     ovl.querySelectorAll('.v3-ev-seal').forEach(fitSeal);
+    if (window.LRFitFaixa) window.LRFitFaixa(ovl.querySelector('.lr-faixa-svg'));
   }
 
-  function renderCol(container, items, onOpen, T) {
+  function renderCol(container, items, onOpen, T, markSeen) {
+    if (container && container.id === 'v3EvLeft') { const j = document.getElementById('hmJoia'); if (j) j.style.top = (168 + items.length * 190) + 'px'; }
     const key = JSON.stringify(items.map((i) => [i.id, i.icon, i.sealType, i.label, (i.drawerItems || []).map((d) => d.id)]));
     if (container.dataset.list === key && container.children.length === items.length) {
       items.forEach((it, n) => {
@@ -299,7 +273,7 @@
       b.innerHTML = iconHTML(it);
       b.onclick = () => {
         const talk = document.getElementById('v3EvTalk'); if (talk) talk.remove();
-        if (it.id === 'eventosMenu') openDrawer(b._it.drawerItems || [], onOpen, T);
+        if (it.id === 'eventosMenu') openDrawer(b._it.drawerItems || [], onOpen, T, markSeen);
         else { markSeen(it.id); onOpen(it.id); }
       };
       container.appendChild(b);
@@ -307,34 +281,56 @@
     }
   }
 
-  // Item 5: ícone novo entra com brilho e uma frase curta, uma única vez, só com a Home livre
-  const COVER = '#loading, #hmGuide, #intro:not([hidden]), #modal:not([hidden]), #screen-menu[hidden], #lrMapa, #lrRestaurar, #lr-ranking, .tk-ovl, .v3-ev-drawer-ovl, .v3-load-ovl, #winV3, .v3-area-pop';
-  function announce(fresh, T) {
-    if (!fresh.length || document.getElementById('v3EvTalk') || document.querySelector(COVER)) return;
-    const btn = document.querySelector('#hmMid .v3-ev-btn[data-ev="' + fresh[0].at + '"]');
-    if (!btn) return;
-    const group = fresh.filter((f) => f.at === fresh[0].at || (btn.parentNode.querySelector('[data-ev="' + f.at + '"]') && f.at !== 'eventosMenu' && fresh[0].at !== 'eventosMenu'));
-    const s = getSeen();
-    group.forEach((f) => { s['a:' + f.id] = 1; });
-    putSeen(s);
-    group.forEach((f) => { const b = btn.parentNode.querySelector('[data-ev="' + f.at + '"]'); if (b) b.classList.add('chegou'); });
-    const talk = document.createElement('div');
+  // Item 5: ícone novo entra com brilho e uma frase curta, uma única vez, só com a Home livre.
+  // No máximo uma novidade por visita à Home; as outras já estão no lugar e se apresentam nas próximas visitas.
+  const COVER = '#loading, #hmGuide, #intro:not([hidden]), #modal:not([hidden]), #screen-menu[hidden], #lrMapa, #lrRestaurar, #lr-ranking, .tk-ovl, .v3-ev-drawer-ovl, .bg-ovl, .v3-load-ovl, #winV3, .v3-area-pop';
+  const FREE_MS = 600, TALK_MS = 5200;
+  let visitDone = false, freeSince = 0, clearing = 0, arrivedAt = 0;
+  const target = (at) => document.querySelector(BAR.includes(at) ? '#hmBot .nv-ic[data-ic="' + at + '"]' : at === 'jewels' ? '#hmJoia' : '#hmMid .v3-ev-btn[data-ev="' + at + '"]');
+  const clearClass = (name) => document.querySelectorAll('.' + name).forEach((e) => e.classList.remove(name));
+  // a Home voltou a aparecer: abre a vez de uma nova novidade
+  function newVisit() {
+    visitDone = false; freeSince = 0; clearTimeout(clearing);
+    const talk = document.getElementById('v3EvTalk'); if (talk) talk.remove();
+    clearClass('chegou'); clearClass('vai-chegar');
+  }
+  // entrada com brilho, sem frase (o guia da Home já explica o ícone)
+  function arrive(id) {
+    const el = target(id);
+    if (!el) return;
+    visitDone = true; arrivedAt = Date.now();
+    clearClass('vai-chegar'); el.classList.add('chegou');
+    clearTimeout(clearing); clearing = setTimeout(() => clearClass('chegou'), TALK_MS + 300); // sem repetir a entrada quando a Home redesenha
+  }
+  function announce(fresh, T, mark, hold) {
+    const f = !visitDone && fresh[0], el = f && target(f.at);
+    if (!el) return clearClass('vai-chegar');
+    if (!el.classList.contains('vai-chegar')) { clearClass('vai-chegar'); if (f.at !== 'eventosMenu') el.classList.add('vai-chegar'); }
+    if (hold || document.hidden || document.querySelector(COVER)) { freeSince = 0; return; }
+    if (!freeSince) freeSince = Date.now();
+    if (Date.now() - freeSince < FREE_MS) return; // a janela que abre junto com a Home tem a vez
+    mark(f.id, 1); // grava antes de mostrar: se o app fechar no meio, não repete
+    arrive(f.at);
+    if (f.silent) return;
+    const talk = document.createElement('div'), bar = BAR.includes(f.at);
     talk.id = 'v3EvTalk';
-    talk.className = 'v3-ev-talk ' + (btn.parentNode.classList.contains('left') ? 'left' : 'right');
+    talk.className = 'v3-ev-talk ' + (bar ? f.at : f.at === 'jewels' || el.parentNode.classList.contains('left') ? 'left' : 'right');
     talk.setAttribute('role', 'status');
-    talk.textContent = T('v3.ev.unlocked', { x: group.map((f) => f.label).join(' · ') });
-    talk.style.top = (btn.parentNode.offsetTop + btn.offsetTop + 8) + 'px';
-    document.getElementById('hmMid').appendChild(talk);
-    setTimeout(() => { talk.classList.add('out'); setTimeout(() => talk.remove(), 260); }, 5200);
+    talk.textContent = T('v3.ev.unlocked', { x: f.label });
+    if (!bar) talk.style.top = ((f.at === 'jewels' ? 0 : el.parentNode.offsetTop) + el.offsetTop + 8) + 'px';
+    document.getElementById(bar ? 'hmBot' : 'hmMid').appendChild(talk);
+    setTimeout(() => { talk.classList.add('out'); setTimeout(() => talk.remove(), 260); }, TALK_MS);
   }
 
   function paint(ctx, onOpen) {
     const dom = ensureDom();
     if (!dom) return;
     const data = buildEvents(ctx);
-    renderCol(dom.colL, data.left, onOpen, ctx.T);
-    renderCol(dom.colR, data.right, onOpen, ctx.T);
-    announce(data.fresh, ctx.T);
+    const mark = (id, v) => { const s = ctx.save; if ((+s.iconsAnn[id] || 0) >= v) return; s.iconsAnn[id] = v; if (ctx.persist) ctx.persist(); };
+    const markSeen = (id) => mark(id, 2);
+    renderCol(dom.colL, data.left, onOpen, ctx.T, markSeen);
+    renderCol(dom.colR, data.right, onOpen, ctx.T, markSeen);
+    announce(data.fresh, ctx.T, mark, ctx.hold);
 
     if (data.featured) {
       dom.bar.hidden = false;
@@ -348,6 +344,6 @@
     }
   }
 
-  root.LREventos = { MAX_COL, fmtShortTime, buildEvents, paint };
+  root.LREventos = { MAX_COL, fmtShortTime, buildEvents, paint, newVisit, arrive, arriving: () => Date.now() - arrivedAt < TALK_MS + 800 };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.LREventos;
 })(typeof window !== 'undefined' ? window : globalThis);

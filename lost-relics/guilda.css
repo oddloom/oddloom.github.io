@@ -1,0 +1,299 @@
+/* Guilda. Medidas em --u: 1 px do desenho de 1080 de largura (layout.json do pacote). O guilda.js calcula o --u. */
+
+/* ---------- aba das espadas na Home ---------- */
+.home #btnChallenges .hm-lockic { position: absolute; left: 50%; top: 26px; width: 76px; transform: translateX(-50%); display: none; filter: drop-shadow(0 3px 4px #000a); }
+.home #btnChallenges .hm-lockt { position: absolute; left: -4px; right: -4px; top: 116px; display: none; font: 800 28px/1.02 var(--f-body); text-align: center; color: #fff5d2; text-wrap: balance; overflow-wrap: anywhere;
+  paint-order: stroke fill; -webkit-text-stroke: 7px #2a1a08; text-shadow: 0 3px 3px #1a0f04; }
+.home #btnChallenges.locked :is(.hm-lockic, .hm-lockt) { display: block; }
+.home #btnChallenges[aria-current] { border-radius: 30px; background: #ffc5272b; box-shadow: inset 0 0 9px 8px #ffda43, inset 0 0 36px 9px #ffae008a, 0 0 27px #ffc827c9; outline: 4px solid #ffef98; outline-offset: -5px; }
+[class~='lrw-guild'].locked::after { content: ''; position: absolute; inset: 0; background: url(assets/ui-lr/cadeado.webp) center 38% / 34% no-repeat; }
+
+/* ---------- palco ---------- */
+#screen-menu.com-guilda > :not(.hm-bg, .gl-fundo, #hmTop, #hmBot, #lr-guilda, #hmGuide) { visibility: hidden; }
+#screen-menu.com-guilda > :not(.hm-bg, .gl-fundo, #hmTop, #hmBot, #lr-guilda, #hmGuide) * { visibility: hidden !important; }
+.gl-fundo { position: absolute; inset: -24px; background: center / cover no-repeat; filter: blur(9px) brightness(.42); }
+.gl { --creme: #f0dfbd; --tinta: #5a3517; --traco: #4a2a10; position: absolute; box-sizing: border-box; color: var(--tinta); font: 700 max(14px, calc(38 * var(--u)))/1.25 var(--f-body); text-align: left; }
+.gl *, .gl *::before, .gl *::after { box-sizing: border-box; }
+.gl :is(h2, h3, p, ul) { margin: 0; padding: 0; }
+.gl img { display: block; pointer-events: none; }
+.gl button { appearance: none; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.gl button:not([aria-disabled=true]):active { transform: scale(.96); }
+.gl :is(button, input, [tabindex]):focus-visible { outline: 3px solid #fff6c8; outline-offset: 1px; box-shadow: 0 0 0 5px #4a2a10; border-radius: 10px; }
+.gl [hidden] { display: none !important; }
+.gl-1l { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl .gl-1l.quebra { white-space: normal; overflow-wrap: anywhere; line-height: 1.1; }
+
+.gl-painel { position: absolute; left: calc(26 * var(--u)); right: calc(26 * var(--u)); top: calc(34 * var(--u)); bottom: calc(-10 * var(--u));
+  border: solid transparent calc(58 * var(--u)); border-image: url(assets/guilda/painel_pedra.webp) 48 fill / calc(58 * var(--u)) stretch; filter: drop-shadow(0 calc(10 * var(--u)) calc(14 * var(--u)) #0009); }
+.gl-corpo { position: absolute; inset: calc(44 * var(--u)) calc(2 * var(--u)) calc(-10 * var(--u)); display: flex; flex-direction: column; gap: calc(20 * var(--u)); min-height: 0; }
+.gl .gl-placa { position: absolute; left: 50%; top: calc(-46 * var(--u)); width: calc(520 * var(--u)); height: calc(174 * var(--u)); transform: translateX(-50%); padding: calc(24 * var(--u)) calc(66 * var(--u)) calc(34 * var(--u)); pointer-events: none;
+  display: grid; place-items: center; white-space: nowrap; background: url(assets/guilda/titulo_placa.webp) center / 100% 100% no-repeat; filter: drop-shadow(0 calc(6 * var(--u)) calc(6 * var(--u)) #2a14007a);
+  font: 900 calc(66 * var(--u))/1.2 var(--f-body); letter-spacing: 0; text-transform: uppercase; color: #fff8e0; paint-order: stroke fill; -webkit-text-stroke: calc(12 * var(--u)) var(--traco); text-shadow: 0 calc(5 * var(--u)) 0 var(--traco); }
+.gl .gl-placa.longa { width: calc(660 * var(--u)); }
+
+/* ---------- peças ---------- */
+.gl .gl-bt { position: relative; flex: none; width: calc(228 * var(--u)); height: max(38px, calc(98 * var(--u))); border-style: solid; border-color: transparent; border-width: 0 calc(26 * var(--u)); border-image: url(assets/guilda/botao_verde.webp) 46 62 fill / calc(32 * var(--u)) calc(43 * var(--u)) stretch;
+  color: #fff; font: 900 max(14px, calc(42 * var(--u)))/1.05 var(--f-body); text-align: center; filter: drop-shadow(0 calc(4 * var(--u)) calc(3 * var(--u)) #3a1f0866); }
+.gl .gl-bt::after, .gl .gl-x::after, .gl .gl-mais::after { content: ''; position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); }
+.gl .gl-bt, .gl .gl-aba { text-transform: uppercase; }
+.gl-bt > span { display: block; overflow: hidden; white-space: nowrap; padding: .15em 0; paint-order: stroke fill; -webkit-text-stroke: .2em #1f4a12; }
+.gl .gl-bt.pedra { border-image: url(assets/guilda/painel_pedra.webp) 48 fill / calc(30 * var(--u)) stretch; color: var(--tinta); }
+.gl .gl-bt.pedra > span { -webkit-text-stroke: 0; }
+.gl .gl-bt[aria-disabled=true]:not(.pedra) { filter: grayscale(.75) brightness(.86); cursor: default; }
+.gl .gl-bt.pedra[aria-disabled=true] > span { opacity: .66; }
+.gl .gl-bt.pedra.quad[aria-disabled=true] { opacity: .5; }
+/* texto comprido: menos folga nos lados e, em último caso, duas linhas; a letra não passa de 11 px para baixo */
+.gl .gl-bt.justo { border-width: 0 calc(15 * var(--u)); }
+.gl .gl-linha .gl-bt.justo { width: calc(290 * var(--u)); }
+.gl .gl-aba.justo { border-width: 0 calc(14 * var(--u)); }
+.gl .duas-linhas > span { white-space: normal; line-height: 1; padding: 0; text-wrap: balance; }
+/* ação que não dá para desfazer */
+.gl .gl-bt.perigo { border-image-source: url(assets/guilda/botao_vermelho.webp); }
+.gl .gl-bt.perigo > span { -webkit-text-stroke-color: #5c120b; }
+.gl .gl-bt.espera { filter: brightness(.8); }
+.gl .gl-bt.grande { width: calc(430 * var(--u)); height: max(44px, calc(118 * var(--u))); }
+.gl .gl-bt.larga { width: 100%; height: max(44px, calc(112 * var(--u))); }
+.gl .gl-bt.quad { width: max(44px, calc(104 * var(--u))); height: max(44px, calc(104 * var(--u))); border-width: 0; }
+.gl-caixa { border: solid transparent calc(24 * var(--u)); border-image: url(assets/guilda/painel_pedra.webp) 48 fill / calc(30 * var(--u)) stretch; }
+.gl-campo { display: flex; align-items: center; min-width: 0; height: max(44px, calc(112 * var(--u))); border-width: 0 calc(34 * var(--u)); cursor: text; }
+.gl input { flex: 1; min-width: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--tinta); font: 700 16px/1.2 var(--f-body); user-select: text; -webkit-user-select: text; -webkit-appearance: none; }
+.gl input:focus-visible { outline: 0; box-shadow: none; }
+.gl-campo:focus-within { filter: drop-shadow(0 0 calc(6 * var(--u)) #e79a1c); }
+.gl input::placeholder { color: #7a5838; opacity: 1; }
+.gl input::-webkit-search-cancel-button { display: none; }
+.gl h3 { flex: none; font: 900 max(14px, calc(40 * var(--u)))/1.2 var(--f-body); color: var(--tinta); }
+.gl-brasao { position: relative; flex: none; display: block; width: calc(150 * var(--u)); aspect-ratio: 1; }
+.gl-brasao img { width: 100%; height: 100%; object-fit: contain; }
+.gl-brasao .gl-med { position: absolute; inset: 18%; width: 64%; height: 64%; }
+.gl-rosto { flex: none; display: block; width: calc(124 * var(--u)); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 34%, #2f6a60, #16342f); border: calc(6 * var(--u)) solid #d9a441; box-shadow: 0 0 0 calc(3 * var(--u)) #6b411a, 0 calc(4 * var(--u)) calc(6 * var(--u)) #0006; }
+.gl-rosto img { width: 100%; height: 100%; object-fit: cover; }
+.gl-rola { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #b98d52 transparent; padding: calc(6 * var(--u)) calc(4 * var(--u)) calc(16 * var(--u)); }
+.gl-rola.espera { opacity: .55; }
+.gl-lista { display: flex; flex-direction: column; gap: calc(16 * var(--u)); }
+.gl-lista > * { flex: none; }
+.gl-linha { position: relative; display: flex; align-items: center; gap: calc(20 * var(--u)); min-height: calc(172 * var(--u)); padding: calc(8 * var(--u)) calc(38 * var(--u)) calc(12 * var(--u)) calc(24 * var(--u));
+  border: solid transparent 0; border-image: url(assets/guilda/linha_guilda.webp) 40 44 fill / calc(42 * var(--u)) calc(46 * var(--u)) stretch; color: #fff8e4; }
+.gl-linha.sua { border-image-source: url(assets/guilda/linha_guilda_sua.webp); }
+.gl-txt { flex: 1; min-width: 0; }
+.gl-linha .gl-txt { paint-order: stroke fill; -webkit-text-stroke: calc(9 * var(--u)) var(--traco); }
+.gl-linha .gl-txt b { font: 900 max(15px, calc(44 * var(--u)))/1.25 var(--f-body); padding-left: calc(5 * var(--u)); }
+.gl-linha .gl-txt small { padding-left: calc(5 * var(--u)); font: 800 max(12px, calc(34 * var(--u)))/1.25 var(--f-body); color: #ffedc4; }
+.gl-ver { flex: none; border-radius: 50% !important; }
+.gl-dica { padding: calc(4 * var(--u)) calc(10 * var(--u)); text-align: center; font-weight: 800; font-size: max(13px, calc(36 * var(--u))); }
+.gl-lista > .gl-dica { margin-top: auto; }
+.gl-busca { flex: none; display: flex; align-items: center; gap: calc(20 * var(--u)); }
+.gl-busca .gl-campo { flex: 1; }
+.gl-busca .gl-bt { width: calc(270 * var(--u)); height: max(44px, calc(112 * var(--u))); }
+.gl-vazio { margin: auto; padding: calc(20 * var(--u)); display: flex; flex-direction: column; align-items: center; gap: calc(10 * var(--u)); text-align: center; }
+.gl-vazio > img { width: calc(260 * var(--u)); }
+.gl-trio { display: flex; align-items: flex-end; justify-content: center; margin-bottom: calc(14 * var(--u)); filter: drop-shadow(0 calc(8 * var(--u)) calc(8 * var(--u)) #3a1f0855); }
+.gl-trio .gl-brasao { width: calc(230 * var(--u)); margin-inline: calc(-22 * var(--u)); }
+.gl-trio .gl-brasao:nth-child(2) { order: 2; }
+.gl-trio .gl-brasao:nth-child(3) { order: 1; z-index: 1; width: calc(340 * var(--u)); }
+.gl-vazio b { font-weight: 900; font-size: 1.1em; }
+
+/* ---------- tela cheia: carregando e avisos ---------- */
+.gl-estado { margin: auto; max-width: calc(820 * var(--u)); padding: calc(20 * var(--u)); display: flex; flex-direction: column; align-items: center; gap: calc(22 * var(--u)); text-align: center; }
+.gl-estado > :is(img, .gl-brasao) { width: calc(230 * var(--u)); }
+.gl-estado > b { font: 900 max(18px, calc(56 * var(--u)))/1.2 var(--f-body); }
+.gl-estado .gl-bt { margin-top: calc(14 * var(--u)); width: calc(630 * var(--u)); }
+.gl-gira { animation: gl-gira 2.4s linear infinite; }
+@keyframes gl-gira { to { transform: rotate(1turn); } }
+.gl-mini { margin: auto; }
+.gl-mini .gl-brasao { width: calc(170 * var(--u)); }
+
+/* ---------- criar ---------- */
+.gl-form { display: flex; flex-direction: column; gap: calc(18 * var(--u)); }
+.gl-form > * { flex: none; margin-block: auto; }
+.gl-brasoes { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(12 * var(--u)); justify-items: center; }
+.gl .gl-esc { position: relative; width: calc(172 * var(--u)); min-width: 44px; aspect-ratio: 1; border-radius: calc(30 * var(--u)); padding: calc(12 * var(--u)); }
+.gl-esc > img { width: 100%; height: 100%; object-fit: contain; }
+.gl-figs .gl-rosto { width: 100%; }
+.gl-msg .gl-caixa .gl-rosto { width: calc(118 * var(--u)); margin: calc(8 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)); }
+.gl .gl-esc[aria-checked=true] { background: #ffe9a6; box-shadow: 0 0 0 calc(7 * var(--u)) #d98f1f, 0 0 calc(20 * var(--u)) #ffb52e; }
+.gl-duas { display: flex; gap: calc(20 * var(--u)); }
+.gl-duas .gl-bt { flex: 1; width: 0; height: max(44px, calc(112 * var(--u))); }
+.gl-nota { font-size: max(13px, calc(34 * var(--u))); text-align: center; }
+.gl-passo { display: flex; align-items: center; gap: calc(16 * var(--u)); }
+.gl-passo h3 { flex: 1; min-width: 0; }
+.gl-passo b { min-width: calc(210 * var(--u)); text-align: center; font-weight: 900; }
+.gl-passo .gl-bt { font-size: calc(64 * var(--u)); }
+.gl-pe { flex: none; display: flex; justify-content: center; align-items: center; gap: calc(20 * var(--u)); padding-bottom: calc(6 * var(--u)); }
+
+/* ---------- dentro ---------- */
+.gl-cab { flex: none; display: flex; align-items: center; gap: calc(26 * var(--u)); padding: calc(4 * var(--u)) calc(10 * var(--u)) 0; }
+.gl-cab .gl-brasao { width: calc(184 * var(--u)); }
+.gl-cab > div { flex: 1; min-width: 0; }
+.gl-cab b { font: 900 max(18px, calc(60 * var(--u)))/1.2 var(--f-body); }
+.gl-cab small { font: 800 max(13px, calc(38 * var(--u)))/1.3 var(--f-body); }
+.gl-abas { flex: none; display: flex; gap: calc(16 * var(--u)); }
+.gl .gl-aba { position: relative; flex: 1; width: 0; height: max(44px, calc(106 * var(--u))); border: solid transparent; border-width: 0 calc(32 * var(--u)); border-image: url(assets/guilda/painel_pedra.webp) 48 fill / calc(30 * var(--u)) stretch; font: 900 max(14px, calc(40 * var(--u)))/1.05 var(--f-body); }
+.gl-aba > span { display: block; overflow: hidden; white-space: nowrap; padding: .15em 0; }
+.gl .gl-aba[aria-selected=true] { border-image: url(assets/guilda/botao_verde.webp) 46 62 fill / calc(34 * var(--u)) calc(45 * var(--u)) stretch; color: #fff; }
+.gl-aba[aria-selected=true] > span { paint-order: stroke fill; -webkit-text-stroke: .2em #1f4a12; }
+.gl-conta { position: absolute; right: calc(-28 * var(--u)); top: calc(-14 * var(--u)); min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: #d8321f; border: 2px solid #ffe08a; color: #fff; font: 900 12px/16px var(--f-body); text-align: center; }
+.gl-area { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(22 * var(--u)); }
+
+/* barra da semana: o preenchimento corre dentro do trilho da arte; o sol e o baú voltam por cima dele */
+.gl-barra { position: relative; flex: none; width: 100%; aspect-ratio: 474 / 130; margin-bottom: max(20px, calc(56 * var(--u))); background: url(assets/guilda/barra_bau_guilda.webp) center / 100% 100% no-repeat; }
+.gl-conversa .gl-barra { width: 86%; align-self: center; }
+.gl-trilho { position: absolute; left: 17.8%; right: 20.2%; top: 40.8%; height: 19%; border-radius: calc(14 * var(--u)); overflow: hidden; }
+.gl-trilho i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 6%; border-radius: 0 calc(16 * var(--u)) calc(16 * var(--u)) 0; transition: width .5s cubic-bezier(.22, 1, .36, 1);
+  background: linear-gradient(#fff6bd 0 6%, #ffd75c 22%, #f2a92a 52%, #cf7a14 84%, #a95a0c); box-shadow: inset 0 calc(3 * var(--u)) calc(3 * var(--u)) #fff9d8, inset calc(-6 * var(--u)) 0 calc(6 * var(--u)) #ffe98f, 0 0 calc(10 * var(--u)) #ffb42b99; }
+.gl-trilho i::after { content: ''; position: absolute; left: 2%; right: 2%; top: 16%; height: 22%; border-radius: 9px; background: linear-gradient(90deg, #fff0, #ffffffa6 12% 88%, #fff0); }
+.gl-trilho u { position: absolute; top: 0; bottom: 0; width: calc(7 * var(--u)); margin-left: calc(-3.5 * var(--u)); background: #fff0bf; box-shadow: 0 0 0 calc(3 * var(--u)) #3a210c; }
+.gl-sol { position: absolute; inset: 0; background: url(assets/guilda/barra_bau_guilda.webp) center / 100% 100% no-repeat; clip-path: circle(8.6% at 12.5% 45%); }
+/* o número fica embaixo da peça: o trilho, as marcas das metas e o enfeite aparecem inteiros */
+.gl-barra b { position: absolute; left: 0; right: 0; top: calc(100% + 2 * var(--u)); text-align: center; color: var(--tinta); font: 900 max(14px, calc(42 * var(--u)))/1.25 var(--f-body); }
+
+/* ---------- conversa ---------- */
+.gl-fila { flex: none; display: flex; flex-direction: column; gap: calc(12 * var(--u)); }
+.gl-fila:empty { display: none; }
+.gl-fila.todos { flex: 0 1 auto; min-height: calc(200 * var(--u)); max-height: 58%; overflow: hidden auto; touch-action: pan-y; overscroll-behavior: contain; }
+.gl-fila > * { flex: none; }
+.gl-cartao { display: flex; align-items: center; gap: calc(22 * var(--u)); border-width: calc(28 * var(--u)) calc(36 * var(--u)); }
+.gl-cartao .gl-txt b { font: 900 max(14px, calc(42 * var(--u)))/1.25 var(--f-body); }
+.gl-cartao .gl-bt { width: max(80px, calc(236 * var(--u))); height: max(42px, calc(104 * var(--u))); }
+.gl-feito { flex: none; max-width: calc(230 * var(--u)); font-weight: 900; color: #2f6b1c; }
+.some-ja { animation: gl-some .5s .6s ease-in both; }
+@keyframes gl-some { to { opacity: 0; transform: translateY(calc(-20 * var(--u))) scale(.96); } }
+.gl-vidas { position: relative; height: max(20px, calc(58 * var(--u))); margin-top: calc(8 * var(--u)); border-radius: 99px; padding: calc(7 * var(--u)); background: linear-gradient(#3a2110, #5e3a1c); box-shadow: inset 0 calc(4 * var(--u)) calc(6 * var(--u)) #160a02, 0 0 0 calc(4 * var(--u)) #c78f3c, 0 0 0 calc(7 * var(--u)) #6b411a; }
+.gl-vidas > div { position: relative; height: 100%; border-radius: 99px; overflow: hidden; }
+.gl-vidas i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; transition: width .45s cubic-bezier(.22, 1, .36, 1); background: linear-gradient(#ffb49c 0 5%, #ec5a44 24%, #cc2f25 58%, #8f1715); box-shadow: inset 0 calc(3 * var(--u)) calc(3 * var(--u)) #ffd9c9, inset calc(-5 * var(--u)) 0 calc(5 * var(--u)) #ff8f76; }
+.gl-vidas i::after { content: ''; position: absolute; left: 6%; right: 6%; top: 15%; height: 24%; border-radius: 9px; background: linear-gradient(90deg, #fff0, #ffffff8c 14% 86%, #fff0); }
+.gl-vidas b { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 400 max(12px, calc(38 * var(--u)))/1 var(--f-amount) !important; letter-spacing: .04em; paint-order: stroke fill; -webkit-text-stroke: calc(9 * var(--u)) #4a130c; }
+.gl-cartao.com-mais .gl-txt { display: flex; flex-wrap: wrap; align-items: center; column-gap: calc(18 * var(--u)); }
+.gl-cartao.com-mais .gl-txt > b { flex: 1 0 100%; }
+.gl-cartao.com-mais .gl-vidas { flex: 1 1 0; min-width: max(44px, calc(150 * var(--u))); }
+.gl .gl-link { position: relative; flex: 0 1 auto; min-width: 0; max-width: 58%; margin-top: calc(8 * var(--u)); font: 900 max(12px, calc(36 * var(--u)))/1.3 var(--f-body); text-decoration: underline; text-underline-offset: .2em; }
+.gl .gl-link::after { content: ''; position: absolute; left: -6px; right: -6px; top: 50%; height: 44px; transform: translateY(-50%); }
+.gl-papo { display: flex; flex-direction: column; gap: calc(18 * var(--u)); }
+.gl-papo > :first-child { margin-top: auto; }
+/* a conversa some aos poucos em cima, sem corte seco no meio de um balão */
+.gl-papo { padding-top: calc(42 * var(--u)); -webkit-mask-image: linear-gradient(#0000, #000 calc(40 * var(--u))); mask-image: linear-gradient(#0000, #000 calc(40 * var(--u))); }
+.gl-papo > .gl-vazio, .gl-papo > .gl-mini { margin: auto; }
+.gl-msg { flex: none; display: flex; align-items: flex-start; gap: calc(16 * var(--u)); padding-right: calc(90 * var(--u)); }
+.gl-msg .gl-rosto { width: calc(104 * var(--u)); margin-top: calc(6 * var(--u)); }
+.gl-msg.minha { flex-direction: row-reverse; padding: 0 0 0 calc(90 * var(--u)); }
+/* folga maior em cima: o nome não encosta na moldura */
+.gl-msg .gl-caixa { position: relative; min-width: calc(330 * var(--u)); max-width: 100%; border-width: calc(34 * var(--u)) calc(38 * var(--u)) calc(28 * var(--u)); }
+.gl-msg:not(.minha) .gl-caixa { padding-right: calc(62 * var(--u)); }
+.gl-msg b { display: block; font: 900 max(13px, calc(36 * var(--u)))/1.2 var(--f-body); color: #8a4b12; overflow-wrap: anywhere; }
+.gl-msg p { font-weight: 700; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.gl-msg p.oculta { font-style: italic; font-weight: 600; color: #75583c; }
+.gl-fig { width: clamp(76px, calc(260 * var(--u)), 96px); height: clamp(76px, calc(240 * var(--u)), 96px); object-fit: contain; object-position: left center; margin-top: calc(6 * var(--u)); filter: drop-shadow(0 calc(4 * var(--u)) calc(4 * var(--u)) #3a1f0855); }
+.gl .gl-mais { position: absolute; right: calc(-10 * var(--u)); top: calc(-14 * var(--u)); width: max(26px, calc(70 * var(--u))); height: max(24px, calc(62 * var(--u))); }
+.gl-mais::before { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: currentColor; box-shadow: -8px 0, 8px 0; }
+.gl-linha .gl-mais, .gl-cab .gl-mais { position: relative; right: auto; top: auto; flex: none; height: 44px; }
+.gl-conversa .gl-pe .gl-bt:not(.quad) { flex: 1 1 0; width: 0; max-width: calc(460 * var(--u)); height: max(44px, calc(118 * var(--u))); }
+.gl-pe .gl-campo { flex: 1.35 1 0; }
+.gl-cor { display: inline-block; width: 1.05em; vertical-align: -.14em; }
+.gl-cor svg { display: block; width: 100%; overflow: visible; }
+.gl-cor path, .gl-cor.voa path { fill: #e23b2c; stroke: #5c120b; stroke-width: 2.6; }
+.gl-pedir .gl-cor { margin-right: .3em; }
+.gl-pedir em { font-style: normal; }
+.gl-cor.grande { width: calc(130 * var(--u)); }
+.gl-cor.voa { position: fixed; left: -14px; top: -13px; z-index: 2050; width: 28px; pointer-events: none; }
+.gl .gl-env { flex: none; width: 44px; height: 44px; margin-right: calc(-24 * var(--u)); padding: 9px; }
+.gl-env svg { display: block; width: 100%; fill: #2f7a1c; stroke: #1f4a12; stroke-width: 1; }
+/* pedido de entrada: "Annehmen" e "Accettare" cabem sem encolher demais */
+.gl .gl-pede .gl-bt { width: calc(300 * var(--u)); border-width: 0 calc(18 * var(--u)); }
+
+.gl-pe .gl-bt.volta { width: calc(270 * var(--u)); }
+.gl.baixa .gl-fig { width: clamp(72px, calc(220 * var(--u)), 88px); height: clamp(72px, calc(200 * var(--u)), 88px); margin-top: 0; }
+.gl.baixa .gl-msg .gl-caixa .gl-rosto { width: calc(96 * var(--u)); margin-block: 0; }
+.gl.baixa .gl-papo { gap: calc(10 * var(--u)); padding-top: calc(24 * var(--u)); -webkit-mask-image: linear-gradient(#0000, #000 calc(22 * var(--u))); mask-image: linear-gradient(#0000, #000 calc(22 * var(--u))); }
+.gl.baixa .gl-bau .gl-barra { width: 86%; align-self: center; }
+.gl.baixa .gl-baus { margin-top: calc(4 * var(--u)); }
+.gl.baixa .gl-baus > .gl-bau { min-height: calc(400 * var(--u)); }
+/* tela baixa: a barra da semana sai da conversa (ela continua na aba Baú) */
+.gl.baixa .some { display: none; }
+.gl.baixa .gl-form { gap: calc(6 * var(--u)); padding-block: 0; }
+.gl.baixa .gl-brasoes { gap: calc(6 * var(--u)); }
+.gl.baixa .gl-form .gl-esc { width: calc(148 * var(--u)); }
+.gl.baixa .gl-corpo { gap: calc(16 * var(--u)); }
+.gl.baixa .gl-area { gap: calc(16 * var(--u)); }
+.gl.baixa .gl-cab .gl-brasao { width: calc(136 * var(--u)); }
+.gl.escreve { z-index: 5; }
+.gl.escreve :is(.gl-cab, .gl-abas, .gl-fila, .gl-barra) { display: none; }
+.sem-papo .gl-fila.todos { max-height: none; }
+.sem-papo .gl-papo:empty { flex: 0; padding: 0; }
+.sem-papo .gl-pe { margin-top: auto; }
+
+/* ---------- membros ---------- */
+.gl-membro { min-height: calc(156 * var(--u)); }
+.gl-membro .gl-rosto { width: calc(118 * var(--u)); margin-right: calc(12 * var(--u)); }
+.gl-membro small { display: flex; align-items: center; gap: calc(14 * var(--u)); white-space: nowrap; }
+.gl-cargo { flex: none; -webkit-text-stroke: 0; padding: .1em .6em; border-radius: 99px; font-style: normal; font-weight: 900; color: #4a2a10; background: linear-gradient(#ffeeb0, #eab64a); box-shadow: inset 0 1px #fff8, 0 0 0 1px #6b411a; }
+.gl-cargo.vice { background: linear-gradient(#f4f1e4, #bdb49a); }
+.gl-deu { flex: none; display: flex; align-items: center; gap: .25em; min-width: calc(110 * var(--u)); color: #fff; font: 400 max(15px, calc(44 * var(--u)))/1 var(--f-amount); }
+.gl-deu b { font: inherit; paint-order: stroke fill; -webkit-text-stroke: calc(9 * var(--u)) var(--traco); }
+.gl-membro:not(:has(.gl-mais)) .gl-deu { margin-right: calc(68 * var(--u) + 2px); }
+.gl .gl-x { position: relative; flex: none; width: max(34px, calc(88 * var(--u))); aspect-ratio: 1; background: url(assets/guilda/botao_fechar.webp) center / contain no-repeat; }
+.gl-sair { margin-top: calc(10 * var(--u)); }
+
+/* ---------- baú ---------- */
+.gl-bau-tela, .gl-bau.gl-area { gap: 0; }
+.gl-area .gl-rola > h3 { text-align: center; }
+.gl-bau .gl-rola { display: flex; flex-direction: column; }
+.gl-bau .gl-rola > * { flex: none; }
+.gl-bau .gl-rola > .gl-baus { flex: 1 0 auto; max-height: calc(540 * var(--u)); }
+.gl-baus { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(16 * var(--u)); margin: calc(14 * var(--u)) 0 calc(24 * var(--u)); }
+.gl-baus > .gl-bau { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: calc(12 * var(--u)); min-height: calc(420 * var(--u)); padding: calc(6 * var(--u)) 0; border: solid transparent calc(24 * var(--u)); border-width: calc(24 * var(--u)) calc(16 * var(--u)); border-image: url(assets/guilda/painel_pedra.webp) 48 fill / calc(30 * var(--u)) stretch; text-align: center; }
+.gl-baus img { width: calc(246 * var(--u)); max-width: 100%; height: calc(220 * var(--u)); object-fit: contain; }
+.gl-meta { font: 400 max(18px, calc(56 * var(--u)))/1 var(--f-amount); color: #fff; letter-spacing: .03em; paint-order: stroke fill; -webkit-text-stroke: calc(12 * var(--u)) var(--traco); }
+.gl-baus small { width: 100%; min-height: max(30px, calc(80 * var(--u))); font: 800 max(13px, calc(36 * var(--u)))/max(30px, calc(80 * var(--u))) var(--f-body); }
+.gl-baus .gl-bt { width: 100%; height: max(40px, calc(100 * var(--u))); }
+.gl-baus .fechado img { filter: brightness(.72) saturate(.75); }
+.gl-baus .pronto { filter: drop-shadow(0 0 calc(12 * var(--u)) #ffb42b); }
+.gl-baus .pronto img { animation: gl-pula 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
+/* aberto: o quadro da cena (210x200) na mesma escala do baú fechado, com o pé no mesmo lugar */
+.gl-baus .pego img { width: calc(262 * var(--u)); max-width: none; height: calc(250 * var(--u)); margin: calc(-30 * var(--u)) 0 0 calc(12 * var(--u)); }
+.gl-baus .treme img { animation: gl-treme .16s linear infinite; }
+.gl-baus .abriu img { animation: gl-abre .45s cubic-bezier(.34, 1.4, .64, 1); }
+.gl-baus .na-cena img { visibility: hidden; animation: none; }
+@keyframes gl-treme { 25% { transform: translateX(calc(-5 * var(--u))) rotate(-2deg); } 75% { transform: translateX(calc(5 * var(--u))) rotate(2deg); } }
+.gl-cena { --veu: 0; position: absolute; z-index: 6; inset: calc(-60 * var(--u)) 0 0; overflow: hidden; }
+.gl-cena::before { content: ''; position: absolute; inset: 0; opacity: var(--veu); background: radial-gradient(ellipse 75% 60% at 50% 50%, #3a2008b8, #140b04e0); }
+.gl-cena canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gl .gl-raios { position: absolute; max-width: none; opacity: 0; object-fit: contain; -webkit-mask-image: radial-gradient(circle, #000 18%, #0000 62%); mask-image: radial-gradient(circle, #000 18%, #0000 62%); }
+@keyframes gl-pula { 0%, 60%, 100% { transform: none; } 70% { transform: rotate(-4deg) scale(1.05); } 80% { transform: rotate(4deg) scale(1.05); } 90% { transform: rotate(-2deg); } }
+@keyframes gl-abre { from { transform: scale(.8); } }
+.gl-dica b { font-weight: 900; }
+.gl-dica.falta b { color: #a32914; }
+
+/* ---------- janelas ---------- */
+.gl-veu { position: absolute; z-index: 6; inset: calc(-60 * var(--u)) 0 0; display: grid; place-items: center; padding: calc(124 * var(--u)) calc(56 * var(--u)) calc(20 * var(--u)); background: #140b04b0; box-shadow: 0 0 calc(40 * var(--u)) calc(20 * var(--u)) #140b04b0; }
+.gl-janela { position: relative; width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; gap: calc(20 * var(--u)); padding: 0 calc(10 * var(--u)) calc(8 * var(--u)); border: solid transparent calc(46 * var(--u)); border-image: url(assets/guilda/painel_pedra.webp) 48 fill / calc(54 * var(--u)) stretch; text-align: center; outline: 0 !important; box-shadow: none !important; }
+.gl-veu { animation: gl-veu .16s ease-out; }
+.gl-veu > .gl-janela { animation: gl-entra .2s cubic-bezier(.3, 1.35, .6, 1); }
+.gl-veu.troca { animation: none; }
+.gl-veu.sai { pointer-events: none; animation: gl-veu .13s ease-in reverse both; }
+.gl-veu.sai > .gl-janela { animation: gl-sai .13s ease-in both; }
+@keyframes gl-veu { from { opacity: 0; } }
+@keyframes gl-entra { from { opacity: 0; transform: translateY(calc(26 * var(--u))) scale(.92); } }
+@keyframes gl-sai { to { opacity: 0; transform: scale(.95); } }
+.gl-janela > * { flex: none; }
+.gl-janela > h3 { font-size: max(17px, calc(52 * var(--u))); padding: 0 calc(70 * var(--u)); overflow-wrap: anywhere; }
+.gl .gl-janela > .gl-x { position: absolute; right: calc(-34 * var(--u)); top: calc(-34 * var(--u)); width: max(36px, calc(100 * var(--u))); }
+.gl-janela > .gl-bt.grande { align-self: center; width: calc(560 * var(--u)); }
+.gl-janela > p { overflow-wrap: anywhere; }
+.gl-cita { font-style: italic; }
+.gl-regras { list-style: none; flex: 0 1 auto !important; min-height: 0; overflow: hidden auto; touch-action: pan-y; display: flex; flex-direction: column; gap: calc(16 * var(--u)); text-align: left; }
+.gl-regras li { position: relative; padding-left: 1.3em; }
+.gl-regras li::before { content: ''; position: absolute; left: .2em; top: .42em; width: .5em; height: .5em; transform: rotate(45deg); background: #c98524; box-shadow: 0 0 0 1px #6b411a; }
+.gl-janela.alta { height: 100%; }
+.gl-figs { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; gap: calc(6 * var(--u)); }
+.gl-figs .gl-esc { width: calc(158 * var(--u)); padding: calc(4 * var(--u)); }
+.gl-frases { flex: 1 1 0 !important; min-height: 0; overflow: hidden auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(max(44px, calc(118 * var(--u))), max-content); gap: calc(14 * var(--u)); align-content: start; }
+.gl-frases { padding-bottom: calc(40 * var(--u)); -webkit-mask-image: linear-gradient(#000 calc(100% - 48 * var(--u)), #0000); mask-image: linear-gradient(#000 calc(100% - 48 * var(--u)), #0000); }
+.gl-abrefig svg { display: block; width: 26px; height: 26px; margin: auto; fill: var(--tinta); }
+.gl .gl-frases button { border: solid transparent; border-width: calc(20 * var(--u)) calc(34 * var(--u)); border-image: url(assets/guilda/painel_pedra.webp) 48 fill / calc(30 * var(--u)) stretch; font-weight: 800; font-size: max(13px, calc(37 * var(--u))); line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
+
+@media (prefers-reduced-motion: reduce) { .gl *, .gl *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important; } .gl .gl-gira { animation: none !important; } }
+
+/* prazo da semana e cartão do baú da semana passada */
+.gl-area .gl-prazo { display: block; text-align: center; margin: calc(-6 * var(--u)) 0 calc(8 * var(--u)); font: 800 max(12px, calc(34 * var(--u)))/1.25 var(--f-body); }
+.gl-antes { margin-bottom: calc(14 * var(--u)); }
+.gl-antes .gl-bauzinho { flex: none; width: calc(150 * var(--u)); height: calc(134 * var(--u)); object-fit: contain; }
+.gl-antes .gl-txt small { display: block; font: 800 max(12px, calc(34 * var(--u)))/1.25 var(--f-body); }

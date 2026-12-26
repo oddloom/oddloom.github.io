@@ -3,12 +3,16 @@
 //
 // Peças: gem (joia, pode ter especial), rock (rocha, não cai), artifact (baú que desce até a saída).
 // Célula: mask (existe no tabuleiro), sand (0-2 camadas embaixo da peça).
-// Especiais: lineH / lineV (dinamite), barrel (barril, explode 2x), idol (ídolo dourado), nova (Sol Ardente),
-// beetle (Escaravelho Dourado: quadrado 2x2; limpa a cruz e voa até um alvo útil).
+// Especiais: lineH / lineV (foguete), barrel (bomba, explode 5x5), idol (bola de luz), nova (Sol Ardente),
+// beetle (escaravelho: quadrado 2x2; limpa a cruz e voa até um alvo útil).
 (function (root) {
   'use strict';
 
   const SCORE = { gem: 30, line: 120, beetle: 160, barrel: 200, idol: 300, nova: 400, rock: 40, sand: 60, vine: 40, artifact: 1000, treasure: 250, boss: 500 };
+  // Regra da bomba. 2 (especiais v4): 5x5 de uma vez; bomba + bomba = 7x7. 1 (até a 1.90): 3x3 duas vezes; bomba + bomba = 5x5.
+  // O jogo usa sempre a 2. O servidor põe regraBomba: 1 na fase para conferir a jogada de quem não atualizou.
+  const BOMBAS = { 1: { raio: 1, duas: true, dupla: 2 }, 2: { raio: 2, duas: false, dupla: 3 } };
+  const bombaDe = (s) => BOMBAS[s.level && s.level.regraBomba === 1 ? 1 : 2];
   const BEETLE_FLY = 5; // ondas de voo do Escaravelho Dourado até o alvo (5 x 0,085 s no jogo = ~0,4 s)
   const GEM_NAMES = ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'];
 
@@ -113,6 +117,7 @@
       s.well = 0; s.dry = 0; s.drowned = false; // água (pebbles.water): estágio atual, jogadas secas e derrota
       for (const g of s.goals) if (g.type === 'pebble') g.target = countKind(s, 'pebble') + s.pebbleStock;
     }
+    if (level.monte) monteInit(s);
     s.bosses = [];
     const B = bossConfig(level);
     // Ídolo de Pedra: bloco 2x2 fixo (4 peças 'statue' que não caem nem trocam), entra antes de conferir jogada
@@ -395,6 +400,7 @@
     c.plates = (s.plates || []).map((q) => Object.assign({}, q));
     if (s.lit) c.lit = s.lit.map((row) => row.slice());
     if (s.rescue) c.rescue = Object.assign({}, s.rescue);
+    if (s.monte) c.monte = Object.assign({}, s.monte);
     return c;
   }
 
@@ -519,7 +525,7 @@
     const out = [];
     if (p.special === 'lineH') for (let i = 0; i < s.W; i++) out.push([i, y]);
     else if (p.special === 'lineV') for (let i = 0; i < s.H; i++) out.push([x, i]);
-    else if (p.special === 'barrel') for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) out.push([x + dx, y + dy]);
+    else if (p.special === 'barrel') { const R = bombaDe(s).raio; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) out.push([x + dx, y + dy]); }
     else if (p.special === 'beetle') for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) out.push([x + dx, y + dy]);
     else if (p.special === 'nova') { // Sol Ardente: 3x3 + linha + coluna
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) out.push([x + dx, y + dy]);
@@ -674,21 +680,18 @@
         }
       }
       if (s.level.rk) {
-        const strikes = new Map();
+        const strikes = new Set();
         for (const { x, y } of cur) {
           const p = s.grid[y]?.[x], k = y * s.W + x;
           if (!p?.pilar || done.has(k)) continue;
           done.add(k);
           const head = s.grid[p.ay][p.ax];
-          const entry = strikes.get(head) || { n: 0 };
-          entry.n++; strikes.set(head, entry);
+          if (head && (!s._pillarHit || !s._pillarHit.has(head.id))) strikes.add(head);
         }
-        for (const [head, { n }] of strikes) { // cada casa batida tira uma casa do topo
-          const x = head.ax, left = head.len - n;
-          for (let i = head.len - 1; i >= left; i--) {
-            const y = head.ay - i;
-            res.rocks.push({ x, y, p: s.grid[y][x], wave, dead: true }); s.grid[y][x] = null;
-          }
+        for (const head of strikes) { // cada rodada que acerta o pilar tira 1 pedaço do topo
+          if (s._pillarHit) s._pillarHit.add(head.id);
+          const x = head.ax, left = head.len - 1, y = head.ay - left;
+          res.rocks.push({ x, y, p: s.grid[y][x], wave, dead: true }); s.grid[y][x] = null;
           for (let i = 0; i < left; i++) s.grid[head.ay - i][x].len = left;
           if (!left) bump(s, 'pillar');
         }
@@ -730,6 +733,7 @@
           continue;
         }
         if (p && p.kind === 'artifact') continue;
+        if (p && p.kind === 'pebble' && s.monte) continue; // Resgate do Balam: a pedra não quebra, só escorre
         if (p && p.kind === 'pebble') { s.grid[y][x] = null; drainOne(s); res.removed.push({ piece: p, x, y, wave, src: h.src }); res.score += SCORE.gem; continue; }
         if (p && p.kind === 'gate') continue;
         if (p && p.kind === 'keg') {
@@ -764,7 +768,7 @@
             bl.fly = []; bl.carry = p.carry || null; bl.swarm = p.swarm || 1;
             for (let i = 0; i < bl.swarm; i++) flights.push({ wave: wave + BEETLE_FLY + i, blast: bl, carry: p.carry || null, color: p.color });
           }
-          if (p.special === 'barrel' && !p.armed) { p.armed = true; continue; } // fica e explode de novo depois
+          if (p.special === 'barrel' && bombaDe(s).duas && !p.armed) { p.armed = true; continue; } // regra antiga: fica e explode de novo depois
         }
         if (h.src === 'match') {
           for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -865,6 +869,7 @@
       else if (g.type === 'sand') add(cells((p, x, y) => s.sand[y][x] > 0 && (!p || (gem(p) && !p.vine))));
       else if (g.type === 'collect') add(cells((p) => gem(p) && p.color === g.color && !p.special));
       else if (g.type === 'pebble') add(cells((p) => !!p && p.kind === 'pebble'));
+      else if (g.type === 'monte') { const w = new Set(monteRoute(s).cells.map(([x, y]) => y * s.W + x)); add(cells((p, x, y) => gem(p) && w.has(y * s.W + x))); }
       else if (g.type === 'artifact') { // quebra o que está embaixo do baú para ele descer
         const below = new Set();
         for (let y = 0; y < s.H - 1; y++) for (let x = 0; x < s.W; x++) { const p = s.grid[y][x]; if (p && p.kind === 'artifact') below.add((y + 1) * s.W + x); }
@@ -1089,6 +1094,144 @@
     }
   }
 
+  // ---------- Resgate do Balam: monte de pedrinhas ----------
+  // level.monte = { total, flow, last, mouth }. O poço entra no tabuleiro pelas casas `mouth` (sem joia, 'x' no layout).
+  // As joias ficam paradas: a casa aberta aonde se chega do poço descendo ou indo de lado enche de pedra (1 casa = 1 pedra).
+  // Pedra na fileira de baixo = saída aberta: sai tudo que está no tabuleiro e mais `flow` direto do poço. Então as joias
+  // caem, novas entram e fecham a passagem. Vence quando a última pedra sai; poço vazio sozinho não vence.
+  function monteInit(s) {
+    const M = s.level.monte;
+    s.monte = { total: M.total, stock: M.total, out: 0, waves: 0, seca: 0, falta: s.H };
+    for (const g of s.goals) if (g.type === 'monte') g.target = M.total;
+  }
+  function monteSources(s) {
+    const m = s.level.monte.mouth, out = [], seen = new Set();
+    for (const [x, y] of m) for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0]]) {
+      const k = (y + dy) * s.W + x + dx;
+      if (inside(s, x + dx, y + dy) && !seen.has(k)) { seen.add(k); out.push([x + dx, y + dy]); }
+    }
+    return out;
+  }
+  const montePedra = (p) => !!p && p.kind === 'pebble';
+  // casas abertas ligadas ao poço, na ordem em que a pedra chega nelas
+  function monteRegion(s) {
+    const open = (x, y) => inside(s, x, y) && (!s.grid[y][x] || montePedra(s.grid[y][x]));
+    const list = monteSources(s).filter(([x, y]) => open(x, y)), seen = new Set(list.map(([x, y]) => y * s.W + x));
+    for (let i = 0; i < list.length; i++) for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0]]) {
+      const x = list[i][0] + dx, y = list[i][1] + dy, k = y * s.W + x;
+      if (open(x, y) && !seen.has(k)) { seen.add(k); list.push([x, y]); }
+    }
+    return list;
+  }
+  // caminho mais curto do poço até o fundo: quantas joias ainda faltam abrir e quais
+  function monteRoute(s) {
+    const cost = new Map(), from = new Map(), key = (x, y) => y * s.W + x;
+    const price = (x, y) => { const p = s.grid[y][x]; return !p || montePedra(p) ? 0 : 1; };
+    let q = monteSources(s).map(([x, y]) => ({ x, y, c: price(x, y), p: -1 }));
+    while (q.length) {
+      let b = 0;
+      for (let i = 1; i < q.length; i++) if (q[i].c < q[b].c) b = i;
+      const n = q.splice(b, 1)[0], k = key(n.x, n.y);
+      if (cost.has(k)) continue;
+      cost.set(k, n.c); from.set(k, n.p);
+      if (n.y === s.H - 1) {
+        const cells = [];
+        for (let i = k; i !== -1; i = from.get(i)) { const x = i % s.W, y = (i - x) / s.W; if (price(x, y)) cells.unshift([x, y]); }
+        return { cost: n.c, cells };
+      }
+      for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0]]) {
+        const x = n.x + dx, y = n.y + dy;
+        if (inside(s, x, y) && !cost.has(key(x, y))) q.push({ x, y, c: n.c + price(x, y), p: k });
+      }
+    }
+    return { cost: Infinity, cells: [] };
+  }
+  const monteLeft = (s) => s.monte.total - s.monte.out;
+  function* monteSettle(s) {
+    const M = s.level.monte, m = s.monte;
+    const region = monteRegion(s), had = countKind(s, 'pebble');
+    // a pedra ocupa primeiro o que está mais fundo; se o poço secar, o que sobra em cima fica vazio
+    const cells = region.map(([x, y], i) => ({ x, y, i })).sort((a, b) => b.y - a.y || a.i - b.i);
+    const n = Math.min(cells.length, had + m.stock), add = [], del = [];
+    cells.forEach((c, i) => {
+      const p = s.grid[c.y][c.x];
+      if (i < n && !p) { s.grid[c.y][c.x] = { id: s.nextId++, kind: 'pebble' }; add.push(c); }
+      if (i >= n && p) { s.grid[c.y][c.x] = null; del.push(c); }
+    });
+    m.stock -= add.length - del.length;
+    if (add.length) yield { type: 'monte', add: add.sort((a, b) => a.i - b.i), del, stock: m.stock, left: monteLeft(s) };
+    if (!cells.some((c, i) => i < n && c.y === s.H - 1)) return;
+    const items = [];
+    for (const { x, y } of cells) if (s.grid[y][x]) { s.grid[y][x] = null; items.push({ x, y }); }
+    let extra = Math.min(m.stock, M.flow);
+    if (m.stock - extra <= (M.last || 0)) extra = m.stock; // sobra pequena sai junto: não fica uma abertura inteira por poucas pedras
+    m.stock -= extra; m.out += items.length + extra; m.waves++; m.falta = s.H + 1;
+    for (const g of s.goals) if (g.type === 'monte') g.count = m.out;
+    s.score += (items.length + extra) * SCORE.gem;
+    yield { type: 'monteOut', items, extra, stock: m.stock, left: monteLeft(s), wave: m.waves };
+    if (isWon(s)) return;
+    const steps = gravity(s);
+    if (steps.length) yield { type: 'fall', steps };
+  }
+  // existe troca que encurta o caminho até o fundo? (joia especial no tabuleiro também conta)
+  function monteUseful(s) {
+    const falta = monteRoute(s).cost;
+    for (const row of s.grid) for (const p of row) if (isSpecial(p)) return true;
+    for (const [a, b] of allMoves(s)) {
+      const pa = s.grid[a[1]][a[0]], pb = s.grid[b[1]][b[0]], off = [];
+      s.grid[a[1]][a[0]] = pb; s.grid[b[1]][b[0]] = pa;
+      for (const g of findGroups(s)) for (const [x, y] of g.cells) if (s.grid[y][x]) { off.push([x, y, s.grid[y][x]]); s.grid[y][x] = null; }
+      const novo = monteRoute(s).cost;
+      for (const [x, y, p] of off) s.grid[y][x] = p;
+      s.grid[a[1]][a[0]] = pa; s.grid[b[1]][b[0]] = pb;
+      if (novo < falta) return true;
+    }
+    return false;
+  }
+  // embaralha até aparecer uma troca que ajude (no máximo 8 sorteios)
+  function monteShuffle(s) {
+    for (let i = 0; i < 8; i++) { if (!shuffle(s)) return false; if (monteUseful(s)) break; }
+    s.monte.seca = 0; return true;
+  }
+  // sempre deixa uma jogada, e nunca muitas seguidas sem uma que ajude: embaralha mantendo os buracos;
+  // se restarem joias de menos, as casas vazias ganham joias novas
+  function* monteMoves(s) {
+    if (isWon(s)) return;
+    const m = s.monte, falta = monteRoute(s).cost;
+    m.seca = falta < m.falta ? 0 : m.seca + 1; m.falta = falta;
+    if (findMove(s) && (m.seca < (s.level.monte.seca || 2) || monteUseful(s))) return;
+    if (countKind(s, 'gem') >= 14 && monteShuffle(s)) { yield { type: 'shuffle' }; return; }
+    if (findMove(s)) return;
+    const cells = [];
+    for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) if (inside(s, x, y) && !s.grid[y][x]) { s.grid[y][x] = newGem(s, safeColor(s, x, y)); cells.push([x, y]); }
+    if (cells.length) yield { type: 'monteGems', cells };
+    if (!findMove(s) && monteShuffle(s)) yield { type: 'shuffle' };
+    if (findMove(s)) return;
+    const wall = monteRoute(s).cells; // ficou tão aberto que não há troca possível: a parede que falta cede e as pedras descem
+    for (const [x, y] of wall) s.grid[y][x] = null;
+    yield { type: 'monteCede', cells: wall };
+    yield* monteSettle(s); yield* cascades(s, null, null);
+    if (!isWon(s) && !findMove(s) && shuffle(s)) yield { type: 'shuffle' };
+  }
+  // melhor jogada para abrir caminho (dica do jogo e simulação). Joga numa cópia com outro sorteio: não espia o futuro.
+  function monteBest(s, moves) {
+    const before = monteRoute(s).cost, reg = monteRegion(s).length;
+    let best = null, top = -1e9;
+    for (const mv of moves || allMoves(s)) {
+      const c = cloneState(s); c.seed = (s.seed ^ 0x5bd1e995) >>> 0;
+      const start = doSwap(c, mv[0], mv[1]);
+      if (!start) continue;
+      const made = c.nextId;
+      runAll(cascades(c, start.hits ? start : null, start.prefer || null));
+      const out = c.monte.out - s.monte.out;
+      let v = out ? 40 + out * 2 : (before - monteRoute(c).cost) * 8 + (monteRegion(c).length - reg) * 0.6;
+      if (!out && c.nextId > made) for (const row of c.grid) for (const p of row) if (isSpecial(p) && p.id >= made) v += 5;
+      if (isWon(c)) v += 1000;
+      if (v > top) { top = v; best = mv; }
+    }
+    return best;
+  }
+
   // ---------- troca ----------
   function adjacent(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1; }
 
@@ -1199,7 +1342,8 @@
       for (let i = 0; i < s.H; i++) cells.push([bx, i]);
     } else if (pa.special === 'barrel' && pb.special === 'barrel') {
       combo = 'barrel+barrel';
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) cells.push([bx + dx, by + dy]);
+      const R = bombaDe(s).dupla;
+      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) cells.push([bx + dx, by + dy]);
     } else {
       combo = 'line+barrel';
       for (let d = -1; d <= 1; d++) {
@@ -1214,6 +1358,7 @@
 
   // ---------- resolução completa (gerador: o jogo anima cada passo) ----------
   function* resolve(s, start) {
+    s._pillarHit = new Set();
     s.cascade = 0; s.mossHit = false;
     const drainedBefore = s.pebbleDrained; s.pebbleStart = drainedBefore;
     if (start && start.mirror) {
@@ -1286,6 +1431,7 @@
       if (res.phase2) yield { type: 'phase2' };
       if (res.revived) yield { type: 'revived' };
       if (res.drained) yield { type: 'flood', drained: true };
+      if (s.monte) { yield* monteSettle(s); continue; }
       yield* settle(s);
       // segurança: se um chefe ficou sem joia (ex.: a dele foi levada sem ser golpe), pousa em outra
       for (const b of aliveBosses(s)) {
@@ -1423,6 +1569,7 @@
       }
       if (ticks.length) yield { type: 'bombtick', cells: ticks, cursed: s.cursed || null };
     }
+    if (s.monte) { yield* monteMoves(s); return; }
     if (!findMove(s)) { shuffle(s); yield { type: 'shuffle' }; }
   }
   // Rio subterrâneo: { row, dir } gira as peças que podem andar nessa fileira; pedra e joia presa ficam onde estão
@@ -2095,10 +2242,81 @@
   }
   // as marcas do acerto andam junto com as moedas: se o outro save ganhar a carteira, ela ainda recebe
   function walletMarks(out, wallet) {
-    for (const k of ['chalRefunded', 'relicSettled', 'relicBasis', 'chalBasis']) { if (wallet[k] != null) out[k] = wallet[k]; else delete out[k]; }
+    for (const k of ['chalRefunded', 'relicSettled', 'relicBasis', 'chalBasis', 'guildPaid']) { if (wallet[k] != null) out[k] = wallet[k]; else delete out[k]; }
     // carteira que ainda não acertou leva a própria base (não herda a do outro aparelho)
     if (!wallet.relicSettled && !wallet.relicBasis) out.relicBasis = relicBasisOf(wallet);
     if (!wallet.chalBasis) out.chalBasis = Object.assign({}, wallet.chalBought);
+  }
+
+  // ---------- ícones da Home conforme as fases ----------
+  // ICON_SHOP_AT: fase em que a mochila da Loja aparece. Para mudar, basta trocar este número.
+  const ICON_SHOP_AT = 6;
+  // conta nova (iconsV 2): cada ícone aparece na fase que libera a função (guild acompanha LRGuilda.ABRE = 21).
+  const ICON_AT = {
+    missions: 2, ticket: 4, shop: ICON_SHOP_AT, starter_pack: 8, jewels: 9, santuario: 11, horta: 12,
+    champions: 15, colecao: 20, guild: 21, corridaDoSol: 40,
+  };
+  // conta que já jogava antes desta regra (iconsV 1): continua com tudo o que tinha
+  const ICON_AT_OLD = {
+    missions: 0, shop: 0, jewels: 0, champions: 0, guild: 0, missoes: 5, starter_pack: 8, horta: 11, santuario: 11,
+    ticket: 14, colecao: 20, corridaDoSol: 40,
+  };
+  const ICON_IDS = [...new Set([...Object.keys(ICON_AT), ...Object.keys(ICON_AT_OLD)])];
+  const iconPhase = (s) => Math.max(+(s && s.unlocked) || 1, +(s && s.peak) || 0);
+  const iconPlayed = (s) => iconPhase(s) > 1 || (+s.wins || 0) > 0 || Object.keys(s.stars || {}).length > 0;
+  // sem marca: quem já tem progresso é conta antiga; quem não tem é nova
+  const iconVer = (s) => (+s.iconsV === 2 ? 2 : +s.iconsV === 1 ? 1 : iconPlayed(s) ? 1 : 2);
+  function iconVisible(save, id) {
+    if (!save) return false;
+    if (save.iconsOpen && save.iconsOpen[id]) return true;
+    const at = (iconVer(save) === 2 ? ICON_AT : ICON_AT_OLD)[id];
+    return at != null && iconPhase(save) >= at;
+  }
+  // liberação antes da fase: quem tem algo para usar ali não pode ficar sem a porta
+  function iconException(save, id) {
+    const owned = save.owned || [];
+    if (id === 'shop') return !!save.iapPending || Object.keys(save.iapDone || {}).some((k) => !/^(mp|wk):/.test(k)) || Object.values(save.noAds || {}).some((v) => v === 1)
+      || owned.some((o) => !/^gem\.(ticket|classic$|realista$|resgate$)/.test(o));
+    if (id === 'ticket') return !!(save.ticket && (save.ticket.last || save.ticket.n));
+    if (id === 'jewels') return owned.some((o) => /^gem\.(?!(classic|realista|resgate)$)/.test(o));
+    if (id === 'champions') return prizePending(save).diamonds > 0;
+    if (id === 'colecao') return !!(save.colecao && +save.colecao.packs > 0);
+    return false;
+  }
+  // Acerta a marca da conta e grava as liberações. extra: {id: true} de quem só o jogo sabe conferir.
+  // quiet: true = o que está visível não é novidade (login ou save da nuvem). Devolve true se mudou algo.
+  function iconsSync(save, extra, quiet) {
+    if (!save) return false;
+    let changed = false;
+    if (+save.iconsV === 1 && !save.iconsAnn) quiet = true;
+    if (!save.iconsAnn || typeof save.iconsAnn !== 'object') { save.iconsAnn = {}; changed = true; }
+    if (!save.iconsOpen || typeof save.iconsOpen !== 'object') { save.iconsOpen = {}; changed = true; }
+    const v = +save.iconsV;
+    if (v !== 1 && v !== 2) { save.iconsV = iconVer(save); if (save.iconsV === 1) quiet = true; changed = true; }
+    for (const id of ICON_IDS) {
+      if (!iconVisible(save, id) && ((extra && extra[id]) || iconException(save, id))) {
+        save.iconsOpen[id] = 1; if (!save.iconsAnn[id]) save.iconsAnn[id] = 2; changed = true;
+      }
+      if (quiet && !save.iconsAnn[id] && iconVisible(save, id)) { save.iconsAnn[id] = 2; changed = true; }
+    }
+    return changed;
+  }
+  // Antes de juntar dois saves, cada lado diz sozinho o que já tinha. Lado sem progresso não opina.
+  function iconSide(s) {
+    const c = Object.assign({}, s, { iconsAnn: Object.assign({}, s.iconsAnn), iconsOpen: Object.assign({}, s.iconsOpen) });
+    const blank = !iconPlayed(c); iconsSync(c); return { c, blank };
+  }
+  function mergeIcons(out, a, b) {
+    // dois saves sem marca (app antigo): segue sem marca. Marcar aqui faria a conta vazia de um app antigo virar "nova"
+    if (a.iconsV == null && b.iconsV == null) return;
+    const A = iconSide(a), B = iconSide(b), sides = A.blank && !B.blank ? [B] : B.blank && !A.blank ? [A] : [A, B];
+    out.iconsV = sides.some((s) => s.c.iconsV === 1) ? 1 : 2;
+    out.iconsAnn = {}; out.iconsOpen = {};
+    for (const { c } of [A, B]) for (const id in c.iconsOpen) if (c.iconsOpen[id]) out.iconsOpen[id] = 1;
+    for (const { c } of sides) {
+      for (const id in c.iconsAnn) out.iconsAnn[id] = Math.max(+out.iconsAnn[id] || 0, +c.iconsAnn[id] || 0);
+      for (const id of ICON_IDS) if (iconVisible(c, id) && !iconVisible(out, id)) out.iconsOpen[id] = 1; // ninguém perde ícone
+    }
   }
 
   function mergeSaves(a, b) {
@@ -2161,6 +2379,7 @@
       out.energiaInfinitaAte = Math.max(ate, legado(older), legado(newer));
     }
     if (older.oncaPrize || newer.oncaPrize) out.oncaPrize = 1;
+    if (older.balam || newer.balam) { const a = older.balam || {}, b = newer.balam || {}; out.balam = { salvo: Math.max(+a.salvo || 0, +b.salvo || 0), visto: a.visto || b.visto ? 1 : 0 }; }
     if (older.colheita || newer.colheita) {
       const ca = older.colheita, cb = newer.colheita;
       if (ca && cb) out.colheita = ((+ca.rev || 0) > (+cb.rev || 0) || ((+ca.rev || 0) === (+cb.rev || 0) && (+ca.updatedAt || 0) > (+cb.updatedAt || 0))) ? ca : cb;
@@ -2214,6 +2433,7 @@
         grandWins: Math.max(...albums.map(a => int(a.grandWins))) });
     }
     if (older.blueWins || newer.blueWins || older.restaurar || newer.restaurar || older.blue || newer.blue || older.blueFloor || newer.blueFloor) mergeBlue(out, older, newer);
+    mergeIcons(out, a, b);
     return out;
   }
 
@@ -2251,6 +2471,8 @@
     if (owner === 'other') {
       out.gemChoice = +account.gemChoice || 0;
       for (const k of ['introSeen', 'homeLesson', 'homeTourStep', 'tutorialDone', 'resetSeen']) out[k] = +account[k] || 0;
+      const acc = iconSide(account).c; // os ícones também são os da conta que entrou
+      out.iconsV = acc.iconsV; out.iconsAnn = acc.iconsAnn; out.iconsOpen = acc.iconsOpen;
     }
 
     // diamantes: o saldo da conta mais o que o aparelho comprou sem conta e não gastou (nunca o saldo de outra conta)
@@ -2274,9 +2496,11 @@
       if (account.energiaInfinitaEventos) out.energiaInfinitaEventos = Object.assign({}, account.energiaInfinitaEventos); else delete out.energiaInfinitaEventos;
       if (account.energiaInfinitaAte) out.energiaInfinitaAte = account.energiaInfinitaAte; else delete out.energiaInfinitaAte;
       if (account.oncaPrize) out.oncaPrize = 1; else delete out.oncaPrize;
+      if (account.balam) out.balam = Object.assign({}, account.balam); else delete out.balam;
     } else {
       if (account.coins != null || device.coins != null) out.coins = Math.max(whole(out.coins), whole(device.coins));
       walletMarks(out, whole(device.coins) > whole(account.coins) ? device : account);
+      if (out.balam) out.balam.salvo = Math.max(+((account.balam || {}).salvo) || 0, whole(device.coins) > whole(account.coins) ? +((device.balam || {}).salvo) || 0 : 0);
       const items = Object.assign({}, out.items);
       for (const k in device.items || {}) items[k] = Math.max(whole(items[k]), whole(device.items[k]));
       out.items = items;
@@ -2342,8 +2566,9 @@
   }
 
   const api = {
+    ICON_SHOP_AT, ICON_AT, ICON_AT_OLD, ICON_IDS, iconPhase, iconVer, iconVisible, iconsSync,
     DIAMOND_RATE, convertDiamonds, blueWin, ERA, resetProgress, TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
-    mergeSaves, mergeBlue, blueFloor, floorValue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
+    mergeSaves, mergeBlue, blueFloor, floorValue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, monteRoute, monteRegion, monteBest, monteLeft, monteUseful, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, collectPebbles, doSwap, activateSpecial, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, tamborShuffle, chuvaTargets, treasureRush,
     BATTLE_HP, colunasPorAlvo, battleTarget, battleHit, battleAdvanceField, battleRemaining, battleClearHits,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isSpecial, flooded, isExit, bossPos, bossCells, countKind, countCocoons,

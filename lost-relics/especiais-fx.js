@@ -1,89 +1,36 @@
 // Renderização apenas. A malha, os alvos e as ondas vêm do motor.
 (function (root) {
   'use strict';
-  const escala = { lineH: 1, lineV: 1, barrel: 1, beetle: 1, idol: 1, nova: 1 }; // arte v4 (18/12): sprites já centrados e cheios (~94% da casa)
-  const ajuste = {}; // a urna A já vem centrada; sem compensação
-  let repouso;
-  function configurarRepouso(im, idle) {
-    if (!im) { repouso = null; return; }
-    const { rows, columns, frameSize, fps } = idle;
-    if (![columns, frameSize].every(n => Number.isInteger(n) && n > 0) ||
-        !Number.isFinite(fps) || fps <= 0 || !Array.isArray(rows) ||
-        im.naturalWidth !== columns * frameSize || im.naturalHeight !== rows.length * frameSize)
-      throw new Error('Folha de repouso incompatível');
-    repouso = { im, rows: rows.slice(), columns, frameSize, fps };
-  }
-  function desenharRepouso(ctx, key, cx, cy, w, h, seconds) {
-    if (!repouso) return false;
-    const { im, rows, columns, frameSize: n, fps } = repouso;
-    const row = rows.indexOf(key);
-    if (row < 0) return false;
-    const col = Math.floor(seconds * fps) % columns;
-    ctx.drawImage(im, col*n, row*n, n, n, cx-w/2, cy-h/2, w, h);
-    return true;
-  }
-  // Pacote de especiais do Design (hoje FX-Brasa-v2): atlas, imagens e o código de desenho ficam na pasta
-  // assets/ui-lr/especiais-fx/<PACOTE>/. Trocar a explosão (ex.: cacos e brasas novos) = trocar a pasta ou o PACOTE.
-  // Sem pacote, o jogo usa os efeitos antigos. Só desenho: alvos, ondas e voos vêm do motor.
-  const PACOTE = 'brasa-v2';
-  let pacote = null;
-  function configurarPacote(p) { pacote = p || null; }
-  function carregarPacote(nome = PACOTE) {
-    const base = 'assets/ui-lr/especiais-fx/' + nome + '/';
-    const img = src => new Promise((ok, erro) => { const im = new Image(); im.onload = () => ok(im); im.onerror = erro; im.src = base + src; });
-    const script = src => root.LRPacoteEspeciais ? Promise.resolve() : new Promise((ok, erro) => {
-      const el = document.createElement('script'); el.charset = 'utf-8'; el.src = base + src; el.onload = ok; el.onerror = erro; document.head.append(el);
-    });
-    const json = src => fetch(base + src).then(r => { if (!r.ok) throw Error(src); return r.json(); });
-    return json('pacote.json').then(async cfg => {
-      const [atlas] = await Promise.all([json(cfg.atlas), script(cfg.desenho)]);
-      if (!root.LRPacoteEspeciais?.desenharVoo || !root.LRPacoteEspeciais?.desenhar) return false;
-      const nomes = Object.keys(cfg.imagens), ims = await Promise.all(nomes.map(k => img(cfg.imagens[k])));
-      if (cfg.repouso) configurarRepouso(await img(cfg.repouso.arquivo), cfg.repouso);
-      configurarPacote({ ...cfg, atlas, imagens: Object.fromEntries(nomes.map((k, i) => [k, ims[i]])), desenho: root.LRPacoteEspeciais });
-      return true;
-    }).catch(() => false);
-  }
-  // Explosão de um especial do pacote (hoje só a urna): uma partícula com as casas atingidas, em casas a partir da origem.
-  function explosao(blast) {
-    const par = pacote?.explosao?.[blast?.special], row = par && pacote.atlas.rows[par];
-    if (!row || !blast.area?.length) return null;
-    const passo = pacote.passo_ms ?? 0, fps = pacote.atlas.fps;
-    const alvos = blast.area.map(([x, y]) => ({ dx: x - blast.x, dy: y - blast.y, tempoMs: Math.hypot(x - blast.x, y - blast.y) * passo }));
-    const fimUrna = par === 'v7_dinamite' && pacote.atlas.urn ? (pacote.atlas.urn.frames - pacote.atlas.urn.charge) / pacote.atlas.urn.fps : 0;
-    const fimImpacto = Math.max(...alvos.map(a => a.tempoMs)) / 1000 + (pacote.atlas.frames + 1) / fps;
-    return { type: 'explosao', par, x: blast.x, y: blast.y, alvos, life: 0, max: Math.max(fimUrna, fimImpacto, row.duration / fps) };
-  }
-  function desenharExplosao(ctx, p, x, y, size) {
-    if (!pacote) return;
-    pacote.desenho.desenhar(ctx, pacote.atlas, pacote.imagens, { par: p.par, ms: p.life * 1000 * (p.vel || 1), casa: size, origem: { x, y },
-      alvos: p.alvos.map(a => ({ x: x + a.dx * size, y: y + a.dy * size, tempoMs: a.tempoMs })) });
-  }
-  // Voo do Escaravelho com a assinatura do pacote (sozinho, levando flecha ou levando urna). false = usar o voo antigo.
-  const temVoo = carry => !!pacote?.atlas?.voo?.estilos?.[pacote.voo?.[carry || ''] ?? pacote.voo?.['']];
-  function voo(ctx, carry, de, para, q, size) {
-    const par = pacote?.voo?.[carry || ''] ?? pacote?.voo?.[''];
-    if (!par || !pacote.atlas.voo?.estilos?.[par]) return false;
-    pacote.desenho.desenharVoo(ctx, pacote.atlas, pacote.imagens, { par, de, para, q, casa: size, lado: para.x >= de.x ? 1 : -1 });
-    return true;
-  }
-  const tempo = { casa: .030, pausa: .060, tremor: .150, impacto: 8 / 30, pulso: 10 / 30, raio: 5 / 30, rastro: .54 / 30 };
+  const escala = { lineH: 1, lineV: 1, barrel: 1, beetle: 1, idol: 1, nova: 1 };
+  // Imagem já aberta (descomprimida fora da linha principal). Com <img>, o navegador só abria a folha grande no
+  // primeiro desenho e a 1ª explosão da fase travava. Se falhar, volta para a <img> de sempre.
+  const abrirImagem = src => new Promise((ok, erro) => {
+    const comum = () => { const im = new Image(); im.onload = () => ok(im); im.onerror = erro; im.src = src; };
+    if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') return comum();
+    fetch(src).then(r => { if (!r.ok) throw Error(src); return r.blob(); }).then(b => createImageBitmap(b))
+      .then(b => { b.naturalWidth = b.width; b.naturalHeight = b.height; ok(b); }).catch(comum);
+  });
   const arte = {};
+  let pedido = null; // promessa das peças paradas; os quadros dos efeitos chegam depois, sem segurar a fase
   function preload() {
-    if (arte.dart) return;
-    if (typeof fetch === 'function' && typeof document !== 'undefined') carregarPacote();
-    for (const key of ['dart','nova','estrela','flare2','halo18','halo19','halo20','runering',
-      ...Array.from({length:8}, (_,i) => 'impacto' + i)]) {
-      const im = arte[key] = new Image();
-      im.decoding = 'async';
-      im.src = 'assets/ui-lr/especiais-fx/' + key + '.png';
-    }
+    if (pedido || typeof Image === 'undefined') return pedido;
+    for (const key of ['nova', 'estrela', 'halo18']) abrirImagem('assets/ui-lr/especiais-fx/' + key + '.png').then(b => { arte[key] = b; }, () => {});
+    pedido = Promise.all(Object.keys(PECAS).map(k => abrirImagem(PECAS[k]).then(b => { pecas[k] = b; }, () => {})));
+    pedido.then(baixar);
+    return pedido;
   }
   const sprite = key => arte[key]?.naturalWidth ? arte[key] : null;
   function stamp(ctx, key, x, y, w, alpha, rot = 0) {
     const im = sprite(key);
     if (!im || alpha <= 0) return;
     const h = w * im.height / im.width;
+    if (!rot) { // sem giro não precisa guardar e devolver o estado
+      const a = ctx.globalAlpha;
+      ctx.globalAlpha = a * alpha;
+      ctx.drawImage(im,x-w/2,y-h/2,w,h);
+      ctx.globalAlpha = a;
+      return;
+    }
     ctx.save();
     ctx.translate(x,y);
     ctx.rotate(rot);
@@ -93,57 +40,180 @@
   }
   function idle(ctx, kind, x, y, size, now) {
     const pulse = .5 + .5 * Math.sin(now * 3);
-    const line = kind === 'lineH' || kind === 'lineV';
-    stamp(ctx, kind === 'beetle' ? 'halo19' : 'halo18',x,y,size*(1.33+.14*pulse),.45+.35*pulse);
-    if (line) for (const sign of [-1,1]) {
-      const d = sign * size * (.39+.05*pulse);
-      stamp(ctx,'flare2',x+(kind === 'lineH' ? d : 0),y+(kind === 'lineV' ? d : 0),size*.36,.6+.4*pulse);
-    }
+    stamp(ctx, 'halo18', x, y, size*(1.33+.14*pulse), .45+.35*pulse);
   }
 
-  // Agrupa os extremos por sentido sem gerar coordenadas de impacto.
-  function rays(blast, width, height) {
-    const ends = new Map();
-    for (const [x,y] of blast.area) {
-      if (x < 0 || x >= width || y < 0 || y >= height) continue;
-      const dx = x - blast.x, dy = y - blast.y;
-      if ((!dx && !dy) || (dx && dy)) continue;
-      const angle = Math.atan2(dy,dx);
-      ends.set(angle,Math.max(ends.get(angle)||0,Math.abs(dx || dy)));
-    }
-    return [...ends].map(([angle,length]) => ({angle,length}));
+  // ---------- especiais v4: foguete, bomba, escaravelho e estouro das joias ----------
+  // Tempos do especiais.json do pacote (segundos). Tudo foi pintado para uma casa de 78 px e escala por casa/78.
+  const V4 = {
+    casa: 78, fps: 60,
+    foguete: { sai: .22, anda: .27, vel: 20, cauda: 45 },                   // foguetinhos aparecem / partem / casas por segundo
+    bomba: { estouro: .55, repoe: 1, tremor: [8, .34] },
+    escaravelho: { cruz: .18, sai: .2, voo: .6, alvo: .1, tremorSai: [.13, 2.5, .12], tremorPousa: [.1, 3, .16] },
+  };
+  // instante em que o foguetinho passa pelo centro da casa que está a d casas da partida
+  const passa = d => V4.foguete.anda + Math.max(0, d - .15) / V4.foguete.vel;
+  const PASTA = 'assets/especiais-v4/';
+  // peça parada = recorte do quadro 0 do próprio efeito: a troca para a animação não dá salto
+  const PECAS = { lineH: 'assets/especiais-v4/foguete.webp', lineV: 'assets/especiais-v4/foguete-v.webp', barrel: 'assets/especiais-v4/bomba.webp', beetle: 'assets/especiais-v4/escaravelho.webp' };
+  const pecas = {};
+  const peca = kind => pecas[kind] || null;
+  const iconeDe = kind => PECAS[kind === 'line' ? 'lineH' : kind] || null;
+  // Os quadros ficam comprimidos na memória e só são abertos (~4 bytes por ponto) quando a peça está no tabuleiro.
+  const GRUPO = nome => nome.startsWith('estouro') ? 'estouro' : nome.startsWith('fog') ? 'foguete' : nome.startsWith('escaravelho') ? 'escaravelho' : 'bomba';
+  const ORDEM = ['estouro', 'foguete', 'escaravelho', 'bomba'], GUARDA = 20; // segundos sem uso até liberar
+  const grupos = {};
+  let indice = null;
+  const agora = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+  const medida = { baixado: 0, aberto: 0, pico: 0, aberturas: 0, abrirMs: {} };
+  function baixar() {
+    if (typeof fetch !== 'function' || typeof createImageBitmap !== 'function') return Promise.resolve(false);
+    return fetch(PASTA + 'indice.json').then(r => { if (!r.ok) throw Error('indice'); return r.json(); }).then(async j => {
+      for (const g of ORDEM) grupos[g] = { arquivos: [], blobs: {}, abertas: {}, estado: 'baixando', querer: g === 'estouro' || g === 'foguete', uso: agora(), novas: [] };
+      for (const nome in j.folhas) { const g = grupos[GRUPO(nome)]; for (const a of j.folhas[nome].arquivos) if (!g.arquivos.includes(a)) g.arquivos.push(a); }
+      indice = j.folhas;
+      for (const nome of ORDEM) await baixarGrupo(nome);
+      return true;
+    }).catch(() => false);
   }
-  function impactTimes(ev, wave, origin) {
-    const times = new Map();
-    for (const b of ev.blasts) {
-      if (!b.area) continue;
-      for (const [x,y] of b.area) {
-        const key = x+','+y;
-        const delay = b.wave*wave + Math.max(Math.abs(x-b.x),Math.abs(y-b.y))*tempo.casa;
-        times.set(key,Math.min(times.get(key) ?? Infinity,delay));
-      }
-    }
-    if (origin) for (const r of ev.removed) {
-      if (r.wave === 0 && r.src === 'blast') times.set(r.x+','+r.y,
-        Math.max(Math.abs(r.x-origin[0]),Math.abs(r.y-origin[1])) * tempo.casa);
-    }
-    return times;
+  async function baixarGrupo(nome) {
+    const g = grupos[nome];
+    for (let vez = 0; vez < 3; vez++) try {
+      await Promise.all(g.arquivos.map(async a => {
+        if (g.blobs[a]) return;
+        const r = await fetch(PASTA + a); if (!r.ok) throw Error(a);
+        const b = await r.blob(); g.blobs[a] = b; medida.baixado += b.size;
+      }));
+      g.estado = 'fechado';
+      if (g.querer) abrir(nome);
+      return;
+    } catch (e) { await new Promise(ok => setTimeout(ok, 1500 * (vez + 1))); }
+    g.estado = 'falhou'; // sem os quadros o jogo segue com o aviso simples (anel e fumaça)
   }
-  // ---------- v2 PARTE C: quando cada casa é atingida ----------
+  function abrir(nome) {
+    const g = grupos[nome]; if (!g) return;
+    g.querer = true; g.uso = agora();
+    if (g.estado !== 'fechado') return;
+    g.estado = 'abrindo'; medida.aberturas++;
+    const t0 = agora();
+    Promise.all(g.arquivos.map(a => createImageBitmap(g.blobs[a]))).then(ims => {
+      ims.forEach((im, i) => { g.abertas[g.arquivos[i]] = im; g.novas.push(im); medida.aberto += im.width * im.height * 4; });
+      medida.pico = Math.max(medida.pico, medida.aberto); medida.abrirMs[nome] = Math.round((agora() - t0) * 1000);
+      g.estado = 'pronto';
+    }, () => { g.estado = 'falhou'; });
+  }
+  function fechar(nome) {
+    const g = grupos[nome]; if (g?.estado !== 'pronto') return;
+    for (const a in g.abertas) { medida.aberto -= g.abertas[a].width * g.abertas[a].height * 4; g.abertas[a].close?.(); }
+    g.abertas = {}; g.novas = []; g.estado = 'fechado'; g.querer = false;
+  }
+  // o jogo avisa quais especiais estão no tabuleiro (ou a caminho); o estouro das joias fica sempre aberto
+  function precisa(kinds) {
+    if (!indice) return;
+    const t = agora(), quer = new Set(['estouro']);
+    for (const k of kinds) quer.add(k === 'barrel' ? 'bomba' : k === 'beetle' ? 'escaravelho' : k === 'lineH' || k === 'lineV' ? 'foguete' : 'estouro');
+    for (const g of quer) if (grupos[g]) { grupos[g].uso = t; if (grupos[g].estado === 'fechado' || !grupos[g].querer) abrir(g); }
+    for (const g of ORDEM) if (!quer.has(g) && t - grupos[g].uso > GUARDA) fechar(g);
+  }
+  const pronto = nome => grupos[GRUPO(nome)]?.estado === 'pronto';
+  // manda uma folha recém-aberta por quadro para a placa de vídeo, para o primeiro efeito não engasgar
+  function aquecer(ctx) {
+    for (const g of ORDEM) { const im = grupos[g]?.novas.shift(); if (im) { const a = ctx.globalAlpha; ctx.globalAlpha = .004; ctx.drawImage(im, 0, 0, 1, 1, 0, 0, 1, 1); ctx.globalAlpha = a; return; } }
+  }
+  const COR = { ruby: 'vermelho', emerald: 'verde', sapphire: 'azul', topaz: 'amarelo', amethyst: 'roxo', diamond: 'branco' };
+  const estouroDe = key => COR[key] ? 'estouro_joia_' + COR[key] : null;
+  const duracao = nome => indice?.[nome]?.dur || .4;
+  // k = quadro; (x, y) = ponto do tabuleiro onde fica a âncora
+  function quadro(ctx, nome, k, x, y, casa, o = {}) {
+    const f = indice?.[nome], q = f?.quadros[k], g = q && grupos[GRUPO(nome)], im = g?.abertas[f.arquivos[q[0]]];
+    if (!im) return false;
+    g.uso = agora();
+    const s = casa / V4.casa * (o.escala || 1);
+    ctx.save(); ctx.translate(x, y);
+    if (o.rot) ctx.rotate(o.rot);
+    if (o.flip) ctx.scale(-1, 1);
+    if (o.alfa != null) ctx.globalAlpha *= o.alfa;
+    ctx.drawImage(im, q[1], q[2], q[3], q[4], (q[5] - f.ax) * s, (q[6] - f.ay) * s, q[3] * s, q[4] * s);
+    ctx.restore();
+    return true;
+  }
+  // O quadro sai do tempo decorrido: com o jogo lento pula quadros, mas a duração não muda.
+  function desenharSeq(ctx, p, x, y, size) {
+    const f = indice?.[p.nome] || { quadros: { length: 1e3 } };
+    const k = Math.floor(p.life * V4.fps + 1e-6);
+    if (k >= f.quadros.length || quadro(ctx, p.nome, k, x, y, size, p)) return;
+    const im = p.life < p.espera && peca(p.parada); // quadros ainda chegando: segura a peça parada até a hora do efeito
+    if (im) { const w = size * 100 / V4.casa; ctx.drawImage(im, x - w / 2, y - w / 2, w, w); }
+  }
+  // pedaço do rastro fora da moldura com transparência em degradê (uma casa de largura, telinha única reaproveitada)
+  let telinha;
+  function pontaFora(im, sx, sy, sw, sh, parte) {
+    const c = telinha || (telinha = Object.assign(document.createElement('canvas'), { width: V4.casa * 2, height: 128 })), g = c.getContext('2d');
+    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height); g.drawImage(im, sx, sy, sw, sh, 0, 0, parte * c.width, sh);
+    if (!c.degrade) { c.degrade = g.createLinearGradient(0, 0, c.width, 0); for (let i = 0; i <= 8; i++) c.degrade.addColorStop(i / 8, `rgba(0,0,0,${(1 - i / 8) ** 1.5})`); }
+    g.globalCompositeOperation = 'destination-in'; g.fillStyle = c.degrade; g.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  // foguetinho com o rastro. p.gira = 90° (coluna), p.flip = para a esquerda/cima, p.lado = faixa ao lado, p.alcance = casas até a borda
+  function desenharFoguetinho(ctx, p, x, y, size) {
+    const t = p.life + V4.foguete.sai, ate = p.alcance + 1.4, casas = .15 + Math.max(0, t - V4.foguete.anda) * V4.foguete.vel; // só o foguetinho para em ate; o rastro segue
+    const n = indice?.foguetinho?.quadros.length; if (!n) return;
+    ctx.save(); ctx.translate(x, y); if (p.gira) ctx.rotate(Math.PI / 2); if (p.flip) ctx.scale(-1, 1);
+    const desvio = (p.lado || 0) * size * (p.gira ? -1 : 1);
+    const r = indice.foguete_rastro, q = r.quadros[Math.floor(t * 30) % r.quadros.length], im = grupos.foguete.abertas[r.arquivos[q[0]]];
+    // Preso na partida, como no teste do pacote. A faixa tem 8 casas; se a borda está mais longe que isso, ela estica para a ponta sair do tabuleiro.
+    const s = size / V4.casa, andou = (casas - .15) * V4.casa, util = r.w - V4.foguete.cauda, L = Math.min(andou, util), longe = Math.min(andou, Math.max(util, (p.alcance + 2.6) * V4.casa)), k = longe / L;
+    const some = 1 - Math.min(1, Math.max(0, (t - V4.foguete.anda - .28) / .37));
+    if (im && L > 0 && some > 0) { // o lado direito da faixa é o do foguetinho (a ponta já vem esfumada na folha): recorta pelo caminho já andado
+      const ini = Math.max(q[5], r.w - L), larg = q[5] + q[3] - ini;
+      // inteiro dentro do tabuleiro; da moldura para fora some em uma casa, para não correr sem foguetinho por cima da tela
+      const a = ctx.globalAlpha, e = k * s, x0 = (ini - r.w + L) * e, x1 = x0 + larg * e, y0 = desvio + (q[6] - r.h / 2) * s, sx = q[1] + ini - q[5];
+      const m = ctx.getTransform?.(), o = m && (p.gira ? m.f : m.e), u = m && (p.gira ? m.b : m.a), b = (p.alcance + .6) * size;
+      const borda = Math.min(x1, u ? (Math.round(o + u * b) - o) / u : b), fora = Math.min(x1 - borda, size); // emenda em pixel inteiro da tela
+      ctx.globalAlpha = a * some;
+      if (borda > x0) ctx.drawImage(im, sx, q[2], (borda - x0) / e, q[4], x0, y0, borda - x0, q[4] * s);
+      if (borda > x0 && fora > .5) { const c = pontaFora(im, sx + (borda - x0) / e, q[2], fora / e, q[4], fora / size); ctx.drawImage(c, 0, 0, fora / size * c.width, q[4], borda, y0, fora, q[4] * s); }
+      ctx.globalAlpha = a;
+    }
+    if (casas < ate) quadro(ctx, 'foguetinho', Math.floor(t * V4.fps) % n, casas * size, desvio, size, { escala: .55 + .5 * Math.min(1, p.life / .05), alfa: Math.min(1, (ate - casas) / .8) });
+    ctx.restore();
+  }
+  // voo do escaravelho até (dx, dy) casas. p.arco = curva para o lado no enxame; p.leva = especial que vai junto; p.foge = sem alvo, sobe e some
+  function desenharVoo(ctx, p, x, y, size) {
+    const q = Math.min(1, p.life / p.max), u = q * q * (3 - 2 * q), alto = V4.escaravelho, seno = Math.sin(Math.PI * u);
+    const L = Math.hypot(p.dx, p.dy) || 1, arco = (p.arco || 0) * seno;
+    const px = x + (p.dx * u - p.dy / L * arco) * size, py = y + (-.45 + p.dy * u + p.dx / L * arco - .25 * seno) * size;
+    const alfa = p.foge ? 1 - q * q : 1, giro = -.08 * Math.cos(Math.PI * u) * Math.sign(p.dx) + .32 * Math.sign(p.arco || 0) * seno;
+    ctx.save(); ctx.globalAlpha *= alfa;
+    ctx.fillStyle = 'rgba(30,20,40,.25)'; ctx.beginPath(); ctx.ellipse(px + 4 * size / V4.casa, py + .75 * size, .29 * size, .13 * size, 0, 0, Math.PI * 2); ctx.fill();
+    const carga = p.leva && peca(p.leva);
+    if (carga) { const w = size * .74; ctx.drawImage(carga, px - w / 2, py + .34 * size - w / 2, w, w); }
+    const n = indice?.escaravelho_voo?.quadros.length || 1;
+    if (Math.abs(giro) > 14 * Math.PI / 180) quadro(ctx, 'escaravelho_curva', 0, px, py, size, { rot: giro, flip: giro < 0 });
+    else quadro(ctx, 'escaravelho_voo', Math.floor(p.life * V4.fps) % n, px, py, size, { rot: giro });
+    ctx.restore();
+  }
+
+  // ---------- quando cada casa é atingida ----------
   // O motor já resolveu a jogada; aqui só se decide a hora de mostrar cada acerto (segundos a partir do começo do evento).
   const ritmo = {
     onda: .03, voa: .18, nasce: .25,             // combinação: estouro em onda / joias voando até o especial / nascimento
-    feixe: .25, rastro: .30,                     // raio: a ponta cruza a fileira / o rastro some
-    pavio: .15, explosao: .35, raio3x3: .03,     // dinamite: pavio + explosão = 0,5 s
-    asas: .15, voo: .45, entreVoos: .05,         // besouro
+    feixe: .25, rastro: .30,                     // Sol Ardente: a ponta cruza a fileira / o rastro some
+    explosao: .35, raio3x3: .03,                 // explosão do Sol Ardente
+    entreVoos: .05,                              // enxame de escaravelhos
     carga: .30, entreRaios: .05, tiro: .05,      // sol
-    area5: .053, solSol: .06,
+    solSol: .06,
   };
   function cronograma(ev, opt = {}) {
     const { start = null, onda = .085, W = 8, H = 8 } = opt;
     const K = (x, y) => x + ',' + y;
     const chega = new Map(), estouro = new Map(), blasts = new Map(), criado = new Map(), leva = new Map(), virou = new Map();
-    const acerta = (x, y, t) => { const k = K(x, y), a = chega.get(k); if (a == null || t < a) chega.set(k, t); };
+    const jaTem = new Set(), escalas = new Map(); // jaTem: casas cujo efeito já traz as lascas pintadas (só esconder a peça)
+    const acerta = (x, y, t, semEstouro) => {
+      const k = K(x, y), a = chega.get(k);
+      if (a != null && t >= a) return;
+      chega.set(k, t); if (semEstouro) jaTem.add(k); else jaTem.delete(k);
+    };
     const combo = start && start.combo, at = start && start.at;
     const duplo = !!combo && combo.includes('+') && combo !== 'idol+gem';
     // 1) combinações: cada grupo de casas vizinhas da mesma cor estoura em onda a partir da casa trocada
@@ -166,7 +236,6 @@
     }
     for (const c of ev.created || []) if (!criado.has(c)) criado.set(c, ritmo.voa);
     // 2) troca de dois especiais (e sol + joia): o efeito sai da casa da troca
-    const alcance = Math.max(1, at ? Math.max(at[0], W - 1 - at[0], at[1], H - 1 - at[1]) : 1);
     let fogo = 0; const alvosSol = [];
     if (start && start.hits && at) {
       const dist = ([x, y]) => Math.hypot(x - at[0], y - at[1]);
@@ -182,10 +251,11 @@
         acerta(at[0], at[1], duplo ? fogo : ritmo.carga);
       } else for (const h of start.hits) {
         const dx = Math.abs(h.x - at[0]), dy = Math.abs(h.y - at[1]);
-        acerta(h.x, h.y,
+        if (combo === 'barrel+barrel') acerta(h.x, h.y, V4.bomba.estouro, true);
+        else acerta(h.x, h.y,
           combo === 'idol+idol' ? .1 + Math.hypot(h.x - (W - 1) / 2, h.y - (H - 1) / 2) * ritmo.solSol
-            : combo === 'line+line' || combo === 'line+barrel' ? Math.max(dx, dy) / alcance * ritmo.feixe
-              : combo === 'barrel+barrel' ? Math.hypot(dx, dy) * ritmo.area5
+            : combo === 'line+line' ? passa(Math.max(dx, dy))
+              : combo === 'line+barrel' ? Math.min(dy <= 1 ? passa(dx) : Infinity, dx <= 1 ? passa(dy) : Infinity) // três fileiras e três colunas
                 : combo === 'nova+x' ? Math.max(dx, dy) * ritmo.raio3x3 : 0);
       }
     }
@@ -194,17 +264,22 @@
     for (const b of ev.blasts.slice().sort((p, q) => p.wave - q.wave)) {
       const k = K(b.x, b.y);
       const inicio = b.carried ? pouso.get(k) ?? b.wave * onda : estouro.get(k) ?? chega.get(k) ?? (b.wave ? b.wave * onda : 0);
-      const info = { inicio, alvos: [], voos: [], lmax: 1, pavio: 0 };
+      const info = { inicio, alvos: [], voos: [], escala: 1 };
       blasts.set(b, info);
       const area = (b.area || []).filter(([x, y]) => x >= 0 && y >= 0 && x < W && y < H);
       const cheb = ([x, y]) => Math.max(Math.abs(x - b.x), Math.abs(y - b.y));
       let hora;
       if (b.special === 'lineH' || b.special === 'lineV') {
-        info.lmax = Math.max(1, ...area.map(cheb));
-        hora = c => cheb(c) / info.lmax * ritmo.feixe;
+        hora = c => passa(cheb(c));
       } else if (b.special === 'barrel') {
-        info.pavio = b.carried || b.second ? 0 : ritmo.pavio;
-        hora = ([x, y]) => info.pavio + Math.hypot(x - b.x, y - b.y) * ritmo.raio3x3;
+        hora = () => V4.bomba.estouro;
+        // barril de pólvora (3x3) e bombas coladas explodindo juntas: desenho menor, para uma não cobrir a outra
+        const raio = Math.max(1, ...area.map(cheb));
+        info.escala = raio < 2 ? .6 : 1;
+        for (const [q, outra] of blasts) if (q !== b && q.special === 'barrel' && outra.escala === 1 && Math.abs(outra.inicio - inicio) < .4 &&
+          Math.max(Math.abs(q.x - b.x), Math.abs(q.y - b.y)) <= 1) info.escala = .6;
+      } else if (b.special === 'beetle') {
+        hora = () => V4.escaravelho.cruz;
       } else if (b.special === 'idol') {
         const ordem = area.filter(([x, y]) => x !== b.x || y !== b.y).sort((p, q) => Math.hypot(p[0] - b.x, p[1] - b.y) - Math.hypot(q[0] - b.x, q[1] - b.y));
         const pos = new Map(ordem.map((c, i) => [c, i]));
@@ -213,16 +288,17 @@
       for (const c of area) {
         const t = inicio + hora(c);
         info.alvos.push({ x: c[0], y: c[1], t });
-        if (c[0] !== b.x || c[1] !== b.y) acerta(c[0], c[1], t);
+        if (c[0] !== b.x || c[1] !== b.y) acerta(c[0], c[1], t, b.special === 'barrel' || b.special === 'beetle');
       }
       (b.fly || []).forEach((f, i) => {
-        const ini = inicio + ritmo.asas + i * ritmo.entreVoos, fim = ini + ritmo.voo;
+        const ini = inicio + V4.escaravelho.sai + i * ritmo.entreVoos, fim = ini + V4.escaravelho.voo;
         info.voos.push({ x: f.x, y: f.y, carry: f.carry, ini, fim });
-        pouso.set(K(f.x, f.y), fim); acerta(f.x, f.y, fim);
+        pouso.set(K(f.x, f.y), fim); acerta(f.x, f.y, fim + V4.escaravelho.alvo, true);
       });
     }
     // 4) hora de cada coisa que o evento quebrou
-    const proprio = new Map([...blasts].map(([b, i]) => [K(b.x, b.y), i.inicio + (b.special === 'barrel' ? i.pavio : 0)]));
+    const proprio = new Map([...blasts].filter(([b]) => !b.carried).map(([b, i]) => [K(b.x, b.y), i.inicio]));
+    const seco = new Set(); // o que só some, sem estouro nem lascas por cima
     const lados = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     const vizinha = (x, y) => Math.min(...lados.map(([dx, dy]) => estouro.get(K(x + dx, y + dy)) ?? Infinity)) + ritmo.onda;
     const naCasa = (x, y) => Math.min(chega.get(K(x, y)) ?? Infinity, estouro.get(K(x, y)) ?? Infinity);
@@ -232,6 +308,7 @@
     const veu = new Map(); // esferas do mesmo véu quebram uma depois da outra, e a moldura some com a última
     for (const r of ev.removed) {
       const k = K(r.x, r.y);
+      if (proprio.has(k) || (r.src === 'blast' && jaTem.has(k))) seco.add(r);
       fim = Math.max(fim, marca(r, proprio.get(k) ?? (r.src === 'match' ? estouro.get(k) : r.src === 'adj' ? Math.min(naCasa(r.x, r.y), vizinha(r.x, r.y)) : chega.get(k))));
     }
     for (const r of ev.rocks) {
@@ -251,16 +328,22 @@
       } else if (r.p && r.p.dir) { // pilar: qualquer casa dele
         t = Infinity;
         for (let i = 0; i < 4; i++) { const x = r.p.ax + i * r.p.dir; t = Math.min(t, chega.get(K(x, r.y)) ?? Infinity, vizinha(x, r.y)); }
-      } else t = Math.min(chega.get(K(r.x, r.y)) ?? Infinity, vizinha(r.x, r.y));
+      } else {
+        const k = K(r.x, r.y), direto = chega.get(k) ?? Infinity; t = Math.min(direto, vizinha(r.x, r.y));
+        if (r.dead && jaTem.has(k) && t === direto) seco.add(r);
+      }
       fim = Math.max(fim, marca(r, t));
     }
     for (const s of ev.sand || []) fim = Math.max(fim, marca(s, naCasa(s.x, s.y)));
     for (const s of ev.vines || []) fim = Math.max(fim, marca(s, naCasa(s.x, s.y)));
-    for (const i of blasts.values()) fim = Math.max(fim, i.inicio + i.pavio, ...i.voos.map(v => v.fim), 0);
-    return { hora, blasts, criado, leva, virou, alvosSol, fogo, fim, alcance };
+    // a reposição espera a explosão (1,0 s) e o pouso; o jogo soma 0,2 s de folga depois do fim
+    for (const [b, i] of blasts) fim = Math.max(fim, i.inicio + (b.special === 'barrel' ? V4.bomba.repoe - .2 : 0),
+      b.special === 'beetle' && !i.voos.length ? i.inicio + .5 : 0, ...i.voos.map(v => v.fim + V4.escaravelho.alvo));
+    if (combo === 'barrel+barrel') fim = Math.max(fim, V4.bomba.repoe - .2);
+    return { hora, blasts, criado, leva, virou, alvosSol, fogo, fim, seco };
   }
 
-  // ---------- v2 PARTE C: desenhos novos (feixe, sol, anel, fumaça) ----------
+  // ---------- desenhos por código (feixe, sol, anel, fumaça) ----------
   // Faixas pintadas uma vez; no jogo cada feixe é só uma cópia de imagem por sentido (leve no Android).
   const faixas = {};
   const CORES = { jade: ['20,120,110', '255,205,110', '255,252,235'], ouro: ['214,140,40', '255,214,120', '255,253,240'], verde: ['20,110,70', '90,220,150', '240,255,244'] };
@@ -356,48 +439,9 @@
     ctx.save(); ctx.globalAlpha = .62 * Math.min(1, q / .15) * (1 - q); ctx.translate(x + p.dx * size * q, y + (p.dy * q - .35 * q) * size); ctx.rotate(p.rot + q);
     ctx.drawImage(fumacaSprite(), -w / 2, -w / 2, w, w); ctx.restore();
   }
-  // pavio aceso: brilho que treme na ponta do pavio enquanto a dinamite se prepara
-  function desenharPavio(ctx, p, x, y, size) {
-    const q = p.life / p.max; ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    stamp(ctx, 'halo18', x, y, size * (1 + 1.1 * q), .35 + .5 * q);
-    stamp(ctx, 'estrela', x + size * (.2 - .12 * q), y - size * (.42 - .3 * q), size * (.45 + .35 * Math.abs(Math.sin(p.life * 55))), 1, p.life * 12);
-    ctx.restore();
-  }
-  const novos = { feixe: desenharFeixe, raiosol: desenharRaioSol, sol: desenharSol, anel: desenharAnel, fumaca: desenharFumaca, pavio: desenharPavio };
-  function trail(ctx, p, position, size) {
-    for (let i = 6; i >= 1; i--) {
-      const age = p.life - i * tempo.rastro;
-      if (age < 0) continue;
-      const [x,y] = position(p, age / p.max);
-      stamp(ctx,'halo18',x,y,size*(66-i*9)/72,.7);
-    }
-  }
-  function draw(ctx, p, x, y, size) {
-    const q = p.life/p.max;
-    if (novos[p.type]) {
-      novos[p.type](ctx, p, x, y, size);
-    } else if (p.type === 'explosao') {
-      desenharExplosao(ctx, p, x, y, size * (p.escala || 1));
-    } else if (p.type === 'impacto') {
-      stamp(ctx,'impacto'+Math.min(7,Math.floor(q*8)),x,y,size*1.14,1);
-    } else if (p.type === 'pulso') {
-      const w = p.width*size*Math.sqrt(q);
-      if (p.key !== 'halo20') stamp(ctx,'halo20',x,y,w,.48*(1-q));
-      stamp(ctx,p.key,x,y,w,1-q*q);
-      stamp(ctx,'estrela',x,y,size*(.6+q),1-q,q);
-    } else {
-      const d = p.life/tempo.casa;
-      for (const {angle,length} of p.rays) {
-        if (d > length+.55) continue;
-        const end = Math.min(d,length+.24);
-        const w = Math.min(end,1.55)*size;
-        const mid = end*size - w*.5;
-        stamp(ctx,'dart',x+Math.cos(angle)*mid,y+Math.sin(angle)*mid,w,1,angle);
-        stamp(ctx,'flare2',x+Math.cos(angle)*end*size,y+Math.sin(angle)*end*size,size*.43,.86);
-      }
-    }
-  }
-  const fx = { preload, sprite, idle, escala, ajuste, configurarRepouso, desenharRepouso, configurarPacote, carregarPacote, explosao, voo, temVoo, tempo, rays, impactTimes, draw, trail, ritmo, cronograma, novos };
+  const novos = { feixe: desenharFeixe, raiosol: desenharRaioSol, sol: desenharSol, anel: desenharAnel, fumaca: desenharFumaca, seq: desenharSeq, foguetinho: desenharFoguetinho, voo: desenharVoo };
+  const draw = (ctx, p, x, y, size) => novos[p.type]?.(ctx, p, x, y, size);
+  const fx = { preload, sprite, idle, escala, draw, ritmo, cronograma, novos, V4, passa, peca, iconeDe, precisa, pronto, aquecer, estouroDe, duracao, quadro, medida };
   if (typeof module !== 'undefined') module.exports = fx;
   else root.LREspeciais = fx;
 })(globalThis);

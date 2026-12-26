@@ -284,12 +284,12 @@
         895
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area_2_costa.webp",
+        "arquivo": "02_nuvens/nuvem_area_2_livre.webp",
         "caixa": [
-          577,
-          713,
-          1074,
-          1082
+          668,
+          712,
+          1098,
+          1093
         ]
       },
       "libera_quando": "area 1 completa",
@@ -429,12 +429,12 @@
         860
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area_3_costa.webp",
+        "arquivo": "02_nuvens/nuvem_area_3_livre.webp",
         "caixa": [
-          -49,
-          607,
-          684,
-          1051
+          -80,
+          596,
+          374,
+          1061
         ]
       },
       "libera_quando": "area 2 completa",
@@ -839,12 +839,12 @@
         250
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area_6_costa.webp",
+        "arquivo": "02_nuvens/nuvem_area_6_livre.webp",
         "caixa": [
-          547,
-          68,
-          1063,
-          436
+          564,
+          80,
+          1065,
+          426
         ]
       },
       "libera_quando": "area 5 completa",
@@ -1129,12 +1129,12 @@
         150
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area_8_costa.webp",
+        "arquivo": "02_nuvens/nuvem_area_8_livre.webp",
         "caixa": [
-          108,
-          53,
-          849,
-          267
+          308,
+          12,
+          655,
+          269
         ]
       },
       "libera_quando": "area 7 completa",

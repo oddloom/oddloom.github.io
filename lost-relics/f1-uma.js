@@ -429,17 +429,10 @@
           z.beginPath(); z.arc(C / 2, C / 2, C * 0.36, 0, Math.PI * 2); z.fill();
         }));
       }
-      // joias especiais (06/12): selo em cima da joia, mesmas ideias do jogo principal (Flecha, Selo, Orbe Solar)
+      // joias especiais (06/12): foguete e bomba usam a arte de assets/especiais-v4; aqui só a reserva do Orbe Solar
       caches.esp = {};
       const ouro = (z) => { const gr = z.createLinearGradient(0, 8, 0, 40); gr.addColorStop(0, '#fff3c4'); gr.addColorStop(.55, '#f0b93e'); gr.addColorStop(1, '#a8701a'); return gr; };
-      const seta = (z, ang) => { z.save(); z.translate(24, 24); z.rotate(ang); z.beginPath(); z.moveTo(-17, 0); z.lineTo(-8, -8); z.lineTo(-8, -3.2); z.lineTo(8, -3.2); z.lineTo(8, -8); z.lineTo(17, 0); z.lineTo(8, 8); z.lineTo(8, 3.2); z.lineTo(-8, 3.2); z.lineTo(-8, 8); z.closePath();
-        z.lineWidth = 3; z.strokeStyle = '#2a1a06'; z.stroke(); z.fillStyle = ouro(z); z.fill(); z.restore(); };
       const halo = (z, cor) => { const r = z.createRadialGradient(24, 24, 6, 24, 24, 23); r.addColorStop(0, cor); r.addColorStop(1, 'rgba(255,214,110,0)'); z.fillStyle = r; z.fillRect(0, 0, 48, 48); };
-      caches.esp.v = tela(48, 48, (z) => { halo(z, 'rgba(255,214,110,.55)'); seta(z, Math.PI / 2); });
-      caches.esp.h = tela(48, 48, (z) => { halo(z, 'rgba(255,214,110,.55)'); seta(z, 0); });
-      caches.esp.b = tela(48, 48, (z) => { halo(z, 'rgba(255,170,70,.5)'); z.translate(24, 24);
-        for (let i = 0; i < 8; i++) { z.save(); z.rotate(i * Math.PI / 4); z.beginPath(); z.moveTo(10, -3); z.lineTo(20, 0); z.lineTo(10, 3); z.closePath(); z.fillStyle = ouro(z); z.strokeStyle = '#2a1a06'; z.lineWidth = 2; z.stroke(); z.fill(); z.restore(); }
-        z.beginPath(); z.arc(0, 0, 9, 0, 7); z.fillStyle = '#3a1a06'; z.fill(); z.lineWidth = 3; z.strokeStyle = ouro(z); z.stroke(); z.beginPath(); z.arc(0, 0, 3.4, 0, 7); z.fillStyle = '#ffe6a0'; z.fill(); });
       caches.esp.o = tela(48, 48, (z) => { halo(z, 'rgba(255,255,255,.6)'); const r = z.createRadialGradient(20, 19, 2, 24, 24, 16); r.addColorStop(0, '#ffffff'); r.addColorStop(.5, '#cfe9ff'); r.addColorStop(1, '#5a7fb8');
         z.beginPath(); z.arc(24, 24, 15, 0, 7); z.fillStyle = r; z.fill(); z.lineWidth = 3; z.strokeStyle = ouro(z); z.stroke();
         z.fillStyle = 'rgba(255,255,255,.9)'; z.beginPath(); z.ellipse(19, 18, 4.5, 3, -.6, 0, 7); z.fill(); });
@@ -565,7 +558,7 @@
     const pedraEm = (o, x, y) => g.drawImage(caches.pedras[o.tom], x - TAM_PEDRAS / 2, y - TAM_PEDRAS / 2, TAM_PEDRAS, TAM_PEDRAS);
     const naFila = (trilha, t, batida) => trilha.de.r < 0 && t <= trilha.etapas[0].tempo * batida;
     let entrandoAgora = []; // pedra atravessando a boca do poço: desenhada fora do recorte do tabuleiro
-    let relogio = 0;
+    let relogio = 0, proxAviso = 0;
     const timers = [];
     const espera = (ms) => new Promise((ok) => timers.push({ t: relogio + ms, ok }));
     const anda = (o, a) => anims.set(o.id, Object.assign({ ini: relogio }, a));
@@ -573,27 +566,46 @@
 
     function estouro(r, c, v) { for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + Math.random(), s = 40 + Math.random() * 70; faiscas.push({ ini: relogio, x: cx(c), y: cy(r), vx: Math.cos(a) * s, vy: Math.sin(a) * s, cor: v < 0 ? '#b7c2b4' : COR_JOIA[v], d: 330 + Math.random() * 160, t: 2 + Math.random() * 3 }); } }
 
-    // raios das especiais: faíscas douradas correndo pela linha, coluna ou em volta
+    // Orbe Solar: faíscas claras em volta
     function feixe(f) {
-      const ouro = '#ffd86b', grao = (r, c, atraso, vx, vy) => faiscas.push({ ini: relogio + atraso, x: cx(c), y: cy(r), vx, vy, cor: ouro, d: 380, t: 4 });
-      if (f.tipo === 'h') for (let c = 0; c < COLS; c++) { const at = Math.abs(c - f.c) * 22; grao(f.r, c, at, 0, -16); grao(f.r, c, at, 0, 16); }
-      else if (f.tipo === 'v') for (let r = 0; r < ROWS; r++) { const at = Math.abs(r - f.r) * 22; grao(r, f.c, at, -16, 0); grao(r, f.c, at, 16, 0); }
-      else if (f.tipo === 'b') for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; faiscas.push({ ini: relogio, x: cx(f.c), y: cy(f.r), vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, cor: ouro, d: 420, t: 4 }); }
-      else if (f.tipo === 'o') for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; faiscas.push({ ini: relogio, x: cx(f.c), y: cy(f.r), vx: Math.cos(a) * 130, vy: Math.sin(a) * 130, cor: '#e8f4ff', d: 500, t: 4 }); }
+      if (f.tipo === 'o') for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; faiscas.push({ ini: relogio, x: cx(f.c), y: cy(f.r), vx: Math.cos(a) * 130, vy: Math.sin(a) * 130, cor: '#e8f4ff', d: 500, t: 4 }); }
+    }
+    // foguete, bomba e estouro das joias (especiais-fx.js): segundos até cada casa ser atingida nesta passada
+    const ESPECIAL = { h: 'lineH', v: 'lineV', b: 'barrel' }, CORES_V4 = ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'];
+    const fxV4 = () => root.LREspeciais;
+    const estouroV4 = (o) => { const L = fxV4(), n = L && o.t === 'j' && L.estouroDe(CORES_V4[o.v]); return n && L.pronto(n) ? n : null; };
+    function horas(p) {
+      const T = new Map(), L = fxV4(), k = (u) => u.r * COLS + u.c, inicio = [];
+      for (const f of p.fx || []) { // quem acende vem antes de quem é aceso
+        const t0 = T.get(k(f)) || 0; inicio.push(t0);
+        for (const u of p.some) {
+          const dr = Math.abs(u.r - f.r), dc = Math.abs(u.c - f.c); let t = null;
+          if (!dr && !dc) t = 0;
+          else if (L && ((f.tipo === 'h' && !dr) || (f.tipo === 'v' && !dc))) t = L.passa(dr + dc);
+          else if (L && f.tipo === 'b' && dr <= 1 && dc <= 1) t = L.V4.bomba.estouro;
+          if (t != null) T.set(k(u), Math.min(T.has(k(u)) ? T.get(k(u)) : Infinity, t0 + t));
+        }
+      }
+      return { inicio, de: (u) => T.get(k(u)) || 0, fim: Math.max(0, ...T.values()) };
     }
     async function animar(res, minha) {
       let combo = 0;
       for (const p of res.passos) {
         combo++;
-        p.some.forEach((u) => anda(u.o, { tipo: 'some', at: 0, d: 190 }));
-        (p.fx || []).forEach((f) => {
+        const H4 = horas(p), bombas = (p.fx || []).filter((f) => f.tipo === 'b');
+        p.some.forEach((u) => {
+          const at = H4.de(u) * 1000, nome = estouroV4(u.o);
+          anda(u.o, { tipo: 'some', at, d: nome || ESPECIAL[u.o.sp] ? 1 : 190 });
+          if (nome && !ESPECIAL[u.o.sp] && !bombas.some((f) => Math.abs(f.r - u.r) <= 1 && Math.abs(f.c - u.c) <= 1)) efeitos.push({ tipo: 'seq', nome, r: u.r, c: u.c, ini: relogio + at, d: fxV4().duracao(nome) * 1000 });
+        });
+        (p.fx || []).forEach((f, i) => {
           feixe(f);
           if (f.tipo === 'o') p.some.forEach((u, k) => efeitos.push({ tipo: 'o', r: u.r, c: u.c, ini: relogio + k * 20, d: 600 }));
-          else efeitos.push({ tipo: f.tipo, r: f.r, c: f.c, ini: relogio, d: f.tipo === 'b' ? 550 : 420 });
+          else efeitos.push({ tipo: f.tipo, r: f.r, c: f.c, ini: relogio + H4.inicio[i] * 1000, d: f.tipo === 'b' ? 1370 : 800 });
           som(f.tipo === 'b' ? 'selo' : f.tipo === 'o' ? 'orbe' : 'flecha');
         });
-        som(combo > 1 || (p.fx && p.fx.length) ? 'combo' : 'joia'); await espera(150); if (minha !== rodada) return;
-        p.some.forEach((u) => { estouro(u.r, u.c, u.o.t === 'p' ? -1 : u.o.v); vista[u.r][u.c] = null; anims.delete(u.o.id); });
+        som(combo > 1 || (p.fx && p.fx.length) ? 'combo' : 'joia'); await espera(150 + H4.fim * 1000); if (minha !== rodada) return;
+        p.some.forEach((u) => { if (!estouroV4(u.o)) estouro(u.r, u.c, u.o.t === 'p' ? -1 : u.o.v); vista[u.r][u.c] = null; anims.delete(u.o.id); });
         (p.criadas || []).forEach((q) => { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; faiscas.push({ ini: relogio, x: cx(q.c), y: cy(q.r), vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, cor: '#ffe08a', d: 420, t: 3 }); } });
         if (p.entrou) {
           if (!jaCaiu) { jaCaiu = true; elDica.textContent = T.dicaPedras; }
@@ -733,53 +745,28 @@
     }
     // joias especiais iguais às do jogo principal (07/12, Moa): a joia continua a padrão, só ganha o efeito por cima
     const artes = (k) => (root.ART && root.ART.fx ? root.ART.fx(k) : null);
-    function desenhaEspecial(tipo, x, y, d) {
-      const agora = relogio / 1000;
-      const m = artes(tipo === 'b' ? 'runering' : tipo === 'o' ? 'sunorb' : 'arrowmark');
-      if (!m) { g.drawImage(caches.esp[tipo], x - d / 2, y - d / 2, d, d); return; }
-      g.save(); g.translate(x, y);
-      if (tipo === 'b') { const s = d * 1.12; g.rotate(agora * .9); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= .8 + .2 * Math.sin(agora * 5); g.drawImage(m, -s / 2, -s / 2, s, s); }
-      else if (tipo === 'o') { const k = d * 1.05 / Math.max(m.width, m.height); g.drawImage(m, -m.width * k / 2, -m.height * k / 2, m.width * k, m.height * k); }
-      else {
-        const k = d * .92 / m.width;
-        g.save(); g.rotate(tipo === 'v' ? Math.PI / 2 : 0); g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = d * .06; g.drawImage(m, -m.width * k / 2, -m.height * k / 2, m.width * k, m.height * k); g.restore();
-        if (root.ART.fusePoint) { // faísca piscando na ponta da Flecha
-          const [fx, fy] = root.ART.fusePoint(d, tipo === 'v'), raio = d * (.05 + Math.random() * .04) * 2.5, gr = g.createRadialGradient(fx, fy, 0, fx, fy, raio);
-          gr.addColorStop(0, 'rgba(255,240,180,1)'); gr.addColorStop(.4, 'rgba(255,150,40,.9)'); gr.addColorStop(1, 'rgba(255,100,20,0)');
-          g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(fx, fy, raio, 0, 6.2832); g.fill();
-        }
-      }
-      g.restore();
+    function desenhaEspecial(tipo, x, y, d) { // só o Orbe Solar: foguete e bomba têm peça própria
+      const m = artes('sunorb');
+      if (!m) { g.drawImage(caches.esp.o, x - d / 2, y - d / 2, d, d); return; }
+      const k = d * 1.05 / Math.max(m.width, m.height); g.drawImage(m, x - m.width * k / 2, y - m.height * k / 2, m.width * k, m.height * k);
     }
-    // disparo: feixe + dardos (Flecha), onda (Selo) e raios de sol (Orbe), como no jogo principal
+    // disparo: foguetinhos, bomba, estouro das joias e raios de sol (Orbe), como no jogo principal
     function desenhaEfeitos() {
       for (let i = efeitos.length - 1; i >= 0; i--) {
         const e = efeitos[i], q = (relogio - e.ini) / e.d;
         if (q < 0) continue;
         if (q >= 1) { efeitos.splice(i, 1); continue; }
         g.save();
-        if (e.tipo === 'h' || e.tipo === 'v') {
-          const deitado = e.tipo === 'h', th = C * (.95 - q * .7), meio = deitado ? cy(e.r) : cx(e.c);
-          const gr = deitado ? g.createLinearGradient(0, meio - th / 2, 0, meio + th / 2) : g.createLinearGradient(meio - th / 2, 0, meio + th / 2, 0);
-          gr.addColorStop(0, 'rgba(255,120,40,0)'); gr.addColorStop(.5, 'rgba(255,245,200,1)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
-          g.globalAlpha = 1 - q * q; g.fillStyle = gr;
-          if (deitado) g.fillRect(X0 - C * .3, meio - th / 2, C * (COLS + .6), th); else g.fillRect(meio - th / 2, Y0 - C * .3, th, C * (ROWS + .6));
-          const im = artes('dart');
-          if (im) for (const dir of [1, -1]) {
-            const q2 = q < .5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2, longo = im.width / im.height > 4.5, L = C * (longo ? 3 : 1.9), Hh = L * im.height / im.width * (longo ? 1.6 : 1);
-            const vao = (deitado ? COLS : ROWS) * C + C * 2, pos = -C + (dir > 0 ? 0 : vao) + dir * q2 * vao;
-            g.save(); if (longo) g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - Math.max(0, (q - .8) / .2);
-            g.translate(deitado ? X0 + pos : meio, deitado ? meio : Y0 + pos); g.rotate((deitado ? 0 : Math.PI / 2) + (dir < 0 ? Math.PI : 0));
-            g.drawImage(im, -L * .8, -Hh / 2, L, Hh); g.restore();
-          }
+        const L = fxV4(), x = cx(e.c), y = cy(e.r), seg = (relogio - e.ini) / 1000, n4 = Math.floor(seg * 60);
+        if (e.tipo === 'seq') L.quadro(g, e.nome, n4, x, y, C);
+        else if (e.tipo === 'b') L?.quadro(g, 'bomba', n4, x, y, C, { escala: .6 });
+        else if (e.tipo !== 'o') {
+          const gira = e.tipo === 'v', life = seg - (L ? L.V4.foguete.sai : 0);
+          L?.quadro(g, 'foguete_partida', n4, x, y, C, { rot: gira ? Math.PI / 2 : 0 });
+          if (L && life >= 0) (gira ? [ROWS - 1 - e.r, e.r] : [COLS - 1 - e.c, e.c]).forEach((alcance, i) => L.draw(g, { type: 'foguetinho', gira, flip: i === 1, lado: 0, alcance, life }, x, y, C));
         } else {
-          const im = artes(e.tipo === 'b' ? 'shock' : 'sunbeam');
-          if (im) {
-            const fora = 1 - Math.pow(1 - q, 3), some = (1 - q) * (q < .15 ? q / .15 : 1);
-            const w = e.tipo === 'b' ? C * (.6 + 3 * fora) : C * .75, h = e.tipo === 'b' ? w * im.height / im.width : C * 2.6;
-            g.globalAlpha = (e.tipo === 'b' ? .8 : .42) * some;
-            g.drawImage(im, cx(e.c) - w / 2, cy(e.r) - (e.tipo === 'b' ? 0 : C * 1.4) - h / 2, w, h);
-          }
+          const im = artes('sunbeam'), some = (1 - q) * (q < .15 ? q / .15 : 1);
+          if (im) { g.globalAlpha = .42 * some; g.drawImage(im, x - C * .375, y - C * 2.7, C * .75, C * 2.6); }
         }
         g.restore();
       }
@@ -810,8 +797,10 @@
         if (sel && sel[0] === r && sel[1] === c) { esc = 1.1; g.strokeStyle = '#fff2a8'; g.lineWidth = 3; caixa(g, x - 24, y - 24, 48, 48, 12); g.stroke(); }
         const d = C * esc;
         if (alfa < 1) g.globalAlpha = alfa;
-        g.drawImage(caches.joias[o.v], x - d / 2, y - d / 2 + (C / 2) * (1 - sy), d, d * sy);
-        if (o.sp) desenhaEspecial(o.sp, x, y + (C / 2) * (1 - sy), d);
+        const im4 = o.sp && fxV4()?.peca(ESPECIAL[o.sp]), w = d * 100 / 78;
+        if (im4) g.drawImage(im4, x - w / 2, y - w / 2 + (C / 2) * (1 - sy), w, w * sy);
+        else g.drawImage(caches.joias[o.v], x - d / 2, y - d / 2 + (C / 2) * (1 - sy), d, d * sy);
+        if (o.sp === 'o') desenhaEspecial(o.sp, x, y + (C / 2) * (1 - sy), d);
         if (alfa < 1) g.globalAlpha = 1;
       } else {
         if (alfa < 1) g.globalAlpha = alfa;
@@ -854,6 +843,7 @@
       // a mão de ajuda é uma camada em CSS: parado, o canvas não redesenha nada
       if (guia.hidden && !ocupado && !fim && !sel && relogio - ocioso >= (J.jogadas < 3 ? 900 : modo === 'tutorial' ? 2100 : 4500)) mostrarGuia();
       const vivo = anims.size || drenando.length || faiscas.length || efeitos.length || fila || vista.some((l) => l.some((o) => o && o.sp)); // especial no tabuleiro pisca/gira
+      if (vivo && fxV4() && !(relogio < proxAviso)) { proxAviso = relogio + 500; const k4 = []; vista.forEach((l) => l.forEach((o) => { if (o && ESPECIAL[o.sp]) k4.push(ESPECIAL[o.sp]); })); fxV4().precisa(k4); }
       if (!vivo && !sujo) return;
       sujo = !!vivo;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);

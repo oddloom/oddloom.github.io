@@ -1,6 +1,6 @@
 ﻿window.RelicsImpact=(()=>{
  const art={},seen=new WeakSet(),tau=Math.PI*2
- for(const k of ['nova','estrela','runering','flare2','dart']){
+ for(const k of ['nova','estrela','runering','flare2']){
   const im=art[k]=new Image()
   im.src='assets/ui-lr/especiais-fx/'+k+'.png'
  }
@@ -66,9 +66,10 @@
  function combo(start,o,mask){
   const [a,b]=start.combo.split('+')
   if(!b||b==="gem")return
-  const solar=a==='nova',idol=a==='idol',bee=a==='beetle'
+  const solar=a==='nova',idol=a==='idol'
+  if(!solar&&!idol)return // foguete, bomba e escaravelho têm o próprio efeito (especiais-fx.js)
   // ?rea direta da troca, antes de rea??es em cadeia.
-  const clip = mask && (solar || a==='line' || a==='barrel') && start.hits
+  const clip = mask && solar && start.hits
   const cells = clip && start.hits.filter(({x,y})=>mask[y]?.[x])
   run(o,solar?900:740,t=>{
    if(cells){
@@ -84,13 +85,7 @@
    burst(0,0,p,18)
    if(solar){
     const partner=start.visualPartner
-    if(partner==='line'){
-     for(let i=0;i<4;i++){
-      ctx.rotate(tau/4)
-      for(const j of [-1,0,1])stamp('dart',p*6,j,1.45*f,.88)
-     }
-    }else if(partner==='barrel'){
-     for(let i=0;i<3;i++)stamp('runering',0,0,Math.max(.01,5*e-i),f*.82,-p*4)
+    if(partner==='barrel'){
      for(let i=0;i<12;i++)stamp('flare2',2*e*Math.cos(i*tau/12),2*e*Math.sin(i*tau/12),1.3*f,f*.66)
     }else if(partner==='nova'){
      for(const sign of [-1,1])stamp('nova',sign*1.75*(1-e)*Math.cos(9*p),sign*1.75*(1-e)*Math.sin(9*p),1.5*f,f,sign*t*8)
@@ -105,29 +100,20 @@
     for(const [x,y] of start.converted){
      const X=x-start.at[0],Y=y-start.at[1]
      stamp('flare2',X*e,Y*e,.65,f)
-     if(p>.35)stamp(({line:'dart',nova:'nova',barrel:'runering',beetle:'estrela'})[b],X,Y,1.15*f,f,b==='line'?0:p*5)
+     if(p>.35&&b==='nova')stamp('nova',X,Y,1.15*f,f,p*5)
     }
-   }else if(bee){
-    for(let i=0;i<(b==='beetle'?3:2);i++){
-     const r=t*6+i*tau/(b==='beetle'?3:2)
-     stamp(b==='line'?'dart':b==='barrel'?'runering':'estrela',Math.cos(r)*e*1.8,Math.sin(r)*e,1.1*f,f,r)
-    }
-   }else if(solar||a==='line'){
+   }else if(solar){
     for(let i=0;i<4;i++){
      ctx.rotate(tau/4)
-     const n=b==='line'?0:1
-     for(let j=-n;j<=n;j++){
-      if(solar){
-       const g=ctx.createLinearGradient(0,0,8,0)
-       g.addColorStop(0,'#ffb93300');g.addColorStop(.55,'#ffb933');g.addColorStop(1,'#fff6ac')
-       ctx.save();ctx.fillStyle=g;ctx.globalAlpha=.72*f
-       ctx.fillRect(0,j-.095,8*e,.19);ctx.restore()
-      }
-      stamp('dart',e*(solar?8:6),j,.92,f)
+     for(let j=-1;j<=1;j++){
+      const g=ctx.createLinearGradient(0,0,8,0)
+      g.addColorStop(0,'#ffb93300');g.addColorStop(.55,'#ffb933');g.addColorStop(1,'#fff6ac')
+      ctx.save();ctx.fillStyle=g;ctx.globalAlpha=.72*f
+      ctx.fillRect(0,j-.095,8*e,.19);ctx.restore()
      }
     }
-   }else if(b==='barrel'||b==='idol'){
-    for(let i=0;i<3;i++)stamp('runering',0,0,Math.max(.01,(b==='idol'?1-e:e)*6-i),f*.65,t*(i+1))
+   }else if(b==='idol'){
+    for(let i=0;i<3;i++)stamp('runering',0,0,Math.max(.01,(1-e)*6-i),f*.65,t*(i+1))
    }
   })
  }

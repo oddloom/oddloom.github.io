@@ -1057,12 +1057,12 @@
         250
       ],
       "nuvem": {
-        "arquivo": "02_nuvens/nuvem_area_8_costa.webp",
+        "arquivo": "02_nuvens/nuvem_area_8_livre.webp",
         "caixa": [
-          144,
-          18,
-          935,
-          351
+          348,
+          4,
+          907,
+          364
         ]
       },
       "libera_quando": "area 7 completa",

@@ -1,0 +1,178 @@
+/* Vitória v4: cena com fundo próprio opaco. --u segue a largura, --v as alturas (ambos definidos no vitoria-v4.js). */
+#winV3.wv4 {
+  --u: 3.9px;
+  --v: 3.9px;
+  position: fixed; inset: 0; z-index: 190; overflow: hidden;
+  background: #2a1406;
+  clip-path: circle(0% at 50% 56%);
+  transition: clip-path .42s cubic-bezier(.45, .05, .3, 1);
+  user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  font-family: 'Baloo 2', 'Switzer', system-ui, sans-serif;
+}
+#winV3.wv4.wv4-open, #winV3.wv4.wv4-done { clip-path: circle(150% at 50% 56%); }
+#winV3.wv4.wv4-done { transition: none; }
+/* depois do Continuar: fica sob o véu de troca de tela do jogo (#wipe, z 40) */
+.wv4.wv4-leaving { position: fixed; inset: 0; z-index: 39 !important; clip-path: none !important; pointer-events: none; overflow: hidden; background: #2a1406; --u: 3.9px; }
+
+.wv4 img { -webkit-user-drag: none; pointer-events: none; }
+
+/* ---------- fundo ---------- */
+.wv4 .wv4-bg { position: absolute; inset: 0; background: #2a1406; }
+.wv4 .wv4-bgimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; animation: wv4Zoom 9s ease-out both; }
+.wv4 .wv4-shade { position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(24, 9, 2, .66) 0%, rgba(24, 9, 2, .22) 16%, rgba(24, 9, 2, 0) 34%, rgba(20, 8, 3, 0) 60%, rgba(30, 13, 4, .34) 80%, rgba(24, 10, 3, .62) 100%);
+}
+@keyframes wv4Zoom { from { transform: scale(1.16); } to { transform: scale(1.02); } }
+
+/* elementos que entram: escondidos até receberem .is-in; o estado final é o próprio estilo */
+.wv4 .wv4-en:not(.is-in) { opacity: 0; visibility: hidden; }
+.wv4.wv4-done .wv4-en { animation: none !important; transition: none !important; }
+
+.wv4 .wv4-col { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  padding: max(env(safe-area-inset-top, 0px), calc(var(--v) * 2.4)) 0 max(env(safe-area-inset-bottom, 0px), calc(var(--v) * 3)); box-sizing: border-box; }
+
+/* ---------- saldos ---------- */
+.wv4 .wv4-hud { display: flex; justify-content: center; gap: calc(var(--v) * 5); height: calc(var(--v) * 10); flex: none; z-index: 3; }
+.wv4 .wv4-hud.is-in { animation: wv4Down .45s cubic-bezier(.2, 1.35, .45, 1) both; }
+.wv4 .wv4-bal { position: relative; width: calc(var(--v) * 40); height: 100%; display: flex; align-items: center; justify-content: center;
+  background: url(assets/ui-lr/placa-ouro.webp) center / 100% 82% no-repeat; }
+.wv4 .wv4-bal-ic { position: absolute; left: calc(var(--v) * -1); top: 50%; width: calc(var(--v) * 10.4); height: calc(var(--v) * 10.4); transform: translateY(-50%); object-fit: contain; background: radial-gradient(ellipse 50% 20% at 50% 90%, rgba(0, 0, 0, .5), transparent); }
+.wv4 .wv4-bal-n { color: #fff3cf; font-weight: 800; font-size: calc(var(--v) * 5); line-height: 1; padding-left: calc(var(--v) * 5); font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 #1d0f04; }
+.wv4 .wv4-bal.bump .wv4-bal-ic { animation: wv4Bump .26s ease-out; }
+.wv4 .wv4-bal.bump .wv4-bal-n { animation: wv4Pop .26s ease-out; }
+@keyframes wv4Bump { 40% { transform: translateY(-50%) scale(1.3); } }
+@keyframes wv4Pop { 40% { transform: scale(1.22); color: #ffffff; } }
+
+.wv4 .wv4-garland { position: absolute; left: 50%; top: calc(max(env(safe-area-inset-top, 0px), var(--v) * 2.4) + var(--v) * 8.6); width: max(104%, calc(var(--u) * 104)); max-width: calc(var(--u) * 150); transform: translateX(-50%); transform-origin: 50% 0; z-index: 1; }
+.wv4 .wv4-garland.is-in { animation: wv4Garland 1s cubic-bezier(.25, 1.4, .4, 1) both, wv4Sway 5s ease-in-out 1s infinite; }
+@keyframes wv4Garland { from { transform: translate(-50%, -160%); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes wv4Sway { 0%, 100% { transform: translateX(-50%) rotate(-.5deg); } 50% { transform: translateX(-50%) rotate(.5deg); } }
+
+/* ---------- faixa do título ---------- */
+.wv4 .wv4-title { position: relative; z-index: 2; flex: none; width: calc(var(--v) * 94); aspect-ratio: 800 / 215; margin-top: calc(var(--v) * 14); }
+.wv4 .wv4-ribbon { position: absolute; left: -5.5%; top: -20.47%; width: 111%; height: 140.93%; max-width: none; }
+/* o nome acompanha a curva da moldura: o h2 ocupa o mesmo retangulo da arte e o texto corre no arco */
+.wv4 .wv4-title h2 { position: absolute; left: -5.5%; top: -20.47%; width: 111%; height: 140.93%; margin: 0; letter-spacing: 0; text-shadow: none; }
+.wv4 .wv4-title svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.wv4 .wv4-title text { font-weight: 800; font-size: 61px; fill: #4b2608; text-anchor: middle; }
+.wv4 .wv4-title text.wv4-relevo { fill: #ffe9b8; }
+.wv4 .wv4-title.is-in { animation: wv4Unroll .5s cubic-bezier(.2, 1.35, .45, 1) both; }
+@keyframes wv4Unroll { from { transform: scale(.25, .7); opacity: 0; } 35% { opacity: 1; } to { transform: scale(1); } }
+
+/* ---------- relíquia (baú no pedestal, sobre o terraço) ---------- */
+.wv4 .wv4-hero { position: relative; flex: 1 1 0; min-height: 0; width: 100%; --floor: 400px; --par: 84px; --chest: 190px; --ped: 150px; }
+.wv4 .wv4-floor { position: absolute; left: 50%; bottom: 0; width: var(--floor); height: var(--par); margin-left: calc(var(--floor) / -2); transition: transform .62s cubic-bezier(.45, 0, .2, 1.12); transform: translateY(var(--intro-y, -120px)); }
+.wv4 .wv4-floor.is-floor { transform: none; }
+.wv4 .wv4-floor img { position: absolute; display: block; left: calc(var(--floor) * -60 / 1246); top: calc(var(--floor) * -60 / 1246); width: calc(var(--floor) * 1366 / 1246); height: calc(var(--floor) * 1431 / 1246); max-width: none; }
+.wv4 .wv4-floor.is-in img { animation: wv4Rise .55s cubic-bezier(.2, 1.3, .45, 1) both; }
+@keyframes wv4Rise { from { transform: translateY(calc(var(--par) * 2.6)); } to { transform: none; } }
+
+.wv4 .wv4-rays { position: absolute; left: 50%; bottom: calc(var(--par) * .72 + var(--ped) * .75 + var(--chest) * .46); width: 0; height: 0; }
+.wv4 .wv4-rays img.wv4-raio { position: absolute; width: calc(var(--chest) * 2.5); height: calc(var(--chest) * 2.43); left: calc(var(--chest) * -1.25); top: calc(var(--chest) * -1.215); animation: wv4Spin 26s linear infinite; opacity: .9; }
+/* clarao da abertura: a mesma arte de raios, atras do bau, quando a tampa ja levantou */
+.wv4 .wv4-rays img.wv4-flash { position: absolute; width: calc(var(--chest) * 2.2); height: calc(var(--chest) * 2.14); left: calc(var(--chest) * -1.1); top: calc(var(--chest) * -1.19); opacity: 0; mix-blend-mode: screen; -webkit-mask-image: radial-gradient(circle, #000 24%, transparent 66%); mask-image: radial-gradient(circle, #000 24%, transparent 66%); }
+.wv4 .wv4-rays img.wv4-flash.go { animation: wv4Flash .62s ease-out both; }
+@keyframes wv4Flash { 0% { opacity: 0; transform: scale(.55); } 22% { opacity: .9; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.12); } }
+.wv4 .wv4-rays.is-in { animation: wv4Fade .6s ease-out both; }
+@keyframes wv4Spin { to { transform: rotate(360deg); } }
+@keyframes wv4Fade { from { opacity: 0; } to { opacity: 1; } }
+
+.wv4 .wv4-relic { position: absolute; left: 50%; bottom: calc(var(--par) * .72); width: 0; height: 0; z-index: 1; }
+.wv4 .wv4-relic.is-in { animation: wv4Lift .6s cubic-bezier(.2, 1.3, .45, 1) both; }
+@keyframes wv4Lift { from { transform: translateY(26px) scale(.5); opacity: 0; } 35% { opacity: 1; } to { transform: none; } }
+/* pedestal de topo largo (arte 464x371 + folga 48 da sombra): o tampo e um pouco mais largo que o bau */
+.wv4 .wv4-pedestal { position: absolute; bottom: calc(var(--ped) * -48 / 371); height: calc(var(--ped) * 467 / 371); width: calc(var(--ped) * 560 / 371); left: calc(var(--ped) * -280 / 371); max-width: none; }
+.wv4 .wv4-chest { position: absolute; bottom: calc(var(--ped) * .72); width: var(--chest); height: calc(var(--chest) * .871); left: calc(var(--chest) / -2); transform-origin: 50% 100%; }
+.wv4 .wv4-cshadow { position: absolute; left: -4%; right: -6%; bottom: -13%; height: 36%; background: radial-gradient(ellipse closest-side at 50% 50%, rgba(30, 12, 2, .85) 0%, rgba(30, 12, 2, .68) 58%, rgba(30, 12, 2, 0) 100%); }
+/* palco 585x528 do bau: a arte fechada ocupa o retangulo da .wv4-chest */
+.wv4 .wv4-cstage { position: absolute; left: -19.5%; bottom: 0; width: 122.64%; aspect-ratio: 585 / 528; }
+.wv4 .wv4-cstage > * { position: absolute; display: block; max-width: none; }
+.wv4 .wv4-cstage .wv4-lid, .wv4 .wv4-cstage .wv4-luz { left: 0; top: 0; width: 100%; height: 65.34%; }
+.wv4 .wv4-cstage .wv4-luz { opacity: 0; }
+.wv4 .wv4-cstage .wv4-tesouro { left: 21.7%; top: 36.4%; width: 65%; height: 28%; opacity: 0; }
+/* um apoio escuro sob cada pe (posicoes medidas na arte 585x528) e outro suave sob o corpo */
+.wv4 .wv4-cstage .wv4-contato { left: 0; top: 0; width: 100%; height: 100%;
+  background:
+    radial-gradient(ellipse 8.5% 2.8% at 24% 90.3%, rgba(32, 13, 2, .92) 0, rgba(32, 13, 2, .7) 55%, rgba(32, 13, 2, 0) 100%),
+    radial-gradient(ellipse 11% 3% at 39% 98.2%, rgba(32, 13, 2, .92) 0, rgba(32, 13, 2, .7) 55%, rgba(32, 13, 2, 0) 100%),
+    radial-gradient(ellipse 10% 3% at 85.5% 92.6%, rgba(32, 13, 2, .92) 0, rgba(32, 13, 2, .7) 55%, rgba(32, 13, 2, 0) 100%),
+    radial-gradient(ellipse 34% 8.5% at 55% 91%, rgba(32, 13, 2, .6) 0, rgba(32, 13, 2, .42) 60%, rgba(32, 13, 2, 0) 100%); }
+.wv4 .wv4-cstage .wv4-front { left: 0; top: 0; width: 100%; height: 100%; }
+.wv4 .wv4-chest.aberto .wv4-luz { animation: wv4Halo 1.6s ease-in-out infinite; }
+@keyframes wv4Halo { 0%, 100% { opacity: .95; } 50% { opacity: .62; } }
+.wv4 .wv4-chest.shake { animation: wv4Wiggle .4s ease-in-out both; }
+.wv4 .wv4-chest.open { animation: wv4Burst .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+.wv4.wv4-done .wv4-chest { animation: none; }
+@keyframes wv4Wiggle { 20% { transform: rotate(-5deg) scale(1.02, .97); } 40% { transform: rotate(5deg) scale(.97, 1.04); } 60% { transform: rotate(-4deg) scale(1.04, .95); } 80% { transform: rotate(3deg) scale(.96, 1.05); } 100% { transform: scale(1.08, .9); } }
+@keyframes wv4Burst { 0% { transform: scale(1.14, .84); } 45% { transform: scale(.94, 1.12); } 100% { transform: none; } }
+
+.wv4 .wv4-torch { position: absolute; bottom: calc(var(--par) * .7); width: calc(var(--chest) * .36); aspect-ratio: 150 / 287; }
+.wv4 .wv4-torch.l { left: max(calc(var(--u) * 2), calc(50% - var(--floor) / 2 + var(--u) * 4)); }
+.wv4 .wv4-torch.r { right: max(calc(var(--u) * 2), calc(50% - var(--floor) / 2 + var(--u) * 4)); }
+.wv4 .wv4-torch img { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 100%; animation: wv4Flame .7s ease-in-out infinite alternate; }
+.wv4 .wv4-torch.r img { animation-delay: -.35s; }
+.wv4 .wv4-torch i { position: absolute; left: -75%; top: -32%; width: 250%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 188, 74, .5) 0%, rgba(255, 140, 40, .18) 38%, rgba(255, 120, 30, 0) 68%); animation: wv4Glow 1.1s ease-in-out infinite alternate; }
+.wv4 .wv4-torch.is-in { animation: wv4Side .5s cubic-bezier(.2, 1.3, .45, 1) both; }
+@keyframes wv4Flame { from { transform: scale(1, 1); } to { transform: scale(.985, 1.025); } }
+@keyframes wv4Glow { from { opacity: .7; transform: scale(.94); } to { opacity: 1; transform: scale(1.06); } }
+@keyframes wv4Side { from { transform: translateY(40px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- prêmios ---------- */
+.wv4 .wv4-rewards { position: relative; z-index: 2; flex: none; display: flex; justify-content: center; align-items: center; gap: calc(var(--v) * 4); height: calc(var(--v) * 13); margin-top: calc(var(--v) * 1); }
+.wv4 .wv4-chip { position: relative; width: calc(var(--v) * 40); height: calc(var(--v) * 11.6); display: flex; align-items: center; justify-content: center; background: url(assets/ui-lr/placa-ouro.webp) center / 100% 82% no-repeat; }
+.wv4 .wv4-chip-ic { position: absolute; left: calc(var(--v) * -1); top: 50%; width: calc(var(--v) * 12); height: calc(var(--v) * 12); transform: translateY(-50%); object-fit: contain; background: radial-gradient(ellipse 50% 20% at 50% 90%, rgba(0, 0, 0, .5), transparent); }
+.wv4 .wv4-chip b { color: #ffe08a; font-weight: 800; font-size: calc(var(--v) * 6.2); line-height: 1; padding-left: calc(var(--v) * 6); text-shadow: 0 2px 0 #1d0f04; }
+.wv4 .wv4-chip-blue b { color: #bfeeff; }
+.wv4 .wv4-chip.is-in { animation: wv4ChipIn .4s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes wv4ChipIn { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- botão ---------- */
+.wv4 .wv4-foot { flex: none; display: flex; justify-content: center; align-items: center; height: calc(var(--v) * 22); z-index: 6; position: relative; }
+.wv4 .wv4-btn { appearance: none; -webkit-appearance: none; position: relative; overflow: hidden; border: 0; margin: 0; padding: 0 9% 1.5%; box-sizing: border-box; cursor: pointer;
+  width: calc(var(--v) * 66); aspect-ratio: 465 / 141; background: url(assets/v3/botao_verde_largo.png) center / 100% 100% no-repeat; border-radius: calc(var(--v) * 3);
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 8px rgba(0, 0, 0, .45); }
+.wv4 .wv4-btn span { white-space: nowrap; font-family: inherit; font-weight: 800; font-size: calc(var(--v) * 7); line-height: 1.1; color: #fff; text-transform: uppercase; letter-spacing: .02em; text-shadow: 0 2px 0 #0d4a17, 0 0 3px #0d4a17; }
+.wv4 .wv4-btn.is-in { animation: wv4ChipIn .45s cubic-bezier(.2, 1.6, .4, 1) both, wv4Breathe 2.2s ease-in-out .9s infinite; }
+.wv4.wv4-done .wv4-btn.is-in { animation: wv4Breathe 2.2s ease-in-out .3s infinite !important; }
+.wv4 .wv4-btn::after { content: ''; position: absolute; top: 8%; bottom: 12%; left: 0; width: 18%; transform: translateX(-160%) skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .42), transparent); }
+.wv4 .wv4-btn.is-in::after { animation: wv4Shine 2.6s ease-in-out .5s infinite; }
+.wv4 .wv4-btn:active, .wv4 .wv4-btn.pressed { transform: scale(.95); filter: brightness(1.1); box-shadow: 0 3px 4px rgba(0, 0, 0, .45); }
+.wv4 .wv4-btn:focus-visible { outline: 3px solid #ffe59a; outline-offset: 3px; }
+@keyframes wv4Breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+@keyframes wv4Shine { 0% { transform: translateX(-160%) skewX(-18deg); } 40%, 100% { transform: translateX(720%) skewX(-18deg); } }
+
+/* ---------- entrada (placa do jogo, conchas e palavra) ---------- */
+.wv4 .wv4-intro { position: absolute; left: 0; right: 0; top: 0; height: 53%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; pointer-events: none; z-index: 4; transition: transform .3s cubic-bezier(.5, -.3, .7, .4), opacity .22s ease-in; }
+.wv4 .wv4-intro.is-out { transform: translateY(-34%) scale(.7); opacity: 0; }
+.wv4.wv4-done .wv4-intro { display: none; }
+.wv4 .wv4-word { width: 94%; text-align: center; margin-bottom: calc(var(--u) * 3); }
+.wv4 .wv4-word span { display: inline-block; white-space: nowrap; font-weight: 800; font-size: calc(var(--u) * 13.5); line-height: 1.1; color: #ffe27a; -webkit-text-stroke: calc(var(--u) * 2) #54240a; paint-order: stroke fill; text-shadow: 0 calc(var(--u) * 1.4) 0 rgba(48, 18, 2, .75); }
+.wv4 .wv4-word.is-in { animation: wv4Slam .5s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes wv4Slam { from { transform: scale(2.4); opacity: 0; } 45% { opacity: 1; } to { transform: none; } }
+.wv4 .wv4-banner { position: relative; width: calc(var(--u) * 86); aspect-ratio: 692 / 399; margin-bottom: calc(var(--u) * -4); }
+.wv4 .wv4-banner.is-in { animation: wv4Drop .6s cubic-bezier(.2, 1.35, .45, 1) both; }
+@keyframes wv4Drop { from { transform: translateY(-190%) scale(.8); opacity: 0; } 30% { opacity: 1; } to { transform: none; } }
+.wv4 .wv4-plaque { position: absolute; left: -7.23%; top: -12.53%; width: 114.45%; height: 125.06%; max-width: none; z-index: 2; }
+/* a logo ocupa o miolo de jade (abaixo do queixo da onça e acima do sulco de baixo) sem encostar em nada */
+.wv4 .wv4-logo { position: absolute; z-index: 3; left: 24%; width: 52%; top: 29.6%; height: 43.6%; color: #fffdf2; fill: #fffdf2; stroke: #fffdf2; stroke-width: 2px; }
+.wv4 .wv4-logo use[href="#lrcF"] { stroke: none; }
+.wv4 .wv4-logo .wv4-logo-sombra { color: #020d0a; fill: #020d0a; stroke: #020d0a; opacity: .8; }
+.wv4 .wv4-conch { position: absolute; z-index: 1; width: 31%; top: 6.8%; }
+.wv4 .wv4-conch.l { left: -8%; }
+.wv4 .wv4-conch.r { right: -8%; }
+.wv4 .wv4-banner.is-in .wv4-conch.l { animation: wv4ConchL .7s cubic-bezier(.2, 1.5, .4, 1) .16s both; }
+.wv4 .wv4-banner.is-in .wv4-conch.r { animation: wv4ConchR .7s cubic-bezier(.2, 1.5, .4, 1) .16s both; }
+@keyframes wv4ConchL { from { transform: translateX(80%) rotate(48deg) scale(.4); } to { transform: none; } }
+@keyframes wv4ConchR { from { transform: translateX(-80%) rotate(-48deg) scale(.4); } to { transform: none; } }
+
+.wv4 .wv4-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+/* na entrada, confete e fogos passam atras da placa (z 4): nada cobre a logo */
+.wv4:not(.wv4-stage2):not(.wv4-done) .wv4-fx { z-index: 3; }
+.wv4 .wv4-skip { position: absolute; left: 4%; right: 4%; bottom: max(env(safe-area-inset-bottom, 0px), calc(var(--v) * 9)); text-align: center; z-index: 6; pointer-events: none;
+  font-weight: 800; font-size: calc(var(--u) * 4.6); color: #fff6da; text-shadow: 0 2px 0 #2a1406, 0 0 8px rgba(0, 0, 0, .9); }
+.wv4 .wv4-skip.is-in { animation: wv4Blink 1.3s ease-in-out infinite; }
+@keyframes wv4Blink { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+.wv4.wv4-quiet { transition: none; clip-path: none !important; }
+.wv4.wv4-quiet *, .wv4.wv4-quiet *::after { animation: none !important; transition: none !important; }

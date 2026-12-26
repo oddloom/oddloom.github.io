@@ -18,28 +18,71 @@
     }
   }
 
-  // Descobre se a fase >= 4 apresenta item/obstaculo/chefe novo para mostrar cartao no carregamento + pop-up curto
+  // Aulas automaticas: que mecanicas a fase usa. A chave e a mesma dos textos 'tut.*' (o que nao tem aula propria nao entra).
+  function mechanicsOf(L) {
+    const out = [], has = (re) => re.test((L.layout || []).join('')), add = (k, on) => { if (on && !out.includes(k)) out.push(k); };
+    if (!L.noSquare) add('beetle', true); // o quadrado 2x2 so vale combinacao depois da abertura
+    if (L.battle) add('battle', true);
+    if (L.bossKind) add(L.bossKind, true); else if (L.scarab) add('boss', true);
+    add('sand', has(/[sSwWG]/)); add('vine', has(/[vwW]/)); add('rock', has(/[rRT]/)); add('artifact', has(/a/));
+    if (L.rk) { add('nest', has(/h/)); add('pillar', has(/[pP]/)); add('orb', has(/V/)); add('quartz', has(/[qQ]/)); add('fire', has(/f/)); }
+    else add('gate', has(/[pgG]/));
+    add('moss', has(/m/)); add('river', L.river); add('storm', L.storm); add('flood', L.flood); add('cavein', L.cavein);
+    add('bomb', has(/b/) || L.bombSpawn); add('clock', L.clockSpawn); add('skull', has(/c/) || L.skullSpawn); add('keg', has(/k/));
+    add('portal', L.portals && L.portals.length); add('dark', L.dark); add('mirror', L.mirror); add('spin', L.spin); add('cart', L.cart);
+    add('thief', L.thief && !L.battle); add('puzzle', L.puzzle);
+    for (const g of L.goals || []) { add('ritual', g.type === 'ritual'); add('nova', g.type === 'make' && g.special === 'nova'); }
+    return out;
+  }
+  // { id da fase: [aulas que estreiam nela sem 'tut' proprio] }, lendo a trilha em ordem. Fases 1-3 tem aula guiada.
+  function lessonTable(trail) {
+    const taught = {}, table = {};
+    for (const L of trail) {
+      const novas = mechanicsOf(L).filter((k) => !taught[k] && k !== L.tut);
+      if (L.id >= 4 && novas.length) table[L.id] = novas;
+      novas.forEach((k) => { taught[k] = 1; });
+      if (L.tut) taught[L.tut] = 1;
+    }
+    return table;
+  }
+
+  // Descobre se a fase >= 4 apresenta item/obstaculo/chefe novo para mostrar cartao no carregamento + pop-up curto.
+  // opts.auto = aulas automaticas da fase (lessonTable). Devolve a 1a aula; as outras da mesma fase vao em .more
   function newItemInfo(L, opts) {
     if (!L || !Number.isInteger(L.id) || L.id < 4 || L.hard || L.weekly || L.rescue || L.run) return null;
     const save = opts.save || {};
     const seen = save.v3NewSeen || {};
-    const key = L.tut || (L.battle ? 'battle' : null);
-    if (!key) return null;
+    const main = L.tut || (L.battle ? 'battle' : null);
+    // quem ja venceu a fase ja conhece a novidade dela: a aula automatica e so para a estreia
+    const auto = save.stars && save.stars[L.id] ? [] : (opts.auto || []).filter((k) => k !== main && !(k === 'beetle' && save.beetleTut));
     // Fases de estreia ja tem tut definido; mostrar 1 vez por conta
-    if (seen[key]) return null;
+    const keys = (main ? [main] : []).concat(auto).filter((k) => !seen[k]);
+    if (!keys.length) return null;
+    const list = keys.map((key) => itemInfo(L, key, opts));
+    return Object.assign(list[0], { more: list.slice(1) });
+  }
+  function itemInfo(L, key, opts) {
     const T = opts.T;
     const titleKey = 'v3.item.' + key;
     const title = T(titleKey) !== titleKey ? T(titleKey) : T('v3.newItem');
-    const tutKey = 'tut.' + key;
-    const rawDesc = T(tutKey) !== tutKey ? T(tutKey).split('|')[0] : T('v3.newItemTip');
+    const tutKey = key === 'sand' && !/[SW]/.test((L.layout || []).join('')) ? 'tut.sand1' : 'tut.' + key; // sem areia escura na fase, nao fala dela
+    const lines = (T(tutKey) !== tutKey ? T(tutKey) : T('v3.newItemTip')).split('|');
+    if (L.weak && key === main4(L)) lines.unshift(T('weak.hint')); // a regra que mais muda o jogo vem primeiro
     const icon = (opts.iconOf && opts.iconOf(L, key)) || '';
     const formation = {
-      line: { count: 4, special: 'v7_raioH' },
-      barrel: { count: 5, special: 'v7_dinamite' },
+      line: { count: 4, special: 'lineH' },
+      barrel: { count: 5, special: 'barrel' },
       idol: { count: 5, special: 'v7_sol' },
-      beetle: { count: 4, special: 'v7_besouro' },
+      beetle: { count: 4, special: 'beetle', square: true },
     }[key] || null;
-    return { key, title, desc: rawDesc, icon, formation };
+    return { key, title, desc: lines[0], lines, icon, formation };
+  }
+  const main4 = (L) => (L.battle ? null : L.tut);
+
+  // Nome comprido (alemao, espanhol): encolhe ate a palavra maior caber na largura; o resto quebra em 2 linhas, sem reticencias
+  function fitWords(el, min) {
+    el.style.fontSize = '';
+    for (let px = parseFloat(getComputedStyle(el).fontSize) || 15; px > min && (el.scrollWidth > el.clientWidth + 1 || el.offsetHeight > px * 2.6 + 6); ) el.style.fontSize = (px -= 0.5) + 'px';
   }
 
   // Item 1: Tela de carregamento com cartao do item novo (0.8s min, 1.6s max)
@@ -47,10 +90,13 @@
     if (!info || typeof document === 'undefined') return Promise.resolve();
     const T = opts.T;
     const gemSrc = (opts.gemSrc && opts.gemSrc(0)) || '';
-    const spSrc = info.formation && opts.nodeImg ? opts.nodeImg(info.formation.special) : '';
+    const sp = info.formation && info.formation.special;
+    const spSrc = (sp && ((root.LREspeciais && root.LREspeciais.iconeDe(sp)) || (opts.nodeImg && opts.nodeImg(sp)))) || '';
     const formHTML = info.formation && gemSrc
       ? '<div class="v3-load-gems">' +
+          (info.formation.square ? '<span class="v3-load-sq">' : '') +
           Array.from({ length: info.formation.count }, () => '<img alt="" src="' + gemSrc + '">').join('') +
+          (info.formation.square ? '</span>' : '') +
           (spSrc ? '<span class="v3-load-eq">=</span><img alt="" src="' + spSrc + '">' : '') +
         '</div>'
       : '';
@@ -60,16 +106,21 @@
       const fundos = ['por-do-sol', 'ponte', 'lua', 'caverna'];
       ovl.style.backgroundImage = 'url(assets/carregamento/carregamento-' + fundos[(showItemLoadingCard.n = (showItemLoadingCard.n || 0) + 1) % 4] + '.webp)';
       ovl.setAttribute('role', 'status');
+      // so nome e desenho: a regra completa fica no pop-up. Duas novidades na mesma fase = dois desenhos com o nome embaixo
+      const duo = [info].concat(info.more || []).slice(0, 2);
       ovl.innerHTML =
-        '<div class="v3-load-card">' +
-          '<div class="v3-load-badge">' + T('v3.newItem') + '</div>' +
-          (info.icon ? '<img class="v3-load-icon" alt="" src="' + info.icon + '">' : '') +
-          formHTML +
-          '<p class="v3-load-desc">' + info.desc + '</p>' +
-          '<div class="v3-load-title">' + info.title + '</div>' +
+        '<div class="v3-load-card' + (duo.length > 1 ? ' duo' : formHTML ? '' : ' solo') + '">' +
+          (duo.length > 1
+            ? '<div class="v3-load-duo">' + duo.map((d) => '<div>' + (d.icon ? '<img class="v3-load-icon' + (/^(river|flood)$/.test(d.key) ? ' v3-agua' : '') + '" alt="" src="' + d.icon + '">' : '') + '<b class="v3-load-name">' + d.title + '</b></div>').join('') + '</div>' +
+              '<div class="v3-load-title">' + T('v3.newItem') + '</div>'
+            : '<div class="v3-load-badge">' + T('v3.newItem') + '</div>' +
+              (info.icon ? '<img class="v3-load-icon' + (/^(river|flood)$/.test(info.key) ? ' v3-agua' : '') + '" alt="" src="' + info.icon + '">' : '') +
+              formHTML +
+              '<div class="v3-load-title">' + info.title + '</div>') +
         '</div>' +
         '<div class="v3-load-tap">' + T('v3.tapSkip') + '</div>';
       document.body.appendChild(ovl);
+      ovl.querySelectorAll('.v3-load-title, .v3-load-name').forEach((el) => fitWords(el, 10));
       let done = false, canTap = false;
       const finish = () => {
         if (done) return;
@@ -96,12 +147,13 @@
     pop.innerHTML =
       '<div class="v3-new-pop-card">' +
         '<h3>' + (info.title === T('v3.newItem') ? info.title : T('v3.newItem') + ' · ' + info.title) + '</h3>' +
-        (info.icon ? '<img alt="" src="' + info.icon + '">' : '') +
-        '<p>' + info.desc + '</p>' +
+        (info.icon ? '<img class="' + (/^(river|flood)$/.test(info.key) ? 'v3-agua' : '') + '" alt="" src="' + info.icon + '">' : '') +
+        (info.lines && info.lines.length > 1 ? '<ul>' + info.lines.map((t) => '<li>' + t + '</li>').join('') + '</ul>' : '<p>' + info.desc + '</p>') +
         '<small>' + T('v3.tapClose') + '</small>' +
       '</div>';
     document.body.appendChild(pop);
-    const close = () => { if (!pop.isConnected) return; pop.remove(); if (opts.onClose) opts.onClose(); };
+    const born = Date.now(); // toque duplo nao engole a aula seguinte
+    const close = () => { if (!pop.isConnected || Date.now() - born < 250) return; pop.remove(); if (opts.onClose) opts.onClose(); };
     pop.onclick = close;
   }
 
@@ -152,7 +204,7 @@
     // item 7: nunca cobre a faixa do topo; com a Corrida do Sol na tela, desce para baixo dela, entre as colunas
     const strip = document.getElementById('v3EvBar'), sr = strip && !strip.hidden && strip.getBoundingClientRect();
     if (sr && sr.height > 0) { el.classList.add('sob-faixa'); el.style.setProperty('top', Math.round(sr.bottom + 8) + 'px', 'important'); }
-    const rm = () => { if (el.isConnected) el.remove(); };
+    const rm = () => { if (!el.isConnected) return; el.remove(); if (opts.onClose) opts.onClose(); };
     el.onclick = rm;
     setTimeout(rm, 3200);
   }
@@ -320,6 +372,8 @@
 
   root.LRV3 = {
     KAI_BODY,
+    mechanicsOf,
+    lessonTable,
     newItemInfo,
     showItemLoadingCard,
     showNewItemPopup,

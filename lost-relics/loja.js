@@ -32,16 +32,15 @@
   ];
   // fora de venda: só aparecem para quem já tem, para continuar podendo equipar
   const LEGACY = [
-    // rastro e tabuleiro saíram da venda até terem arte própria; quem já comprou continua equipando
-    { id: 'trail.fire', slot: 'trail', own: 'trail.fire', value: 'fire', art: 'skfire', name: 'codex.trail.fire' },
+    // tabuleiro saiu da venda até ter arte própria; quem já comprou continua equipando (skins de rastro fogo/jade removidas)
     { id: 'board.forest', slot: 'board', own: 'board.forest', value: 'forest', art: 'assets/skins-lr/floresta-casa.webp', name: 'codex.board.forest' },
-    { id: 'trail.jade', slot: 'trail', own: 'trail.jade', value: 'jade', art: 'skjade', name: 'codex.trail.jade' },
     { id: 'gem.ticket1', slot: 'gem', own: 'gem.ticket1', value: 'ticket1', art: 'assets/skins-lr/ticket1/topaz.webp', name: 'codex.gem.ticket1' },
     { id: 'gem.ticket2', slot: 'gem', own: 'gem.ticket2', value: 'ticket2', art: 'assets/skins-lr/ticket2/topaz.webp', name: 'codex.gem.ticket2' },
   ];
-  const ITEM_ART = { dyn: 'booster_dinamite', hammer: 'booster_martelo', orb: 'booster_orbe_sol', moves: 'booster_ampulheta' };
+  const ITEM_ART = { hammer: 'booster_martelo', orb: 'booster_orbe_sol', moves: 'booster_ampulheta' };
   const boostIcons = Object.fromEntries(Object.entries(ITEM_ART).map(([key, name]) => [key, BASE + name + '.webp']));
-  const boostIcon = (key) => (key === 'dyn' && root.ART?.nodeImg('ixarrow')) || boostIcons[key];
+  const FOGUETE = 'assets/especiais-v4/foguete.webp'; // a chave histórica dyn entrega Foguetes
+  const boostIcon = (key) => (key === 'dyn' ? FOGUETE : boostIcons[key]);
   const K = ['offers', 'visual', 'packs', 'coins', 'jewels', 'effects', 'popular', 'best', 'soon', 'app', 'equip', 'equipped', 'buy', 'cancel'];
   const TXT = {
     pt: ['Ofertas', 'Visual', 'PACOTES', 'MOEDAS', 'JOIAS', 'EFEITOS', 'MAIS POPULAR', 'MELHOR VALOR', 'EM BREVE', 'NO APP', 'EQUIPAR', 'EQUIPADO', 'COMPRAR REFORÇO', 'CANCELAR'],
@@ -64,15 +63,14 @@
     pt: 'Compra única', en: 'One-time buy', es: 'Compra única', fr: 'Achat unique',
     de: 'Nur einmal', it: 'Una sola volta', id: 'Sekali beli', ja: '一度限り', hi: 'सिर्फ़ एक बार',
   };
-  // A sexta casa (coração) não faz parte do produto. A chave histórica dyn entrega Joias Flecha.
+  // A sexta casa (coração) não faz parte do produto. A chave histórica dyn entrega Foguetes.
   function starterRewards(T, lang) {
     const { coins, items } = OFFERS.starter;
-    const names = lang === 'hi' ? ['सिक्के', '+3 चालें', 'तीर रत्न', 'हथौड़ा', 'सौर गोला'] :
-      [T('shop.coins'), T('item.moves'), lang === 'en' ? 'Arrow Gem' : T('item.dyn.one'), T('item.hammer'), T('item.orb')];
+    const names = lang === 'hi' ? ['सिक्के', '+3 चालें', 'रॉकेट', 'हथौड़ा', 'सौर गोला'] :
+      [T('shop.coins'), T('item.moves'), T('item.dyn.one'), T('item.hammer'), T('item.orb')];
     return ['coins', 'moves', 'dyn', 'hammer', 'orb'].map((key, i) => ({
       key, name: names[i], amount: key === 'coins' ? coins : items[key],
-      icon: key === 'coins' ? BASE + 'moedas_saco.webp' : key === 'dyn' ?
-        (root.ART?.nodeImg('ixarrow') || 'assets/inicio/joia-flecha.webp') : boostIcon(key),
+      icon: key === 'coins' ? BASE + 'moedas_saco.webp' : boostIcon(key),
     }));
   }
 
@@ -282,7 +280,7 @@
       return starter + section('packs') + packs + section('coins') + '<div class="lj-coins" id="ljCoins">' + coins + '</div>';
     }
 
-    function visual() {
+    function visual(onlyJewels) {
       const list = VISUAL.concat(LEGACY.filter(owns));
       const artOf = (v) => v.value === 'realista' ? ART.skinGem(0, 'realista') : (v.art ? (v.art.startsWith('assets/') ? v.art : ctx.art(v.art)) : BASE + v.id + '.webp');
       const action = (v) => {
@@ -294,17 +292,20 @@
         '<div class="lj-pick" role="img" aria-label="' + T(v.name) + '"><img alt="" src="' + artOf(v) + '"></div>' + action(v) + '</div>';
       const gems = list.filter((v) => v.slot === 'gem'), rest = list.filter((v) => v.slot !== 'gem');
       // página única (Moa 13/12): joias e efeitos vêm depois das moedas; o atalho "visual" rola até #ljJewels
-      return section('jewels', 'ljJewels') + '<div class="lj-grid lj-jewels">' + gems.map(tile).join('') + '</div>' +
-        section('effects') + '<div class="lj-grid">' + rest.map(tile).join('') + '</div>';
+      const jewelsHtml = section('jewels', 'ljJewels') + '<div class="lj-grid lj-jewels">' + gems.map(tile).join('') + '</div>';
+      if (onlyJewels) return jewelsHtml;
+      return jewelsHtml + section('effects') + '<div class="lj-grid">' + rest.map(tile).join('') + '</div>';
     }
 
+    const jewelsOnly = state.tab === 'jewelsOnly' || !!(opts && opts.jewelsOnly);
     const coins = ctx.coinsShown ? ctx.coinsShown() : save.coins;
     const card = ctx.openModal(
       '<header class="sp-wallet lj-head"><div class="sp-coins">' + img('contador_moedas', 'lj-bg') + '<b style="--digits:' + nf(coins).length + '">' + nf(coins) + '</b></div>' +
       '<button type="button" class="lj-x" id="mBack" aria-label="' + T('close') + '">' + img('botao_fechar') + '</button></header>' +
       (opts && opts.need ? '<p class="lj-need">' + T('shop.short.coins', { n: opts.need }) + '</p>' : '') +
-      '<div class="lj-scroll">' + offers() + visual() + '</div>' + (ctx.nav && root.LRHome && root.LRHome.screenNav ? '<nav class="lrw-nav" aria-label="Menu"></nav>' : ''));
+      '<div class="lj-scroll">' + (jewelsOnly ? visual(true) : offers() + visual(false)) + '</div>' + (!jewelsOnly && ctx.nav && root.LRHome && root.LRHome.screenNav ? '<nav class="lrw-nav" aria-label="Menu"></nav>' : ''));
     card.classList.add('shop-page', 'loja');
+    if (jewelsOnly) card.classList.add('jewels-only');
     fitRibbon(card);
     const scroll = card.querySelector('.lj-scroll');
     scroll.scrollTop = keep;

@@ -8,9 +8,9 @@
     { key: 'ruby', h: 350, s: 82, l: 42, shape: 'oval', style: 'brilliant' },
     { key: 'emerald', h: 150, s: 72, l: 33, shape: 'emerald', style: 'step' },
     { key: 'sapphire', h: 218, s: 82, l: 43, shape: 'trillion', style: 'brilliant' },
-    { key: 'topaz', h: 43, s: 96, l: 51, shape: 'pear', style: 'brilliant' },
+    { key: 'topaz', h: 50, s: 95, l: 52, shape: 'pear', style: 'brilliant' },
     { key: 'amethyst', h: 280, s: 56, l: 47, shape: 'trillion', style: 'brilliant' },
-    { key: 'diamond', h: 205, s: 14, l: 68, shape: 'round', style: 'brilliant', fire: true },
+    { key: 'diamond', h: 42, s: 24, l: 84, shape: 'round', style: 'brilliant', fire: true },
   ];
   const LIGHT = (() => { const x = -0.6, y = -0.8, n = Math.hypot(x, y); return [x / n, y / n]; })();
 
@@ -194,6 +194,30 @@
   const V2_SKIN_DIRS = { obsidian: 'assets/tabuleiro_v2/skins/obsidian/', gold: 'assets/tabuleiro_v2/skins/gold/' };
   const V2_SKIN_KEYS = ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst'];
   const V2_SKIN_OVERRIDES = {};
+  // Joias padrão v3 (24/12): 6 cores em assets/joias-v3/ (25/12: branca/diamond = pérola; skins da loja intocadas)
+  const V3_BASE_GEMS = {
+    ruby: 'assets/joias-v3/gema_vermelho.png',
+    emerald: 'assets/joias-v3/gema_verde.png',
+    sapphire: 'assets/joias-v3/gema_azul.png',
+    topaz: 'assets/joias-v3/gema_amarelo.png',
+    amethyst: 'assets/joias-v3/gema_roxo.png',
+    diamond: 'assets/joias-v3/gema_branco.png',
+  };
+  const V3_BASE_LOADED = {};
+  (function loadV3BaseGems() {
+    for (const k in V3_BASE_GEMS) {
+      const im = new Image();
+      im.onload = () => {
+        V3_BASE_LOADED[k] = im;
+        AI.gems[k] = im;
+        delete skinGemUrls[k];
+        cache = new Map(); cacheSize = 0;
+        for (const ik in iconCache) delete iconCache[ik];
+      };
+      im.src = V3_BASE_GEMS[k];
+    }
+  })();
+
   function loadSkinGems(skin) {
     if (V2_SKIN_DIRS[skin]) {
       if (!fileSkins[skin]) fileSkins[skin] = Promise.all(V2_SKIN_KEYS.map((key) => new Promise((ok) => {
@@ -290,7 +314,7 @@
     };
     const load = (src, set) => { left++; loadSrc(src, set, done); };
     if (D.bg) load(D.bg, (im) => { AI.bg = im; });
-    for (const k in D.gems) load(D.gems[k], (im) => { AI.gems[k + '@realista'] = im; if (!AI.gems[k]) AI.gems[k] = im; });
+    for (const k in D.gems) load(D.gems[k], (im) => { AI.gems[k + '@realista'] = im; if (!AI.gems[k] && !V3_BASE_GEMS[k]) AI.gems[k] = im; });
     for (const k in D.ui || {}) {
       left++;
       loadSrc(D.ui[k], (im) => {
@@ -325,7 +349,7 @@
           AI.nodeCanvas[k] = im;
           canvasToUrl(im, (u) => { if (u) { AI.nodes[k] = u; delete AI.nodeCanvas[k]; } });
         } else {
-          if (set === 'gems' && V2_SKIN_OVERRIDES[k]) return;
+          if (set === 'gems' && (V2_SKIN_OVERRIDES[k] || V3_BASE_GEMS[k])) return;
           AI[set][k] = im; if (set === 'gems') delete skinGemUrls[k]; cache = new Map(); cacheSize = 0; if (set === 'gems') for (const ik in iconCache) delete iconCache[ik];
         }
       }, () => setTimeout(next, 16));
@@ -377,7 +401,7 @@
       const sh = ctx.createRadialGradient(0, R * 0.72, 0, 0, R * 0.72, R * 0.82);
       sh.addColorStop(0, 'rgba(0,0,0,0.42)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = sh; ctx.beginPath(); ctx.ellipse(0, R * 0.78, R * 0.78, R * 0.25, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.drawImage(ai, -sz / 2, -sz / 2, sz, sz);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ai, -sz / 2, -sz / 2, sz, sz);
       ctx.restore();
       return;
     }    const img = root.GEM3D && root.GEM3D.image(g.key, f);
@@ -394,55 +418,10 @@
     ctx.restore();
   }
   // ---------- especiais e peças ----------
-  function drawDynamite(ctx, S, vertical) {
-    ctx.save();
-    if (vertical) ctx.rotate(Math.PI / 2);
-    const x0 = -S * 0.47, x1 = S * 0.36, h = S * 0.25;
-    const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-    g.addColorStop(0, '#ff7a55'); g.addColorStop(0.35, '#d8321c'); g.addColorStop(1, '#6d0d06');
-    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = S * 0.06; ctx.shadowOffsetY = S * 0.03;
-    roundRect(ctx, x0, -h / 2, x1 - x0, h, h / 2); ctx.fillStyle = g; ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.fillStyle = 'rgba(243,217,164,0.9)';
-    for (const bx of [-0.32, 0.2]) ctx.fillRect(S * bx, -h / 2, S * 0.07, h);
-    ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = Math.max(1, S * 0.03);
-    ctx.beginPath(); ctx.moveTo(x1 - 1, 0); ctx.quadraticCurveTo(x1 + S * 0.06, -S * 0.08, x1 + S * 0.11, -S * 0.02); ctx.stroke();
-    ctx.restore();
-  }
-  // posição da faísca (ponta do pavio) pra animar
-  function fusePoint(S, vertical) { const x = S * 0.47, y = -S * 0.02; return vertical ? [-y, x] : [x, y]; }
-
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-  }
-
-  function drawBarrel(ctx, S, g) {
-    const w = S * 0.72, h = S * 0.84;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = S * 0.08; ctx.shadowOffsetY = S * 0.05;
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.4, -h / 2);
-    ctx.quadraticCurveTo(-w * 0.62, 0, -w * 0.4, h / 2);
-    ctx.lineTo(w * 0.4, h / 2);
-    ctx.quadraticCurveTo(w * 0.62, 0, w * 0.4, -h / 2);
-    ctx.closePath();
-    const wg = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-    wg.addColorStop(0, '#4a2a10'); wg.addColorStop(0.4, '#a8662c'); wg.addColorStop(0.6, '#94571f'); wg.addColorStop(1, '#3d220c');
-    ctx.fillStyle = wg; ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.save(); ctx.clip();
-    ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = Math.max(1, S * 0.012);
-    for (const sx of [-0.2, 0, 0.2]) { ctx.beginPath(); ctx.moveTo(S * sx * 0.9, -h / 2); ctx.quadraticCurveTo(S * sx * 1.25, 0, S * sx * 0.9, h / 2); ctx.stroke(); }
-    for (const hy of [-0.27, 0.27]) {
-      const hg = ctx.createLinearGradient(0, S * hy - S * 0.04, 0, S * hy + S * 0.04);
-      hg.addColorStop(0, hsl(g.h, g.s * 0.5, 70)); hg.addColorStop(0.5, hsl(g.h, g.s * 0.7, 42)); hg.addColorStop(1, hsl(g.h, g.s * 0.7, 22));
-      ctx.fillStyle = hg; ctx.fillRect(-w, S * hy - S * 0.045, w * 2, S * 0.09);
-    }
-    ctx.restore();
-    ctx.beginPath(); ctx.ellipse(0, -h / 2, w * 0.4, S * 0.05, 0, 0, Math.PI * 2); ctx.fillStyle = '#2a1607'; ctx.fill();
-    ctx.restore();
   }
 
   function drawIdol(ctx, S) {
@@ -717,43 +696,6 @@
     ctx.strokeStyle = '#e8c06a'; ctx.lineWidth = S * 0.045; ctx.beginPath(); ctx.arc(0, 0, S * 0.3, 0, Math.PI * 2); ctx.stroke();
     ctx.save(); ctx.scale(0.62, 0.62); paintGem(ctx, GEMS[color], S * 0.4, 0); ctx.restore();
   }
-  // ---------- Escaravelho Dourado (especial do quadrado 2x2) ----------
-  // arte do Design (assets/escaravelho): corpo de ouro com engaste vazio; a joia da cor (com a skin em uso) é pintada por cima
-  const BEETLE = { piece: null, a: null, b: null, glow: null, trail: null, started: false };
-  const BEETLE_SRC = { piece: 'pecas/escaravelho-vazio', a: 'voo/escaravelho-voo-a-vazio', b: 'voo/escaravelho-voo-b-vazio', glow: 'fx/brilho-dourado', trail: 'fx/rastro-dourado' };
-  const BEETLE_K = 1.2; // peça de 384 a 1,2 casa (mesmo peso das joias comuns)
-  const BEETLE_R = 0.194; // R do paintGem (casa = 1): joia com 4,4 x o raio do engaste (36,7 px na peça de 384)
-  function loadBeetle() {
-    if (BEETLE.started || typeof Image === 'undefined') return;
-    BEETLE.started = true;
-    for (const k in BEETLE_SRC) { const im = new Image(); im.onload = () => { BEETLE[k] = im; }; im.src = 'assets/escaravelho/' + BEETLE_SRC[k] + '.webp'; }
-  }
-  // frame: null = parado | 'a'/'b' = asas para cima/baixo (quadro de 512 com o mesmo corpo e o mesmo centro)
-  function drawBeetle(ctx, S, color, frame) {
-    loadBeetle();
-    const im = (frame && BEETLE[frame]) || BEETLE.piece;
-    if (im) { const s = S * BEETLE_K * (im === BEETLE.piece ? 1 : 512 / 384); ctx.drawImage(im, -s / 2, -s / 2, s, s); }
-    else { // sem a arte ainda: casco de ouro desenhado
-      const g = ctx.createRadialGradient(0, -S * 0.1, S * 0.04, 0, 0, S * 0.46);
-      g.addColorStop(0, '#fff1b0'); g.addColorStop(0.55, '#e0a83a'); g.addColorStop(1, '#6e4510');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, S * 0.34, S * 0.43, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#2fb5a3'; ctx.lineWidth = S * 0.03; ctx.stroke();
-    }
-    if (color != null && GEMS[color]) { ctx.save(); ctx.translate(0, S * BEETLE_K * 0.0035); paintGem(ctx, GEMS[color], S * BEETLE_R, 0); ctx.restore(); }
-  }
-  // quadro de voo já pintado (canvas maior que a casa: n = S x 1,13 x 512/384)
-  const beetleFly = new Map();
-  function beetleFrame(color, frame, S) {
-    const k = color + frame + S + (SKIN.gem || '') + (BEETLE[frame] ? 'i' : 'f');
-    let c = beetleFly.get(k);
-    if (!c) {
-      const n = Math.ceil(S * BEETLE_K * 512 / 384);
-      c = mkCanvas(n, n); const x = c.getContext('2d'); x.translate(n / 2, n / 2); drawBeetle(x, S, color, frame);
-      if (beetleFly.size > 48) beetleFly.clear();
-      beetleFly.set(k, c);
-    }
-    return c;
-  }
   const cup89 = new Image(); cup89.src='assets/impacto/calice.svg';
   const nest89 = new Image();
   nest89.src='assets/rk/01_cabana_arara/cabana-parada.png';
@@ -789,30 +731,16 @@
       if(p.hp===1){ctx.beginPath();ctx.moveTo(20,39);ctx.lineTo(15,28);ctx.lineTo(22,17);ctx.stroke();}
       ctx.restore();
     });
-    if (p.special === 'beetle' && p.color != null) return sprite('be' + p.color + (BEETLE.piece ? 'i' : 'f'), S, (ctx) => drawBeetle(ctx, S, p.color, null));
+    const v4 = p.special && window.LREspeciais?.peca(p.special); // foguete, bomba e escaravelho (assets/especiais-v4)
+    if (v4) return sprite('v4' + p.special, S, (ctx) => { const w = S * 100 / 78; ctx.drawImage(v4, -w / 2, -w / 2, w, w); });
     if (p.special === 'nova' && p.color != null) return sprite('nova' + p.color, S, (ctx) => drawNova(ctx, S, p.color));
     if (AI.pieces.chest) {
       if (p.kind === 'rock') return sprite('ar' + p.hp, S, (ctx) => drawAIPiece(ctx, 'rock' + Math.min(3, Math.max(1, p.hp)), S, 1.08));
       if (p.kind === 'artifact') return sprite('achest', S, (ctx) => drawAIPiece(ctx, 'chest', S, 1.12));
       if (p.special === 'idol' || p.color == null) return sprite('aorb', S, (ctx) => { const o = AI.fx.sunorb; if (o) { const k = S * 1.25 / Math.max(o.width, o.height); ctx.drawImage(o, -o.width * k / 2, -o.height * k / 2, o.width * k, o.height * k); } else drawAIPiece(ctx, 'orb', S, 1.12); });
-      if (p.special === 'lineH' || p.special === 'lineV') {
-        const v = p.special === 'lineV';
-        return sprite('al' + p.color + (v ? 'v' : 'h'), S, (ctx) => {
-          paintGem(ctx, GEMS[p.color], S * 0.4, 0);
-          const m = AI.fx.arrowmark;
-          if (m) { ctx.save(); ctx.rotate(v ? Math.PI / 2 : 0); const k = S * 1.06 / m.width; ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = S * 0.06; ctx.drawImage(m, -m.width * k / 2, -m.height * k / 2, m.width * k, m.height * k); ctx.restore(); }
-          else { drawAIPiece(ctx, 'dynamite', S, 1.18, (v ? Math.PI / 2 : 0) - 0.35); }
-        });
-      }
-      if (p.special === 'barrel') return sprite('ab' + p.color, S, (ctx) => { if (AI.fx.runering) { ctx.scale(0.98, 0.98); paintGem(ctx, GEMS[p.color], S * 0.4, 0); } else { drawAIPiece(ctx, 'barrel', S, 1.18); ctx.translate(0, S * 0.06); ctx.scale(0.5, 0.5); paintGem(ctx, GEMS[p.color], S * 0.4, 0); } });
     }    if (p.kind === 'rock') return sprite('r' + p.hp, S, (ctx) => drawRock(ctx, S, p.hp));
     if (p.kind === 'artifact') return sprite('chest', S, (ctx) => drawChest(ctx, S));
     if (p.special === 'idol' || p.color == null) return sprite('idol', S, (ctx) => drawIdol(ctx, S)); // ídolo já usado numa combinação perde o "special" mas continua sendo ídolo
-    if (p.special === 'lineH' || p.special === 'lineV') {
-      const v = p.special === 'lineV';
-      return sprite('l' + p.color + (v ? 'v' : 'h'), S, (ctx) => { drawDynamite(ctx, S, v); ctx.scale(0.74, 0.74); paintGem(ctx, GEMS[p.color], S * 0.4); });
-    }
-    if (p.special === 'barrel') return sprite('b' + p.color, S, (ctx) => { drawBarrel(ctx, S, GEMS[p.color]); ctx.scale(0.46, 0.46); paintGem(ctx, GEMS[p.color], S * 0.4); });
     return gemSprite(p.color, S, f);
   }
   const vineSprite = (S) => sprite('seal', S, (ctx) => drawSeal(ctx, S));
@@ -834,18 +762,12 @@
     else if (key === 'vine') { paintGem(ctx, GEMS[1], px * 0.3); drawSeal(ctx, px * 0.95); }
     else if (key === 'chest' && drawAIPiece(ctx, 'chest', px, 1)) {}
     else if (key === 'idol' && drawAIPiece(ctx, 'orb', px, 1)) {}
-    else if (key === 'dynamite' && AI.fx.arrowmark) { paintGem(ctx, GEMS[0], px * 0.4); const m = AI.fx.arrowmark, k = px * 0.92 / m.width; ctx.drawImage(m, -m.width * k / 2, -m.height * k / 2, m.width * k, m.height * k); }
-    else if (key === 'barrel' && AI.fx.runering) { ctx.scale(0.8, 0.8); paintGem(ctx, GEMS[2], px * 0.4); const r = AI.fx.runering, k = px * 1.2 / r.width; ctx.drawImage(r, -r.width * k / 2, -r.height * k / 2, r.width * k, r.height * k); }
     else if (key === 'idol' && AI.fx.sunorb) { const o = AI.fx.sunorb, k = px * 1.1 / o.width; ctx.drawImage(o, -o.width * k / 2, -o.height * k / 2, o.width * k, o.height * k); }
-    else if (key === 'dynamite' && AI.pieces.dynamite) { drawAIPiece(ctx, 'dynamite', px, 1.05, -0.35); ctx.scale(0.7, 0.7); paintGem(ctx, GEMS[0], px * 0.4); }
-    else if (key === 'barrel' && AI.pieces.barrel) { drawAIPiece(ctx, 'barrel', px, 1); ctx.scale(0.5, 0.5); paintGem(ctx, GEMS[2], px * 0.4); }
     else if (key === 'sand') drawSand(ctx, px * 0.9, 1);
     else if (key === 'rock') drawRock(ctx, px, 2);
     else if (key === 'vine') { paintGem(ctx, GEMS[1], px * 0.32); drawVine(ctx, px * 0.95); }
     else if (key === 'chest') drawChest(ctx, px * 1.1);
     else if (key === 'idol') drawIdol(ctx, px);
-    else if (key === 'dynamite') { drawDynamite(ctx, px * 0.95, false); ctx.scale(0.7, 0.7); paintGem(ctx, GEMS[0], px * 0.4); }
-    else if (key === 'barrel') { drawBarrel(ctx, px, GEMS[2]); ctx.scale(0.46, 0.46); paintGem(ctx, GEMS[2], px * 0.4); }
     else if (key === 'coin' && drawAIPiece(ctx, 'coin', px, 1.05)) {}
     // energia (30/10): o orbe solar pintado; sem ele, um sol dourado desenhado
     else if (key === 'sun' && AI.fx.sunorb) { const o = AI.fx.sunorb, k = px * 1.15 / Math.max(o.width, o.height); ctx.drawImage(o, -o.width * k / 2, -o.height * k / 2, o.width * k, o.height * k); }
@@ -965,5 +887,6 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     return c;
   }
-  root.ART = { playProgress: () => (AI.playReady ? 1 : AI.playFrac || 0), loadAI, loadExtra, setSkins, fx: (k) => (SKIN.fx && AI.fx[k + '@' + SKIN.fx]) || AI.fx[k] || null, uiImages: () => AI.ui, uiUrls: () => AI.uiUrls, nodeImg, skinGem, loadSkinGems, whenReady, pieceImage: (k) => AI.pieces[k] || null, get board() { return AI.board; }, get hasAI() { for (const k in AI.gems) return true; return false; }, clearCache() { cache = new Map(); cacheSize = 0; beetleFly.clear(); for (const k in iconCache) delete iconCache[k]; }, GEMS, pieceSprite, gemSprite, vineSprite, sandSprite, icon, drawBackdrop, fusePoint, hsl, roundRect, sparkle, beetle: { load: loadBeetle, draw: drawBeetle, frame: beetleFrame, img: BEETLE, K: BEETLE_K } };
+  let temIA = false; // consultado por peça e por quadro: depois que a 1ª joia chega, não muda mais
+  root.ART = { playProgress: () => (AI.playReady ? 1 : AI.playFrac || 0), loadAI, loadExtra, setSkins, fx: (k) => (SKIN.fx && AI.fx[k + '@' + SKIN.fx]) || AI.fx[k] || null, uiImages: () => AI.ui, uiUrls: () => AI.uiUrls, nodeImg, skinGem, loadSkinGems, whenReady, pieceImage: (k) => AI.pieces[k] || null, get board() { return AI.board; }, get hasAI() { return temIA || (temIA = Object.keys(AI.gems).length > 0); }, clearCache() { cache = new Map(); cacheSize = 0; for (const k in iconCache) delete iconCache[k]; }, GEMS, pieceSprite, gemSprite, vineSprite, sandSprite, icon, drawBackdrop, hsl, roundRect, sparkle };
 })(window);
