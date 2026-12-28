@@ -196,12 +196,12 @@
   const V2_SKIN_OVERRIDES = {};
   // Joias padrão v3 (24/12): 6 cores em assets/joias-v3/ (25/12: branca/diamond = pérola; skins da loja intocadas)
   const V3_BASE_GEMS = {
-    ruby: 'assets/joias-v3/gema_vermelho.png',
+    ruby: 'assets/joias-v3/gema_vermelho.png?v=0c3dcc73',
     emerald: 'assets/joias-v3/gema_verde.png',
     sapphire: 'assets/joias-v3/gema_azul.png',
-    topaz: 'assets/joias-v3/gema_amarelo.png',
-    amethyst: 'assets/joias-v3/gema_roxo.png',
-    diamond: 'assets/joias-v3/gema_branco.png',
+    topaz: 'assets/joias-v3/gema_amarelo.png?v=e50ae330',
+    amethyst: 'assets/joias-v3/gema_roxo.png?v=cd7f7314',
+    diamond: 'assets/joias-v3/gema_branco.png?v=8e711e2b',
   };
   const V3_BASE_LOADED = {};
   (function loadV3BaseGems() {
