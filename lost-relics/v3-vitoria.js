@@ -79,60 +79,101 @@
   }
   const main4 = (L) => (L.battle ? null : L.tut);
 
-  // Nome comprido (alemao, espanhol): encolhe ate a palavra maior caber na largura; o resto quebra em 2 linhas, sem reticencias
-  function fitWords(el, min) {
-    el.style.fontSize = '';
-    for (let px = parseFloat(getComputedStyle(el).fontSize) || 15; px > min && (el.scrollWidth > el.clientWidth + 1 || el.offsetHeight > px * 2.6 + 6); ) el.style.fontSize = (px -= 0.5) + 'px';
+  // Item 1: antes de cada fase da campanha (e da estreia de item nos outros modos), só uma arte do jogo
+  // (o item novo aparece uma vez, no pop-up já no tabuleiro)
+  // Só artes inéditas, feitas para esta tela: assets/prefase/, 9:16 (1080x1920 .webp). Lista vazia = sem tela antes da fase.
+  // ARTE NOVA: pôr o arquivo em assets/prefase/ e o nome nesta lista (entra já no ciclo em andamento).
+  // arte-02 (quetzal no templo) saiu da rotação a pedido do Moa; o arquivo continua na pasta.
+  const ARTES = ['arte-01.webp', 'arte-03.webp', 'arte-04.webp', 'arte-05.webp', 'arte-06.webp', 'arte-07.webp', 'arte-08.webp', 'arte-09.webp'];
+  // Sorteio em "saco": nenhuma se repete até saírem todas, e a primeira do ciclo novo não é a última que saiu.
+  // Vale também depois de fechar o jogo (lr_arte_vistas, a última é a mais recente).
+  let memoria = [], proxima = '';
+  function vistas() {
+    try { const v = JSON.parse(root.localStorage.getItem('lr_arte_vistas')); return Array.isArray(v) ? v : []; } catch (e) { return memoria; }
   }
-
-  // Item 1: Tela de carregamento com cartao do item novo (0.8s min, 1.6s max)
+  function sorteia() {
+    if (ARTES.includes(proxima)) return proxima; // já escolhida e baixando
+    const v = vistas();
+    let livres = ARTES.filter((a) => !v.includes(a));
+    if (!livres.length) livres = ARTES.filter((a) => ARTES.length < 2 || a !== v[v.length - 1]);
+    return (proxima = livres[Math.floor(Math.random() * livres.length)]);
+  }
+  function marcaVista(nome) {
+    let v = vistas().filter((a) => ARTES.includes(a));
+    if (v.length >= ARTES.length) v = [];
+    memoria = v.concat(nome);
+    proxima = '';
+    try { root.localStorage.setItem('lr_arte_vistas', JSON.stringify(memoria)); } catch (e) {}
+  }
+  // a arte é baixada e decodificada antes de a tela existir: sem isso aparecia um quadro preto só com o "toque para pular"
+  const prontas = {};
+  function carregaArte(nome) {
+    if (typeof root.Image !== 'function' || !nome) return null;
+    const src = 'assets/prefase/' + nome;
+    let a = prontas[src];
+    if (!a) {
+      const im = new root.Image();
+      im.src = src;
+      a = prontas[src] = { im, ok: im.decode().then(() => true, () => { delete prontas[src]; return false; }) };
+    }
+    return a;
+  }
+  if (ARTES.length) carregaArte(sorteia()); // já deixa a primeira pronta
+  // tentar de novo a mesma fase não repete a arte (vale também depois de fechar o jogo)
+  function primeiraEntrada(id) {
+    try {
+      if (root.localStorage.getItem('lr_arte_fase') === String(id)) return false;
+      root.localStorage.setItem('lr_arte_fase', String(id));
+    } catch (e) {
+      if (primeiraEntrada.id === id) return false;
+    }
+    primeiraEntrada.id = id;
+    return true;
+  }
+  // opts.ready = carregamento da fase, que corre por trás da arte; opts.alive = a fase ainda é a mesma
   function showItemLoadingCard(info, opts) {
-    if (!info || typeof document === 'undefined') return Promise.resolve();
+    if ((!info && !opts.campanha) || !ARTES.length || typeof document === 'undefined') return Promise.resolve();
     const T = opts.T;
-    const gemSrc = (opts.gemSrc && opts.gemSrc(0)) || '';
-    const sp = info.formation && info.formation.special;
-    const spSrc = (sp && ((root.LREspeciais && root.LREspeciais.iconeDe(sp)) || (opts.nodeImg && opts.nodeImg(sp)))) || '';
-    const formHTML = info.formation && gemSrc
-      ? '<div class="v3-load-gems">' +
-          (info.formation.square ? '<span class="v3-load-sq">' : '') +
-          Array.from({ length: info.formation.count }, () => '<img alt="" src="' + gemSrc + '">').join('') +
-          (info.formation.square ? '</span>' : '') +
-          (spSrc ? '<span class="v3-load-eq">=</span><img alt="" src="' + spSrc + '">' : '') +
-        '</div>'
-      : '';
-    return new Promise((resolve) => {
+    const alive = opts.alive || (() => true);
+    let pronto = !opts.ready;
+    const carga = Promise.resolve(opts.ready).then(() => { pronto = true; });
+    const nome = sorteia();
+    const arte = carregaArte(nome);
+    if (!arte) return Promise.resolve();
+    // rede ruim: se a arte não chegar logo, segue para a fase sem a tela, em vez de mostrar preto
+    return Promise.race([arte.ok, new Promise((r) => setTimeout(r, opts.campanha ? 600 : 2500, false))]).then((ok) => ok && alive() && new Promise((resolve) => {
+      marcaVista(nome);
+      carregaArte(sorteia()); // e a da próxima vez
       const ovl = document.createElement('div');
       ovl.className = 'v3-load-ovl';
-      const fundos = ['por-do-sol', 'ponte', 'lua', 'caverna'];
-      ovl.style.backgroundImage = 'url(assets/carregamento/carregamento-' + fundos[(showItemLoadingCard.n = (showItemLoadingCard.n || 0) + 1) % 4] + '.webp)';
       ovl.setAttribute('role', 'status');
-      // so nome e desenho: a regra completa fica no pop-up. Duas novidades na mesma fase = dois desenhos com o nome embaixo
-      const duo = [info].concat(info.more || []).slice(0, 2);
-      ovl.innerHTML =
-        '<div class="v3-load-card' + (duo.length > 1 ? ' duo' : formHTML ? '' : ' solo') + '">' +
-          (duo.length > 1
-            ? '<div class="v3-load-duo">' + duo.map((d) => '<div>' + (d.icon ? '<img class="v3-load-icon' + (/^(river|flood)$/.test(d.key) ? ' v3-agua' : '') + '" alt="" src="' + d.icon + '">' : '') + '<b class="v3-load-name">' + d.title + '</b></div>').join('') + '</div>' +
-              '<div class="v3-load-title">' + T('v3.newItem') + '</div>'
-            : '<div class="v3-load-badge">' + T('v3.newItem') + '</div>' +
-              (info.icon ? '<img class="v3-load-icon' + (/^(river|flood)$/.test(info.key) ? ' v3-agua' : '') + '" alt="" src="' + info.icon + '">' : '') +
-              formHTML +
-              '<div class="v3-load-title">' + info.title + '</div>') +
-        '</div>' +
-        '<div class="v3-load-tap">' + T('v3.tapSkip') + '</div>';
+      ovl.innerHTML = '<img class="v3-load-logo" alt="Lost Relics" src="assets/ui-lr/carregamento/logo-branco.svg"><div class="v3-load-tap"></div>';
+      arte.im.className = 'v3-load-arte';
+      arte.im.alt = '';
+      ovl.prepend(arte.im);
       document.body.appendChild(ovl);
-      ovl.querySelectorAll('.v3-load-title, .v3-load-name').forEach((el) => fitWords(el, 10));
-      let done = false, canTap = false;
+      // enquanto carrega, mostra o andamento real; pronto, convida a tocar
+      const tap = ovl.querySelector('.v3-load-tap');
+      const legenda = () => { tap.textContent = pronto ? T('v3.tapSkip') : Math.round(Math.min(1, (opts.progresso && opts.progresso()) || 0) * 100) + '%'; };
+      legenda();
+      let done = false, tocou = false, passou = false;
       const finish = () => {
         if (done) return;
         done = true;
-        clearTimeout(tMin); clearTimeout(tMax);
+        clearTimeout(tMin); clearInterval(vigia);
+        const seco = reduced() || document.documentElement.classList.contains('gfx-lite');
         ovl.classList.add('out');
-        setTimeout(() => { ovl.remove(); resolve(); }, reduced() ? 20 : 200);
+        setTimeout(() => ovl.remove(), seco || !alive() ? 0 : 220);
+        resolve(); // a fase monta por baixo enquanto a arte some
       };
-      const tMin = setTimeout(() => { canTap = true; }, 300); // evita que o toque do Jogar já feche
-      const tMax = setTimeout(finish, 3200);
-      ovl.onclick = () => { if (canTap) finish(); };
-    });
+      // sem espera obrigatória: toque pula assim que a fase está pronta; sem toque, segue sozinha após a passagem curta
+      const segue = () => { if (pronto && (tocou || passou)) finish(); };
+      const tMin = setTimeout(() => { passou = true; segue(); }, 1500);
+      const vigia = setInterval(() => { if (!alive()) return finish(); legenda(); segue(); }, 100); // saiu da fase no meio
+      const nasceu = Date.now();
+      ovl.onclick = () => { if (Date.now() - nasceu < 250) return; tocou = true; segue(); }; // o toque do Jogar não conta
+      carga.then(() => { if (!done) { legenda(); segue(); } });
+    }));
   }
 
   // Item 3: Pop-up curto de item novo (da F4 em diante, fecha com 1 toque, nao trava jogada)
@@ -146,12 +187,14 @@
     pop.setAttribute('aria-label', info.title);
     pop.innerHTML =
       '<div class="v3-new-pop-card">' +
-        '<h3>' + (info.title === T('v3.newItem') ? info.title : T('v3.newItem') + ' · ' + info.title) + '</h3>' +
+        '<h3 class="lr-faixa lr-faixa-svg" aria-label="' + T('v3.newItem') + '"><svg viewBox="0 0 480 158" aria-hidden="true"><defs><path id="popFaixaArc" d="M52 111 Q240 41 428 111"/></defs><text class="lr-faixa-txt" font-size="52" text-anchor="middle"><textPath href="#popFaixaArc" startOffset="50%">' + T('v3.newItem') + '</textPath></text></svg></h3>' +
+        (info.title === T('v3.newItem') ? '' : '<h4>' + info.title + '</h4>') +
         (info.icon ? '<img class="' + (/^(river|flood)$/.test(info.key) ? 'v3-agua' : '') + '" alt="" src="' + info.icon + '">' : '') +
         (info.lines && info.lines.length > 1 ? '<ul>' + info.lines.map((t) => '<li>' + t + '</li>').join('') + '</ul>' : '<p>' + info.desc + '</p>') +
         '<small>' + T('v3.tapClose') + '</small>' +
       '</div>';
     document.body.appendChild(pop);
+    if (root.LRFitFaixa) root.LRFitFaixa(pop.querySelector('.lr-faixa-svg'));
     const born = Date.now(); // toque duplo nao engole a aula seguinte
     const close = () => { if (!pop.isConnected || Date.now() - born < 250) return; pop.remove(); if (opts.onClose) opts.onClose(); };
     pop.onclick = close;
@@ -376,6 +419,7 @@
     lessonTable,
     newItemInfo,
     showItemLoadingCard,
+    primeiraEntrada,
     showNewItemPopup,
     runBoardEntrance,
     showAreaProgressPopup,

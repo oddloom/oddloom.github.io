@@ -1946,16 +1946,19 @@
     KAI.blinkAt = now + 2 + Math.random() * 2; KAI.happyUntil = 0; KAI.seqUntil = 0; KAI.img = ''; KAI.perdeu = false; if (window.LROncaHud) LROncaHud.reiniciar(); // prévia v7: rosto do Kai recomeça
     scene = 'play';
     // prévia v7: a tela da fase nova espera o pacote da arte carregar (com a logo de espera, se demorar)
-    await withSpin(v7Ready(), () => V7.p); // 18/12: a logo enche pelos bytes (antes ficava parada em 0% e parecia travada)
-    if (level !== Ld || scene !== 'play' || !state) return;
-    if (v3NewItem && window.LRV3) {
+    // arte antes da fase: campanha a cada fase nova (menos a 1ª, que tem vídeo e tutorial, e menos ao tentar de novo);
+    // nos outros modos, só quando estreia um item. O pacote da fase carrega por trás dela.
+    const pacote = v7Ready();
+    const campanha = Number.isInteger(id);
+    if (window.LRV3 && (campanha ? id > 1 && LRV3.primeiraEntrada(id) : v3NewItem)) {
       await LRV3.showItemLoadingCard(v3NewItem, {
-        T,
-        gemSrc: (idx) => ART.skinGem(idx, save.skins.gem) || ART.icon('gem' + idx, 64),
-        nodeImg: (k) => ART.nodeImg(k) || '',
+        T, campanha, ready: pacote, progresso: () => V7.p,
+        alive: () => level === Ld && scene === 'play' && !!state,
       });
       if (level !== Ld || scene !== 'play' || !state) return;
     }
+    await withSpin(pacote, () => V7.p); // 18/12: a logo enche pelos bytes (antes ficava parada em 0% e parecia travada)
+    if (level !== Ld || scene !== 'play' || !state) return;
     refreshBackdrop();
     paintV7HUD();
     $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; tutState.open = false; $('hud').hidden = false;
@@ -6878,6 +6881,7 @@
   function androidBack() {
     if (document.hidden || document.getElementById('loading')) return 'ignorado';
     if (document.getElementById('winV3')) { const b = document.getElementById('btnWinContinue'); if (b) b.click(); return 'winV3'; }
+    const arte = document.querySelector('.v3-load-ovl'); if (arte) { arte.click(); return 'arte'; } // voltar = pular a arte
     const np = document.querySelector('.v3-new-pop'); if (np) { np.click(); return 'newPop'; }
     if (!$('modal').hidden && $('modalCard').classList.contains('jewelCard')) { finishGemChoice(null); return 'jewels'; }
     if ($('hmGuide')) { finishHomeTour(); return 'tour'; }
