@@ -5742,8 +5742,8 @@
   }
   function clareia(p, v, a) {
     const c = a > 0 && brancaDe(p); if (!c) return;
-    const w = cs * v.s * (window.LREspeciais?.iconeDe(p.special) ? 100 / 78 : 1);
-    ctx.save(); ctx.globalAlpha = a; ctx.drawImage(c, ox + (v.x + 0.5) * cs - w / 2, oy + (v.y + 0.5) * cs - w / 2, w, w); ctx.restore();
+    const w = cs * v.s, x = ox + (v.x + 0.5) * cs, y = oy + (v.y + 0.5) * cs;
+    ctx.save(); ctx.globalAlpha = a; if (p.special && window.LREspeciais) LREspeciais.poe(ctx, p.special, c, x, y, w); else ctx.drawImage(c, x - w / 2, y - w / 2, w, w); ctx.restore();
   }
   // peça que já saiu do tabuleiro no motor: espera a hora dela (t < 0) e sai com movimento, nunca com corte
   function drawDying(d) {
@@ -5881,7 +5881,8 @@
     const dest = b ? 'translate(' + (b.left + b.width / 2 - o.x) + 'px,' + (b.top + b.height / 2 - o.y) + 'px) scale(.35)' : 'scale(1.7) rotate(18deg)';
     return im.animate([{ transform: 'scale(.6)' }, { transform: 'translateY(-20%)' }, { transform: dest, opacity: b ? 1 : 0 }], { duration: calm() ? 120 : b ? 650 : 340 }).finished.catch(() => {}).finally(() => im.remove());
   }
-  for (const name of ['cabana-parada','cabana-batida','cabana-fechada','cabana-poeira']) {
+  // Véu Místico e esferas entram junto: carregados só no 1º desenho, deixavam as 4 casas do véu vazias na abertura da fase
+  for (const name of ['cabana-parada','cabana-batida','cabana-fechada','cabana-poeira','veu-fechado','veu-aberto','veu-abrindo','veu-estilhacos','esfera-vermelha','esfera-verde','esfera-azul','esfera-amarela','esfera-roxa']) {
     const im = rkImages[name] = new Image();
     im.src = rkPaths[name];
   }
@@ -6258,7 +6259,7 @@
       if (p.rk === 'V') {
         const gx = Math.round(v.x), gy = Math.round(v.y);
         if (s !== 1) ctx.scale(s, s);
-        if (gx === p.ax && gy === p.ay) rkDraw(p.orb === -1 ? 'veu-fechado' : 'veu-aberto', a, a, 2 * cs, 2 * cs);
+        if (gx === p.ax && gy === p.ay) rkDraw(p.orb === -1 || !rkImages['veu-aberto'].naturalWidth ? 'veu-fechado' : 'veu-aberto', a, a, 2 * cs, 2 * cs);
         if (p.orb >= 0) { // a esfera fica no centro do buraco pintado na moldura, não no centro da casa
           const [hx, hy] = VEIL_HOLE[(gy - p.ay) * 2 + gx - p.ax], d = 0.59 * cs;
           rkDraw('esfera-' + VEIL_COLORS[p.orb], a + (p.ax - gx + hx) * cs - d / 2, a + (p.ay - gy + hy) * cs - d / 2, d, d);
@@ -6277,7 +6278,7 @@
       ctx.drawImage(rapida(im), -w / 2, -h / 2, w, h);
       ctx.restore()
     } else if (nova4) {
-      const k = 100 / 78; ctx.drawImage(rapida(nova4), cx - w * k / 2, cy - h * k / 2 + (cs * v.sq) / 2, w * k, h * k);
+      fxSp.poe(ctx, p.special, rapida(nova4), cx, cy + (cs * v.sq) / 2, w, h);
     } else {
       ctx.drawImage(rapida(spr), cx - w / 2, cy - h / 2 + (cs * v.sq) / 2, w, h);
     }

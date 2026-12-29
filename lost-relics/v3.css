@@ -261,6 +261,8 @@
   animation: v3FadeIn 0.22s ease both;
 }
 .v3-load-ovl.out { animation: v3FadeOut 0.22s ease forwards; }
+.v3-load-ovl.v3-tela:not(.out) { animation: none; } /* Colheita e Mascote: cobre na hora, sem piscar a tela de baixo */
+.v3-tela .v3-load-tap:empty { display: none; }
 @keyframes v3FadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes v3FadeOut { from { opacity: 1; } to { opacity: 0; } }
 .v3-load-arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -1453,3 +1455,9 @@ html .modal .card.cl-pg.fim .cl-sum { transition: opacity .3s .4s; opacity: 1; }
 html .modal .card.cl-pg .cl-title.lr-faixa-svg, .lr-faixa.lr-faixa-svg { padding: 0; overflow: visible; }
 .lr-faixa-svg svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .lr-faixa-svg .lr-faixa-txt { font-family: "Baloo 2", "Switzer", sans-serif; font-weight: 800; fill: #fff5d2; filter: drop-shadow(0 2px 0 #261406) drop-shadow(0 0 4px #261406); }
+
+.v3-load-ovl.v3-tela.out { pointer-events: auto; }
+.v3-load-ovl.v3-tela { touch-action: none; }
+@media (max-height: 620px) {
+  .v3-tela[data-tela="mascote"] .v3-load-logo { filter: drop-shadow(0 1px 2px #170d06) drop-shadow(0 2px 6px #170d06); }
+}

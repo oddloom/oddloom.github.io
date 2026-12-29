@@ -176,6 +176,63 @@
     }));
   }
 
+  // Arte em tela cheia toda vez que abre a Colheita ou o Mascote. Para trocar a arte, trocar o arquivo em assets/telas/.
+  const TELAS = { colheita: 'assets/telas/colheita.webp', mascote: 'assets/telas/mascote.webp' };
+  const telas = {};
+  function carregaTela(qual) {
+    if (typeof root.Image !== 'function') return null;
+    let a = telas[qual];
+    if (!a) {
+      const im = new root.Image();
+      im.src = TELAS[qual];
+      a = telas[qual] = { im, ok: im.decode().then(() => true, () => { delete telas[qual]; return false; }) };
+    }
+    return a;
+  }
+  Object.keys(TELAS).forEach(carregaTela); // já deixa as duas prontas
+  // a tela já abre por baixo; a arte cobre na hora e sai com toque ou sozinha
+  function mostraTela(qual) {
+    if (typeof document === 'undefined' || document.querySelector('.v3-load-ovl:not(.out)')) return;
+    document.querySelectorAll('.v3-load-ovl.out').forEach(el => el.remove());
+    const arte = carregaTela(qual);
+    if (!arte) return;
+    const ovl = document.createElement('div');
+    ovl.className = 'v3-load-ovl v3-tela';
+    ovl.dataset.tela = qual;
+    ovl.setAttribute('role', 'status');
+    ovl.innerHTML = '<img class="v3-load-logo" alt="Lost Relics" src="assets/ui-lr/carregamento/logo-branco.svg"><div class="v3-load-tap"></div>';
+    document.body.appendChild(ovl);
+    const nasceu = Date.now();
+    let done = false, tSegue = 0;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(tFalha); clearTimeout(tSegue);
+      const seco = reduced() || document.documentElement.classList.contains('gfx-lite');
+      ovl.classList.add('out');
+      // O WebView pode entregar o toque depois do último quadro, inclusive no modo Leve.
+      if (seco) { ovl.style.animation = 'none'; ovl.style.opacity = '0'; }
+      setTimeout(() => ovl.remove(), 450);
+    };
+    // se a arte não chegar ou falhar, a tela sai e o jogo segue
+    const tFalha = setTimeout(finish, 2500);
+    const consume = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
+    for (const type of ['pointerdown','pointerup','pointercancel','pointermove','touchstart','touchcancel']) ovl.addEventListener(type, consume, { capture: true, passive: false });
+    const skip = e => { consume(e); if (Date.now() - nasceu >= 250) finish(); };
+    ovl.addEventListener('touchend', skip, { passive: false });
+    ovl.onclick = skip; // o toque que abriu não conta
+    arte.ok.then((ok) => {
+      if (done) return;
+      if (!ok) return finish();
+      clearTimeout(tFalha);
+      arte.im.className = 'v3-load-arte';
+      arte.im.alt = '';
+      ovl.prepend(arte.im);
+      ovl.querySelector('.v3-load-tap').textContent = root.I18N ? root.I18N.t('v3.tapSkip') : '';
+      tSegue = setTimeout(finish, 1500);
+    });
+  }
+
   // Item 3: Pop-up curto de item novo (da F4 em diante, fecha com 1 toque, nao trava jogada)
   function showNewItemPopup(info, opts) {
     if (!info || typeof document === 'undefined') return;
@@ -420,6 +477,7 @@
     newItemInfo,
     showItemLoadingCard,
     primeiraEntrada,
+    mostraTela,
     showNewItemPopup,
     runBoardEntrance,
     showAreaProgressPopup,

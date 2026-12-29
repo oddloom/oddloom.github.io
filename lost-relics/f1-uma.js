@@ -797,8 +797,8 @@
         if (sel && sel[0] === r && sel[1] === c) { esc = 1.1; g.strokeStyle = '#fff2a8'; g.lineWidth = 3; caixa(g, x - 24, y - 24, 48, 48, 12); g.stroke(); }
         const d = C * esc;
         if (alfa < 1) g.globalAlpha = alfa;
-        const im4 = o.sp && fxV4()?.peca(ESPECIAL[o.sp]), w = d * 100 / 78;
-        if (im4) g.drawImage(im4, x - w / 2, y - w / 2 + (C / 2) * (1 - sy), w, w * sy);
+        const im4 = o.sp && fxV4()?.peca(ESPECIAL[o.sp]);
+        if (im4) fxV4().poe(g, ESPECIAL[o.sp], im4, x, y + (C / 2) * (1 - sy), d, d * sy);
         else g.drawImage(caches.joias[o.v], x - d / 2, y - d / 2 + (C / 2) * (1 - sy), d, d * sy);
         if (o.sp === 'o') desenhaEspecial(o.sp, x, y + (C / 2) * (1 - sy), d);
         if (alfa < 1) g.globalAlpha = 1;

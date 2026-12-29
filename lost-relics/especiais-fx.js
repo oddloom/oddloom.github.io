@@ -63,6 +63,14 @@
   const PECAS = { lineH: 'assets/especiais-v4/foguete.webp', lineV: 'assets/especiais-v4/foguete-v.webp', barrel: 'assets/especiais-v4/bomba.webp', beetle: 'assets/especiais-v4/escaravelho.webp', idol: 'assets/especiais-v4/bola_luz.webp' };
   const pecas = {}, marcadas = {};
   const peca = kind => pecas[kind] || null;
+  // Encaixe da peça parada na casa: [lado do quadro em casas, ajuste x, ajuste y (fração do quadro)].
+  // Cada arte tem uma sobra diferente; aqui o desenho fica centrado e dentro da casa (90 a 94%).
+  const CAIXA = { lineH: [1.2, 0, 0], lineV: [1.2, 0, 0], barrel: [1.2, 0, -.01], beetle: [1.02, .03, -.1], idol: [.9, 0, 0] };
+  // (x, y) = centro da casa
+  function poe(ctx, kind, im, x, y, casaW, casaH = casaW) {
+    const [k, ax, ay] = CAIXA[kind] || [1, 0, 0], w = casaW * k, h = casaH * k;
+    ctx.drawImage(im, x - w / 2 + w * ax, y - h / 2 + h * ay, w, h);
+  }
   const iconeDe = kind => PECAS[kind === 'line' ? 'lineH' : kind] || null;
   // Os quadros ficam comprimidos na memória e só são abertos (~4 bytes por ponto) quando a peça está no tabuleiro.
   const GRUPO = nome => nome.startsWith('estouro_joia') ? 'estouro' : nome.startsWith('fog') ? 'foguete' : nome.startsWith('escaravelho') ? 'escaravelho' : (nome.startsWith('bola_luz') || nome.startsWith('raio') || nome === 'bolha_centro' || nome.startsWith('estouro_alvo_')) ? 'bola' : 'bomba';
@@ -152,7 +160,7 @@
     const k = Math.floor(t * V4.fps + 1e-6);
     if (k >= f.quadros.length || quadro(ctx, p.nome, k, x, y, size, p)) return;
     const im = p.life < p.espera && peca(p.parada); // quadros ainda chegando: segura a peça parada até a hora do efeito
-    if (im) { const w = size * 100 / V4.casa; ctx.drawImage(im, x - w / 2, y - w / 2, w, w); }
+    if (im) poe(ctx, p.parada, im, x, y, size);
   }
   // pedaço do rastro fora da moldura com transparência em degradê (uma casa de largura, telinha única reaproveitada)
   let telinha;
@@ -497,7 +505,7 @@
     }
     return novos[p.type]?.(ctx, p, x, y, size);
   }
-  const fx = { preload, sprite, idle, escala, draw, ritmo, cronograma, novos, V4, passa, peca, iconeDe, precisa, pronto, aquecer, corDe, estouroDe, estouroAlvoDe, duracao, quadro, medida };
+  const fx = { preload, sprite, idle, escala, draw, ritmo, cronograma, novos, V4, passa, peca, poe, iconeDe, precisa, pronto, aquecer, corDe, estouroDe, estouroAlvoDe, duracao, quadro, medida };
   if (typeof module !== 'undefined') module.exports = fx;
   else root.LREspeciais = fx;
 })(globalThis);

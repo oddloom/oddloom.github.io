@@ -1,5 +1,5 @@
 // Gerado por tools/build-site.js - nao editar a mao. Lost Relics offline.
-const CACHE = 'lostrelics-lite-abc739be1b';
+const CACHE = 'lostrelics-lite-0d0c266e72';
 const FILES = ["./","index.html","manifest.json"];
 self.addEventListener('install', (e) => {
   // 28/11: baixa tudo conferindo com o servidor; se faltar um arquivo, a versão anterior continua valendo

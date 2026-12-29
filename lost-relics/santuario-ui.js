@@ -176,6 +176,7 @@
     track('pet_open');
     clearInterval(tickIv); tickIv = setInterval(tick, 1000);
     render();
+    if (root.LRV3) root.LRV3.mostraTela('mascote');
   }
   function teardown() {
     stopGame(); stopWalk(); limparBanhoF1(); limparBanhoF1 = () => {}; endDrag(null);

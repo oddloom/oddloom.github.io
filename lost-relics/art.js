@@ -695,15 +695,15 @@
       ctx.restore();
     });
     const v4 = p.special && window.LREspeciais?.peca(p.special); // foguete, bomba e escaravelho (assets/especiais-v4)
-    if (v4) return sprite('v4' + p.special, S, (ctx) => { const w = p.special === 'idol' ? S * 0.92 : S * 100 / 78; ctx.drawImage(v4, -w / 2, -w / 2, w, w); });
+    if (v4) return sprite('v4' + p.special, S, (ctx) => window.LREspeciais.poe(ctx, p.special, v4, 0, 0, S));
     if (p.special === 'nova' && p.color != null) return sprite('nova' + p.color, S, (ctx) => drawNova(ctx, S, p.color));
     if (AI.pieces.chest) {
       if (p.kind === 'rock') return sprite('ar' + p.hp, S, (ctx) => drawAIPiece(ctx, 'rock' + Math.min(3, Math.max(1, p.hp)), S, 1.08));
       if (p.kind === 'artifact') return sprite('achest', S, (ctx) => drawAIPiece(ctx, 'chest', S, 1.12));
-      if (p.special === 'idol' || p.color == null) { const b = window.LREspeciais?.peca('idol'); if (b) return sprite('v4idol', S, (ctx) => { const w = S * 0.92; ctx.drawImage(b, -w / 2, -w / 2, w, w); }); }
+      if (p.special === 'idol' || p.color == null) { const b = window.LREspeciais?.peca('idol'); if (b) return sprite('v4idol', S, (ctx) => window.LREspeciais.poe(ctx, 'idol', b, 0, 0, S)); }
     }    if (p.kind === 'rock') return sprite('r' + p.hp, S, (ctx) => drawRock(ctx, S, p.hp));
     if (p.kind === 'artifact') return sprite('chest', S, (ctx) => drawChest(ctx, S));
-    if (p.special === 'idol' || p.color == null) { const b = window.LREspeciais?.peca('idol'); if (b) return sprite('v4idol', S, (ctx) => { const w = S * 0.92; ctx.drawImage(b, -w / 2, -w / 2, w, w); }); }
+    if (p.special === 'idol' || p.color == null) { const b = window.LREspeciais?.peca('idol'); if (b) return sprite('v4idol', S, (ctx) => window.LREspeciais.poe(ctx, 'idol', b, 0, 0, S)); }
     return gemSprite(p.color, S, f);
   }
   const vineSprite = (S) => sprite('seal', S, (ctx) => drawSeal(ctx, S));

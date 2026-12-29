@@ -256,6 +256,7 @@
     ui.direct = !!tab;
     if (tab === 'santuario' && root.LRSantuario) { ui.open = false; root.LRSantuario.open(); return; }
     ui.open = true;
+    ui.arteColheita = false;
     ui.tab = tab === 'harvest' ? tab : null; // null = tela inicial do Templo (2 opcoes: Colheita e Mascotes)
     ui.edit = false;
     ui.sel = null;
@@ -394,6 +395,9 @@
     rootEl.classList.toggle('tp-kfull', kfull);
     if (cardEl) cardEl.classList.toggle('kingdom-full', kfull);
     if (cardEl) cardEl.classList.toggle('farm-full', farm);
+    // arte antes da Colheita: só quando a aba é aberta, não a cada repintura
+    if (ui.tab === 'harvest' && !ui.arteColheita && root.LRV3) root.LRV3.mostraTela('colheita');
+    ui.arteColheita = ui.tab === 'harvest';
     if (!ui.tab) renderHub(body, harvestBadge, petReady, kingdomReady);
     else if (ui.tab === 'kingdom') renderKingdomTab(body, v);
     else if (ui.tab === 'harvest') { if (v.iso) renderIsoHarvestTab(body, v); else renderHarvestTab(body, v); }
