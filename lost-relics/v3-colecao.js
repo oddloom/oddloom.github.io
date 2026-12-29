@@ -270,7 +270,7 @@
       const base = 60;
       const width = measure((text.textContent || '').trim(), base, text);
       const size = Math.min(base, base * 314 / (width || 314));
-      if (arc) arc.setAttribute('d', width && width < 230 ? 'M52 135 Q240 11 428 135' : 'M52 111 Q240 41 428 111');
+      if (arc) arc.setAttribute('d', width && width < 230 ? 'M52 134 Q240 24 428 134' : 'M52 116 Q240 46 428 116');
       text.setAttribute('font-size', size); text.style.fontSize = size + 'px';
       const tp = text.querySelector('textPath');
       if (tp) { tp.setAttribute('font-size', size); tp.style.fontSize = size + 'px'; tp.setAttribute('startOffset', '50%'); }
@@ -286,7 +286,7 @@
     const saldo = opts.saldo ? opts.saldo() : opts.save.coins || 0;
     const card = openModal(
       '<header class="cl-head"><button type="button" class="cl-back" id="mBack" aria-label="' + T('close') + '"></button>' +
-      '<h2 class="cl-title lr-faixa-svg" aria-label="' + title + '"><svg viewBox="0 0 480 158" role="img" aria-hidden="true"><defs><path id="clFaixaArc" d="M52 111 Q240 41 428 111"/></defs><text class="lr-faixa-txt" font-size="52" text-anchor="middle"><textPath href="#clFaixaArc" startOffset="50%">' + title + '</textPath></text></svg></h2>' +
+      '<h2 class="cl-title lr-faixa-svg" aria-label="' + title + '"><svg viewBox="0 0 480 158" role="img" aria-hidden="true"><defs><path id="clFaixaArc" d="M52 116 Q240 46 428 116"/></defs><text class="lr-faixa-txt" font-size="52" text-anchor="middle"><textPath href="#clFaixaArc" startOffset="50%">' + title + '</textPath></text></svg></h2>' +
       '<div class="cl-saldo rk-saldo" aria-label="' + T('shop.coins') + '">' + img(COIN) + '<b>' + num(saldo) + '</b></div></header>' +
       '<div class="cl-body">' + body + '</div>' + (foot ? '<footer class="cl-foot">' + foot + '</footer>' : '')
     );

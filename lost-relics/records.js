@@ -325,7 +325,7 @@
   // Vitória aceita mas ainda sem o ponto da Guilda: a mesma prova (mesmo matchId) fica na fila. Devolve quanto esperar, ou 0 para seguir.
   function guildWait(win, body) {
     if (!body || !body.guildPointPending) return 0;
-    if (body.guildReason === 'too_fast') return Math.min(120000, Math.max(1000, +body.retryMs || 5000)) + 500;
+    if (body.guildReason === 'too_fast' && (win.guildTries || 0) < 2 && (win.guildTries = (win.guildTries || 0) + 1)) return Math.min(120000, Math.max(1000, +body.retryMs || 5000)) + 500;
     win.guildTries = (win.guildTries || 0) + 1; // server_error: 3 envios no total e desiste
     return win.guildTries < 3 ? 5000 * win.guildTries : 0;
   }
@@ -339,9 +339,9 @@
         const auth = session ? { session } : { playerId: data.playerId, token: data.token };
         const win = data.wins[0];
         let answer;
-        try { answer = await request('/level-win', { method: 'POST', body: JSON.stringify(Object.assign(auth, win, { guildTries: undefined })) }); }
+        try { answer = await request('/level-win', { method: 'POST', body: JSON.stringify(Object.assign(auth, win, { guildTries: undefined, throttles: undefined })) }); }
         catch (e) {
-          if (e.status === 429) { flushLater(Math.min(120000, (e.body && e.body.retryMs) || 30000) + 500); break; }
+          if (e.status === 429) { win.throttles = (win.throttles || 0) + 1; save(); if (win.throttles < 3) flushLater(Math.min(120000, (e.body && e.body.retryMs) || 30000) + 500); break; }
           if (e.status !== 400 && e.status !== 409) break; // sem rede ou sessão: tenta depois
           answer = e.body; // o 409 not_next (fase repetida) também traz a resposta da Guilda
         }
@@ -372,6 +372,7 @@
     try { return await request(path, options); }
     catch (e) {
       const b = e.body || {};
+      if (e.status === 409 && b.error === "already_claimed" && b.reward) throw {error:b.error,reward:b.reward};
       return fail(b.error || (e.status === 401 ? 'unauthorized' : e.status === 404 ? 'not_found' : e.status ? 'server_error' : 'offline'), b.retryMs);
     }
   }

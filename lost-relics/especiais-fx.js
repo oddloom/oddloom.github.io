@@ -430,10 +430,6 @@
   // Bola de Luz v5: inicio (0,30 s) + giro em loop ate o estouro, 60 fps
   function desenharBola(ctx, p, x, y, size) {
     const t = p.life, B = V4.bola, esc = p.escala || 1;
-    if (p.sx != null && p.slideDur > 0 && t < p.slideDur) {
-      const q = Math.max(0, Math.min(1, t / p.slideDur)), e = 1 - (1 - q) * (1 - q);
-      x += (p.sx - p.x) * (1 - e) * size; y += (p.sy - p.y) * (1 - e) * size;
-    }
     if (t < B.inicio) {
       const f = indice?.bola_luz_inicio;
       const k = f ? Math.min(f.quadros.length - 1, Math.max(0, Math.floor(t * V4.fps))) : 0;
@@ -492,7 +488,15 @@
     ctx.drawImage(fumacaSprite(), -w / 2, -w / 2, w, w); ctx.restore();
   }
   const novos = { feixe: desenharFeixe, anel: desenharAnel, fumaca: desenharFumaca, seq: desenharSeq, foguetinho: desenharFoguetinho, voo: desenharVoo, bola: desenharBola, raiov5: desenharRaioV5, raioponta: desenharRaioPonta, marcada: desenharMarcada };
-  const draw = (ctx, p, x, y, size) => novos[p.type]?.(ctx, p, x, y, size);
+  function draw(ctx, p, x, y, size) {
+    // A bola e seu anel compartilham a mesma trajetória em coordenadas da grade.
+    if (p.slideDur > 0 && p.life < p.slideDur && p.sx != null) {
+      const resto = (1 - Math.max(0, p.life / p.slideDur)) ** 2;
+      x += (p.sx - p.x) * resto * size;
+      y += (p.sy - p.y) * resto * size;
+    }
+    return novos[p.type]?.(ctx, p, x, y, size);
+  }
   const fx = { preload, sprite, idle, escala, draw, ritmo, cronograma, novos, V4, passa, peca, iconeDe, precisa, pronto, aquecer, corDe, estouroDe, estouroAlvoDe, duracao, quadro, medida };
   if (typeof module !== 'undefined') module.exports = fx;
   else root.LREspeciais = fx;

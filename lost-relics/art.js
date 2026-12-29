@@ -160,6 +160,7 @@
   let joinScheduled = false;
   function drainJoin() {
     joinScheduled = false;
+    if (root.LRBalam && root.LRBalam.emCena()) { joinScheduled = true; setTimeout(drainJoin, 400); return; } // Resgate do Balam aberto: o pacote extra espera a fase acabar
     const t0 = performance.now();
     while (joinQ.length) {
       joinQ.shift()();
@@ -714,6 +715,7 @@
   // ícones pra HUD e telas (data URL)
   const iconCache = {};
   function icon(key, px) {
+    if (key === 'vine' && window.LRTrava?.icone) return LRTrava.icone;
     const k = key + px;
     if (iconCache[k]) return iconCache[k];
     const c = mkCanvas(px, px), ctx = c.getContext('2d');

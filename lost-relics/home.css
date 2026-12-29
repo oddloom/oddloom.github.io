@@ -1,5 +1,5 @@
 /* Tela inicial: três faixas da arte (topo, meio, abas) posicionadas pelo home.js em px da arte (941 de largura) */
-html #screen-menu.home { position: fixed; inset: 0; top: 0; bottom: 0; padding: 0; gap: 0; overflow: hidden; touch-action: manipulation; --hm-safe-top: var(--safe-top, 0px); --hm-safe-bottom: var(--safe-bottom, 0px); background: #0f2a1c; }
+html #screen-menu.home { position: fixed; inset: 0; top: 0; bottom: 0; padding: 0; gap: 0; overflow: hidden; touch-action: manipulation; --hm-safe-top: var(--safe-top, 0px); --hm-safe-bottom: var(--safe-bottom, 0px); background: transparent; }
 html #screen-menu.home:not([hidden]) { display: block; }
 html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-select: none; }
 .home .hm-bg[hidden] { display: none; }

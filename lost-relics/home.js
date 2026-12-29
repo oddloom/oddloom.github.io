@@ -242,8 +242,8 @@
     return s && s.total && !s.locked ? s.done + '/' + s.total : '';
   }
 
-  function paint() {
-    if (!api || !visible) return;
+  function paint(preparando = false) {
+    if (!api || (!visible && !preparando)) return;
     const s = api.state();
     const cur = worldOf(s.level) + 1;
     setWorld(shownWorld(cur), cur);
@@ -294,7 +294,26 @@
     if (api.paintEvents) api.paintEvents();
   }
 
+  // Monta a tela atrás da logo sem iniciar a visita, os avisos ou o relógio da Home.
+  function preparar() {
+    const tela = $('screen-menu');
+    tela.inert = true;
+    tela.hidden = false;
+    paint(true);
+    layout();
+    const fontes = [...tela.querySelectorAll('img[src]')].map((img) => img.src);
+    // Usa as URLs do mundo e do CSS em vigor, inclusive versões e molduras dos eventos.
+    const fundos = '#hmBg, #hmTop, #hmBot, #hmBuilt, .v3-ev-bar, .v3-ev-btn, .v3-ev-seal';
+    for (const el of tela.querySelectorAll(fundos)) {
+      if (!el.getClientRects().length) continue;
+      const url = /^url\("(.+)"\)$/.exec(getComputedStyle(el).backgroundImage);
+      if (url) fontes.push(url[1]);
+    }
+    return root.UIART.imagensProntas(fontes);
+  }
+
   function show() {
+    $('screen-menu').inert = false;
     if (seen || drag || sliding) { seen = 0; settle(); }
     if (!visible && api.visit) api.visit(); // uma visita = da chegada na Home até sair dela
     visible = true;
@@ -345,6 +364,6 @@
     }
   }
 
-  root.LRHome = { init, show, hide, paint, reset, layout, guide, available, worldOf, templeProgress, screenNav };
+  root.LRHome = { init, preparar, show, hide, paint, reset, layout, guide, available, worldOf, templeProgress, screenNav };
   if (typeof module !== 'undefined' && module.exports) module.exports = { worldOf, templeProgress };
 })(typeof window !== 'undefined' ? window : globalThis);

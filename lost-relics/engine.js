@@ -13,6 +13,9 @@
   // O jogo usa sempre a 2. O servidor põe regraBomba: 1 na fase para conferir a jogada de quem não atualizou.
   const BOMBAS = { 1: { raio: 1, duas: true, dupla: 2 }, 2: { raio: 2, duas: false, dupla: 3 } };
   const bombaDe = (s) => BOMBAS[s.level && s.level.regraBomba === 1 ? 1 : 2];
+  // Vagoneta: é uma peça que ocupa a casa. regraVagoneta: 1 = regra antiga (a joia ficava na mesma casa); o servidor usa para
+  // conferir a jogada de quem não atualizou.
+  const vagonetaPeca = (s) => !!(s.level && s.level.cart) && s.level.regraVagoneta !== 1;
   const BEETLE_FLY = 5; // ondas de voo do Escaravelho Dourado até o alvo (5 x 0,085 s no jogo = ~0,4 s)
   const GEM_NAMES = ['ruby', 'emerald', 'sapphire', 'topaz', 'amethyst', 'diamond'];
 
@@ -91,6 +94,8 @@
       }
     }
     if (s.artifactsLeft < 0) s.artifactsLeft = 0;
+    // vagoneta: ocupa a casa inteira no começo do trilho, no lugar da joia
+    if (vagonetaPeca(s)) { const [cx, cy] = level.cart.path[0]; s.grid[cy][cx] = { id: s.nextId++, kind: 'cart' }; }
     // joias sem combinação pronta
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (!s.mask[y][x] || s.grid[y][x]) continue;
@@ -413,7 +418,7 @@
     const p = s.grid[y][x];
     return p && p.kind === 'gem' && p.special !== 'idol' && p.color != null ? p.color : -1;
   }
-  const movable = (p) => !!p && p.kind !== 'rock' && p.kind !== 'moss' && p.kind !== 'statue' && p.kind !== 'gate' && p.kind !== 'keg' && !p.vine;
+  const movable = (p) => !!p && p.kind !== 'rock' && p.kind !== 'moss' && p.kind !== 'statue' && p.kind !== 'gate' && p.kind !== 'keg' && p.kind !== 'cart' && !p.vine;
   const swappable = (p) => !!p && (p.kind === 'gem' || p.kind === 'artifact') && !p.vine;
   const isSpecial = (p) => !!p && p.kind === 'gem' && !!p.special;
 
@@ -736,6 +741,7 @@
         if (p && p.kind === 'pebble' && s.monte) continue; // Resgate do Balam: a pedra não quebra, só escorre
         if (p && p.kind === 'pebble') { s.grid[y][x] = null; drainOne(s); res.removed.push({ piece: p, x, y, wave, src: h.src }); res.score += SCORE.gem; continue; }
         if (p && p.kind === 'gate') continue;
+        if (p && p.kind === 'cart') continue; // vagoneta: nada quebra, só anda pelo trilho
         if (p && p.kind === 'keg') {
           s.grid[y][x] = null; res.score += SCORE.barrel;
           const area = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) area.push([x + dx, y + dy]);
@@ -830,6 +836,15 @@
     res.waves = wave;
     s.score += res.score;
     return res;
+  }
+
+  // A vagoneta troca de lugar com o que está na próxima casa do trilho (joia, especial ou vazio): nada se perde e não sobra buraco.
+  // Vem depois da quebra e das peças criadas nela (um especial que nasceu no trilho também passa para a casa de trás) e antes da queda.
+  function moveCart(s) {
+    const path = s.level.cart.path, from = path[s.cartI - 1], to = path[s.cartI];
+    const piece = s.grid[from[1]][from[0]], swap = s.grid[to[1]][to[0]];
+    s.grid[to[1]][to[0]] = piece; s.grid[from[1]][from[0]] = swap;
+    return { i: s.cartI, from, to, id: piece.id, swap: swap ? swap.id : null, end: s.cartI === path.length - 1 };
   }
 
   // ---------- Escaravelho Dourado: onde pousar ----------
@@ -1114,6 +1129,16 @@
   }
   const montePedra = (p) => !!p && p.kind === 'pebble';
   // casas abertas ligadas ao poço, na ordem em que a pedra chega nelas
+  function monteTap(s, c) {
+    if (!s || !s.monte || !c || s.moves <= 0 || isWon(s)) return false;
+    const [x, y] = c;
+    if (!inside(s, x, y)) return false;
+    const p = s.grid[y][x];
+    if (!swappable(p) || p.kind !== 'gem' || isSpecial(p)) return false;
+    return monteSources(s).some(([a,b]) => a === x && b === y) ||
+      [[0,-1],[1,0],[-1,0],[0,1]].some(([dx,dy]) =>
+        inside(s,x+dx,y+dy) && montePedra(s.grid[y+dy][x+dx]));
+  }
   function monteRegion(s) {
     const open = (x, y) => inside(s, x, y) && (!s.grid[y][x] || montePedra(s.grid[y][x]));
     const list = monteSources(s).filter(([x, y]) => open(x, y)), seen = new Set(list.map(([x, y]) => y * s.W + x));
@@ -1266,7 +1291,7 @@
   function activateSpecial(s, c) {
     if (!c || !inside(s, c[0], c[1])) return null;
     const p = s.grid[c[1]][c[0]];
-    if (!isSpecial(p) || !swappable(p) || flooded(s, c[1])) return null;
+    if ((!isSpecial(p) && !monteTap(s, c)) || !swappable(p) || flooded(s, c[1])) return null;
     if (p.special === 'beetle') { p.carry = null; p.swarm = 1; }
     s.moves--;
     return { hits: [{ x: c[0], y: c[1], src: 'blast' }], tap: c, at: c };
@@ -1427,6 +1452,7 @@
       res.kind = kind; res.cascade = s.cascade;
       if (s.rescue) { res.rescue = rescuePower(res, s.cascade); s.rescue.power += res.rescue; }
       yield Object.assign({ type: 'clear' }, res);
+      if (res.cart && vagonetaPeca(s)) yield Object.assign({ type: 'cart' }, moveCart(s));
       if (res.gates) yield { type: 'gates', cells: res.gates };
       if (res.phase2) yield { type: 'phase2' };
       if (res.revived) yield { type: 'revived' };
@@ -1848,6 +1874,52 @@
       if (inside(s, x, y + 1) && swapIsValid(s, [x, y], [x, y + 1])) return [[x, y], [x, y + 1]];
     }
     return null;
+  }
+  // Dica das primeiras fases: a troca válida que mais aproxima das metas. Olha só a 1ª limpeza, a que o jogador consegue
+  // enxergar: joga numa cópia e não conta cascata nem peça que ainda vai cair.
+  function goalLeft(s, g) {
+    if (g.type === 'score') return Math.max(0, g.target - s.score);
+    if (g.type === 'sand') return sandLeft(s);
+    if (g.type === 'moss') return countKind(s, 'moss');
+    if (g.type === 'light') return darkLeft(s);
+    return Math.max(0, g.target - g.count);
+  }
+  // plain: só combinação simples, sem criar especial (a 1ª aula ensina a juntar 3)
+  // mid: a do meio entre as que avançam, para ajudar sem jogar pela pessoa
+  function goalMove(s, plain, mid) { const g = goalSearch(s, plain, mid); let mv; while (mv === undefined) mv = g.next().value; return mv; }
+  // a mesma conta, uma troca por vez: o jogo vai chamando a cada quadro e a tela não engasga quando a dica acende
+  function* goalSearch(s, plain, mid) {
+    const open = s.goals.map((g, i) => (goalDone(s, g) ? null : [i, Math.max(1, goalLeft(s, g))])).filter(Boolean);
+    const hp = (q) => q.bosses.reduce((n, b) => n + Math.max(0, b.hp), 0), hp0 = hp(s);
+    const chests = (q) => { // casas que os baús ainda têm de descer (vazio logo abaixo já conta; vazio sob rocha ou cipó preso, não: ali o baú não passa)
+      let n = 0;
+      for (let y = 0; y < q.H; y++) for (let x = 0; x < q.W; x++) if (q.grid[y][x]?.kind === 'artifact') for (let k = y + 1, stuck = false; k < q.H; k++) {
+        const p = q.grid[k][x];
+        if (p && !movable(p)) { stuck = true; n += 2; } // soltar a rocha ou o cipó também é avanço
+        else if (p || stuck) n++;
+      }
+      return n;
+    };
+    const chest0 = open.some(([i]) => s.goals[i].type === 'artifact') ? chests(s) : 0;
+    const list = [];
+    for (const mv of allMoves(s)) {
+      const c = cloneState(s), start = doSwap(c, mv[0], mv[1]);
+      if (!start) continue;
+      let made = 0, gain = 0, match = false;
+      for (const e of resolve(c, start)) if (e.type === 'clear') { made = e.created.length; match = true; break; }
+      if (plain && made) continue;
+      for (const [i, left] of open) gain += (left - goalLeft(c, c.goals[i])) / left;
+      if (hp0) gain += (hp0 - hp(c)) / hp0;
+      if (chest0) gain += Math.max(0, chest0 - chests(c)) / chest0;
+      list.push([gain + made * 0.02 + Math.max(mv[0][1], mv[1][1]) * 1e-4, gain, mv, match]); // empate: a mais baixa, que mexe mais no tabuleiro
+      yield;
+    }
+    list.sort((a, b) => b[0] - a[0]);
+    const good = mid ? list.filter((m) => m[1] > 0) : [];
+    let pick = good[good.length >> 1] || list[0];
+    // empurrar o baú 1 casa também avança; se uma combinação desce o mesmo tanto, ela ensina mais
+    if (good.length && !pick[3]) { const same = good.filter((m) => m[3] && Math.abs(m[1] - pick[1]) < 1e-9); pick = same[same.length >> 1] || pick; }
+    for (;;) yield pick ? pick[2] : null;
   }
   function shuffle(s) {
     const cells = [];
@@ -2568,8 +2640,8 @@
   const api = {
     ICON_SHOP_AT, ICON_AT, ICON_AT_OLD, ICON_IDS, iconPhase, iconVer, iconVisible, iconsSync,
     DIAMOND_RATE, convertDiamonds, blueWin, ERA, resetProgress, TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
-    mergeSaves, mergeBlue, blueFloor, floorValue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, monteRoute, monteRegion, monteBest, monteLeft, monteUseful, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
-    collectArtifacts, collectPebbles, doSwap, activateSpecial, swapIsValid, resolve, runAll, allMoves, findMove, shuffle, tamborShuffle, chuvaTargets, treasureRush,
+    mergeSaves, mergeBlue, blueFloor, floorValue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, monteRoute, monteRegion, monteTap, monteBest, monteLeft, monteUseful, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
+    collectArtifacts, collectPebbles, doSwap, activateSpecial, swapIsValid, resolve, runAll, allMoves, findMove, goalMove, goalSearch, shuffle, tamborShuffle, chuvaTargets, treasureRush,
     BATTLE_HP, colunasPorAlvo, battleTarget, battleHit, battleAdvanceField, battleRemaining, battleClearHits,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isSpecial, flooded, isExit, bossPos, bossCells, countKind, countCocoons,
     specialArea, matchThrough, beetleTarget, BEETLE_FLY,

@@ -13,7 +13,7 @@
     base: V4 + 'base-pedra.webp', plaque: V4 + 'placa-logo.webp',
     conchL: V3 + 'vitoria_concha_esq.png', conchR: V3 + 'vitoria_concha_dir.png',
     pedestal: V4 + 'pedestal.webp', lid: LIDDIR + 'tampa.webp', front: LIDDIR + 'base.webp',
-    heap: V4 + 'tesouro.webp', light: V4 + 'luz.webp',
+    heap: V4 + 'tesouro.webp', heapCoins: V4 + 'tesouro-moedas.webp', light: V4 + 'luz.webp',
     rays: V3 + 'vitoria_raios_sol.png', btn: V3 + 'botao_verde_largo.png',
     ribbon: V4 + 'titulo.webp',
     torch: V4 + 'tocha.webp', garland: V4 + 'bandeirolas.webp',
@@ -35,8 +35,80 @@
     preloaded = true;
     Object.values(ART).concat(FIREWORKS, CONFETTI).forEach(img);
   }
-  // baixa e decodifica com folga depois da abertura, para a entrada não engasgar na primeira vitória
-  if (typeof setTimeout === 'function') setTimeout(preload, 4000);
+  // As molduras também são usadas via CSS. Antecipar antes das partículas.
+  const loaded = (im) => im.complete && im.naturalWidth > 0;
+  function decode(im) {
+    if (im.decode) return im.decode().catch(() => {});
+    if (im.complete) return Promise.resolve();
+    return new Promise((resolve) => {
+      im.addEventListener('load', resolve, { once: true });
+      im.addEventListener('error', resolve, { once: true });
+    });
+  }
+  // A arte principal é pedida quando a fase abre (game.js), com prioridade alta, e não no boot:
+  // em rede lenta os pedidos do boot ficavam na fila atrás do jogo e a vitória abria sem a arte.
+  let lidBlob = null;
+  function lidBytes(priority) {
+    if (!lidBlob) {
+      lidBlob = fetch(ART.lid, { priority: priority || 'high' }).then((r) => { if (!r.ok) throw 0; return r.blob(); });
+      lidBlob.catch(() => { lidBlob = null; });
+    }
+    return lidBlob;
+  }
+  // a tampa é a maior peça (1 MB): continua sendo baixada no boot, sem prioridade, como antes
+  if (typeof setTimeout === 'function' && typeof fetch === 'function' && typeof createImageBitmap === 'function') {
+    setTimeout(() => lidBytes('low').catch(() => {}), 4000);
+  }
+  let early = false;
+  function antecipar() {
+    if (early) return;
+    early = true;
+    const ask = (src) => {
+      let im = cache.get(src);
+      if (!im) { im = new Image(); im.fetchPriority = 'high'; im.decoding = 'async'; im.src = src; cache.set(src, im); }
+      return decode(im);
+    };
+    // a ordem é a da fila em rede lenta: cenário e baú primeiro, enfeites depois
+    const waits = [ART.bg, ART.plaque, ART.ribbon, ART.btn, ART.plate, ART.front, ART.pedestal, ART.base,
+      ART.heapCoins, ART.heap].map(ask);
+    waits.push(typeof createImageBitmap === 'function' && typeof fetch === 'function' ? lidBytes().catch(() => {}) : ask(ART.lid));
+    waits.push(...[ART.garland, ART.torch, ART.light, ART.rays, ART.conchL, ART.conchR, ART.blue, ART.coin].map(ask));
+    Promise.all(waits).then(preload); // as partículas vêm depois
+  }
+
+  // O limite vale para o conjunto, mesmo se uma resposta nunca terminar.
+  async function bounded(tasks, ms) {
+    let timer;
+    try {
+      await Promise.race([Promise.all(tasks), new Promise((resolve) => { timer = setTimeout(resolve, ms); })]);
+    } finally { clearTimeout(timer); }
+  }
+
+  async function prepareScene(el, lidReady) {
+    const button = img(ART.btn), plate = img(ART.plate);
+    const pictures = [...el.querySelectorAll('img'), button, plate];
+    await bounded([...pictures.map(decode), lidReady], 2800);
+    if (!el.isConnected) return;
+
+    // Só a cena afetada usa as molduras alternativas já existentes no jogo.
+    const backups = [];
+    function replace(selector, src) {
+      const node = el.querySelector(selector);
+      if (loaded(node)) return;
+      node.src = src;
+      backups.push(decode(node));
+    }
+    function background(im, selector, src) {
+      if (loaded(im)) return;
+      el.querySelectorAll(selector).forEach((node) => { node.style.backgroundImage = 'url(' + src + ')'; });
+      backups.push(decode(img(src)));
+    }
+    replace('.wv4-plaque', V3 + 'vitoria_placa_logo.png');
+    replace('.wv4-ribbon', LR + 'placa-titulo.webp');
+    background(button, '.wv4-btn', 'assets/santuario/ui/btn-jade.webp');
+    background(plate, '.wv4-bal, .wv4-chip', LR + 'placa-prata.webp');
+    if (backups.length) await bounded(backups, 800);
+  }
 
   const reduced = () => !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
     document.documentElement.classList.contains('reduce-motion');
@@ -45,6 +117,13 @@
   const easeInOut = (k) => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 
   let cur = null;
+
+  // a folha da tampa e grande: desenhar direto da <img> decodificava na hora e segurava a tela por ~0,25 s
+  function lidSheet() {
+    const comum = () => { const im = img(ART.lid); return decode(im).then(() => loaded(im) ? im : null); };
+    if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') return comum();
+    return lidBytes().then((b) => createImageBitmap(b)).catch(comum);
+  }
 
   const smalls = new Map();
   function small(im, size) {
@@ -195,8 +274,10 @@
   }
 
   function playWinV3(o) {
-    preload();
     closeNow();
+    // Tentar novamente os arquivos que falharam na cena anterior.
+    for (const [src, im] of cache) if (im.complete && !im.naturalWidth) cache.delete(src);
+    preload();
     const T = o.T;
     const fmt = o.fmt || ((n) => String(Math.round(+n || 0)));
     const quiet = reduced();
@@ -210,7 +291,9 @@
     return new Promise((resolve) => {
       const el = document.createElement('div');
       el.id = 'winV3';
-      el.className = 'wv4' + (quiet ? ' wv4-quiet' : '');
+      el.className = 'wv4';
+      el.inert = true;
+      el.style.visibility = 'hidden';
       el.setAttribute('role', 'dialog');
       el.setAttribute('aria-modal', 'true');
       el.setAttribute('aria-label', T('gem.win'));
@@ -238,7 +321,7 @@
             '<div class="wv4-relic wv4-en">' + pic('wv4-pedestal', ART.pedestal) +
               '<div class="wv4-chest"><i class="wv4-cshadow"></i><div class="wv4-cstage"><i class="wv4-contato"></i>' +
                 '<canvas class="wv4-lid" width="' + LID.w + '" height="' + LID.h + '"></canvas>' +
-                pic('wv4-luz', ART.light) + pic('wv4-tesouro', ART.heap) + pic('wv4-front', ART.front) +
+                pic('wv4-luz', ART.light) + pic('wv4-tesouro', blue > 0 ? ART.heap : ART.heapCoins) + pic('wv4-front', ART.front) +
               '</div></div>' +
             '</div>' +
           '</div>' +
@@ -267,7 +350,7 @@
       const later = (fn, ms) => timers.push(setTimeout(() => { if (cur && cur.el === el) fn(); }, ms));
       const clearTimers = () => { timers.forEach(clearTimeout); timers.length = 0; };
       const sound = (k, a) => { if (o.sound) try { o.sound(k, a); } catch (e) {} };
-      let done = false, finished = false, openedAt = performance.now(), doneAt = 0, lastPing = 0;
+      let done = false, finished = false, openedAt = Infinity, doneAt = 0, lastPing = 0;
       const on = (s) => { const n = typeof s === 'string' ? $(s) : s; if (n) n.classList.add('is-in'); };
 
       const counter = (kind, total, gain) => {
@@ -345,18 +428,18 @@
           fx.sparks(w * px, h * py, 22, colors[i % 3], 46 * u, 2.8);
         }, delay);
       }
-      const sheet = img(ART.lid), lidCtx = $('.wv4-lid').getContext('2d');
+      let sheet = null; // folha da tampa ja decodificada fora da linha principal
+      const lidCtx = $('.wv4-lid').getContext('2d');
       let lidDeg = 0, lidFrame = -1, lidRaf = 0;
       function drawLid(deg) {
         lidDeg = deg;
         const i = clamp(Math.round(deg / LID.step), 0, LID.count - 1);
-        if (i === lidFrame || !sheet.complete || !sheet.naturalWidth) return;
+        if (i === lidFrame || !sheet) return;
         lidFrame = i;
         lidCtx.clearRect(0, 0, LID.w, LID.h);
         lidCtx.drawImage(sheet, (i % LID.cols) * LID.w, Math.floor(i / LID.cols) * LID.h, LID.w, LID.h, 0, 0, LID.w, LID.h);
       }
-      drawLid(0);
-      sheet.decode().then(() => drawLid(lidDeg), () => {});
+      const lidReady = lidSheet().then((b) => { if (!cur || cur.el !== el) { if (b && b.close) b.close(); return; } sheet = b; drawLid(lidDeg); });
       // o monte sobe de dentro do bau enquanto a tampa sai da frente
       function treasure(deg) {
         const k = clamp((deg - 36) / 68, 0, 1), e = 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
@@ -403,7 +486,7 @@
           }
           const coin = small(img(coinSrc), 96), gem = small(img(ART.blue), 96);
           for (let i = 0; i < 12; i++) {
-            const isGem = i % 4 === 3, side = i % 2 ? 1 : -1;
+            const isGem = blue > 0 && i % 4 === 3, side = i % 2 ? 1 : -1;
             fx.add({ kind: 'loot', im: isGem ? gem : coin, ratio: isGem ? .86 : 1, x: c.x + rnd(-c.w * .2, c.w * .2), y: my, vx: side * rnd(10, 36) * u, vy: rnd(-96, -62) * u, g: 210 * u, spin: isGem ? 0 : rnd(8, 12), phase: rnd(0, 6), rot: rnd(-.4, .4), size: rnd(6, 8.4) * u, life: rnd(.75, 1), delay: rnd(0, .18) });
           }
         }, 600); // o clarao e as moedas so saem com a tampa ja levantada
@@ -467,9 +550,11 @@
       }
 
       const btn = $('#btnWinContinue');
+      let skipRequested = false;
       btn.onclick = (ev) => {
         ev.stopPropagation();
         if (finished) return;
+        if (openedAt === Infinity) { skipRequested = true; return; }
         if (!done) { skip(); return; }
         // toque duplo em cima do "pular" não fecha a cena sem o jogador ver o prêmio
         if (performance.now() - doneAt < 250) return;
@@ -486,53 +571,61 @@
       root.addEventListener('resize', onResize);
       cur = {
         el, leaving: false,
-        stop() { LRV3.cobre = false; clearTimers(); cancelAnimationFrame(lidRaf); fx.destroy(); root.removeEventListener('resize', onResize); },
+        stop() { LRV3.cobre = false; clearTimers(); if (sheet && sheet.close) sheet.close(); sheet = null; cancelAnimationFrame(lidRaf); fx.destroy(); root.removeEventListener('resize', onResize); },
       };
-      fit();
-      if (document.fonts) document.fonts.ready.then(() => { if (el.isConnected) fitArc(el); }); // mede de novo com a fonte carregada
-      $('.wv4-floor').style.setProperty('--intro-y', (el.clientHeight * 0.53 - $('.wv4-floor').getBoundingClientRect().top) + 'px');
+      function start() {
+        if (!cur || cur.el !== el || !el.isConnected) return;
+        el.inert = false;
+        el.style.visibility = '';
+        if (quiet) el.classList.add('wv4-quiet');
+        openedAt = performance.now();
+        fit();
+        if (document.fonts) document.fonts.ready.then(() => { if (el.isConnected) fitArc(el); }); // mede de novo com a fonte carregada
+        $('.wv4-floor').style.setProperty('--intro-y', (el.clientHeight * 0.53 - $('.wv4-floor').getBoundingClientRect().top) + 'px');
 
-      if (quiet) {
-        skip();
-        return;
+        if (quiet || skipRequested) {
+          skip();
+          return;
+        }
+
+        /* ---------- roteiro ---------- */
+        requestAnimationFrame(() => { if (el.isConnected) el.classList.add('wv4-open'); });
+        later(() => { LRV3.cobre = true; }, 520); // a cena ja cobre a tela inteira: o jogo para de desenhar o tabuleiro
+        later(() => { sound('conch'); on('.wv4-floor'); }, 140);
+        later(() => on('.wv4-banner'), 260);
+        later(() => on('.wv4-word'), 520);
+        later(() => {
+          const w = el.clientWidth, h = el.clientHeight, u = unit();
+          confetti(34, -10, h * .72, -1.12, .34, 300 * u, .15);
+          confetti(34, w + 10, h * .72, -2.02, .34, 300 * u, .15);
+          rain(26);
+        }, 380);
+        for (let i = 0; i < 6; i++) firework(i, 360 + i * 170);
+        later(() => on('.wv4-skip'), 700);
+
+        // prêmio: a placa sai, o terraço desce e a relíquia sobe
+        const T2 = 1800;
+        later(() => {
+          $('.wv4-intro').classList.add('is-out');
+          el.classList.add('wv4-stage2');
+          $('.wv4-floor').classList.add('is-floor');
+          on('.wv4-hud'); on('.wv4-garland');
+        }, T2);
+        later(() => on('.wv4-title'), T2 + 230);
+        later(() => { on('.wv4-relic'); on('.wv4-rays'); el.querySelectorAll('.wv4-torch').forEach(on); }, T2 + 260);
+        later(shakeChest, T2 + 720);
+        later(openChest, T2 + 1120);
+        const T3 = T2 + 2100; // as moedas saem do bau ja aberto
+        later(() => {
+          el.querySelectorAll('.wv4-chip').forEach(on);
+          let end = 500;
+          let delay = 160;
+          if (blue > 0) { end = Math.max(end, flyReward('blue', blue, blueCount, delay)); delay += 420; }
+          if (coins > 0) end = Math.max(end, flyReward('coins', coins, coinCount, delay));
+          later(() => { coinCount.set(); blueCount.set(); settle(); }, end);
+        }, T3);
       }
-
-      /* ---------- roteiro ---------- */
-      requestAnimationFrame(() => { if (el.isConnected) el.classList.add('wv4-open'); });
-      later(() => { LRV3.cobre = true; }, 520); // a cena ja cobre a tela inteira: o jogo para de desenhar o tabuleiro
-      later(() => { sound('conch'); on('.wv4-floor'); }, 140);
-      later(() => on('.wv4-banner'), 260);
-      later(() => on('.wv4-word'), 520);
-      later(() => {
-        const w = el.clientWidth, h = el.clientHeight, u = unit();
-        confetti(34, -10, h * .72, -1.12, .34, 300 * u, .15);
-        confetti(34, w + 10, h * .72, -2.02, .34, 300 * u, .15);
-        rain(26);
-      }, 380);
-      for (let i = 0; i < 6; i++) firework(i, 360 + i * 170);
-      later(() => on('.wv4-skip'), 700);
-
-      // prêmio: a placa sai, o terraço desce e a relíquia sobe
-      const T2 = 1800;
-      later(() => {
-        $('.wv4-intro').classList.add('is-out');
-        el.classList.add('wv4-stage2');
-        $('.wv4-floor').classList.add('is-floor');
-        on('.wv4-hud'); on('.wv4-garland');
-      }, T2);
-      later(() => on('.wv4-title'), T2 + 230);
-      later(() => { on('.wv4-relic'); on('.wv4-rays'); el.querySelectorAll('.wv4-torch').forEach(on); }, T2 + 260);
-      later(shakeChest, T2 + 720);
-      later(openChest, T2 + 1120);
-      const T3 = T2 + 2100; // as moedas saem do bau ja aberto
-      later(() => {
-        el.querySelectorAll('.wv4-chip').forEach(on);
-        let end = 500;
-        let delay = 160;
-        if (blue > 0) { end = Math.max(end, flyReward('blue', blue, blueCount, delay)); delay += 420; }
-        if (coins > 0) end = Math.max(end, flyReward('coins', coins, coinCount, delay));
-        later(() => { coinCount.set(); blueCount.set(); settle(); }, end);
-      }, T3);
+      prepareScene(el, lidReady).then(start, start);
     });
   }
 
@@ -559,6 +652,7 @@
   }
 
   LRV3.playWinV3 = playWinV3;
+  LRV3.anteciparWin = antecipar;
   LRV3.closeWinV3 = closeWinV3;
   LRV3.winFliesRewards = true; // o jogo não repete o voo na Home
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1020,26 +1020,35 @@
 }
 
 /* ---------- Item 5b: Colecao de Reliquias (pagina inteira) ---------- */
-/* Arte do proprio jogo: fundo e placas da Loja, pedra do Santuario, cartas e medalhoes do v3 */
-html .modal:has(.card.cl-pg) { padding: 0 !important; top: 0 !important; bottom: 0 !important; background: #0b1512; }
+/* Fundo limpo em magenta-vinho (inspirado na Colecao do Royal Kingdom) + molduras de pedra, pergaminho e ouro do jogo */
+html .modal:has(.card.cl-pg) { padding: 0 !important; top: 0 !important; bottom: 0 !important; background: #2c0b1c; }
 html .modal .card.cl-pg { --jade: #0f2a26; --ink: #43260c;
   position: relative; box-sizing: border-box; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; border-image: none; border-radius: 0; box-shadow: none; filter: none; animation: none; overflow: hidden;
   display: flex; flex-direction: column; gap: 0; padding: calc(var(--safe-top) + 8px) max(10px, var(--safe-right)) var(--safe-bottom) max(10px, var(--safe-left));
-  background: linear-gradient(180deg, rgba(6,22,20,.52), rgba(6,20,18,.3) 30%, rgba(5,16,14,.74)), url(assets/loja-nova/fundo.webp) center top / cover no-repeat; color: #fff6df; text-align: center; font-family: 'Baloo 2', 'Switzer', sans-serif; }
+  background:
+    radial-gradient(115% 56% at 50% 6%, rgba(214, 92, 150, .40), rgba(126, 38, 82, 0) 64%),
+    radial-gradient(125% 88% at 50% 46%, rgba(0, 0, 0, 0) 52%, rgba(28, 4, 16, .40) 100%),
+    repeating-linear-gradient(45deg, rgba(255, 224, 168, .028) 0 1px, transparent 1px 22px),
+    repeating-linear-gradient(-45deg, rgba(255, 224, 168, .028) 0 1px, transparent 1px 22px),
+    linear-gradient(180deg, #8a2f5c 0%, #6b2247 48%, #431429 100%);
+  color: #fff6df; text-align: center; font-family: 'Baloo 2', 'Switzer', sans-serif; }
 html .modal .card.cl-pg::before, html .modal .card.cl-pg::after { display: none; }
-html .modal .card.cl-pack, html .modal .card.cl-guide { background: linear-gradient(180deg, rgba(4,16,15,.72), rgba(4,14,13,.55) 45%, rgba(4,13,12,.82)), url(assets/loja-nova/fundo.webp) center top / cover no-repeat; }
+html .modal .card.cl-pack, html .modal .card.cl-guide {
+  background:
+    radial-gradient(95% 55% at 50% 42%, rgba(190, 74, 128, .34), rgba(44, 11, 28, 0) 68%),
+    linear-gradient(180deg, #5e1e3f 0%, #451530 50%, #2a0b1c 100%); }
 .cl-pg > * { width: 100%; max-width: 460px; margin-inline: auto; box-sizing: border-box; flex: none; }
 html:lang(ja) .cl-pg { word-break: auto-phrase; }
 .cl-pg button { font-family: inherit; -webkit-tap-highlight-color: transparent; cursor: pointer; }
 .cl-pg button:active { transform: scale(.96); }
 .cl-pg p, .cl-pg h2, .cl-pg h3 { margin: 0; padding: 0; background: none; border: 0; text-shadow: none; letter-spacing: 0; }
 
-.cl-head { display: grid; grid-template-columns: 48px minmax(0, 1fr) 100px; align-items: center; gap: 4px; }
-.cl-back { width: 48px; height: 48px; padding: 0; border: 0; background: url(assets/ui-lr/btn-voltar.webp) center / contain no-repeat; }
-html .modal .card.cl-pg .cl-title { position: static; width: 100%; max-width: 210px; aspect-ratio: 480 / 158; justify-self: center; display: flex; align-items: center; justify-content: center; padding: 0 15% 3%; box-sizing: border-box;
+.cl-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
+.cl-back { justify-self: start; width: 48px; height: 48px; padding: 0; border: 0; background: url(assets/ui-lr/btn-voltar.webp) center / contain no-repeat; }
+html .modal .card.cl-pg .cl-title { position: static; width: min(186px, calc(100vw - 226px)); max-width: 186px; aspect-ratio: 480 / 158; justify-self: center; display: flex; align-items: center; justify-content: center; padding: 0 15% 3%; box-sizing: border-box;
   background: url(assets/loja-nova/faixa_titulo.webp) center / 100% 100% no-repeat; font: 800 19px/1 'Baloo 2', 'Switzer', sans-serif; color: #fff5d2; text-shadow: 0 2px 0 #261406, 0 0 4px #261406; }
 .cl-title span { display: block; text-wrap: balance; }
-.cl-saldo { position: relative; justify-self: end; width: 100px; aspect-ratio: 443 / 187; background: url(assets/loja-nova/contador_moedas.webp) center / contain no-repeat; }
+.cl-saldo { position: relative; justify-self: end; width: 96px; aspect-ratio: 443 / 187; background: url(assets/loja-nova/contador_moedas.webp) center / contain no-repeat; }
 .cl-saldo img { position: absolute; left: 7%; top: 18%; width: 27%; opacity: 0; }
 .cl-saldo b { position: absolute; left: 38%; right: 8%; top: 50%; transform: translateY(-50%); font: 800 16px/1.2 'Baloo 2', 'Switzer', sans-serif; color: #fff5d0; white-space: nowrap; text-shadow: 0 1px 2px #1c0f04; }
 
@@ -1212,9 +1221,13 @@ html .modal .card.cl-pg.fim .cl-sum { transition: opacity .3s .4s; opacity: 1; }
 @keyframes clGira { to { transform: rotate(360deg); } }
 @keyframes clSalta { from { opacity: 0; transform: scale(.3); } }
 
+@media (max-width: 380px) {
+  .cl-saldo { width: 90px; } .cl-saldo b { font-size: 15px; }
+  html .modal .card.cl-pg .cl-title { width: min(168px, calc(100vw - 208px)); }
+}
 @media (max-width: 345px) {
-  .cl-head { grid-template-columns: 44px minmax(0, 1fr) 88px; }
-  .cl-back { width: 44px; height: 44px; } .cl-saldo { width: 88px; } .cl-saldo b { font-size: 14px; }
+  .cl-back { width: 42px; height: 42px; } .cl-saldo { width: 82px; } .cl-saldo b { font-size: 13.5px; }
+  html .modal .card.cl-pg .cl-title { width: min(142px, calc(100vw - 192px)); }
   .cl-sets, .cl-cards { border-width: 18px; gap: 8px 5px; }
   .cl-hero { grid-template-columns: 84px minmax(0, 1fr); } .cl-gems { width: 80px; }
   html .modal .card.cl-pg .cl-row p { font-size: 15px; }

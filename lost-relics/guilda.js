@@ -25,7 +25,7 @@
     sair: () => ['POST', '/guild/leave', {}],
     membros: () => ['GET', '/guild/members'],
     membro: (targetPlayerId, action) => ['POST', '/guild/member/action', { targetPlayerId, action }],
-    conversa: (sinceId) => ['GET', '/guild/chat?sinceId=' + encodeURIComponent(sinceId || 0) + '&limit=40'],
+    conversa: (sinceId, until) => ['GET', '/guild/chat?sinceId=' + encodeURIComponent(sinceId || 0) + '&limit=40&page=1&until=' + (until || 0)],
     escrever: (m) => ['POST', '/guild/chat/send', m], // { presetId }, { stickerId } ou { text }
     aceitar: () => ['POST', '/guild/terms/accept', {}],
     denunciar: (targetType, targetId, reason) => ['POST', '/guild/report', { targetType, targetId, reason }], // targetType: guild, player ou message
@@ -395,6 +395,19 @@
   }
   // só com a aba aberta e o app na frente; ao sair, para. Quem marca o ritmo é o servidor (nextPollMs):
   // trocar de aba ou voltar ao app só busca na hora se esse prazo já passou
+  async function paginas(cursor, ativa) {
+    const msgs = new Map();
+    let r, until = 0;
+    for (let i = 0; i < 3 && ativa(); i++) {
+      r = await dados('conversa', cursor, until);
+      until = until || r.until;
+      for (const m of r.messages || []) if (m.id > (+cursor || 0)) msgs.set(m.id, m);
+      const next = msgs.size && Math.max(...msgs.keys());
+      if (!r.more || !until || next <= (+cursor || 0) || next >= until) break;
+      cursor = next;
+    }
+    return Object.assign({}, r, {messages: [...msgs.values()]});
+  }
   async function atualiza(ja) {
     para();
     if (!naConversa() || busca || S.semConta) return;
@@ -403,7 +416,7 @@
     busca = true;
     const v = vez, C = S.conv; let espera = 13000;
     try {
-      const r = await (conversa ? dados('conversa', C ? C.ultimo : '') : dados('vidas'));
+      const r = await (conversa ? paginas(C ? C.ultimo : 0, () => v === vez && naConversa()) : dados('vidas'));
       if (v !== vez || !raiz) return;
       espera = Math.max(2000, r.nextPollMs || 13000);
       if (r.nextRequestMs != null) S.pedirEm = Date.now() + r.nextRequestMs;
@@ -484,7 +497,7 @@
   function cobra(chave, manda, credita) {
     const id = vales()[chave] || novoId();
     guardaVale(chave, id);
-    const chegou = (x) => { if (vales()[chave] === id) { guardaVale(chave); credita(x); } return x; }; // duas respostas do mesmo claimId: só a primeira credita
+    const chegou = (x) => { if (vales()[chave] === id) { if (meuId() !== chave.split("|")[0]) return x; credita({...x, localClaim:id}); guardaVale(chave); falhas.delete(chave); } return x; }; // duas respostas do mesmo claimId: só a primeira credita
     return manda(id).then(chegou, (er) => {
       if (codigo(er) === 'already_claimed' && er.reward) return chegou(er); // já constava como pego: quem decide se credita é a marca no save
       if (ACABOU.includes(codigo(er))) guardaVale(chave);
@@ -493,7 +506,7 @@
   }
   const cobraVidas = (requestId, de) => cobra([meuId(), 'vidas', requestId].join('|'), (id) => dados('pegarVidas', requestId, id), (x) => {
     const n = x.livesGranted || 0;
-    if (n > 0) { api.lives(n); voaVidas(n, de); }
+    if (n > 0 && api.lives(n, x.localClaim) !== false) voaVidas(n, de);
   });
   const cobraBau = (week, tier, credita) => cobra([meuId(), week, tier].join('|'), (id) => dados('pegarBau', week, tier, id), (x) => credita(x.reward));
   // Marca no save: "semana:baú". Função pura (regra-do-premio.mjs do servidor); o jogo grava moedas, itens e marca juntos.
@@ -509,14 +522,15 @@
     return reward;
   }
   // prêmio cuja resposta se perdeu: busca em silêncio. O baú da semana atual fica com a aba Baú, que mostra a abertura
+  const falhas = new Map();
   let buscando = false;
   async function buscaPerdidos() {
     if (buscando) return;
     buscando = true;
     for (const chave of Object.keys(vales())) {
       const [quem, w, alvo] = chave.split('|');
-      if (quem !== meuId() || (S.bau && w === String(S.bau.week))) continue;
-      try { await (w === 'vidas' ? cobraVidas(alvo) : cobraBau(w, +alvo, (premio) => api.reward(w, +alvo, premio, null, 200))); } catch (e) { if (codigo(e) === 'offline') break; }
+      if ((falhas.get(chave) || 0) >= 3 || quem !== meuId() || (S.bau && w === String(S.bau.week))) continue;
+      try { await (w === 'vidas' ? cobraVidas(alvo) : cobraBau(w, +alvo, (premio) => api.reward(w, +alvo, premio, null, 200))); } catch (e) { if (codigo(e) === 'offline') break; falhas.set(chave, (falhas.get(chave) || 0) + 1); }
     }
     buscando = false;
   }
@@ -555,12 +569,13 @@
     abre(T('gl.phrases'), figs, el('div', 'gl-frases', ...FRASES.map((k) => botao(T('gl.f.' + k), 'gl-caixa', manda({ presetId: k }))))).classList.add('alta');
   }
   async function mandar(m, b) {
-    const r = await comRegras(b, () => dados('escrever', m).then((x) => { S.eu.termsAccepted = true; recebe(x); return x; }));
+    m.clientId = m.clientId || novoId();
+    const r = await comRegras(b, () => dados('escrever', m).then((x) => { delete m.clientId; S.eu.termsAccepted = true; recebe(x); return x; }));
     return r;
   }
   function recebe(r) {
     if (!raiz) return;
-    if (r.message && S.conv) { if (!S.conv.msgs.some((x) => x.id === r.message.id)) S.conv.msgs.push(r.message); pintaPapo(true); }
+    if (r.message && S.conv) { if (!S.conv.msgs.some((x) => x.id === r.message.id)) S.conv.msgs.push(r.message); S.conv.msgs = S.conv.msgs.slice(-100); pintaPapo(true); }
   }
   function balao(m) {
     const meu = souEu(m.playerId);

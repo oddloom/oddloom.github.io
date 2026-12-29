@@ -3,48 +3,56 @@ html #hud.bl { position: fixed; inset: 0; display: block; max-width: none; width
 html #hud.bl::before, html #hud.bl::after { display: none; }
 html #hud.bl > :not(#blPanel) { display: none !important; }
 #blPanel { display: none; }
-html #hud.bl > #blPanel { display: block; position: absolute; inset: 0; --bl-h: 50px; }
-html #hud.bl > #blPanel.baixa { --bl-h: 43px; }
-#blPanel > * { position: absolute; top: calc(var(--safe-top, 0px) + 5px); }
-.bl-conta { left: var(--bl-poco); transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 5px; height: var(--bl-h); aspect-ratio: 228 / 104; background: url('assets/balam/pilula.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 3px 5px rgba(0,0,0,.65)); }
-.bl-conta i { width: calc(var(--bl-h) * .42); height: calc(var(--bl-h) * .42); background: url('assets/fase1/uma/pedrinhas.webp') 0 0 / 600% 100% no-repeat; filter: brightness(1.75) sepia(.25) drop-shadow(0 1px 1px #000); }
-.bl-conta b, .bl-mov b { font: 400 calc(var(--bl-h) * .5)/1 'Anton', 'Baloo 2', sans-serif; color: #fff6d8; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 #3a1d05, 0 0 5px rgba(0,0,0,.8); }
-.bl-conta b { min-width: 2ch; text-align: center; }
-.bl-mov { right: calc(var(--bl-dir) + var(--bl-h) + 6px); display: grid; place-items: center; width: var(--bl-h); height: var(--bl-h); background: url('assets/balam/medalhao.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 3px 5px rgba(0,0,0,.65)); }
-.bl-mov b { display: block; font-size: calc(var(--bl-h) * .48); }
+html #hud.bl > #blPanel { display: block; position: absolute; inset: 0; --bl-h: 34px; }
+html #hud.bl > #blPanel.baixa { --bl-h: 30px; }
+#blPanel > * { position: absolute; top: calc(var(--safe-top, 0px) + 4px); }
+#blPanel.baixa > * { top: calc(var(--safe-top, 0px) + 3px); }
+.bl-mov { right: calc(var(--bl-dir) + var(--bl-h) + 5px); display: grid; place-items: center; width: var(--bl-h); height: var(--bl-h); background: url('assets/balam/medalhao.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 2px 4px rgba(0,0,0,.7)); }
+.bl-mov b { display: block; font: 400 calc(var(--bl-h) * .52)/1 'Anton', 'Baloo 2', sans-serif; color: #fff6d8; font-variant-numeric: tabular-nums; text-shadow: 0 1.5px 0 #3a1d05, 0 0 4px rgba(0,0,0,.85); }
 .bl-mov.perigo b { color: #ff6b52; }
 .bl-mov.perigo { animation: blPulsa .8s ease-in-out infinite; }
 @keyframes blPulsa { 50% { transform: scale(1.1); } }
-#blPanel .bl-pausa { right: var(--bl-dir); width: var(--bl-h); height: var(--bl-h); min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: url('assets/balam/pausa.webp') center / 100% 100% no-repeat; box-shadow: none; cursor: pointer; pointer-events: auto; filter: drop-shadow(0 3px 5px rgba(0,0,0,.65)); }
+#blPanel .bl-pausa { right: var(--bl-dir); width: var(--bl-h); height: var(--bl-h); min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: url('assets/balam/pausa.webp') center / 100% 100% no-repeat; box-shadow: none; cursor: pointer; pointer-events: auto; filter: drop-shadow(0 2px 4px rgba(0,0,0,.7)); }
+#blPanel .bl-pausa::after { content: ''; position: absolute; inset: -6px; } /* area de toque confortavel no celular mesmo com icone compacto */
 #blPanel .bl-pausa:active { transform: scale(.94); }
 #blPanel.some > * { visibility: hidden; }
 #blPanel.fim .bl-pausa { pointer-events: none; opacity: .5; }
-.bl-dica { left: 50%; top: calc(var(--bl-oy) + var(--bl-cs) * 5) !important; transform: translateX(-50%); display: grid; place-items: center; width: calc(var(--bl-cs) * 7.7); aspect-ratio: 800 / 215; background: url('assets/balam/faixa.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); animation: blDica .35s cubic-bezier(.3,1.5,.5,1) both; }
+#blPanel.lite .bl-mov, #blPanel.lite .bl-pausa, #blPanel.lite .bl-dica { filter: none; } /* GPU leve em aparelhos LITE (ex.: Redmi) */
+.bl-dica { left: 50%; top: calc(var(--bl-oy) + var(--bl-cs) * 6.5) !important; transform: translateX(-50%); display: grid; place-items: center; width: min(max(calc(var(--bl-cs) * 9.0), 300px), 100vw - 8px); aspect-ratio: 800 / 215; font-family: 'Baloo 2', var(--f-body), sans-serif; background: url('assets/balam/faixa.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); animation: blDica .35s cubic-bezier(.3,1.5,.5,1) both; }
 .bl-dica[hidden] { display: none; }
-.bl-dica span { width: 66%; margin-top: -3%; text-align: center; text-wrap: balance; font: 800 calc(var(--bl-cs) * .37)/1.12 'Baloo 2', var(--f-body), sans-serif; color: #fff3cf; text-shadow: 0 2px 2px #2b1204, 0 0 6px #2b1204; }
+.bl-dica svg { display: block; width: 100%; height: 100%; overflow: visible; } /* o texto segue o arco da faixa: curva() em resgate-balam.js */
+.bl-dica text { font-family: inherit; font-weight: 800; fill: #fff6da; stroke: #3a1a05; stroke-width: 6.5px; stroke-linejoin: round; paint-order: stroke; }
 @keyframes blDica { from { opacity: 0; transform: translateX(-50%) scale(.8); } }
 
 html .modal .card.bl-card, html.ui-kit .modal .card.bl-card { --q: min(92vw, 372px, 62vh, 100vw - 32px); display: flex; flex-direction: column; align-items: center; gap: 10px; width: var(--q); max-width: none; min-height: 0; max-height: none; margin: auto; padding: 0; border: 0; border-image: none; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 html .card.bl-card::before, html .card.bl-card::after { display: none; }
-.bl-quadro { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; width: var(--q); height: calc(var(--q) * 1.137); padding: calc(var(--q) * .335) calc(var(--q) * .2) calc(var(--q) * .2); background: url('assets/balam/painel.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 12px 18px rgba(0,0,0,.6)); }
-html .card.bl-card .bl-quadro h2 { position: static; width: 100%; margin: 0; padding: 0; background: none; border: 0; font: 400 calc(var(--q) * .06)/1.05 var(--f-display), serif; letter-spacing: 0; text-transform: none; text-align: center; text-wrap: balance; color: #ffe39a; text-shadow: 0 2px 2px #2b1204, 0 0 8px #2b1204; }
+.bl-quadro { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; width: var(--q); height: calc(var(--q) * 1.137); padding: calc(var(--q) * .335) calc(var(--q) * .2) calc(var(--q) * .2); background: url('assets/balam/painel.webp') center / 100% 100% no-repeat; }
+html .card.bl-card .bl-quadro h2 { position: static; width: 100%; margin: 0; padding: 0; background: none; border: 0; font: 400 calc(var(--q) * .056)/1.08 var(--f-display), serif; letter-spacing: 0; text-transform: none; text-align: center; text-wrap: balance; color: #4a1703; text-shadow: 0 1px 0 rgba(255,232,186,.75); }
 .bl-quadro > * { flex: none; }
-.bl-quadro .bl-heroi { flex: 0 1 auto; /* texto longo encolhe o personagem, nunca a moldura */ min-height: 0; height: calc(var(--q) * .26); width: auto; margin: 2px 0; object-fit: contain; filter: drop-shadow(0 4px 5px rgba(0,0,0,.6)); }
-html .card.bl-card .bl-quadro p { width: 100%; margin: 0; font: 700 calc(var(--q) * .04)/1.25 var(--f-body), sans-serif; text-align: center; text-wrap: balance; color: #fff3da; text-shadow: 0 1px 2px #2b1204, 0 0 5px #2b1204; }
+.bl-quadro .bl-heroi { flex: 0 1 auto; /* texto longo encolhe o personagem, nunca a moldura */ min-height: 0; height: calc(var(--q) * .26); width: auto; margin: 2px 0; object-fit: contain; }
+html .card.bl-card .bl-quadro p { width: 100%; margin: 0; font: 700 calc(var(--q) * .04)/1.25 var(--f-body), sans-serif; text-align: center; text-wrap: balance; color: #3a1604; text-shadow: 0 1px 0 rgba(255,232,186,.6); }
 .bl-premio { display: flex; align-items: center; gap: 5px; margin-top: 4px; }
 .bl-premio img { width: calc(var(--q) * .075); height: auto; }
-.bl-premio b { font: 400 calc(var(--q) * .07)/1 'Anton', sans-serif; color: #ffe07a; text-shadow: 0 2px 0 #3a1d05, 0 0 6px #2b1204; }
+.bl-premio b { font: 400 calc(var(--q) * .07)/1 'Anton', sans-serif; color: #4a1703; text-shadow: 0 1px 0 rgba(255,232,186,.75); }
 .bl-bts { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
 html .card.bl-card .bl-bts button { width: auto; min-width: 0; min-height: 0; max-width: none; margin: 0; padding: 0 9%; border: 0; border-radius: 0; box-shadow: none; background: center / 100% 100% no-repeat; font-family: 'Baloo 2', var(--f-body), sans-serif; font-weight: 800; letter-spacing: 0; text-transform: none; line-height: 1.05; color: #fff8e0; text-shadow: 0 2px 2px rgba(0,30,10,.9); cursor: pointer; }
 html .card.bl-card .bl-bts .bl-sim { width: calc(var(--q) * .72); height: calc(var(--q) * .205); background-image: url('assets/balam/botao-verde.webp'); font-size: calc(var(--q) * .067); padding: 0 10% 0 4.8%; translate: 3.6% 0; } /* a arte do botão tem folga só na direita */
 html .card.bl-card .bl-bts .bl-nao { width: calc(var(--q) * .46); height: calc(var(--q) * .165); padding: 0 4.5%; background-image: url('assets/balam/botao-turquesa.webp'); font-size: calc(var(--q) * .046); }
 html .card.bl-card .bl-bts button:active { transform: scale(.96); }
 .bl-voo { position: fixed; inset: 0; z-index: 99990; pointer-events: none; overflow: hidden; }
-.bl-saldo { position: absolute; left: 50%; top: calc(var(--safe-top, 0px) + 6px); transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; aspect-ratio: 300 / 104; background: url('assets/balam/pilula.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 3px 5px rgba(0,0,0,.65)); animation: blSaldo .25s ease-out; }
+.bl-saldo { position: absolute; left: 50%; top: calc(var(--safe-top, 0px) + 6px); transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; aspect-ratio: 300 / 104; background: url('assets/balam/pilula.webp') center / 100% 100% no-repeat; animation: blSaldo .25s ease-out; }
 .bl-saldo img { width: 22px; height: 22px; object-fit: contain; }
 .bl-saldo b { font: 400 21px/1 'Anton', 'Baloo 2', sans-serif; color: #fff6d8; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 #3a1d05, 0 0 5px rgba(0,0,0,.8); }
-.bl-moeda { position: absolute; left: 0; top: 0; width: 30px; height: 30px; object-fit: contain; will-change: transform; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+.bl-moeda { position: absolute; left: 0; top: 0; width: 30px; height: 30px; object-fit: contain; will-change: transform; }
 @keyframes blSaldo { from { opacity: 0; } }
 .chal-balam .chal-scene { background-position: center 40%; }
 .chal-balam .chal-scene img { position: absolute; right: 9%; bottom: 26%; height: 66%; width: auto; z-index: 1; filter: drop-shadow(0 4px 6px #000); }
 @media (prefers-reduced-motion: reduce) { .bl-mov.perigo, .bl-dica, .bl-saldo { animation: none; } }
+.bl-cortina { position: fixed; inset: 0; z-index: 58; background: #050706; transition: opacity .28s ease; } /* esconde a montagem da cena; abre quando os quadros ficam lisos */
+.bl-cortina.abre { opacity: 0; pointer-events: none; }
+html .card.bl-card.sem-arte .bl-quadro h2, html .card.bl-card.sem-arte .bl-quadro p, .bl-card.sem-arte .bl-premio b { color: #fff6d8; text-shadow: 0 2px 3px #000; } /* rede caída: sem a moldura, o texto continua legível no escuro */
+
+/* Evita sombras aninhadas e camada gigante no modal sobre o tabuleiro em movimento. */
+html #modal:has(.card.bl-card) { top: 0; bottom: 0; padding: max(16px, var(--safe-top)) 16px max(16px, var(--safe-bottom)); background: rgba(4,3,2,.78); box-shadow: none; animation: none; }
+html .modal .card.bl-card { filter: none; animation: none; }
+body:has(.modal:not([hidden]) .bl-convite) #btnPlay { visibility: hidden; pointer-events: none; }

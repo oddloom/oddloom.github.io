@@ -803,8 +803,9 @@
         const seaEl = document.createElement('div');
         seaEl.className = 'mm-sea';
         seaEl.innerHTML = '<div class="mm-sea-a" style="background-image:url(' + seaUrl + ')"></div>';
-        view.insertBefore(seaEl, scene);
+        scene.prepend(seaEl);
       }
+      if (hasSea) sizeSea(topH, botH);
       window._LRMapaDebug = {
         id, hasSea,
         getCam: () => ({ min: cam.min, max: cam.max, scale: cam.scale, pos, W: w.mapa.largura, H: w.mapa.altura, vw: view.clientWidth, vh: view.clientHeight }),
@@ -820,6 +821,16 @@
       } else {
         paint(cam.focus(focus, false));
       }
+    }
+    // o mar cobre, em coordenadas do mapa, tudo o que a câmera consegue mostrar (zoom mínimo e arrasto máximo)
+    function sizeSea(topH, botH) {
+      const sea = scene.querySelector('.mm-sea');
+      if (!sea) return;
+      const s = cam.min * cam.scale, [x1, y1, x2, y2] = w.mapa.costa?.caixa || [0, 0, w.mapa.largura, w.mapa.altura];
+      const px = Math.max(0, view.clientWidth / s - (x2 - x1)) + 256;
+      const py = Math.max(0, view.clientHeight / s - (y2 - y1)) + (topH + botH) / s + 256;
+      const l = Math.floor((x1 - px) / 640) * 640, t = Math.floor((y1 - py) / 640) * 640;
+      Object.assign(sea.style, { inset: 'auto', left: l + 'px', top: t + 'px', width: (x2 + px - l) + 'px', height: (y2 + py - t) + 'px' });
     }
     function place(el,[x,y,r,b]){
       Object.assign(el.style,{left:x+'px',top:y+'px',width:r-x+'px',height:b-y+'px'});
@@ -931,7 +942,11 @@
       const btn=document.createElement('button');
       btn.className='area-chest';btn.setAttribute('aria-label',tr(a.nome_chave)+' +'+a.bau.blue);
       btn.style.cssText='position:absolute;right:4%;bottom:16%;width:22%;padding:0;border:none;background:transparent;z-index:55';
-      const icon=image(base+w.icones.bau_area,'');icon.style.width='100%';btn.append(icon);board.append(btn);
+      // o baú fica preso à tela (não ao terreno): a pedra pintada e a sombra dão o chão dele
+      const ground=document.createElement('span');ground.className='area-chest-shadow';
+      const stone=image('assets/ui-lr/dr-pedra.webp','area-chest-stone');
+      const icon=image(base+w.icones.bau_area,'area-chest-art');btn.append(ground,stone,icon);board.append(btn);
+      if(!calm()&&btn.animate)btn.animate([{transform:'translateY(-70px) scale(.4)',opacity:0},{transform:'translateY(0) scale(1.12,.88)',opacity:1,offset:.6},{transform:'translateY(-10px) scale(.95,1.05)',offset:.8},{transform:'none',opacity:1}],{duration:700,delay:500,easing:'ease-out',fill:'backwards'});
       window.LRBauArea?.preload();
       btn.onclick=async()=>{
         if(building||busy||btn.disabled)return;

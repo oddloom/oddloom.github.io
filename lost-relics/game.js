@@ -338,6 +338,14 @@
     if (s >= 3600) return Math.floor(s / 3600) + 'h' + String(Math.floor((s % 3600) / 60)).padStart(2, '0');
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   };
+  function guildEnergy(n, id) {
+    energyNow();
+    const marks = save.energy.guildClaims || {};
+    if (id && marks[id]) return false;
+    if (id) save.energy.guildClaims = Object.fromEntries([...Object.entries(marks), [id, 1]].slice(-128));
+    addEnergy(n);
+    return true;
+  }
   function addEnergy(k) { energyNow(); save.energy.n += k; persist(); paintEnergy(); scheduleNotes(); }
   // cobra 1 energia (se a fase cobra) e segue com go(cobrou?); sem energia abre a janela de energia
   function payEnergy(id, hard, go, back) {
@@ -831,6 +839,7 @@
     card.querySelector('#mLater').onclick = () => { Sound.play('click'); done(); };
     card.querySelector('#mUse').focus({ preventScroll: true });
   }
+  const ticketPremios = (card) => LR.ticketPrizes(card).map((p, i) => ({ itens: ticketItems(i + 1, card), marco: !!p.mark }));
   function openTicket(back) {
     if (!ticketUnlocked() || ticketSyncPending || !popFree() || ticketOpen() || !window.TicketAventura) return false;
     const st = ticketNow();
@@ -841,7 +850,7 @@
       dia: st.day,
       carimbos: st.stamps,
       resgatado: !st.due,
-      premios: LR.ticketPrizes(st.card).map((p, i) => ({ itens: ticketItems(i + 1, st.card), marco: !!p.mark })),
+      premios: ticketPremios(st.card),
       pausado: st.paused,
       numero: String(st.card * LR.TICKET_DAYS + st.day).padStart(6, '0'),
       calmo: calm(),
@@ -1064,12 +1073,140 @@
     if (!r.ok) throw Object.assign(new Error(j.error || 'http_' + r.status), { status: r.status });
     return j;
   }
+  // Piloto negociado pelo Worker para uma conta. A fila é privada deste
+  // aparelho. Reserva e ID entram na mesma gravação antes do primeiro envio.
+  function boostNotice(kind) {
+    const texts = {
+      pt: ['Aguardando conexão', 'Saldo insuficiente', 'Compra não salva'],
+      en: ['Waiting for connection', 'Not enough coins', 'Purchase not saved'],
+      es: ['Esperando conexión', 'Saldo insuficiente', 'Compra sin guardar'],
+      fr: ['Connexion en attente', 'Solde insuffisant', 'Achat non enregistré'],
+      de: ['Warte auf Verbindung', 'Zu wenig Münzen', 'Kauf nicht gespeichert'],
+      it: ['Attendo la connessione', 'Saldo insufficiente', 'Acquisto non salvato'],
+      id: ['Menunggu koneksi', 'Koin tidak cukup', 'Pembelian gagal disimpan'],
+      ja: ['接続を待っています', 'コインが足りません', '購入を保存できません'],
+      hi: ['कनेक्शन की प्रतीक्षा है', 'सिक्के कम हैं', 'खरीद सेव नहीं हुई']
+    };
+    showPraise((texts[I18N.lang] || texts.en)[kind], 'info');
+  }
+  function boostPending(item) {
+    return save.boostLocal?.ops.some(op => op.item === item);
+  }
+  function boostHeld(op) {
+    return Number.isSafeInteger(op?.held) ? op.held : op.price;
+  }
+  const boostOrigins = new Map();
+  function reserveBoost(it, src) {
+    const q = save.boostLocal;
+    if (!q || !cloud || save.coins < it.price || boostPending(it.id)) return false;
+    try {
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+      const ops = q.ops.concat({ id, item: it.id, price: it.price, held: it.price });
+      const next = { ...save, coins: save.coins - it.price, boostLocal: { owner: q.owner, ops } };
+      LRStorage.setItem(SAVE_KEY, JSON.stringify(next));
+      Object.assign(save, next);
+      boostOrigins.set(id, src);
+      return true;
+    } catch (e) { return false; }
+  }
+  function applyBoostReply(r, sent) {
+    const q = save.boostLocal, d = r?.delta, ack = r?.ack || [];
+    if (!q || q.owner !== r?.boostOwner || !d || d.base !== (save.boostRev || 0) ||
+        !Number.isSafeInteger(d.rev) || d.rev <= d.base || !Array.isArray(d.changes) ||
+        ack.length !== sent.length || sent.some((op, i) => q.ops[i]?.id !== op.id ||
+          ack[i]?.id !== op.id || !['ok', 'insufficient'].includes(ack[i].status))) throw Error('boost_reply');
+    // A diferença inclui também compras do outro aparelho. Recompõe o saldo bruto
+    // sem reservas locais, aplica os débitos confirmados e reserva só o que couber.
+    let gross = save.coins + q.ops.reduce((n, op) => n + boostHeld(op), 0);
+    const items = { ...save.items };
+    for (const { item, cost, n } of d.changes) {
+      if (!BAR_ORDER.includes(item) || !Number.isSafeInteger(cost) || cost <= 0 ||
+          !Number.isSafeInteger(n) || n <= 0) throw Error('boost_change');
+      gross -= cost;
+      items[item] = (items[item] || 0) + n;
+    }
+    let avail = Math.max(0, gross);
+    const rest = q.ops.slice(sent.length).map(op => {
+      const held = Math.min(avail, op.price);
+      avail -= held;
+      return { id: op.id, item: op.item, price: op.price, held };
+    });
+    const next = { ...save, coins: avail, items, boostRev: d.rev,
+      boostLocal: { owner: q.owner, ops: rest } };
+    LR.iconsSync(next, { shop: 1 });
+    LRStorage.setItem(SAVE_KEY, JSON.stringify(next));
+    const change = next.coins - save.coins;
+    Object.assign(save, next);
+    if (change > 0) gainFx('coins', change, null, 60);
+    if (ack.some(a => a.status === 'insufficient')) boostNotice(1);
+    if (scene === 'play') {
+      ack.forEach((a, i) => {
+        if (a.status !== 'ok') return;
+        const k = sent[i].item;
+        giftFlying.add(k);
+        flyToSlot(k, boostImg(SHOP.find(it => it.id === k), 80), boostOrigins.get(a.id), 1,
+          () => { giftFlying.delete(k); updateHammerBtn(); Sound.play('star'); });
+      });
+      updateHammerBtn();
+    }
+    ack.forEach(a => boostOrigins.delete(a.id));
+    paintWallet();
+  }
+  // Por sessão, uma resposta de cada vez. Um pedido em voo pode ser seguido
+  // por outra compra. Nunca subir uma foto com moedas apenas reservadas.
+  let boostFlight = Promise.resolve();
+  async function syncBoost(c) {
+    for (let i = 0; i < 6 && cloud === c; i++) {
+      const q = save.boostLocal, sent = q?.ops || [];
+      let r;
+      try {
+        if (sent.length) {
+          r = await cloudCall('/cloud/boost', {
+            session: c.session, boostOwner: q.owner, base: save.boostRev || 0,
+            ops: sent.map(({ id, item, price }) => ({ id, item, price }))
+          });
+        } else {
+          const { boostLocal, ...data } = save;
+          r = await cloudCall('/cloud/save', { session: c.session, boostOwner: boostLocal?.owner, data });
+        }
+      } catch (e) {
+        if (e.status === 409 && e.message === 'boost_busy') continue;
+        throw e;
+      }
+      if (cloud !== c) return;
+      if (sent.length || r.delta) { applyBoostReply(r, sent); continue; }
+      if (save.boostLocal?.ops.length) continue;
+      if (q && r.boostOwner !== q.owner) throw Error('boost_owner');
+      if (r.boostOwner && !q) {
+        save.boostLocal = { owner: r.boostOwner, ops: [] };
+        if (r.data?.boostRev) acceptBoostWallet(r.data);
+      }
+      applyCloud(r.data);
+      return;
+    }
+    if (cloud === c) cloudPush();
+  }
+  function acceptBoostWallet(data) {
+    save.boostRev = data.boostRev;
+    save.coins = data.coins;
+    save.items = { ...save.items, ...data.items };
+    for (const k of BAR_ORDER) save.items[k] = data.items?.[k] || 0;
+  }
   function cloudPush(now) {
     try { if (!CLOUD_ON || !cloud) return; } catch (e) { return; } // persist() pode rodar antes deste bloco existir
     clearTimeout(cloudTimer);
-    const go = () => cloudCall('/cloud/save', { session: cloud.session, data: save }).then((r) => applyCloud(r && r.data)).catch((e) => { if (e.status === 401) { cloud = null; lsSet(CLOUD_KEY, 'null'); paintAccount(); } });
+    const c = cloud;
+    const go = () => {
+      boostFlight = boostFlight.then(() => syncBoost(c)).catch(e => {
+        if (cloud !== c) return;
+        if (e.status === 401) { cloud = null; lsSet(CLOUD_KEY, 'null'); paintAccount(); }
+        else if (save.boostLocal?.ops.length && !e.status) boostNotice(0);
+      });
+      return boostFlight;
+    };
     if (now) return go(); else cloudTimer = setTimeout(go, 4000);
   }
+  window.addEventListener('online', () => { if (save.boostLocal?.ops.length) cloudPush(true); });
   // a resposta do servidor já vem juntada com o outro aparelho: entra aqui sem recarregar a página
   function applyCloud(data, join) {
     if (!data || typeof data !== 'object') return;
@@ -1112,7 +1249,19 @@
     const who = ownerTag(idToken), had = lsGet(OWNER_KEY) || '';
     const owner = !who || !had ? '' : had === who ? 'same' : 'other';
     // antes de ligar a nuvem: junta pelo critério do login (LR.loginMerge); o resultado sobe logo abaixo
-    if (r.data) applyCloud(r.data, (mine, account) => LR.loginMerge(mine, account, owner));
+    // Uma resposta perdida já pode estar no login. Primeiro acertar os
+    // recibos da mesma conta. Nunca transferir reservas para outro titular.
+    const sameBoost = r.boostOwner && save.boostLocal?.owner === r.boostOwner;
+    if (!sameBoost) {
+      if (save.boostLocal?.ops.length) throw Error('boost_pending');
+      delete save.boostLocal;
+      delete save.boostRev;
+      if (r.boostOwner) {
+        save.boostLocal = { owner: r.boostOwner, ops: [] };
+        if (r.data?.boostRev) acceptBoostWallet(r.data);
+      }
+      if (r.data) applyCloud(r.data, (mine, account) => LR.loginMerge(mine, account, owner));
+    }
     if (who) lsSet(OWNER_KEY, who);
     cloud = { session: r.session, name: r.name || '' };
     lsSet(CLOUD_KEY, JSON.stringify(cloud));
@@ -1139,6 +1288,11 @@
   }
   async function googleLogout() {
     const c = cloud; cloud = null; lsSet(CLOUD_KEY, 'null');
+    if (save.boostLocal && !save.boostLocal.ops.length) {
+      delete save.boostLocal;
+      delete save.boostRev;
+      try { LRStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
+    }
     try { const sl = SocialLogin(); if (sl) await sl.logout({ provider: 'google' }); else if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); } catch (e) {}
     if (c) cloudCall('/cloud/logout', { session: c.session }).catch(() => {});
   }
@@ -1418,6 +1572,24 @@
   // v2 PARTE C: o motor já quebrou tudo; até a hora de cada acerto o desenho segue mostrando a peça/piso de antes
   let held = new Map(), heldPiso = new Map();
   let shake = 0, hint = null, idle = 0, selected = null, drag = null, usedExtra = false, praiseLevel = 0, glintClock = 0;
+  // Dica com autonomia (nudging). own = jogadas seguidas feitas sem seguir a dica; seq = dicas seguidas em sequência;
+  // bad = trocas inválidas seguidas; at = quando a dica acendeu.
+  // Fases 1-5: a melhor jogada da meta; se a pessoa continua parada, as duas joias mostram a direção. 6-10: uma jogada mediana da meta, só brilho.
+  // 11+: a dica de sempre. Depois de 3 dicas seguidas, a espera cresce: pensar passa a valer mais que esperar.
+  const pace = { own: 0, seq: 0, bad: 0, at: 0 };
+  const paceOn = () => !!level && Number.isInteger(level.id) && level.id <= 10 && !level.hard && !level.hook && !level.monte;
+  let paceBusca = null, paceAchou; // procura da próxima dica: uma troca por quadro enquanto a pessoa pensa
+  function pacePensa() { paceBusca = paceBusca || LR.goalSearch(state, false, level.id > 5); return (paceAchou = paceBusca.next().value); }
+  const paceWait = () => pace.bad >= 2 ? 1.5 : pace.seq >= 3 ? [6.5, 8, 10][Math.min(2, pace.seq - 3)] : Math.min(8, (level.id <= 5 ? 5 : 6.5) + pace.own * 0.75);
+  // 2 pulsos e uma pausa, para não virar pisca-pisca; com menos movimento, brilho parado
+  function pacePulse() {
+    if (calm()) return 0.6;
+    if (!paceOn() || tutorialMove) return 0.5 - 0.5 * Math.cos(now * Math.PI * 2 / 0.9);
+    const t = (now - pace.at) % 3.6;
+    return t < 2.2 ? 0.5 - 0.5 * Math.cos(t * Math.PI * 2 / 1.1) : 0;
+  }
+  const paceMore = () => paceOn() && level.id <= 5 && !tutorialMove && (pace.bad >= 2 || now - pace.at > 3.6); // reforço
+  const paceLean = () => paceMore() && !calm() ? 0.13 * pacePulse() : 0;
   const tkAbertos = document.getElementsByClassName('tk-ovl'); // lista viva: consultada a cada quadro sem varrer a página
   const modalOpen = () => !$('modal').hidden || tkAbertos.length > 0 || !!$('lr-ranking') || !!$('winV7');
   const runMode = () => level && (level.rescue ? 'rescue' : level.weekly ? 'weekly' : level.hard ? 'hard' : 'normal');
@@ -1921,6 +2093,11 @@
       auto: autoLessons(id), iconOf: lessonImg,
     }) : null;
     runStats = { items: !!(boosts && Object.values(boosts).some(Boolean)), cascade: 0, left: 0, specials: 0, corridaFlames: 0 };
+    // Carrega a arte com antecedência para o aviso já abrir sobre a tábua pintada.
+    if (v3NewItem && typeof Image !== 'undefined') {
+      const fontes = ['assets/ui-lr/dz-tabua-lisa.webp', 'assets/loja-nova/faixa_titulo.webp', v3NewItem.icon];
+      for (const src of fontes) if (src) new Image().src = src;
+    }
     pfAttempt(id, Ld);
     coinConts = 0;
     loseDim = 0; vaseFlights = []; pendingStartSpecials = [];
@@ -1935,6 +2112,7 @@
     RUIN_KEYS.forEach(nodeImgObj);
     if (level.portals) { nodeImgObj('portal0'); nodeImgObj('portal1'); }
     if (level.river) { nodeImgObj('rioagua'); nodeImgObj('rioseta'); }
+    const cartOk = level.cart && cartReady();
     vis = new Map(); held.clear(); heldPiso.clear(); dying = []; parts = []; floats = []; glints = []; bossAnims = []; bossFlash = []; serpTrail = []; bombTick = {}; threads = []; barShown = null; barHp = null; barHitT = -9;
     // fase de chefe: já carrega toda a arte dele (vidas, golpe, morte), senão o 1º golpe aparece sem desenho
     if (level.bossKind || level.scarab) { // chefe ou enxame de escaravelhos em fase comum
@@ -1942,13 +2120,15 @@
       nodeImgObj('sshield'); nodeImgObj('jstone'); nodeImgObj('ostone'); nodeImgObj('alump');
       ['hpbar', 'hpgreen', 'hpred', 'hpcrack', 'name_' + bossKindOf(level)].forEach(nodeImgObj);
     }
-    hint = null; selected = null; drag = null; usedExtra = false; idle = 0; shake = hitPause = 0;
+    hint = null; selected = null; drag = null; usedExtra = false; idle = 0; pace.own = pace.seq = pace.bad = 0; pace.last = null; shake = hitPause = 0; // o ritmo da dica recomeça a cada fase
     KAI.blinkAt = now + 2 + Math.random() * 2; KAI.happyUntil = 0; KAI.seqUntil = 0; KAI.img = ''; KAI.perdeu = false; if (window.LROncaHud) LROncaHud.reiniciar(); // prévia v7: rosto do Kai recomeça
     scene = 'play';
     // prévia v7: a tela da fase nova espera o pacote da arte carregar (com a logo de espera, se demorar)
     // arte antes da fase: campanha a cada fase nova (menos a 1ª, que tem vídeo e tutorial, e menos ao tentar de novo);
     // nos outros modos, só quando estreia um item. O pacote da fase carrega por trás dela.
     const pacote = v7Ready();
+    // arte da vitória: só depois do pacote da fase, sem ninguém esperar por ela
+    Promise.resolve(pacote).finally(() => window.LRV3?.anteciparWin?.());
     const campanha = Number.isInteger(id);
     if (window.LRV3 && (campanha ? id > 1 && LRV3.primeiraEntrada(id) : v3NewItem)) {
       await LRV3.showItemLoadingCard(v3NewItem, {
@@ -1959,6 +2139,7 @@
     }
     await withSpin(pacote, () => V7.p); // 18/12: a logo enche pelos bytes (antes ficava parada em 0% e parecia travada)
     if (level !== Ld || scene !== 'play' || !state) return;
+    if (cartOk) { await withSpin(cartOk); if (level !== Ld || scene !== 'play' || !state) return; }
     refreshBackdrop();
     paintV7HUD();
     $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; tutState.open = false; $('hud').hidden = false;
@@ -1984,6 +2165,11 @@
       await withSpin(f1.c.pronto);
       if (level !== Ld || scene !== 'play' || !state) return;
     }
+    if (level.monte) { // Resgate do Balam: a cena é pintada atrás da cortina; as joias só caem depois que ela abre
+      await LRBalam.cortina();
+      if (level !== Ld || scene !== 'play' || !state) return;
+      vis = new Map(); boardEnterT = now;
+    }
     if (id === 1 && firstStarting) document.body.classList.add('f1-ready');
     const proms = [];
     for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
@@ -2008,7 +2194,7 @@
     if (level.rescue) { if (rgAskIntro && scene === 'play' && level === Ld) rgIntro(); }
     else if (level.hook && scene === 'play' && level === Ld) f1Guide();
     else if (scene === 'play' && level === Ld && (firstLesson() || lessonKind === 'v3f1' || lessonKind === 'v3f2' || lessonKind === 'v3f3')) {
-      const lm = lessonKind === 'v3f3' ? [[3, 3], [4, 3]] : lessonKind === 'v3f2' ? lessonMove(state, 'line') : LR.findMove(state);
+      const lm = lessonKind === 'v3f3' ? [[3, 3], [4, 3]] : lessonKind === 'v3f2' ? lessonMove(state, 'line') : LR.goalMove(state, true) || LR.findMove(state);
       if (lm) {
         runStats.tutorial = true;
         tutorialMove = lm; hint = lm;
@@ -2304,7 +2490,7 @@
   canvas.addEventListener('pointerdown', (e) => {
     Sound.init();
     if (scene !== 'play' || busy || modalOpen()) return;
-    idle = 0; hint = tutorialMove || null;
+    idle = 0; pace.last = hint || pace.last; hint = tutorialMove || null;
     const c = cellAt(e.clientX, e.clientY);
     if (activeBooster) {
       if (!c) { cancelBooster(); return; }
@@ -2327,7 +2513,7 @@
     const p = state.grid[c[1]][c[0]];
     if (!LR.swappable(p)) { selected = null; if (p) nudge(p, c); return; }
     selected = c;
-    drag = { x: e.clientX, y: e.clientY, c, tapSpecial: LR.isSpecial(p) };
+    drag = { x: e.clientX, y: e.clientY, c, tapSpecial: LR.isSpecial(p) || LR.monteTap(state, c) };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -2387,7 +2573,7 @@
 
   async function tryActivateSpecial(a, dirCell) {
     const pa = state && state.grid[a[1]] && state.grid[a[1]][a[0]];
-    if (!LR.isSpecial(pa) || !LR.swappable(pa)) return;
+    if ((!LR.isSpecial(pa) && !LR.monteTap(state, a)) || !LR.swappable(pa)) return;
     if (tutorialMove && !(lessonKind === 'beetle' && pa.special === 'beetle')) {
       hint = tutorialMove;
       nudge(pa, a);
@@ -2414,6 +2600,7 @@
       await tween(va, { s: 1 }, 0.07);
     }
     weeklyReplay.push([a[0], a[1], a[0], a[1]]);
+    paceMoved(a, a);
     await finishPlayMove(start);
   }
 
@@ -2427,13 +2614,22 @@
     }, 'lin');
   }
 
+  // seguiu a dica: conta para a sequência. Jogou por conta própria ou ignorou: sai da sequência e, se já jogava sozinho, a próxima demora mais
+  function paceMoved(a, b) {
+    const m = pace.last, same = (p, q) => p[0] === q[0] && p[1] === q[1];
+    if (tutorialMove) pace.own = 0;
+    else if (m && ((same(a, m[0]) && same(b, m[1])) || (same(a, m[1]) && same(b, m[0])))) { pace.own = 0; pace.seq++; }
+    else { pace.own = pace.seq >= 3 ? 0 : pace.own + 1; pace.seq = 0; }
+    pace.bad = 0; pace.last = null; hint = null;
+  }
   async function trySwap(a, b) {
     const pa = state.grid[a[1]][a[0]], pb = state.grid[b[1]][b[0]];
     if (!LR.swappable(pa)) return;
     if (tutorialMove) {
       const [ta, tb] = tutorialMove;
       const same = (x, y) => x[0] === y[0] && x[1] === y[1];
-      if (!((same(a, ta) && same(b, tb)) || (same(a, tb) && same(b, ta)))) {
+      // 1ª aula (trocar): qualquer troca que combina ensina o mesmo, então vale. As outras aulas pedem a jogada delas.
+      if (!((same(a, ta) && same(b, tb)) || (same(a, tb) && same(b, ta))) && !(lessonKind === 'v3f1' && LR.swapIsValid(state, a, b))) {
         hint = tutorialMove;
         nudge(pa, a);
         showTutorialTip();
@@ -2454,6 +2650,7 @@
     Sound.play('swap');
     const validCheck = LR.swapIsValid(state, a, b);
     if (!validCheck) {
+      if (++pace.bad >= 2) pace.own = pace.seq = 0; // 2 erros: ajuda logo e volta ao ritmo normal
       later(0.1, () => { Sound.play('bad'); buzz(10); });
       await vaiEVolta(va, vb, a, b);
       busy = false; return;
@@ -2477,6 +2674,7 @@
       else { tween(va, { x: b[0], y: b[1], s: 1 }, 0.1, 'inout'); tween(vb, { x: a[0], y: a[1], s: 1 }, 0.1, 'inout'); }
     }
     weeklyReplay.push([a[0], a[1], b[0], b[1]]);
+    paceMoved(a, b);
     await finishPlayMove(start);
   }
 
@@ -2515,6 +2713,7 @@
   }
   function handle(ev, start) {
     if (ev.type === 'clear') { if (!rushOn) countClear(ev); return onClear(ev, start); }
+    if (ev.type === 'cart') return onCart(ev);
     if (ev.type === 'gates') return onGates(ev);
     if (ev.type === 'phase2') return onPhase2();
     if (ev.type === 'revived') { Sound.play('barrel'); addShake(0.7); showPraise(T('boss.revived'), 'banner'); return wait(0.7); }
@@ -2608,6 +2807,7 @@
       const junto = pair && start.par.find((o) => o.id === p.id), destino = C && C.leva.get(r);
       const d1 = { p, v: { x: r.x, y: r.y, s: v0.s, a: 1, sq: 0 }, t: -d, dur: 0.24, kind: C ? 'sai' : 'estoura', seco: !!C?.seco.has(r) };
       if (junto) { // as duas peças da troca se fundem no clarão do combo
+        if (C) d1.fusao = destinoBola(start);
         dying.push(Object.assign(d1, { p: Object.assign({}, p, { special: junto.special }), v: { x: v0.x, y: v0.y, s: v0.s, a: 1, sq: 0 }, t: 0, dur: 0.12, kind: 'funde' }));
         continue;
       }
@@ -2703,7 +2903,7 @@
     for (const s of ev.vines) {
       const d = hora(s), p = state.grid[s.y]?.[s.x];
       if (p) segura(p.id, d, Object.assign({}, p, { vine: true, slime: s.slime ? (p.slime || 0) + 1 : s.era || 0 }));
-      later(d, () => { leaves(s.x, s.y); if (!vineSnd) { vineSnd = true; Sound.play('vine'); } });
+      later(d, () => { if (window.LRTrava?.modo && !s.slime && !s.era) { parts.push(LRTrava.nova(cellX(s.x), cellY(s.y), calm(), state.goals.some((g) => g.type === 'vine'), LITE)); if (!calm()) sparks(s.x, s.y + LRTrava.dy, LITE ? 3 : LRTrava.modo === 'a' ? 5 : 8, LRTrava.faisca); } else leaves(s.x, s.y); if (!vineSnd) { vineSnd = true; Sound.play('vine'); } });
     }
     // ---- item 12: nascimento do especial
     for (const c of ev.created) {
@@ -2791,7 +2991,7 @@
           hud.emVoo[i] = Math.max(0, hud.emVoo[i] - qtd); pronto();
           if (board === state && scene === 'play') renderHUD();
         };
-        later(t, () => { if (board !== state || scene !== 'play' || !alvo.isConnected) return chega(); voaAteMeta(alvo.src, f.x, f.y, alvo).then(chega); });
+        later(t + (g.type === 'vine' && window.LRTrava?.espera || 0), () => { if (board !== state || scene !== 'play' || !alvo.isConnected) return chega(); voaAteMeta(g.type === 'vine' && window.LRTrava?.modo ? LRTrava.voo : alvo.src, f.x, f.y + (g.type === 'vine' && window.LRTrava?.dy || 0), alvo).then(chega); });
       }
     });
   }
@@ -3584,6 +3784,11 @@
     toca('bolha_centro', x, y, { camada: 5, life: -tEstouro, escala: o.escalaBolha || esc });
     later(tEstouro, () => treme(B.tremor));
   }
+  const DESLIZE_BOLA = 0.1;
+  function destinoBola(start) {
+    if (!start.meio || !start.combo?.startsWith('idol')) return null;
+    return start.combo === 'idol+idol' ? [(state.W - 1) / 2, (state.H - 1) / 2] : start.at;
+  }
   function comboFx(start) {
     const cm = start.combo;
     if (window.LRCorrida && runStats) {
@@ -3593,7 +3798,12 @@
     const [ax, ay] = start.at, vivo = !calm() && window.LREspeciais?.cronograma, R = vivo && LREspeciais.ritmo;
     kaiHappy(1.2);
     const nota = { 'idol+idol': 3, 'idol+gem': 2, 'line+line': 1, 'line+barrel': 2, 'nova+x': 3, 'barrel+barrel': 2, 'beetle+beetle': 2, 'beetle': 0 }[cm] ?? (cm.startsWith('idol') ? 3 : 1);
-    if (nota) praise(nota);
+    // Deixa livre todo o percurso da fusão, inclusive quando duas bolas vão até o centro.
+    const destinoFusao = vivo && destinoBola(start);
+    // Bola + joia não tem ponto de fusão. A bola dispara da casa de destino da troca.
+    const referencia = cm === 'idol+gem' ? start.at : destinoFusao && start.meio;
+    const acima = referencia && referencia[1] >= (state.H - 1) / 2;
+    if (nota) praise(nota, referencia ? (acima ? 1.05 : state.H - 1.05) : null);
     const hp = vivo && start.meio ? 0.08 : 0;
     const C = vivo ? LREspeciais.cronograma({ removed: [], rocks: [], blasts: [] }, { start, W: state.W, H: state.H }) : null;
     const dDupla = vivo ? LREspeciais.V4.bola.dupla : 0.30;
@@ -3615,18 +3825,20 @@
     else if (cm.includes('beetle')) Sound.play('combo', 'beetle');
     else Sound.play('create');
     if (!vivo) return;
+    const deslize = destinoFusao ? { sx: start.meio[0], sy: start.meio[1], slideDur: DESLIZE_BOLA } : null;
     if (start.meio) { // as duas peças se fundem: clarão, pausa de impacto e tremor maior
       const [mx, my] = start.meio;
-      const destF = cm === 'idol+idol' ? [(state.W - 1) / 2, (state.H - 1) / 2] : cm.startsWith('idol') ? [ax, ay] : null;
-      const c1 = destF ? { type: 'clarao1', x: cellX(mx), y: cellY(my), toX: cellX(destF[0]), toY: cellY(destF[1]), slideDur: 0.1, life: 0, max: 0.2 } : { type: 'clarao1', x: cellX(mx), y: cellY(my), life: 0, max: 0.2 };
-      parts.push(c1, { type: 'anel', x: mx, y: my, r: 1.6, color: 'rgba(255,232,170,.95)', life: 0, max: 0.35 });
+      const [fx, fy] = destinoFusao || start.meio;
+      const c1 = { type: 'clarao1', x: cellX(mx), y: cellY(my), life: 0, max: 0.2 };
+      if (deslize) Object.assign(c1, { toX: cellX(fx), toY: cellY(fy), slideDur: deslize.slideDur });
+      parts.push(c1, { type: 'anel', x: fx, y: fy, ...deslize, r: 1.6, color: 'rgba(255,232,170,.95)', life: 0, max: 0.35 });
       sparks(mx, my, APP || LITE ? 8 : 14, '#ffe3a0');
       hitPause = 0.08;
       if (cm === 'nova+x') triggerComboShake(6, 0.25);
     }
     if (cm === 'idol+idol') { // onda do centro para fora com bola v5
       const x = (state.W - 1) / 2, y = (state.H - 1) / 2, r = Math.hypot(x, y) + 0.6, d = r * R.solSol;
-      parts.push({ type: 'bola', camada: 2, x, y, sx: start.meio?.[0], sy: start.meio?.[1], slideDur: start.meio ? 0.1 : 0, escala: 1.6, life: 0, max: dDupla });
+      parts.push({ type: 'bola', camada: 2, x, y, ...deslize, escala: 1.6, life: 0, max: dDupla });
       toca('bolha_centro', x, y, { camada: 5, life: -dDupla, escala: 2.4 });
       for (const at of [0, 0.09]) parts.push({ type: 'anel', x, y, r, reto: 1, color: 'rgba(255,214,120,.95)', life: -dDupla - at, max: d });
       parts.push({ type: 'clarao', life: -dDupla, max: 0.2 });
@@ -3638,7 +3850,7 @@
         if (p0 && p0.color != null) corPorCasa.set(h.x + ',' + h.y, ART.GEMS[p0.color]?.key);
       }
       const corPadrao = start.color != null ? ART.GEMS[start.color]?.key : (corPorCasa.values().next().value || 'ruby');
-      bolaDispara(ax, ay, C.alvosSol, C.fogo || LREspeciais.V4.bola.estouro, corPorCasa, { converte: cm !== 'idol+gem', corPadrao, sx: start.meio?.[0], sy: start.meio?.[1], slideDur: start.meio ? 0.1 : 0 });
+      bolaDispara(ax, ay, C.alvosSol, C.fogo || LREspeciais.V4.bola.estouro, corPorCasa, { converte: cm !== 'idol+gem', corPadrao, ...deslize });
       if (cm !== 'idol+gem') later(C.fogo, () => triggerComboShake(6, 0.25));
     } else if (cm === 'line+line') foguete(ax, ay, 'hv', [0]);
     else if (cm === 'line+barrel') { // a bomba aparece e vira três fileiras e três colunas de foguetinhos
@@ -3677,7 +3889,11 @@
       // limpa a cruz, decola e voa até o alvo (no enxame, os outros dois abrem em curva)
       const E = fx.V4.escaravelho;
       Sound.play('beetleTakeoff', info.voos.length || 1);
-      toca('escaravelho_decolagem', b.x, b.y, { cima: 1, espera: E.sai, parada: 'beetle' });
+      // Só a cruz que acende uma bola passa atrás dela. O voo continua por cima.
+      const bolas = dying.filter(d => d.t < 0 && d.p.special === 'idol' &&
+        Math.abs(d.v.x - b.x) + Math.abs(d.v.y - b.y) === 1);
+      for (const d of bolas) d.sobreCruz = true; // mantém a peça visível até o primeiro quadro da ativação
+      toca('escaravelho_decolagem', b.x, b.y, { cima: !bolas.length, espera: E.sai, parada: 'beetle' });
       later(E.tremorSai[0], () => treme(E.tremorSai.slice(1)));
       info.voos.forEach((f, i) => {
         parts.push({ type: 'voo', cima: 1, x: b.x, y: b.y, dx: f.x - b.x, dy: f.y - b.y, leva: f.carry, arco: [0, 0.8, -0.8][i % 3], life: -(f.ini - info.inicio), max: E.voo });
@@ -4385,7 +4601,7 @@
         renderHUD();
       }
     }
-    if (LR.isWon(state)) { runStats.left = state.moves; if (!level.run && !level.rescue) await treasureRush(); showWin(); return; } // nos desafios as jogadas que sobram seguem pra próxima etapa
+    if (LR.isWon(state)) { runStats.left = state.moves; if (level.cart) { cartVis().casa = state.cartI; renderHUD(); } if (!level.run && !level.rescue) await treasureRush(); showWin(); return; } // nos desafios as jogadas que sobram seguem pra próxima etapa
     if (level.hook && (state.drowned || state.moves <= 0)) { await f1Defeat(); return; } // fase 1 do filhote: água no alto ou sem jogadas
     if (state.moves <= 0) { await loseSequence(); return; }
     busy = false;
@@ -4494,15 +4710,15 @@
 
   // ---------- efeitos ----------
   const addShake = (v) => { if (!REDUCED) shake = Math.max(shake, v); };
-  function praise(n) {
+  function praise(n, linhaBola) {
     if (n <= praiseLevel || $('winV7')) return;
     praiseLevel = n;
     // em português: palavra pintada estilo Solar (Ótimo/Incrível/Lendário); senão, texto
     const art = paintedWord('p' + n);
-    showPraise(T('praise.' + n), art ? 'art p' + n : 'gold-word', art);
+    showPraise(T('praise.' + n), art ? 'art p' + n : 'gold-word', art, linhaBola);
     Sound.voice('p' + n, I18N.lang);
   }
-  function showPraise(text, cls, img) {
+  function showPraise(text, cls, img, linhaBola) {
     if ($('winV7')) return;
     if (!/^#evento-/.test(location.hash)) document.querySelectorAll('.praise').forEach((p) => p.remove());
     const el = document.createElement('div');
@@ -4510,7 +4726,22 @@
     if (scene === 'play' && level && level.rescue && state) { el.classList.add('rg-over'); el.style.top = Math.round(oy + cs * 3.4) + 'px'; }
     if (img) { el.innerHTML = '<img alt="" src="' + img + '">'; el.setAttribute('aria-label', text); } else el.textContent = text;
     document.body.appendChild(el);
-    if (scene === 'play' && state && !level.rescue && (el.classList.contains('art') || el.classList.contains('gold-word'))) {
+    if (linhaBola != null) {
+      // Prefere a clareira abaixo da grade. Sem espaço, usa o lado oposto à fusão.
+      const topo = canvas.getBoundingClientRect().top + oy;
+      const base = topo + cs * state.H;
+      const barra = $('boostBar')?.getBoundingClientRect().top;
+      const livre = barra - base >= cs * 2.65;
+      el.style.top = Math.round(livre ? base + cs * 1.55 : topo + cs * linhaBola) + 'px';
+      // A entrada começa a 160%. Reserve a margem já no primeiro quadro.
+      const largura = Math.min(W * 0.59, cs * 6);
+      if (img) el.firstElementChild.style.cssText = 'width:' + largura + 'px;max-height:' + cs * 1.2 + 'px;object-fit:contain';
+      else {
+        el.style.setProperty('letter-spacing', '.03em', 'important');
+        el.style.fontSize = cs * .8 + 'px';
+        if (el.offsetWidth > largura) el.style.fontSize = cs * .8 * largura / el.offsetWidth + 'px';
+      }
+    } else if (scene === 'play' && state && !level.rescue && (el.classList.contains('art') || el.classList.contains('gold-word'))) {
       // Posiciona sobre o tabuleiro (abaixo dos 5 vasos e do campo de batalha), nunca cobrindo os 5 vasos
       const boardTop = canvas.getBoundingClientRect().top + oy;
       const targetY = Math.round(boardTop + cs * Math.max(2.2, state.H * 0.42));
@@ -4608,7 +4839,7 @@
     TABV2.load();
     if (!TABV2.ready) return buildV7Board();
     const BW = state.W, BH = state.H, cell = cs;
-    const band = Math.max(4, Math.round(cell * 0.21));
+    const band = Math.max(4, Math.round(cell * (level && level.monte ? 0.175 : 0.21)));
     const blurPx = Math.max(2, Math.round(cell * 0.15));
     const dy = Math.round(cell * 0.15);
     const cz = Math.round(band * 1.3);
@@ -5054,7 +5285,7 @@
     if (comboShakeT > 0) comboShakeT = Math.max(0, comboShakeT - dt);
     if (scene === 'play' && state) {
       glintClock += dt;
-      if (glintClock > 0.35) {
+      if (glintClock > 0.35 && !calm()) {
         glintClock = 0;
         const x = (Math.random() * state.W) | 0, y = (Math.random() * state.H) | 0;
         const p = LR.inside(state, x, y) && state.grid[y][x];
@@ -5062,10 +5293,16 @@
       }
       if (!busy && !modalOpen()) {
         idle += dt;
-        const limit = level.id === 1 && firstLesson() ? 1.5 : level.id <= 10 || level.monte ? 5 : 8;
-        if (idle > limit && !hint) hint = level.hook ? f1BestMove() : level.monte ? LR.monteBest(state) : LR.findMove(state);
+        const limit = paceOn() ? paceWait() : level.id <= 10 || level.monte ? 5 : 8;
+        if (idle > limit && !hint && paceOn() && (activeBooster || drag || document.querySelector('.v3-new-pop'))) idle = 0; // lendo a novidade ou mirando reforço: ainda não é hesitação
+        else if (idle > limit && !hint) {
+          if (paceOn()) while (pacePensa() === undefined);
+          hint = level.hook ? f1BestMove() : level.monte ? LRBalam.dica(state) : paceOn() ? paceAchou : LR.findMove(state);
+          pace.at = now;
+        }
         if (level.hook) f1Idle();
-      }
+        if (idle < 1 || hint || !paceOn()) paceBusca = null; else pacePensa();
+      } else paceBusca = null; // o tabuleiro pode mudar: procura de novo
     }
     if (scene === 'play' && level && level.monte) LRBalam.update(dt);
     firstHandTick();
@@ -5109,6 +5346,295 @@
     ctx.restore();
   }
 
+  // ---------- vagoneta: trilho pintado no chão e o carrinho que anda por ele, no lugar de uma joia ----------
+  const CART_ART = {
+    cart: 'assets/obstaculos/vagoneta/vagoneta.webp',
+    fim: 'assets/obstaculos/vagoneta/chegada-dourada.webp',
+    inicio: 'assets/obstaculos/vagoneta/trilho-inicio-l.webp',
+    h: 'assets/obstaculos/vagoneta/trilho-h.webp',
+    v: 'assets/obstaculos/vagoneta/trilho-v.webp',
+    'oe-n': 'assets/obstaculos/vagoneta/trilho-curva-oe-n.webp',
+    's-oe': 'assets/obstaculos/vagoneta/trilho-curva-s-oe.webp',
+    'n-l': 'assets/obstaculos/vagoneta/trilho-curva-n-l.webp',
+    'l-s': 'assets/obstaculos/vagoneta/trilho-curva-l-s.webp',
+    curva: 'assets/obstaculos/vagoneta/vagoneta-curva.webp', // 3/4 por trás, subindo para a direita
+    sobe: 'assets/obstaculos/vagoneta/vagoneta-subida.webp', // por trás
+    pepitas: 'assets/obstaculos/vagoneta/pepitas.webp', // 3 formas (linhas), 8 quadros de giro cada
+    brilho: 'assets/obstaculos/vagoneta/chegada-brilho.webp',
+    raios: 'assets/obstaculos/vagoneta/chegada-raios.webp',
+    estrela: 'assets/obstaculos/vagoneta/faisca-estrela.webp',
+    ponto: 'assets/obstaculos/vagoneta/faisca-ponto.webp',
+    risco: 'assets/obstaculos/vagoneta/faisca-risco.webp',
+  };
+  const cartArt = (k) => assetImg(CART_ART[k]);
+  // a fase espera a arte (no máximo 4 s): sem ela a casa da vagoneta apareceria vazia
+  const cartReady = () => Promise.race([
+    Promise.all(Object.values(CART_ART).map((src) => {
+      if (assetImgs[src] && assetImgs[src].complete && !assetImgs[src].naturalWidth) delete assetImgs[src]; // falhou antes (sem rede): tenta de novo
+      assetImg(src); return assetImgs[src].decode().catch(() => {});
+    })).then(() => { cartHalo('cart'); cartHalo('curva'); cartHalo('sobe'); }),
+    new Promise((r) => setTimeout(r, 4000)),
+  ]);
+  const cartDir = (path, i) => (i < 0 || i >= path.length - 1 ? null : [path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]]);
+  const LADO = (d) => (d[0] > 0 ? 'l' : d[0] < 0 ? 'oe' : d[1] > 0 ? 's' : 'n');
+  // peça de cada casa: [arte, giro]
+  function trackTile(path, i) {
+    const ent = cartDir(path, i - 1), sai = cartDir(path, i);
+    if (!sai) return ['fim', 0];
+    if (!ent) return ['inicio', Math.atan2(sai[1], sai[0])];
+    if (!ent[1] && !sai[1]) return ['h', 0]; // reta: vale o eixo em que ela anda
+    if (!ent[0] && !sai[0]) return ['v', 0];
+    const a = LADO([-ent[0], -ent[1]]), b = LADO(sai);
+    return [CART_ART[a + '-' + b] ? a + '-' + b : b + '-' + a, 0];
+  }
+  // joia em cima do trilho fica um pouco menor, para os dois trilhos aparecerem dos lados; cresce aos poucos ao sair dele
+  let trilhoCasas = null;
+  function noTrilho(x, y) {
+    if (!trilhoCasas || trilhoCasas.path !== level.cart.path) { trilhoCasas = new Set(level.cart.path.map((c) => c[0] + c[1] * 64)); trilhoCasas.path = level.cart.path; }
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, tem = (a, b) => (trilhoCasas.has(a + b * 64) ? 1 : 0);
+    const k = !fx && !fy ? tem(x0, y0) : (tem(x0, y0) * (1 - fx) + tem(x0 + 1, y0) * fx) * (1 - fy) + (tem(x0, y0 + 1) * (1 - fx) + tem(x0 + 1, y0 + 1) * fx) * fy;
+    return 1 - 0.15 * k;
+  }
+  let cartTrack = null;
+  function drawTrack() {
+    const path = level.cart.path, prontas = Object.keys(CART_ART).filter((k) => cartArt(k)).length, k = [cs, dpr, prontas].join();
+    if (!cartTrack || cartTrack.path !== path || cartTrack.k !== k) { // pintado uma vez; depois é uma cópia por quadro
+      const xs = path.map((c) => c[0]), ys = path.map((c) => c[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 + 1, h = Math.max(...ys) - y0 + 1;
+      const q = Math.max(1, Math.round(cs * dpr)), c = document.createElement('canvas'), x = c.getContext('2d');
+      c.width = w * q; c.height = h * q; x.imageSmoothingQuality = 'high';
+      path.forEach(([px, py], i) => {
+        const [art, giro] = trackTile(path, i), im = cartArt(art);
+        if (!im) return;
+        x.save(); x.translate((px - x0 + 0.5) * q, (py - y0 + 0.5) * q); x.rotate(giro); x.drawImage(im, -q / 2, -q / 2, q, q); x.restore();
+      });
+      cartTrack = { path, k, c, x0, y0, w, h };
+    }
+    const t = cartTrack, fim = path[path.length - 1];
+    ctx.drawImage(rapida(t.c), ox + t.x0 * cs, oy + t.y0 * cs, t.w * cs, t.h * cs);
+    // a chegada chama de longe: a luz sai por trás da joia que estiver em cima dela
+    const r = cs * 0.95, pulso = calm() ? 0.6 : 0.5 + 0.5 * Math.sin(now * 2.6);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 + 0.35 * pulso;
+    ctx.drawImage(rapida(brilho('#ffcf5a')), cellX(fim[0]) - r, oy + (fim[1] + 0.5) * cs - r, r * 2, r * 2);
+    ctx.restore();
+    cartLuz(1);
+  }
+  // posição e jeito da vagoneta parada em cada casa. sx negativo = virada para a direita (a arte olha para a esquerda)
+  function cartPose(path, i) {
+    const ent = cartDir(path, i - 1), sai = cartDir(path, i);
+    let lado = 0;
+    for (let j = i; j < path.length - 1 && !lado && j <= i; j++) lado = -cartDir(path, j)[0];
+    for (let j = i - 1; j >= 0 && !lado; j--) lado = -cartDir(path, j)[0];
+    for (let j = i + 1; j < path.length - 1 && !lado; j++) lado = -cartDir(path, j)[0];
+    lado = lado || 1;
+    // subindo, ela tem vista própria (por trás) e, na curva, a de três quartos; descendo, a lateral inclinada
+    const de = (d) => (d[0] || d[1] < 0 ? { sx: lado, sy: 1, rot: 0 } : { sx: lado * 0.83, sy: 0.98, rot: -0.21 * lado });
+    const sobe = (d) => d && d[1] < 0, vista = sobe(ent || sai) && sobe(sai || ent) ? 'sobe' : sobe(ent) || sobe(sai) ? 'curva' : 'cart';
+    const a = de(ent || sai), b = de(sai || ent), curva = ent && sai && ent[0] !== sai[0] && ent[1] !== sai[1] ? 0.07 : 0;
+    return {
+      x: path[i][0] + curva * (curva && sai[0] - ent[0]), y: path[i][1] + curva * (curva && sai[1] - ent[1]), // na curva, um pouco para dentro
+      sx: (a.sx + b.sx) / 2, sy: (a.sy + b.sy) / 2, rot: (a.rot + b.rot) / 2, vista,
+    };
+  }
+  function cartAt(path, u) {
+    const n = path.length - 1, i = Math.max(0, Math.min(n - 1, Math.floor(u))), f = Math.max(0, Math.min(1, u - i));
+    const P = (j) => cartPose(path, Math.max(0, Math.min(n, j))), A = P(i), B = P(i + 1), Z = P(i - 1), C = P(i + 2);
+    const cr = (k) => 0.5 * (2 * A[k] + (B[k] - Z[k]) * f + (2 * Z[k] - 5 * A[k] + 4 * B[k] - C[k]) * f * f + (3 * A[k] - Z[k] - 3 * B[k] + C[k]) * f * f * f);
+    const mix = (k, q) => A[k] + (B[k] - A[k]) * q;
+    let sx = mix('sx', f);
+    const troca = A.vista !== B.vista ? Math.max(0, Math.min(1, (f - 0.25) / 0.5)) : 0; // uma vista entra por cima da outra
+    if (A.vista !== 'cart' || B.vista !== 'cart') sx = f < 0.5 ? A.sx : B.sx;
+    else if (A.sx * B.sx < 0) { // vira de lado: afina, troca e abre, sem sumir de perfil
+      sx = mix('sx', EASE.inout(Math.max(0, Math.min(1, (f - 0.15) / 0.6))));
+      if (Math.abs(sx) < 0.3) sx = sx < 0 ? -0.3 : 0.3;
+    }
+    return { x: cr('x'), y: cr('y'), sx, sy: mix('sy', f), rot: mix('rot', f), f, troca, A, B };
+  }
+  let cartV = null;
+  function cartVis() {
+    if (!cartV || cartV.st !== state) {
+      const [x, y] = level.cart.path[state.cartI], p = state.grid[y][x];
+      cartV = { st: state, id: p && p.kind === 'cart' ? p.id : null, u: state.cartI, casa: state.cartI, fim: -9, vez: 0, anda: false };
+    }
+    return cartV;
+  }
+  // quanto falta no topo: segue a vagoneta que se vê, não o motor, que já sabe o fim da jogada antes dela andar
+  function cartFalta(g) {
+    const c = cartVis();
+    if (!busy && !c.anda) c.casa = state.cartI;
+    return Math.max(0, g.target - Math.min(g.count, c.casa));
+  }
+  function cartFaiscas(c, n) {
+    const q = cartAt(level.cart.path, c.u), px = ox + (q.x + 0.5) * cs, py = oy + (q.y + 0.86) * cs;
+    for (let i = 0; i < n; i++) parts.push({ type: 'spark', x: px + (Math.random() - 0.5) * cs * 0.6, y: py, vx: Math.sign(q.sx) * cs * (0.6 + Math.random() * 1.6), vy: -cs * (0.4 + Math.random() * 1.2), size: cs * (0.03 + Math.random() * 0.03), color: '#ffd36a', life: 0, max: 0.25 + Math.random() * 0.2 });
+  }
+  async function onCart(ev) {
+    const c = cartVis(), leve = calm(), vez = ++c.vez, de = c.u, dur = leve ? 0.16 : 0.36;
+    const joia = ev.swap != null ? vis.get(ev.swap) : null;
+    Sound.play('cart'); buzz(10);
+    c.anda = true;
+    const chegou = anim(dur, (e) => { if (c.vez === vez) c.u = de + (ev.i - de) * e; }, 'inout').then(() => { if (c.vez !== vez || state !== c.st) return; c.anda = false; if (!ev.end) { c.casa = ev.i; renderHUD(); } });
+    if (!leve) for (let i = 0; i < 3; i++) later(0.06 + i * 0.08, () => { if (state === c.st) cartFaiscas(c, LITE ? 1 : 2); });
+    if (joia) { // a joia da frente dá passagem: desvia para o lado, continua à vista e fica na casa que a vagoneta deixou
+      const x0 = joia.x, y0 = joia.y, deita = ev.from[1] === ev.to[1], foge = leve ? 0 : 0.42;
+      const ax = deita ? 0 : ev.from[0] >= state.W / 2 ? -foge : foge, ay = deita ? -foge : 0;
+      await anim(leve ? 0.14 : 0.28, (e, p) => {
+        const arco = p >= 1 ? 0 : Math.sin(Math.PI * p);
+        joia.x = x0 + (ev.from[0] - x0) * e + ax * arco; joia.y = y0 + (ev.from[1] - y0) * e + ay * arco; joia.s = 1 - (leve ? 0 : 0.1 * arco);
+      }, 'inout');
+    } else await wait(leve ? 0.14 : 0.28);
+    if (!ev.end) return;
+    await chegou;
+    if (state !== c.st) return; // saiu ou reiniciou no caminho
+    const [x, y] = ev.to;
+    c.fim = now; c.solta = leve ? [] : cartTesouro(x);
+    Sound.play('cartEnd'); buzz([20, 40, 60]);
+    const conta = () => { c.casa = ev.i; if (state === c.st && scene === 'play') renderHUD(); }; // o contador e o selo da meta esperam a chegada inteira
+    if (leve) { await wait(0.45); conta(); return; }
+    later(CART_BATE, () => { if (state !== c.st || scene !== 'play') return; addShake(0.3); Sound.play('chest'); buzz(18); cartFaiscas(c, LITE ? 3 : 6); });
+    await wait(0.72);
+    await cartAteMeta(c, x, y);
+    conta();
+  }
+  // chegada: a vagoneta salta com peso, bate no chão e pepitas de ouro pulam para fora, quicam e afundam ali mesmo, antes de as joias novas descerem.
+  // É só festa: pepita, e não moeda ou gema, para não parecer prêmio; nada voa para o saldo nem para a meta além das faíscas de luz
+  const CART_BATE = 0.38, CART_FESTA = 1.95, CART_AFUNDA = 0.14;
+  function cartTesouro(fx) {
+    const poucas = APP || LITE, n = poucas ? 11 : 18, BW = state.W, l = [];
+    // para que lado há chão: os dois, ou só o de dentro quando a chegada fica no canto
+    const esq = fx >= 2 ? 1 : 0, dir = fx <= BW - 3 ? 1 : 0;
+    for (let i = 0; i < n; i++) {
+      const r = (k) => (i * k + 0.1) % 1, frente = i % 5 === 4, m = r(0.618), lado = esq && dir ? (i % 2 ? 1 : -1) : dir ? 1 : -1;
+      const dx = frente ? lado * (0.05 + 0.4 * m) : lado * (0.72 + (esq && dir ? 1.3 : 2) * m);
+      // cada uma com seu tempo e sua altura, para não pousarem juntas nem em fila
+      l.push({ k: i % 3, dx, dy: frente ? 0.56 + 0.2 * r(0.414) : 0.02 + 0.62 * r(0.414), alto: 0.8 + 0.85 * r(0.732), t0: CART_BATE - 0.02 + (poucas ? 0.1 : 0.17) * r(0.236), voa: 0.36 + 0.14 * r(0.732), quica: 0.12 + 0.08 * r(0.303), pulo: 0.12 + 0.2 * r(0.303), tam: 0.4 + 0.12 * r(0.555), gira: 8 + (i % 4) * 2, tomba: (r(0.866) - 0.5) * 0.8 });
+    }
+    return l.sort((a, b) => a.dy - b.dy); // quem cai mais perto fica na frente
+  }
+  function drawTesouro(c, cx, chao, t) {
+    const im = cartArt('pepitas'); if (!im) return;
+    for (const o of c.solta) {
+      const p = t - o.t0; if (p < 0) continue;
+      const q = Math.min(1, p / o.voa), b = Math.max(0, Math.min(1, (p - o.voa) / o.quica)), some = Math.max(0, Math.min(1, (p - o.voa - o.quica) / CART_AFUNDA));
+      if (some >= 1) continue;
+      const y0 = -0.3;
+      const x = cx + o.dx * (0.88 * q + 0.12 * EASE.out(b)) * cs, base = y0 + (o.dy - y0) * q * q, y = chao + (base - o.alto * 4 * q * (1 - q) * 0.62 - (q >= 1 ? o.pulo * 4 * b * (1 - b) : 0) + 0.16 * some * some) * cs;
+      const s = cs * o.tam * (0.55 + 0.45 * Math.min(1, q * 3)) * (1 - 0.45 * some), am = q >= 1 && b < 0.3 ? 0.16 * Math.sin((Math.PI * b) / 0.3) : 0;
+      if (q > 0.6) { ctx.globalAlpha = 0.34 * (q - 0.6) / 0.4 * (1 - some); ctx.fillStyle = '#1c0f04'; ctx.beginPath(); ctx.ellipse(x, chao + (o.dy + o.tam * 0.42) * cs, s * 0.42, s * 0.13, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.save(); ctx.globalAlpha = 1 - some * some; ctx.translate(x, y); ctx.scale(1 + am, 1 - am);
+      // rola no ar, vai perdendo giro e cai com a face mais clara para cima
+      const resta = Math.pow(1 - Math.min(1, p / (o.voa + o.quica)), 1.4);
+      ctx.rotate(o.tomba + resta * 1.6 * Math.sign(o.dx)); ctx.drawImage(im, (Math.ceil(resta * o.gira) % 8) * 96, o.k * 96, 96, 96, -s / 2, -s / 2, s, s);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // faíscas douradas saem da vagoneta e vão até a meta; quem chama marca a meta quando a última chega.
+  // Andam no relógio do jogo e somem na hora se a fase acabar, for reiniciada ou o jogador sair
+  function cartAteMeta(c, fx, fy) {
+    if (state !== c.st || scene !== 'play') return Promise.resolve();
+    const chip = chipEls[state.goals.findIndex((g) => g.type === 'cart')], alvo = chip && chip.querySelector('img');
+    if (!alvo) return Promise.resolve();
+    const o = origin89(fx, fy), r = alvo.getBoundingClientRect(), x0 = o.x, y0 = o.y - cs * 0.3, dx = r.left + r.width / 2 - x0, dy = r.top + r.height / 2 - y0;
+    const n = APP || LITE ? 4 : 8, voos = [];
+    for (let i = 0; i < n; i++) {
+      const el = new Image(), tipo = i % 3 === 0 ? 'estrela' : i % 3 === 1 ? 'risco' : 'ponto', w = cs * (tipo === 'estrela' ? 0.62 : tipo === 'risco' ? 0.72 : 0.42);
+      el.className = 'lr-faisca-meta'; el.alt = ''; el.src = CART_ART[tipo];
+      el.style.cssText = 'position:fixed;pointer-events:none;z-index:60;opacity:0;mix-blend-mode:plus-lighter;will-change:transform;width:' + w + 'px;height:' + w + 'px;left:' + (x0 - w / 2) + 'px;top:' + (y0 - w / 2) + 'px';
+      document.body.append(el);
+      const abre = (i / (n - 1) - 0.5) * 2, mx = dx * 0.25 + abre * cs * 1.7, my = dy * 0.45 - cs * (0.5 + 0.4 * (i % 2));
+      let ax = 0, ay = 0, viva = true;
+      voos.push(anim(0.5, (e, p) => {
+        if (!viva) return;
+        if (state !== c.st || scene !== 'play' || !chip.isConnected) { viva = false; el.remove(); return; }
+        const u = 1 - e, x = 2 * u * e * mx + e * e * dx, y = 2 * u * e * my + e * e * dy, s = p < 0.25 ? 0.4 + 0.9 * (p / 0.25) : 1.3 - 0.75 * (p - 0.25) / 0.75;
+        const rumo = tipo === 'risco' ? Math.atan2(y - ay, x - ax) : p * 4; ax = x; ay = y;
+        el.style.opacity = p < 0.12 ? p / 0.12 : 1;
+        el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + rumo.toFixed(2) + 'rad) scale(' + s.toFixed(3) + ')';
+        if (p >= 1) { viva = false; el.remove(); chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); if (i % 3 === 0) Sound.play('spark'); }
+      }, 'inout', i * 0.03));
+    }
+    return Promise.all(voos);
+  }
+  const CART_TAM = 1.13, CART_CY = 0.46; // em casas: tamanho e altura do centro
+  // contorno dourado e halo atrás da vagoneta: pintados uma vez por arte, com folga em volta
+  const cartHalos = {}, HALO_F = 1.3;
+  function cartHalo(k) {
+    const im = cartArt(k);
+    if (!im) return null;
+    if (cartHalos[k]) return cartHalos[k];
+    const n = 256, m = Math.round(n * HALO_F), o = (m - n) / 2, novo = () => { const c = document.createElement('canvas'); c.width = c.height = m; return c; };
+    const cor = novo(), a = cor.getContext('2d'); a.drawImage(im, o, o, n, n); a.globalCompositeOperation = 'source-in'; a.fillStyle = '#ffd65c'; a.fillRect(0, 0, m, m);
+    const c = novo(), x = c.getContext('2d');
+    for (const [r, al] of [[15, 0.04], [11, 0.06], [7.5, 0.09]]) { x.globalAlpha = al; for (let i = 0; i < 20; i++) { const g = (i * Math.PI) / 10; x.drawImage(cor, Math.cos(g) * r, Math.sin(g) * r); } }
+    x.globalAlpha = 1; for (let i = 0; i < 20; i++) { const g = (i * Math.PI) / 10; x.drawImage(cor, Math.cos(g) * 3.6, Math.sin(g) * 3.6); }
+    return (cartHalos[k] = c);
+  }
+  // rodas na arte de 256 px: centro e raios do miolo, para os aros girarem enquanto ela anda
+  const CART_RODAS = { cart: [[46, 196, 16, 20.5], [118.5, 211, 17, 21]], curva: [[218.5, 183.5, 12, 20], [166.7, 209, 13, 22]] }; // por trás as rodas ficam de perfil: não há giro a mostrar
+  // uma vista da vagoneta, com o centro da arte na origem
+  function cartVista(vista, c, k, a, contorno) {
+    const im = cartArt(vista) || cartArt('cart'), halo = cartHalo(vista), hk = k * HALO_F, e = k / 256, gira = c.anda && !calm();
+    if (!im || a <= 0.01) return;
+    if (contorno) { if (!halo) return; ctx.globalAlpha = a * (calm() ? 0.9 : 0.8 + 0.2 * Math.sin(now * 2.6)); ctx.drawImage(rapida(halo), -hk / 2, -hk / 2, hk, hk); ctx.globalAlpha = 1; return; }
+    ctx.globalAlpha = a;
+    ctx.drawImage(im, -k / 2, -k / 2, k, k);
+    if (gira) for (const [wx, wy, rx, ry] of CART_RODAS[vista] || []) {
+      ctx.save(); ctx.translate((wx - 128) * e, (wy - 128) * e);
+      ctx.beginPath(); ctx.ellipse(0, 0, rx * e, ry * e, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.scale(rx / ry, 1); ctx.rotate((vista === 'curva' ? 1 : -1) * c.u * Math.PI * 2); ctx.scale(ry / rx, 1); // uma volta por casa: ao parar, a roda está como na arte
+      ctx.drawImage(im, -wx * e, -wy * e, k, k);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // brilho e raios da chegada nascem atrás dela e nunca passam por cima
+  function cartLuz(f) {
+    const c = cartVis(), t = now - c.fim, b = cartArt('brilho'), r = cartArt('raios');
+    if (!(t >= 0 && t < CART_FESTA)) return;
+    const q = cartAt(level.cart.path, c.u), abre = calm() ? 1 : EASE.out(Math.min(1, t / 0.42)), some = f * (t < CART_FESTA - 0.55 ? 1 : (CART_FESTA - t) / 0.55);
+    ctx.save(); ctx.translate(ox + (q.x + 0.5) * cs, oy + (q.y + CART_CY) * cs);
+    if (b) { const m = cs * 2 * (0.35 + 0.65 * abre); ctx.globalAlpha = some * Math.min(1, t / 0.18); ctx.drawImage(b, -m, -m, m * 2, m * 2); }
+    if (r && !calm()) { const m = cs * 2.1 * abre; ctx.globalAlpha = some; ctx.rotate(t * 0.55); ctx.drawImage(r, -m, -m, m * 2, m * 2); }
+    ctx.restore();
+  }
+  // sombra no chão, em casas: [meia largura, meia altura, inclinação]; deita com o trilho na curva e fica funda na subida
+  const cartSombra = (P) => (P.vista === 'sobe' ? [0.35, 0.13, 0] : P.vista === 'curva' ? [0.4, 0.115, Math.sign(P.sx) * 0.24] : [0.5 * Math.max(0.6, Math.abs(P.sx)), 0.096, P.rot]);
+  function drawCart() {
+    const im = cartArt('cart'), path = level.cart.path, c = cartVis();
+    if (!im) return;
+    if (!busy && !c.anda) c.u = state.cartI; // parada: vale sempre a casa do motor
+    const q = cartAt(path, c.u), v = c.id != null && vis.get(c.id), k = cs * CART_TAM * (v ? v.s : 1), lado = Math.sign(q.sx);
+    const cx = ox + (q.x + 0.5) * cs, t = now - c.fim, festa = t >= 0 && t < CART_FESTA;
+    let cy = oy + (q.y + CART_CY) * cs, rot = q.rot, sx = q.sx, sy = q.sy, alto = 0;
+    if (c.anda && !calm()) { // sacode nos dormentes; empina ao arrancar e mergulha ao frear
+      cy -= Math.abs(Math.sin(q.f * Math.PI * 3)) * cs * 0.025;
+      rot += lado * 0.06 * Math.sin(q.f * Math.PI * 2);
+    }
+    if (festa) {
+      cartLuz(0.24); // reflexo leve nas joias; a luz cheia fica no chão, em drawTrack
+      if (!calm()) {
+        const pulo = t < CART_BATE ? Math.sin((Math.PI * t) / CART_BATE) * 0.26 : t < 0.6 ? Math.sin((Math.PI * (t - CART_BATE)) / 0.22) * 0.07 : 0;
+        cy -= pulo * cs; alto = pulo;
+        const bate = (t0) => (t >= t0 && t < t0 + 0.13 ? Math.sin((Math.PI * (t - t0)) / 0.13) : 0), am = bate(CART_BATE) * 0.14 + bate(0.6) * 0.05;
+        sx *= 1 + am; sy *= 1 - am; cy += am * 0.49 * cs;
+      }
+    }
+    ctx.save();
+    const sa = cartSombra(q.A), sb = cartSombra(q.B), so = sa.map((a, i) => a + (sb[i] - a) * q.troca), f = 1 - alto * 0.9;
+    ctx.fillStyle = 'rgba(12,6,0,' + (0.42 * f).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(cx, oy + (q.y + 0.91) * cs, so[0] * f * cs, so[1] * f * cs, so[2], 0, Math.PI * 2); ctx.fill();
+    ctx.translate(cx, cy); ctx.rotate(rot); ctx.imageSmoothingQuality = 'high';
+    const cada = (P, a, contorno) => { // a arte da curva olha para a direita, a lateral para a esquerda; por trás ela é igual dos dois lados
+      ctx.save(); ctx.scale(P.vista === 'cart' ? sx : (P.vista === 'curva' ? -Math.sign(P.sx) : 1) * Math.abs(sx), sy); cartVista(P.vista, c, k, a, contorno); ctx.restore();
+    };
+    cada(q.A, 1 - q.troca, true); cada(q.B, q.troca, true);
+    if (q.troca < 1) cada(q.A, Math.min(1, 2 - 2 * q.troca));
+    if (q.troca > 0) cada(q.B, Math.min(1, 2 * q.troca));
+    ctx.restore();
+    if (festa && c.solta && c.solta.length) drawTesouro(c, cx, oy + (q.y + 0.42) * cs, t);
+    const b = now % 4;
+    if (!c.anda && !festa && !LITE && !calm() && b < 0.6) flare(cx + (Math.floor(now / 4) % 2 ? -0.16 : 0.14) * cs, cy - cs * 0.28, cs * 0.2 * Math.sin((Math.PI * b) / 0.6), 0.9);
+  }
+
   // 02/11: rio (água pintada correndo na fileira, seta de pedra nas pontas) e faixa vermelha da saída do ladrão
   function drawMechanics(BW) {
     ctx.save();
@@ -5136,10 +5662,7 @@
       ctx.fillStyle = q.on ? 'rgba(70,235,215,0.55)' : 'rgba(255,200,80,0.5)'; ctx.fillRect(x + cs * 0.06, y + cs * 0.06, cs * 0.88, cs * 0.88);
       ctx.strokeStyle = q.on ? '#7ff5e4' : '#ffd77a'; ctx.lineWidth = Math.max(2, cs * 0.05); ctx.strokeRect(x + cs * 0.06, y + cs * 0.06, cs * 0.88, cs * 0.88);
     });
-    if (level.cart) {
-      ctx.strokeStyle = 'rgba(200,170,110,0.75)'; ctx.lineWidth = Math.max(3, cs * 0.1); ctx.setLineDash([cs * 0.16, cs * 0.1]);
-      ctx.beginPath(); level.cart.path.forEach(([x, y], i) => { const px = cellX(x), py = oy + (y + 0.5) * cs; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); ctx.stroke(); ctx.setLineDash([]);
-    }
+    if (level.cart) drawTrack();
     if (level.thief) {
       ctx.fillStyle = 'rgba(255,40,30,' + (0.34 + 0.14 * Math.sin(now * 4)) + ')';
       ctx.fillRect(ox, oy, cs * BW, cs);
@@ -5166,11 +5689,7 @@
         else { ctx.fillStyle = 'rgba(255,170,60,' + (0.7 + 0.3 * Math.sin(now * 8 + x)) + ')'; ctx.beginPath(); ctx.arc(cx, cy, cs * 0.14, 0, Math.PI * 2); ctx.fill(); }
       }
     }
-    if (level.cart) {
-      const a = level.cart.path[Math.min(state.cartI, level.cart.path.length - 1)], im = nodeImgObj('cart'), cx = cellX(a[0]), cy = oy + (a[1] + 0.5) * cs;
-      if (im) { const k = cs * 0.56, ix = cx + cs * 0.5 - k, iy = cy - cs * 0.5; ctx.save(); ART.roundRect(ctx, ix, iy, k, k, cs * 0.08); ctx.clip(); ctx.drawImage(im, ix, iy, k, k); ctx.restore(); ctx.strokeStyle = '#ffd77a'; ctx.lineWidth = Math.max(1.5, cs * 0.03); ART.roundRect(ctx, ix, iy, k, k, cs * 0.08); ctx.stroke(); }
-      else { const ic = ART.nodeImg('chest'); ctx.fillStyle = 'rgba(120,70,20,0.95)'; ART.roundRect(ctx, cx - cs * 0.34, cy - cs * 0.24, cs * 0.68, cs * 0.48, cs * 0.08); ctx.fill(); ctx.strokeStyle = '#ffd77a'; ctx.lineWidth = Math.max(2, cs * 0.05); ctx.stroke(); }
-    }
+    if (level.cart) drawCart();
   }
   // passagens secretas: os anéis ficam na casa vazia do corte, entrada em cima e saída embaixo, com a mesma cor nas duas pontas
   const portalPulse=new Map();
@@ -5243,7 +5762,15 @@
       const e = EASE.inout(q);
       v.x += (d.para[0] - v.x) * e; v.y += (d.para[1] - v.y) * e; v.s *= 1 - 0.4 * e;
       drawPiece(p, v, 1); clareia(p, v, 0.75 * q); return;
-    } else if (d.kind === 'funde') { v.s *= 1 + 0.25 * q; v.a = 1 - q * q; drawPiece(p, v, 1); clareia(p, v, 1 - q); return; }
+    } else if (d.kind === 'funde') {
+      // O brilho das duas peças também viaja com a bola, sem uma segunda silhueta na origem.
+      if (d.fusao) {
+        const e = EASE.out(Math.min(1, d.t / DESLIZE_BOLA));
+        v.x += (d.fusao[0] - v.x) * e;
+        v.y += (d.fusao[1] - v.y) * e;
+      }
+      v.s *= 1 + 0.25 * q; v.a = 1 - q * q; drawPiece(p, v, 1); clareia(p, v, 1 - q); return;
+    }
     else if (d.kind === 'corta' || d.kind === 'some') { v.s *= 1 + 0.1 * q; v.a = 1 - q; }
     else {
       const t = d.t / d.dur * 0.24;
@@ -5402,6 +5929,20 @@
     return (brilhoNv = { k, x: X0 / dpr, y: Y0 / dpr, w: w / dpr, h: h / dpr, sombra: pinta('sombra'), traco: pinta('traco') });
   }
   let hintDe = null, hintCasas = null, hintMarca = 0;
+  // No Resgate leve, agrupa apenas trechos contiguos de joias comuns.
+  // A tela fica presa a partida e cada casa e validada pelo sprite atual.
+  const joiasMonte = new WeakMap();
+  function folhaMonte() {
+    const px = cs * dpr;
+    let f = joiasMonte.get(state);
+    if (!f || f.px !== px) {
+      const tela = document.createElement('canvas');
+      tela.width = px * state.W; tela.height = px * state.H;
+      f = { tela, px, g: tela.getContext('2d'), sprites: [] };
+      joiasMonte.set(state, f);
+    }
+    return f;
+  }
   function drawBoard() {
     const sh = calm() ? 0 : shake * cs * 0.22;
     const cSh = !calm() && comboShakeT > 0 && comboShakeDur > 0 ? comboShakePx * (comboShakeT / comboShakeDur) : 0;
@@ -5480,14 +6021,16 @@
       } catch (_) {}
       return (hintCasas = [...set.values()]);
     })();
-    const hintPh = () => 0.5 - 0.5 * Math.cos(now * Math.PI * 2 / 0.9);
+    const hintPh = pacePulse;
     const hintGlow = V7.done && hintCells.length && (!level.rescue || level.monte) && ART.fx('v7_dicabrilho');
     if (hintGlow) {
       const ph = hintPh();
       for (const [hx, hy] of hintCells) {
         if (!state.mask[hy] || !state.mask[hy][hx]) continue;
-        const sz = cs * (1.12 + 0.2 * ph);
-        ctx.save(); ctx.globalAlpha = 0.4 + 0.6 * ph;
+        const par = !paceOn() || hint.some((h) => h[0] === hx && h[1] === hy); // o par a trocar brilha cheio; as outras, metade
+        const sz = cs * (paceOn() ? 1.32 : 1.12 + 0.2 * ph); // menor que isso, a luz some atrás da joia
+        const piso = !paceOn() ? 0.4 : par ? 0.6 : 0.8; // nas fases 1-10 a dica continua acesa na pausa entre os pulsos (par 0,6; as outras 0,4)
+        ctx.save(); ctx.globalAlpha = (piso + (1 - piso) * ph) * (par ? 1 : 0.5);
         ctx.drawImage(hintGlow, ox + (hx + 0.5) * cs - sz / 2, oy + (hy + 0.5) * cs - sz / 2, sz, sz);
         ctx.restore();
       }
@@ -5496,13 +6039,43 @@
     ctx.save();
     ctx.beginPath(); ctx.rect(ox - 6, oy - 3, cs * BW + 12, cs * BH + 10); ctx.clip();
     const glintMap = new Map(glints.map((g) => [g.id, g.t]));
+    const folha = level.monte && LITE && ART.hasAI && !sx && !sy && !held.size && Number.isInteger(dpr) ? folhaMonte() : null;
+    let inicio = -1;
     const hintKeySet = hintCells.length ? new Set(hintCells.map(([hx, hy]) => hx + ',' + hy)) : null;
     for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
       const p = state.grid[y][x];
+      if (folha) {
+        const v = p && V(p, x, y);
+        const comum = p && p.kind === 'gem' && !p.special && !p.armed && !p.vine && !p.claw && !p.lump &&
+          !p.cocoon && !p.skull && !p.bomb && !p.rk && v.x === x && v.y === y && v.s === 1 && v.a === 1 &&
+          v.sq === 0 && (v.sx == null || v.sx === 1) && (v.sy == null || v.sy === 1) &&
+          !glintMap.has(p.id) && !hintKeySet?.has(x + ',' + y) && !(selected && selected[0] === x && selected[1] === y);
+        const { px, sprites, g, tela } = folha;
+        if (comum) {
+          const k = y * BW + x, spr = ART.pieceSprite(p, S, 0);
+          if (sprites[k] !== spr) {
+            g.clearRect(x * px, y * px, px, px);
+            g.drawImage(rapida(spr), x * px, y * px, px, px);
+            sprites[k] = spr;
+          }
+          if (inicio < 0) inicio = x;
+        }
+        // Fecha antes da proxima animacao para preservar as sobreposicoes.
+        if (inicio >= 0 && (!comum || x === BW - 1)) {
+          const n = x - inicio + (comum ? 1 : 0);
+          ctx.drawImage(tela, inicio * px, y * px, n * px, px, ox + inicio * cs, oy + y * cs, n * cs, cs);
+          inicio = -1;
+        }
+        if (comum) continue;
+      }
       if (!p) continue;
-      const v = V(p, x, y);
+      let v = V(p, x, y);
       let extra = 1;
-      if (hintKeySet && hintKeySet.has(x + ',' + y)) extra = 1 + 0.08 * (0.5 - 0.5 * Math.cos(now * Math.PI * 2 / 0.9));
+      if (hintKeySet && hintKeySet.has(x + ',' + y)) {
+        const k = paceLean(), i = hint.findIndex((h) => h[0] === x && h[1] === y);
+        if (!calm()) extra = 1 + (i < 0 && paceOn() ? 0.04 : 0.08) * pacePulse();
+        if (k && i >= 0) v = Object.assign({}, v, { x: v.x + (hint[1 - i][0] - x) * k, y: v.y + (hint[1 - i][1] - y) * k });
+      }
       if (selected && selected[0] === x && selected[1] === y) extra = 1.08;
       drawPiece(p, v, extra, glintMap.get(p.id));
     }
@@ -5510,10 +6083,12 @@
     drawDoubleSand();
     drawPortals();
     drawOverPieces(BW, BH);
-    for (const d of dying) drawDying(d);
+    if (calm() && hintCells.length && (!level.rescue || level.monte)) drawHintStill();
+    for (const d of dying) if (!d.sobreCruz) drawDying(d);
     if (state.bosses && state.bosses.length) drawBosses();
     drawHammerFx();
     drawParts();
+    for (const d of dying) if (d.sobreCruz) drawDying(d);
     if (level.hook) { drawTutorialFocus(); drawGravel(); }
     else if (lessonKind) drawTutorialFocus();
     if (loseDim > 0.01) {
@@ -5563,7 +6138,8 @@
       if (l) { while (l.length && now >= l[0].ate) l.shift(); if (l.length) p = l[0].p; else held.delete(p.id); }
     }
     if (p.kind === 'statue') return; // o ídolo inteiro (2x2) é desenhado em drawBoss
-    const s = v.s * (extra || 1);
+    if (p.kind === 'cart') return; // desenhada por cima das joias em drawCart
+    const s = v.s * (extra || 1) * (level.cart ? noTrilho(v.x, v.y) : 1);
     if (s <= 0.01 || v.a <= 0.01) return;
     const cx = ox + (v.x + 0.5) * cs, cy = oy + (v.y + 0.5 + (v.sy != null ? (1 - v.sy) * 0.42 * s : 0)) * cs; // achata apoiada no chão da casa
     const sx0 = v.sx != null ? v.sx : (1 + v.sq), sy0 = v.sy != null ? v.sy : (1 - v.sq);
@@ -5632,7 +6208,7 @@
     if (stoneIm) { ctx.drawImage(stoneIm, cx - w * 0.48, cy - h * 0.48, w * 0.96, h * 0.96); ctx.globalAlpha = 1; return; }
     // feitiço: aura da cor da pedra que "respira" devagar, cada joia no seu ritmo
     if (p.kind === 'gem' && !p.special && p.color != null && ART.hasAI && !LITE) {
-      const gg = ART.GEMS[p.color], pulse = 0.5 + 0.5 * Math.sin(now * 2.1 + p.id * 1.7);
+      const gg = ART.GEMS[p.color], pulse = calm() ? 0.5 : 0.5 + 0.5 * Math.sin(now * 2.1 + p.id * 1.7);
       const r = cs * s * (0.6 + 0.1 * pulse);
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = (0.55 + 0.45 * pulse) * v.a;
@@ -5743,6 +6319,7 @@
         if (p.slime <= 1) { ctx.strokeStyle = 'rgba(20,70,20,0.9)'; ctx.lineWidth = r * 0.08; ctx.beginPath(); ctx.moveTo(-r * 0.4, -r * 0.1); ctx.lineTo(0, r * 0.1); ctx.lineTo(r * 0.3, -r * 0.2); ctx.stroke(); }
       }
       ctx.restore();
+    } else if (p.vine && window.LRTrava?.modo && LRTrava.desenha(ctx, cx, cy, cs * s, S, v.a)) { // trava nova já desenhada
     } else if (p.vine) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(now * 0.35 + p.id); ctx.globalAlpha = v.a * (0.85 + 0.15 * Math.sin(now * 3 + p.id)); ctx.drawImage(ART.vineSprite(S), -(cs * s) / 2, -(cs * s) / 2, cs * s, cs * s); ctx.restore(); }
     // Joia de Tempo (18/10): ampulheta turquesa no canto; combinar dá +2 movimentos
     if (p.skull) {
@@ -5915,6 +6492,7 @@
           ctx.stroke();
         }
         ctx.restore();
+      } else if (p.type === 'trava') { LRTrava.parte(ctx, p, cs, S);
       } else if (p.type === 'leaf') {
         ctx.save(); ctx.globalAlpha = 1 - q; ctx.translate(p.x, p.y); ctx.rotate(p.rot);
         ctx.fillStyle = p.color; ctx.beginPath(); ctx.ellipse(0, 0, p.size, p.size * 0.45, 0, 0, Math.PI * 2); ctx.fill();
@@ -6010,7 +6588,7 @@
     (g.type === 'boss' && ART.nodeImg(BOSS_SPR[bossKindOf(L || level)].idle)) ||
     (g.type === 'score' && (ART.nodeImg('v7_vestrela') || ART.nodeImg('vstar'))) ||
     rkPaths[({ pillar: 'pilar-pe-1', orb: 'esfera-verde', quartz: 'piso-quartzo', fire: 'braseiro-aceso', bird: 'icone-missao-arara' })[g.type]] ||
-    (g.type === 'cup' && 'assets/impacto/calice.svg') ||
+    (g.type === 'cup' && 'assets/impacto/calice.svg') || (g.type === 'cart' && CART_ART.cart) ||
     (g.f1 && F1_BASE + 'icone-filhote.webp') || (g.type === 'moss' && ART.nodeImg('ruin2')) || (g.type === 'make' && g.special === 'nova' && 'assets/ui-lr/especiais-fx/nova.png') || (g.type === 'make' && window.LREspeciais?.iconeDe(g.special)) || (g.type === 'make' && MAKE_ART[g.special]) || ART.icon(goalIconKey(g), size);
   const goalIconKey = (g) => (g.type === 'score' ? 'star' : g.type === 'collect' ? 'gem' + g.color : g.type === 'sand' ? 'sand' : g.type === 'rock' ? 'rock' : g.type === 'vine' ? 'vine' : g.type === 'ritual' ? 'gem' + g.order[0] : g.type === 'plate' ? 'sand' : g.type === 'light' ? 'idol' : 'chest');
   // cru = o que falta no motor; sem ele, soma o que ainda está voando até o topo (item 18)
@@ -6025,6 +6603,7 @@
     if (g.type === 'sand') return LR.sandLeft(state);
     if (g.type === 'moss') return LR.countKind(state, 'moss'); // o musgo cresce: falta o que tem no tabuleiro
     if (g.type === 'light') return LR.darkLeft(state);
+    if (g.type === 'cart' && !cru && level?.cart) return cartFalta(g);
     return Math.max(0, g.target - g.count);
   }
   let chipEls = [], lastLeft = [];
@@ -6076,6 +6655,23 @@
     ctx.restore();
   }
 
+  // menos movimento: contorno dourado parado no par e, no reforço, a seta do app fixa entre as duas joias
+  function drawHintStill() {
+    const [a, b] = hint;
+    ctx.save();
+    for (const [x, y] of a[0] === b[0] && a[1] === b[1] ? [a] : [a, b]) for (const [w, c] of [[0.13, 'rgba(58,30,6,0.9)'], [0.075, '#ffd75e']]) {
+      ctx.lineWidth = Math.max(c[0] === '#' ? 3 : 5, cs * w); ctx.strokeStyle = c;
+      ART.roundRect(ctx, ox + x * cs + cs * 0.05, oy + y * cs + cs * 0.05, cs * 0.9, cs * 0.9, cs * 0.16); ctx.stroke();
+    }
+    const im = paceMore() && assetImg('assets/v3/tutorial_seta.png');
+    if (im) {
+      const w = cs, h = w * im.naturalHeight / im.naturalWidth;
+      ctx.translate(ox + (a[0] + b[0] + 1) / 2 * cs, oy + (a[1] + b[1] + 1) / 2 * cs); ctx.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
+      ctx.shadowColor = 'rgba(40,18,0,0.95)'; ctx.shadowBlur = cs * 0.12; // separa a seta das joias amarelas
+      ctx.drawImage(im, -w / 2, -h / 2, w, h);
+    }
+    ctx.restore();
+  }
   function nodeImgObj(key) {
     let im = nodeImgs[key];
     if (!im) { const src = ART.nodeImg(key); if (!src) return null; im = nodeImgs[key] = new Image(); im.src = src; }
@@ -6123,7 +6719,7 @@
       const left = goalLeft(g), el = chipEls[i], hud = birdFlights.get(state);
       if (!el) return;
       if (hud) hud.raw[i] = goalLeft(g, true);
-      const done = (g.f1 || g.type === 'bird' || g.type === 'orb') ? left === 0 : LR.goalDone(state, g) && !hud?.emVoo[i];
+      const done = (g.f1 || g.type === 'bird' || g.type === 'orb' || g.type === 'cart') ? left === 0 : LR.goalDone(state, g) && !hud?.emVoo[i];
       el.classList.toggle('done', done);
       if (g.type === 'ritual') { const im = el.querySelector('img'), k = 'gem' + g.order[state.ritualI % g.order.length]; if (im && im.dataset.k !== k) { im.dataset.k = k; im.src = ART.icon(k, 80); } } // a cor pedida agora
       // meta de pontos mostra quanto FALTA (desce a cada jogada), como as outras metas
@@ -6321,12 +6917,12 @@
   const TUT_ICON = { swap: 'gem3', collect: 'gem0', sand: 'sand', artifact: 'chest', idol: 'idol', rock: 'rock', diamond: 'gem5', vine: 'vine', storm: 'sand', cavein: 'rock', mirror: 'gem3', spin: 'gem0' };
 
   // desenho de cada mecânica: a mesma arte que aparece no tabuleiro
-  const LESSON_ART = { moss: 'ruin2', river: 'rioagua', flood: 'rioagua', clock: 'ixmoves', gate: 'gate', keg: 'keg', skull: 'skull', cart: 'cart', dark: 'torch', portal: 'portal0' };
-  const LESSON_EXTRA = ['flood', 'gate', 'skull', 'cart', 'dark']; // desenho que vem no art-extra: a fase espera o pacote antes de mostrar a aula
+  const LESSON_ART = { moss: 'ruin2', river: 'rioagua', flood: 'rioagua', clock: 'ixmoves', gate: 'gate', keg: 'keg', skull: 'skull', dark: 'torch', portal: 'portal0' };
+  const LESSON_EXTRA = ['flood', 'gate', 'skull', 'dark']; // desenho que vem no art-extra: a fase espera o pacote antes de mostrar a aula
   const LESSON_BOSS = ['boss', 'boa', 'monkey', 'frog', 'spider', 'statue', 'mummy', 'bat', 'jaguar', 'onca', 'serpent'];
   function lessonImg(L, k) {
     const ritual = k === 'ritual' && L.goals.find((g) => g.type === 'ritual');
-    return { nest: rkPaths['cabana-parada'], pillar: rkPaths['pilar-pe-4'], orb: rkPaths['veu-fechado'], quartz: rkPaths['piso-quartzo'], fire: rkPaths['braseiro-aceso'], battle: 'assets/v2/golem_parado.png', battleTotem: 'assets/v2/inimigo_totem.png', bomb: 'assets/pecas/idol.png', keg: 'assets/obstaculos/barril.png' }[k] ||
+    return { nest: rkPaths['cabana-parada'], pillar: rkPaths['pilar-pe-4'], orb: rkPaths['veu-fechado'], quartz: rkPaths['piso-quartzo'], fire: rkPaths['braseiro-aceso'], battle: 'assets/v2/golem_parado.png', battleTotem: 'assets/v2/inimigo_totem.png', bomb: 'assets/pecas/idol.png', keg: 'assets/obstaculos/barril.png', cart: CART_ART.cart }[k] ||
       tutV7(k) || (LESSON_BOSS.includes(k) && ART.nodeImg(BOSS_SPR[bossKindOf(L)].idle)) || (LESSON_ART[k] && ART.nodeImg(LESSON_ART[k])) ||
       (ritual && ART.icon('gem' + ritual.order[0], 108)) || (TUT_ART[k] && ART.nodeImg(TUT_ART[k])) || ART.icon(TUT_ICON[k] || 'chest', 108);
   }
@@ -6945,6 +7541,7 @@
       $('hammerIc').src = ART.nodeImg(hammerMode ? 'hhamon' : 'hham');
       hc.innerHTML = digitsHTML(n); hc.classList.add('digits');
     } else hc.textContent = '×' + n;
+    if (!n && boostPending('hammer')) { hc.classList.remove('digits'); hc.textContent = '…'; }
   }
   $('btnHammer').onclick = () => useBoostSlot('hammer');
   // ---------- Etapa 1 (C): barra de reforços dentro da fase ----------
@@ -7026,7 +7623,7 @@
       if (open) { b.removeAttribute('aria-disabled'); b.setAttribute('aria-label', T('item.' + k) + ' ×' + n); }
       else { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', boostLockText(k)); }
       if (open) {
-        const label = n > 0 ? String(n) : '+';
+        const label = n > 0 ? String(n) : boostPending(k) ? '…' : '+';
         if (nEl.dataset.n !== label) {
           nEl.dataset.n = label;
           if (n > 0 && b.classList.contains('painted') && ART.nodeImg('s0')) { nEl.innerHTML = digitsHTML(n); nEl.classList.add('digits'); }
@@ -7043,7 +7640,7 @@
     hb.classList.toggle('first-glow', hGuide && !activeBooster);
     if (hGuide && !firstGuideSlot) firstGuideSlot = hb;
     $('hammerCount').hidden = !hOpen;
-    if (hOpen && hn === 0) { $('hammerCount').classList.remove('digits'); $('hammerCount').textContent = '+'; }
+    if (hOpen && hn === 0) { $('hammerCount').classList.remove('digits'); $('hammerCount').textContent = boostPending('hammer') ? '…' : '+'; }
     if (hOpen) { hb.removeAttribute('aria-disabled'); hb.setAttribute('aria-label', T('item.hammer') + ' ×' + hn); }
     else { hb.setAttribute('aria-disabled', 'true'); hb.setAttribute('aria-label', boostLockText('hammer')); }
     bar.hidden = off;
@@ -7080,6 +7677,7 @@
     if (!boostOpen(k)) { if (!giftFlying.has(k)) { Sound.play('click'); showPraise(boostLockText(k), 'info'); } return; }
     if (busy || battleTrans || LR.isWon(state) || state.moves <= 0) return;
     if (activeBooster === k) { cancelBooster(); return; }
+    if (!(save.items[k] > 0) && boostPending(k)) { boostNotice(0); cloudPush(true); return; }
     if (!(save.items[k] > 0)) { activeBooster = null; hammerMode = false; Sound.play('click'); openBoostBuy(k); return; }
     Sound.play('click');
     activeBooster = k;
@@ -7091,7 +7689,7 @@
     if (!state || busy || !(save.items[k] > 0)) { cancelBooster(); return; }
     if (k === 'hammer') {
       const hp = state.grid[c[1]][c[0]];
-      if (!hp || hp.kind === 'artifact') { cancelBooster(); return; }
+      if (!hp || hp.kind === 'artifact' || hp.kind === 'cart') { cancelBooster(); return; }
     }
     activeBooster = null; hammerMode = false; boostHover = null;
     save.boostUsed = Object.assign({}, save.boostUsed, { [k]: 1 });
@@ -7215,6 +7813,13 @@
     card.querySelector('#mBuyBoost').onclick = () => {
       const miss = it.price - save.coins;
       if (miss > 0) { closeModal(); openShop(() => openBoostBuy(k), 'coins', miss); return; }
+      if (save.boostLocal) {
+        if (!cloud || boostPending(k)) { boostNotice(0); if (cloud) cloudPush(true); return; }
+        if (!reserveBoost(it, rectOf(card.querySelector('.bb-buy-art img')))) { boostNotice(2); return; }
+        track('boost_buy', { item: k, level: Number.isInteger(level && level.id) ? level.id : 0 });
+        closeModal(); Sound.play('click'); renderHUD(); updateHammerBtn(); cloudPush(true);
+        return;
+      }
       save.coins -= it.price; giftFlying.add(k); save.items[k] = (save.items[k] || 0) + 1;
       LR.iconsSync(save, { shop: 1 }); persist(); // quem já comprou algo fica com a Loja à mão
       track('boost_buy', { item: k, level: Number.isInteger(level && level.id) ? level.id : 0 });
@@ -8771,7 +9376,7 @@
       if (modalOpen()) closeModal();
       LRGuilda.open({
         T, sound: Sound, notify: (t) => showPraise(t, 'info'), level: () => save.unlocked || 1, avatarSrc: (n) => pfSrc(n, false),
-        infinite: () => !ENERGY_ON, busy: modalOpen, account: (after) => openAccount(after), lives: addEnergy, reward: guildReward, paid: (week, tier) => !!(save.guildPaid && save.guildPaid[week + ':' + tier]),
+        infinite: () => !ENERGY_ON, busy: modalOpen, account: (after) => openAccount(after), lives: guildEnergy, reward: guildReward, paid: (week, tier) => !!(save.guildPaid && save.guildPaid[week + ':' + tier]),
         close: () => { paintMenu(); queueTicket(); showHomeLesson(); },
       });
     },
@@ -8996,6 +9601,7 @@
     telasRefeitas++;
     ART.clearCache();
     for (const o of [pedraCache, auraCache]) for (const k in o) delete o[k];
+    cartTrack = null; for (const k in cartHalos) delete cartHalos[k];
     mossC = emberC = bandC = brilhoNv = haloEspC = null;
     for (const k in realceCache) delete realceCache[k];
     layout();
@@ -9133,7 +9739,8 @@
     ART.clearCache();
     if (save.gemChoice === 1) loadV7();
     if (window.LRCorrida) LRCorrida.syncClock();
-    const loadingDone = LRCarga.fim(); // 100% só com o jogo montado
+    let liberar;
+    const loadingDone = new Promise((ok) => { liberar = ok; }).then(() => LRCarga.fim());
     if (window.LR_TESTE && location.hash) {
       const hh = location.hash;
       const mNova = /^#nova(\d+)$/.exec(hh);
@@ -9226,6 +9833,7 @@
     setTimeout(loadAfterIntro, 900);
     // Atalhos de captura não devem iniciar uma fase antiga em uma conta comum.
     const route = !window.LR_TESTE && (needsFirstEntry() || /demo|^#(?:evento-|ver|entrada|garra|anuncio|peles)/.test(location.hash)) ? '' : location.hash;
+    requestAnimationFrame(frame);
     const hardLink = /^#dificil(\d+)$/.exec(route || '');
     const m = /^#fase(\d+)$/.exec(route || '');
     if (hardLink && LEVELS[+hardLink[1] - 1]) { openMap(); openPre(+hardLink[1]); }
@@ -9357,11 +9965,19 @@
     else if (route === '#pontosdemo') { startLevel(1); setTimeout(() => { state.score = 1290; renderHUD(); floats.push({ x: cellX(3), y: cellY(4), text: '+90', num: 90, color: '#ffe08a', t: 0, hold: true }); }, 900); }
     else if (route === '#vitoriademo') { startLevel(1); const ivVd = setInterval(() => { if (state && scene === 'play' && !busy) { clearInterval(ivVd); state.score = 16900; showWin(); } }, 200); setTimeout(() => document.querySelectorAll('#modalCard .stars-big img').forEach((im, i) => { if (i < 2) { im.src = ART.nodeImg('vstar') || im.src; im.classList.add('on'); } }), 2600); }
     else {
-      if (MESA_ACCOUNT && MESA_ACCOUNT.data) applyCloud(MESA_ACCOUNT.data);
+      if (MESA_ACCOUNT && MESA_ACCOUNT.data && !save.boostLocal) applyCloud(MESA_ACCOUNT.data);
       ticketSyncPending = !!cloud;
       const synced = syncRanking();
       welcomeSync = synced;
       const waitingForAccount = ticketSyncPending && (nextLevel() === 1 || homeLesson());
+      // Só prepara a Home se for o destino da entrada, já com a conta escolhida.
+      const preparar = async () => {
+        if (needsFirstEntry()) return;
+        await Promise.all([
+          window.LRHome?.preparar(),
+          ticketAutoDue() && TicketAventura.precarregar(ticketPremios(ticketNow().card)),
+        ]);
+      };
       const enter = () => {
         // O recorde histórico só serve para desbloqueios. A abertura pertence à conta.
         if (needsFirstEntry()) {
@@ -9376,19 +9992,21 @@
           else lsSet(RESUME_KEY, '');
         }
       };
-      if (!waitingForAccount) loadingDone.then(enter);
+      if (!waitingForAccount) liberar(preparar().catch(() => {}));
+      loadingDone.then(enter);
       iapInit();
       if (ticketSyncPending) {
         Promise.race([synced, new Promise((ok) => setTimeout(ok, 3000))]).finally(() => {
           ticketSyncPending = false;
-          if (waitingForAccount) loadingDone.then(enter);
+          if (waitingForAccount) liberar(preparar().catch(() => {}));
           queueTicket();
         });
       }
       startWebPay();
       setTimeout(() => checkAppUpdate(), 1200);
+      return;
     }
-    requestAnimationFrame(frame);
+    liberar(); // atalhos que entram diretamente no jogo
   }
   $('loadingTxt').textContent = T('loading');
   const fontsReady = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 600))]) : Promise.resolve();

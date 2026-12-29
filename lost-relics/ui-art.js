@@ -92,5 +92,25 @@
     ctx.restore();
   }
 
-  root.UIART = { applyCorners, drawLogo, goldText };
+  // Uma só janela de espera por lote. Um erro não libera as demais imagens antes da hora.
+  function imagensProntas(fontes, limite = 4500) {
+    const imagens = [...new Set(fontes)].map((src) => {
+      if (src instanceof HTMLImageElement) return src;
+      const img = new Image();
+      img.src = src;
+      return img;
+    });
+    const prontas = imagens.map((img) => {
+      if (img.decode) return img.decode().catch(() => {});
+      return new Promise((ok) => {
+        if (img.complete) ok();
+        else img.onload = img.onerror = ok;
+      });
+    });
+    let timer;
+    const teto = new Promise((ok) => { timer = setTimeout(ok, limite); });
+    return Promise.race([Promise.all(prontas), teto]).then(() => imagens).finally(() => clearTimeout(timer));
+  }
+
+  root.UIART = { applyCorners, drawLogo, goldText, imagensProntas };
 })(window);

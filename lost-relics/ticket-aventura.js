@@ -10,14 +10,26 @@
   // cada carimbada sai torta do seu jeito: [desvio x %, desvio y %, giro, força da tinta, qual selo]
   const SORTE = [[-5, 3, -11, .9, 1], [4, -4, 8, .8, 2], [-2, -5, -4, .92, 3], [6, 2, 13, .82, 1], [-4, 5, -8, .88, 2], [3, 4, 6, .8, 3], [-6, -2, -14, .9, 1], [5, -3, 9, .84, 3], [-3, 4, -5, .82, 2], [2, 1, -9, .9, 2]];
 
-  function precarregar() {
-    return Promise.all(['papel-corpo', 'papel-canhoto', 'aviso', 'gravura', 'casa', 'casa-marco', 'carimbo', 'selo1', 'selo2', 'selo3', 'conjunto1', 'conjunto2', 'bau'].map((n) => new Promise((ok) => { const i = new Image(); i.src = BASE() + n + '.webp'; setTimeout(ok, 2500); if (i.decode) i.decode().then(ok, ok); else i.onload = i.onerror = () => ok(); })));
+  const artePremio = (x) => {
+    const m = /skins-lr\/ticket(\d+)\//.exec(x.img || '');
+    return m ? Object.assign({}, x, { img: BASE() + 'conjunto' + m[1] + '.webp', conjunto: true }) : x;
+  };
+  // Mantém a arte decodificada até a montagem, mesmo com cache HTTP desligado.
+  let previa = new Map();
+  function precarregar(premios = [], limite) {
+    const nomes = ['papel-corpo', 'papel-canhoto', 'aviso', 'gravura', 'casa', 'casa-marco', 'carimbo', 'selo1', 'selo2', 'selo3', 'bau', 'btn-ticket'];
+    const fontes = nomes.map((n) => BASE() + n + '.webp');
+    for (const p of premios) for (const item of p.itens || []) fontes.push(artePremio(item).img);
+    return root.UIART.imagensProntas(fontes.map((src) => previa.get(src) || src), limite);
   }
-  API.precarregar = precarregar;
+  API.precarregar = async (premios) => {
+    const imagens = await precarregar(premios);
+    previa = new Map(imagens.filter((i) => i.naturalWidth).map((i) => [i.getAttribute('src'), i]));
+  };
 
   function abrir(op) {
     // o item cujo ícone vem de assets/skins-lr/ticketN/ é o conjunto exclusivo: aqui vira o leque com as 6 joias
-    const premios = (op.premios || []).map((p) => ({ marco: p.marco, itens: (p.itens || []).map((x) => { const m = /skins-lr\/ticket(\d+)\//.exec(x.img || ''); return m ? Object.assign({}, x, { img: BASE() + 'conjunto' + m[1] + '.webp', conjunto: true }) : x; }) }));
+    const premios = (op.premios || []).map((p) => ({ marco: p.marco, itens: (p.itens || []).map(artePremio) }));
     const N = premios.length > 1 ? premios.length : 7, dia = Math.max(1, Math.min(N, op.dia | 0 || 1)), tx = op.textos || {};
     const resgatado = !!op.resgatado;
     const carimbos = Math.max(0, Math.min(N, op.carimbos == null ? dia - 1 : op.carimbos | 0));
@@ -75,6 +87,8 @@
     botao.type = 'button'; botao.disabled = true;
     wrap.append(cartao, painel, botao);
     ovl.appendChild(wrap);
+    // A janela já reserva sua vez, mas só cobre a Home quando o papel estiver pronto.
+    ovl.style.opacity = '0';
     document.body.appendChild(ovl);
 
     const anim = (alvo, quadros, op2) => {
@@ -105,9 +119,32 @@
     };
     botao.onclick = fechar;
 
+    const pronto = precarregar(premios, 2500).then((imagens) => {
+      previa.clear();
+      if (fechado) return;
+      // Se faltar papel, usa outra parte do bilhete ou a faixa clara da pedra embutida.
+      const fundos = [...ovl.querySelectorAll('.tk-fundo')];
+      const reserva = fundos.reverse().find((i) => i.naturalWidth);
+      for (const i of fundos) if (!i.naturalWidth) {
+        if (reserva) i.src = reserva.src;
+        else {
+          const pedra = el('i', 'tk-fundo');
+          pedra.style.background = 'var(--ui-tile) center 82% / 138% 410% no-repeat';
+          i.replaceWith(pedra);
+        }
+      }
+      const imagem = (nome) => imagens.find((i) => i.getAttribute('src') === BASE() + nome + '.webp');
+      if (!imagem('btn-ticket').naturalWidth) botao.style.backgroundImage = 'var(--ui-btn)';
+      ajustar();
+      ovl.style.opacity = '';
+      return imagem('carimbo');
+    });
     if (resgatado) {
-      botao.disabled = false;
-      botao.focus({ preventScroll: true });
+      pronto.then(() => {
+        if (fechado) return;
+        botao.disabled = false;
+        botao.focus({ preventScroll: true });
+      });
       return { fechar, elemento: ovl };
     }
 
@@ -120,8 +157,7 @@
     painel.style.opacity = 0; botao.style.opacity = 0;
 
     (async () => {
-      await precarregar(); if (fechado) return;
-      ajustar();
+      const carimbo = await pronto; if (fechado) return;
       if (calmo) {
         casa.classList.add('marcado'); if (dia === N) canhoto.classList.add('solto'); painel.style.opacity = 1; entregar(); liberar(); return;
       }
@@ -134,7 +170,8 @@
       const rc = cartao.getBoundingClientRect(), ra = alvo.getBoundingClientRect();
       const lado = dia === N ? ra.height * 1.02 : ra.width * 1.34, alt = lado * 516 / 300;
       const ax = (dia === N ? ra.left + ra.width * .5 : ra.left + ra.width / 2) - rc.left, ay = ra.top + ra.height / 2 - rc.top;
-      const sombra = el('i', 'tk-sombra'), carimbo = Object.assign(el('img', 'tk-carimbo'), { src: BASE() + 'carimbo.webp', alt: '' });
+      const sombra = el('i', 'tk-sombra');
+      carimbo.className = 'tk-carimbo'; carimbo.alt = '';
       sombra.style.cssText = 'left:' + (ax - lado * .55) + 'px;top:' + (ay - lado * .3) + 'px;width:' + lado * 1.1 + 'px;height:' + lado * .7 + 'px';
       carimbo.style.cssText = 'left:' + (ax - lado / 2) + 'px;top:' + (ay - alt * .84) + 'px;width:' + lado + 'px';
       cartao.append(sombra, carimbo);

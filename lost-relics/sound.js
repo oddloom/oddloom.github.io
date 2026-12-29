@@ -296,6 +296,19 @@
     rock() { const t = ctx.currentTime; noise(t, 0.18, 0.5, 'bandpass', 1800, 400); tone(90, t, 0.12, 'square', 0.12); },
     sand() { const t = ctx.currentTime; noise(t, 0.2, 0.18, 'lowpass', 2500, 500); },
     // pedrinhas escorrendo: chiado grave + muitos estalinhos secos. n = quanta pedra (0,3 a 1,6)
+    // vagoneta: ronco curto no trilho e duas batidas das rodas
+    cart() {
+      if (!canPlay('cart', 0.12)) return;
+      const t = ctx.currentTime;
+      noise(t, 0.32, 0.22, 'lowpass', 500, 160); tone(70, t, 0.26, 'triangle', 0.12);
+      for (const d of [0.05, 0.19]) { noise(t + d, 0.05, 0.3, 'bandpass', 2600, 1200); tone(320, t + d, 0.05, 'square', 0.04); }
+    },
+    cartEnd() {
+      const t = ctx.currentTime;
+      noise(t, 0.12, 0.35, 'bandpass', 1500, 500); tone(98, t, 0.2, 'triangle', 0.2);
+      [0, 4, 7, 12, 16].forEach((n, i) => marimba(hz(n + 12), t + 0.05 + i * 0.075, 0.32));
+      tone(hz(28), t + 0.4, 0.6, 'sine', 0.07);
+    },
     pebbles(n) {
       const t = ctx.currentTime, k = Math.max(0.3, Math.min(1.6, n || 1)), d = 0.3 + k * 0.7;
       noise(t, d, 0.2 * Math.min(1, k), 'lowpass', 900, 260); noise(t + 0.03, d * 0.9, 0.09 * Math.min(1, k), 'bandpass', 2600, 1300);
