@@ -92,11 +92,20 @@
     }
     const url=canvas.toDataURL();cache.set(name,url);return url;
   }
+  // Arte pronta por cenario: webp 1536x768 no formato de floresta.webp (chao no terco de baixo, sem personagem).
+  // Arte nova: salvar em arte/<nome>.webp e pôr uma linha aqui. Sem linha, vale o desenho acima. So a arte em uso e baixada.
+  const ARTES={
+    quintal:'quintal',
+    floresta:'floresta',
+    praia:'praia',
+    caverna:'caverna',
+    vulcao:'vulcao',
+  };
   window.ArenaCenario={ render(root) {
     root.querySelectorAll('[data-cenario]').forEach(el=>{
-      const floresta=el.dataset.cenario==='quintal'||el.dataset.cenario==='floresta';
-      el.style.setProperty('--paisagem',floresta?'none':'url('+background(el.dataset.cenario)+')');
-      el.classList.toggle('visor-floresta',floresta);
+      const arte=ARTES[el.dataset.cenario];
+      el.style.setProperty('--paisagem','url('+(arte?new URL('arte/'+arte+'.webp?v=1',document.baseURI).href:background(el.dataset.cenario))+')');
+      el.classList.toggle('visor-arte',!!arte);
     });
   }};
 })();

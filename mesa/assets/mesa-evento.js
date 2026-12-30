@@ -16,7 +16,12 @@
       ate: function (d) { return 'Until ' + d; }, fim: 'The event is over. Thanks for celebrating with us!', fechar: 'Close',
       coletar: 'Claim', coletado: 'Claimed ✓', jogar: 'Play', entrar: 'Sign in with Google to join.',
       exclusivo: 'Exclusive gift', limitado: 'LIMITED', erro: 'That didn’t work. Try again.', ok: 'Prize received! 🎉',
-      m: { 'ev-jogar': 'Finish 10 matches', 'ev-vencer': 'Win 5 matches', 'ev-amigos': 'Play 3 matches with friends', 'ev-explorar': 'Play 5 different games' } }
+      m: { 'ev-jogar': 'Finish 10 matches', 'ev-vencer': 'Win 5 matches', 'ev-amigos': 'Play 3 matches with friends', 'ev-explorar': 'Play 5 different games' } },
+    ja: { tit: 'オープン記念パーティー！', sub: 'アプリのオープンを記念して、Lumiが特別ミッションを用意しました！達成して限定の賞品を手に入れよう。',
+      ate: function (d) { return d.split('/').reverse().map(Number).join('/') + 'まで'; }, fim: 'イベントは終了しました。一緒にお祝いしてくれてありがとう！', fechar: '閉じる',
+      coletar: '受け取る', coletado: '受取済み ✓', jogar: 'プレイ', entrar: '参加するにはGoogleアカウントでログインしてください。',
+      exclusivo: '限定プレゼント', limitado: '限定', erro: 'うまくいきませんでした。もう一度お試しください。', ok: '賞品を受け取りました！🎉',
+      m: { 'ev-jogar': '10回対局を終える', 'ev-vencer': '5回勝つ', 'ev-amigos': 'フレンドと3回対局する', 'ev-explorar': '5種類のゲームで遊ぶ' } }
   };
   function tx() { var l = (document.documentElement.lang || 'pt').slice(0, 2); return TX[l] || TX.pt; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }

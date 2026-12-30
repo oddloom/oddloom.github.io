@@ -1,0 +1,136 @@
+.ic{fill:currentColor;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round}
+.ic .h{fill:#fff;stroke:none}
+.ic .hl{fill:none;stroke:#fff;stroke-width:1.8}
+.casas{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;height:9px}
+.casas u{border-radius:3px;background:#d9ceb8;box-shadow:inset 0 1px 1px #0003}
+.casas u.on{background:var(--c);box-shadow:inset 0 2px 0 #fff6,inset 0 -2px 0 #0002}
+.medidor.baixa{--c:#c4160c!important;color:#a40f08}
+.medidor.baixa b{background:#c4160c;color:#fff;border-radius:6px;padding:0 4px}
+.medidor.baixa b::before{content:"! "}
+@media(prefers-reduced-motion:no-preference){.medidor.baixa .casas{animation:pisca 1s steps(2) infinite}}
+#app[data-tela=casa] .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;min-width:0;border-radius:15px;background:#fff;box-shadow:0 3px 0 #d5c8aa}
+#app[data-tela=casa] .chip.on{background:#fff3c4;box-shadow:0 0 0 2.5px #d98e00,0 3px 0 2px #b97400}
+.grupo h2{position:absolute;left:14px;top:-5px;z-index:1;padding:0 7px;border-radius:6px;background:#f5efdf;box-shadow:0 1px 2px #7a623040;font-size:9.5px;line-height:11px;letter-spacing:.08em;text-transform:uppercase;color:#5f4e2e}
+.grupo .acao{position:relative;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;height:var(--h);padding-bottom:2px;color:#1d1a38}
+.grupo .acao::before{content:"";position:absolute;inset:0;z-index:-1;border-style:solid;border-width:19px;border-image:url(arte/menta/azul.webp) 62 fill stretch;filter:drop-shadow(0 3px 0 var(--fundo)) drop-shadow(0 2px 2px #0003)}
+.grupo .acao .ic{width:calc(var(--h) * .44);height:calc(var(--h) * .44);flex:none}
+.grupo .acao .rot{font-size:11px;font-weight:900;line-height:13px;white-space:nowrap}
+.grupo .acao.lutar{flex-direction:row;gap:5px;padding-right:3px;height:auto;color:#fff;margin-top:1px}
+.grupo .acao.lutar::before{inset:-1px 0;border-width:22px;border-image:url(arte/menta/lutar.webp) 72 76 fill stretch;filter:saturate(1.25) brightness(.95) drop-shadow(0 4px 0 #8c1500) drop-shadow(0 3px 5px #a3170088)}
+.lutar .ic{width:25px;height:25px}
+.lutar .rot{font-size:18px;line-height:22px;text-shadow:0 2px 0 #7d1200}
+.grupo .acao:active,.grupo .acao.apertado{translate:0 3px}
+.grupo .acao:active::before,.grupo .acao.apertado::before{filter:brightness(.78) saturate(1.2) drop-shadow(0 0 0 var(--fundo))}
+.grupo .acao.apertado{box-shadow:inset 0 0 0 0 #0000}
+.grupo .acao:disabled{color:#55524d;cursor:default;translate:0 2px}
+.grupo .acao:disabled::before{filter:grayscale(1) brightness(1.12) opacity(.6)}
+
+
+/* Dado da Mesa */
+body:has(#app:is([data-tela=casa],[data-tela=luta])){background:linear-gradient(170deg,#f7faff,#d8e6fb);color:#17223f;font-family:"Segoe UI",system-ui,sans-serif;min-height:100dvh}
+body:has(#app:is([data-tela=casa],[data-tela=luta])) .volta-mesa{position:absolute;top:5px;left:max(5px,50% - 230px);z-index:5;padding:0}
+body .volta-mesa a,.topo-luta button.discreto,#app[data-tela=casa] .topo{background:#fff;color:#22345a;border:0;box-shadow:0 3px #c9d6ee;border-radius:22px;min-height:44px}
+#app[data-tela=casa],#app[data-tela=luta]{padding:5px;min-height:0;height:100dvh}
+#app[data-tela=casa]{display:flex;flex-direction:column;gap:12px}
+#app[data-tela=casa] .topo{margin:0 0 0 86px;padding:2px 10px;font-size:11px;gap:4px}
+#app[data-tela=casa] .topo span{text-align:center;line-height:14px;flex:1}
+#app[data-tela=casa] .topo b{color:#17223f;font-size:14px;display:block}
+#app[data-tela=casa] .topo span:last-child b{display:inline}
+:where([data-tela=casa],[data-tela=luta]) .maquina{position:relative;isolation:isolate;overflow:visible;border:none;background:none;--bordo:clamp(44px,13vw,53px)}
+:where([data-tela=casa],[data-tela=luta]) .maquina::before{content:"";position:absolute;inset:0;z-index:-1;border:var(--bordo) solid transparent;border-image:url(arte/menta/casca-menta.webp) 250 fill stretch;filter:drop-shadow(0 4px 3px #26473530);pointer-events:none}
+:where([data-tela=casa],[data-tela=luta]) .maquina::after{content:"";position:absolute;left:50%;translate:-50%;top:-9px;width:38px;height:38px;background:url(arte/menta/peao.webp) center/28px auto no-repeat,radial-gradient(#faf3dd 49%,#b4dfc5 52%,#86bcad);border-radius:50%;box-shadow:0 2px 4px #274c353d;pointer-events:none}
+[data-tela=casa] .maquina{flex:1;display:flex;flex-direction:column;gap:8px;padding:32px clamp(23px,7vw,29px) 34px}
+.hud{padding:0;background:none;color:inherit;gap:6px}
+.medidor{--c:#3f8f2f}
+.medidor.energia{--c:#df9212}.medidor.humor{--c:#dc516b}.medidor.higiene{--c:#258bd1}
+.medidor div:first-child{font-size:10.5px;margin-bottom:3px;line-height:14px}
+.medidor:not(.baixa) b{color:inherit}
+.aro{position:relative;flex:1;min-height:180px}
+.aro::after{content:"";position:absolute;inset:0;border:32px solid transparent;border-image:url(arte/menta/visor.webp) 150 stretch;pointer-events:none;filter:drop-shadow(0 3px 2px #6b543a55)}
+.casa-visor{position:absolute;inset:9px;border:0;height:auto;container-type:size}
+.morador{bottom:42px}.morador .masc{--tam:min(165px,100cqh - 76px)!important}
+.legenda-visor span,.nome-casa{background:#fffffff2;color:#17223f;border-radius:15px}
+.nome-casa span,.resposta-casa.boa{color:#26602c}
+.chips{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:4px 3px 6px;overflow:visible}
+#app[data-tela=casa] .chip{gap:0;color:#17223f;font-size:10.5px;font-weight:800;padding:0}
+.controles-casa{display:flex;flex-direction:column;gap:10px;margin:2px 0 0;--h:clamp(46px,6.7vh,62px)}
+.grupo,.batalha .painel-luta{position:relative;padding:7px 4px 6px;border-radius:19px;background:#e6dcc2;box-shadow:inset 0 2px 3px #7a623038,0 1px 0 #fff;--fundo:#2e7fb4;color:#17223f}
+.grupo h2{margin:0}.grupo>div{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.jogos{--fundo:#b8860b}.jogos .acao::before{border-image-source:url(arte/menta/amarelo.webp)}
+.atalhos{--fundo:#83589f}.atalhos .acao::before{border-image-source:url(arte/menta/lilas.webp)}
+.atalhos>div{grid-template-columns:1fr 1fr 1.14fr 1.65fr}
+.atalhos .acao .rot{font-size:10px}.grupo .acao.lutar .rot{font-size:16px}
+.resposta-casa,.escolher-cena h2{color:#87271a;margin:0;padding:0;text-align:center;font-weight:700}
+@media(max-height:740px){
+ [data-tela=casa] .maquina{gap:4px;padding-block:30px}
+ .controles-casa{gap:7px}
+ .chips{padding-block:3px 5px}
+}
+/* Luta */
+.batalha{height:100%;min-height:0;padding:0 21px 28px;gap:7px}
+.batalha::before{top:58px}.batalha::after{top:50px}
+.topo-luta{margin:0 -19px 34px 64px;gap:4px;color:#17223f;flex:none}
+.topo-luta small{color:#405071;font-size:10.5px;display:block;line-height:13px}
+.topo-luta b{font-size:13px}.topo-luta button{padding-inline:9px;font-size:12px;flex:none}
+.topo-luta [data-a=desistir].discreto{color:#972238;background:#fff6f7}
+.batalha .arena.visor{border:4px solid #fff6de;box-shadow:0 0 0 3px #e2cc99,0 5px 4px #79582445;border-radius:22px}
+.batalha .placa{background:linear-gradient(#fffef5,#fff1d5);border-color:#d5ba87;color:#242746;box-shadow:0 2px 2px #764b3840}
+.batalha .vez .placa,.batalha .alvo .placa{border-color:#df9001;box-shadow:0 0 0 1px #ffc628}
+.batalha .nv,.batalha .vida em small,.batalha .unid .recursos{color:#394568}
+.batalha .mesa{background:#123e39;color:#fff;box-shadow:0 0 0 2px #fff5d9,0 4px 4px #36453055}
+.batalha .mesa .sub{color:#ddf8ee}
+.batalha .painel-luta{padding:7px 9px;font-size:13px;font-weight:700;flex:none}
+.painel-luta .sub{color:#405071}
+.painel-luta button:not([data-a=pular-guia]){background:linear-gradient(#d7f6ff,#82d3ff);color:#162442;box-shadow:inset 0 2px 2px #fff9,0 3px #3479aa;border-radius:15px;font-weight:800}
+.painel-luta button.prim{background:linear-gradient(#ff692d,#da260b);color:white;box-shadow:inset 0 0 0 2px #ffd24d,0 3px #991900;text-shadow:0 1px 2px #761800}
+.painel-luta button.bt-especial{background:linear-gradient(#ffef92,#ffcb3c);box-shadow:0 3px #ae7d0e}
+.painel-luta button:disabled{filter:grayscale(1);opacity:.75}
+.batalha .historico{color:#31415e;font-weight:700}
+.batalha .historico summary{min-height:44px;line-height:40px;padding:2px 10px;border-radius:16px;background:#fffaf0}
+.historico[open] .log{background:#143933}
+.painel-luta .vit{color:#196831}.painel-luta .der{color:#a12429}
+@media(max-height:740px) and (orientation:portrait){
+ .batalha{padding:0 16px 19px;gap:5px;--bordo:35px}
+ .batalha::before{top:50px}.batalha::after{top:45px;width:26px;height:26px;background-size:20px auto,cover}
+ .topo-luta{margin:0 -14px 23px 68px}
+ .batalha .arena.visor{min-height:0;grid-template-rows:1fr 52px 1fr;padding:4px}
+ .batalha .mesa{height:46px}
+ .batalha .placa{padding:2px 5px}
+ .batalha .unid .nome{line-height:15px;font-size:12px}
+ .batalha .unid .recursos{line-height:12px;font-size:10px}
+ .batalha .painel-luta{min-height:162px;padding:5px 7px 7px}
+ .batalha .painel-luta .botoes button{min-height:44px;padding:3px}
+}
+@media(orientation:landscape) and (max-height:500px) and (min-width:560px){
+ body:has(#app[data-tela=luta]) .volta-mesa{position:static;margin:0 22px 17px 0}
+ #app[data-tela=luta]{max-width:960px;padding:0 5px}
+ .batalha{padding:10px 18px 16px;height:100%;gap:8px 14px;--bordo:32px}
+ .batalha::before{top:0}.batalha::after{left:calc(100% - 168px);top:4px;width:28px;height:28px;background-size:21px auto,cover}
+ .batalha .topo-luta{margin:23px 0 0}
+ .batalha .historico summary{padding:2px 8px}
+ .batalha .arena[data-modo="2x2"]{--sp:80px}
+ #app[data-tela=casa]{max-width:960px;gap:6px}
+ [data-tela=casa] .maquina{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;gap:5px 22px;padding:19px 20px 22px;--bordo:36px}
+ [data-tela=casa] .maquina::after{width:28px;height:28px;background-size:21px auto,cover}
+ .hud,.aro,.chips{grid-column:1}
+ .controles-casa{grid-column:2;grid-row:1/3;align-self:center}
+ .resposta-casa{grid-area:3/2}
+ .escolher-cena{grid-area:4/1/5/3}
+}
+
+
+.grupo .acao.lutar .rot{line-height:21px}
+.topo-luta button{min-width:44px}
+.hud .energia{color:inherit;letter-spacing:0}
+.placa .energia{color:#934109}.placa .foco{color:#186195}
+.batalha .arena[data-modo="2x2"]{--sp:clamp(76px,10.6svh,89px)}
+.arena[data-modo="2x2"] .tags .tag{padding-inline:3px;font-size:10px}
+@media(max-height:740px) and (orientation:portrait){
+ .batalha .mesa{height:52px;padding-block:0}
+ .batalha .placa{padding-block:1px}
+ .batalha .vida em{line-height:13px}
+ .batalha .arena.visor{grid-template-rows:1fr 56px 1fr;padding-block:2px}
+ .batalha .painel-luta{min-height:156px}
+ .batalha .guia{font-size:11px;line-height:13px}
+}
+

@@ -3,8 +3,8 @@
 (function () {
   'use strict';
 
-  var VERSAO_ATUAL = '1.0.24';
-  var CODIGO_ATUAL = 27;
+  var VERSAO_ATUAL = '1.0.34';
+  var CODIGO_ATUAL = 37;
   var API_VERSAO = 'https://mesas-domino.officialoddloom.workers.dev/app-version';
   var PLAY_URL_PADRAO = 'https://play.google.com/store/apps/details?id=com.oddloom.mesa';
   var MARKET_URL = 'market://details?id=com.oddloom.mesa';
@@ -31,11 +31,7 @@
       erroRede: 'Sem conexão para conferir atualização. Verifique a internet e tente de novo.',
       erroPlay: 'Não foi possível abrir a Play Store automaticamente. Toque abaixo para tentar novamente.',
       fechar: 'Fechar',
-      notas: [
-        "Ranking e Elo próprios em cada minigame, incluindo Sinuca ranqueada.",
-        "Desenhe e Adivinhe abre direto na sala, com convite para Amigos e Todos online.",
-        "Escolha de personagem mais limpa nos temas claro e escuro."
-      ]
+      notas: ["Entrada direta contra a CPU sem fila de espera.","Arena de Mascotes v4 (Dado da Mesa e equilíbrio atualizado).","Correções no Gun Arena e no Desenhe (desistência, vagas, palavra e revanche)."]
     },
     en: {
       badgeNov: 'MESA • v' + VERSAO_ATUAL,
@@ -55,11 +51,7 @@
       erroRede: 'No connection to check for updates. Check your internet and try again.',
       erroPlay: 'Could not open Play Store automatically. Tap below to try again.',
       fechar: 'Close',
-      notas: [
-        "Separate Ranked Elo per minigame, now including Ranked Pool.",
-        "Draw & Guess opens straight in a room, with invites for Friends and Everyone online.",
-        "Cleaner character selection across light and dark themes."
-      ]
+      notas: ["Play directly against CPU with no waiting queue.","Pet Arena v4 (Mesa Die look and updated balance).","Gun Arena and Draw fixes (forfeit, open seats, revealed word and rematch)."]
     },
     es: {
       badgeNov: 'MESA • v' + VERSAO_ATUAL,
@@ -79,11 +71,7 @@
       erroRede: 'Sin conexión para comprobar actualizaciones. Revisa tu internet e intenta de nuevo.',
       erroPlay: 'No se pudo abrir Play Store automáticamente. Toca abajo para intentarlo de nuevo.',
       fechar: 'Cerrar',
-      notas: [
-        "Elo clasificatorio propio por minijuego, incluyendo Billar clasificatorio.",
-        "Dibuja y Adivina entra directo a la sala, con invitación para Amigos y Todos en línea.",
-        "Selección de personaje más limpia en tema claro y oscuro."
-      ]
+      notas: ["Entrada directa contra la CPU sin cola de espera.","Arena de Mascotas v4 (aspecto Dado de Mesa y equilibrio actualizado).","Correcciones en Gun Arena y Dibuja (abandono, lugares, palabra y revancha)."]
     }
   };
 

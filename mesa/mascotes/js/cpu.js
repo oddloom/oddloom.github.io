@@ -37,12 +37,83 @@
     return L.D.especiais[u.especial];
   }
 
+  // ---------------- Pensar (Dificil) ----------------
+  // Para cada jogada possivel, imagina varias lutas ate o fim e fica com a que mais vence.
+  // Honesto: usa so o que esta na tela (vida, Energia, Foco, efeitos) e dados PROPRIOS. O sorteio da luta (L.rng)
+  // nunca e lido nem gasto aqui, entao a CPU nao sabe que numero vai sair. Tambem nao ha bonus de dano, vida ou dados.
+  const PENSAR = { lutas: 6, rodadas: 4 };
+  let LutaMod = null;
+  function luta() {
+    if (!LutaMod) LutaMod = (typeof module === 'object' && module.exports) ? require('./luta.js') : (typeof self !== 'undefined' ? self : this).ArenaMotor.Luta;
+    return LutaMod;
+  }
+  // Semente do pensamento: sai so do que esta visivel. Mesma situacao = mesma jogada (vale tambem apos recarregar a pagina).
+  function sementeVisivel(L) {
+    let h = 2166136261;
+    const t = L.rodada + '|' + L.pos + '|' + L.lados.map(function (l) { return l.unidades.map(function (x) { return x.id + x.pv + ',' + x.energia + ',' + x.foco; }).join(';'); }).join('|');
+    for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+  // log e eventos que nao guardam nada: a luta imaginada nao aparece para ninguem
+  const MUDO = { push: function () {} };
+  function copiarUnidade(x) { return Object.assign({}, x, { ef: Object.assign({}, x.ef), usos: Object.assign({}, x.usos) }); }
+  function imaginar(L, semente) {
+    const p = L.pendente;
+    return { D: L.D, rng: R.criarRng(semente), modo: L.modo, limite: Math.min(L.limite, L.rodada + PENSAR.rodadas), rodada: L.rodada, pos: L.pos, fase: L.fase, vez: L.vez,
+      lados: L.lados.map(function (l) { return { nome: l.nome, humano: false, cpu: 'normal', unidades: l.unidades.map(copiarUnidade), ativos: l.ativos.slice(), muralha: Object.assign({}, l.muralha) }; }),
+      ordem: L.ordem.slice(), pendente: p && Object.assign({}, p, { rolagem: p.rolagem && Object.assign({}, p.rolagem) }),
+      substituir: null, ultimaRolagem: null, log: MUDO, eventos: MUDO, fim: null };
+  }
+  // Termina a vez que ja tem dados pendentes e segue a luta imaginada
+  function completar(M, c, H, id, focoFixo) {
+    while (!c.fim && c.vez === id && (c.fase === 'rolar' || c.fase === 'decidir')) {
+      if (c.fase === 'rolar') M._rolar(c);
+      const i = focoFixo !== undefined ? focoFixo : decidirFoco(c, H, H.unid(c, id));
+      focoFixo = undefined;
+      if (i != null) M._rolarDeNovo(c, i);
+      M._aplicarRolagem(c);
+    }
+    M.avancar(c);
+    const eu = +id.charAt(1);
+    if (c.fim.motivo === 'nocaute') return c.fim.vencedor === eu ? 1 : c.fim.vencedor === -1 ? 0.5 : 0;
+    return 0.5 + 0.5 * (M.pctLado(c, eu) - M.pctLado(c, 1 - eu));
+  }
+  function melhorDe(L, opcoes, jogar) {
+    const base = sementeVisivel(L);
+    let melhor = 0, mp = -1;
+    opcoes.forEach(function (o, i) {
+      let s = 0;
+      for (let k = 0; k < PENSAR.lutas; k++) s += jogar(imaginar(L, (base + k * 7919) >>> 0), o);
+      if (s > mp + 1e-9) { mp = s; melhor = i; }
+    });
+    return opcoes[melhor];
+  }
+  function pensarAcao(L, H, u) {
+    const M = luta(), op = M.opcoes(L, u), lista = [];
+    op.atacar.forEach(function (a) { lista.push({ tipo: 'atacar', alvo: a }); });
+    if (op.especial.pode) {
+      if (op.especial.alvos.length) op.especial.alvos.forEach(function (a) { lista.push({ tipo: 'especial', alvo: a }); });
+      else lista.push({ tipo: 'especial' });
+    }
+    lista.push({ tipo: 'defender' });
+    if (u.ultimaAcao !== 'trocar') op.trocar.forEach(function (r) { lista.push({ tipo: 'trocar', troca: r }); });
+    return melhorDe(L, lista, function (c, a) { M._executar(c, H.unid(c, u.id), a); return completar(M, c, H, u.id); });
+  }
+  function pensarFoco(L, H, u) {
+    const M = luta();
+    return melhorDe(L, [null, 0, 1], function (c, i) { return completar(M, c, H, u.id, i); });
+  }
+
+
   // ---------------- Facil ----------------
+  // Joga ao acaso e hesita: guarda a vez com frequencia, mesmo sem precisar, e nao escolhe o melhor alvo.
+  // "atacar" e a chance de atacar logo. No 1x1 so ha um alvo para errar, entao a hesitacao pesa mais.
+  const FACIL = { '1x1': { atacar: 0.5 }, '2x2': { atacar: 0.8 } };
   function decidirFacil(L, H, u) {
-    const C = L.D.cpu.facil;
+    const C = FACIL[L.modo];
     const inim = H.inimigos(L, u);
     const alvo = L.rng.escolher(inim);
-    if (L.rng() < C.pesoAtacar) return { tipo: 'atacar', alvo: alvo.id };
+    if (L.rng() < C.atacar) return { tipo: 'atacar', alvo: alvo.id };
     const esp = especialPossivel(L, H, u);
     if (esp && L.rng() < 0.5) {
       if (esp.tipo === 'cura') return { tipo: 'especial', alvo: L.rng.escolher(H.aliados(L, u)).id };
@@ -123,7 +194,8 @@
   function decidir(L, H, u) {
     const nivel = L.lados[u.lado].cpu || 'normal';
     if (nivel === 'facil') return decidirFacil(L, H, u);
-    return decidirNormal(L, H, u, nivel === 'dificil');
+    if (nivel === 'dificil') return pensarAcao(L, H, u) || decidirNormal(L, H, u, true);
+    return decidirNormal(L, H, u, false);
   }
 
   // Foco: devolve o indice do dado (0 ou 1) para rolar de novo, ou null
@@ -131,6 +203,7 @@
     const nivel = L.lados[u.lado].cpu || 'normal';
     const p = L.pendente;
     if (!p || !p.rolagem || p.rolagem.rerolou || u.foco <= 0) return null;
+    if (nivel === 'dificil') return pensarFoco(L, H, u);
     const C = L.D.cpu[nivel];
     if (!C.usaFoco) return null;
     const D = L.D;
@@ -176,5 +249,5 @@
     return melhor.id;
   }
 
-  return { decidir: decidir, decidirFoco: decidirFoco, escolherSubstituto: escolherSubstituto, ordenarAlvos: ordenarAlvos };
+  return { decidir: decidir, decidirFoco: decidirFoco, escolherSubstituto: escolherSubstituto, ordenarAlvos: ordenarAlvos, PENSAR: PENSAR, FACIL: FACIL };
 });

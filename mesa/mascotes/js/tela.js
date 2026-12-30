@@ -1,4 +1,4 @@
-﻿/* Arena de Mascotes · interface local. */
+/* Arena de Mascotes · interface local. */
 (function () {
   'use strict';
   var M = window.ArenaMotor, J = M.Jogo, Lt = M.Luta, D = window.ARENA_DADOS;
@@ -6,7 +6,8 @@
   var DEV = false; // producao: painel de teste desligado
   var arte = window.ArenaArte;
   var HORA = 3600000;
-  var VEL_CPU = 700; // ms entre as vezes da CPU
+  var som = window.ArenaSom;
+  var textos = window.ArenaTextos, TX = textos.t, motor = textos.motor;
 
   // ---------- armazenamento (com reserva em memoria se o navegador bloquear) ----------
   var store = (function () {
@@ -20,43 +21,47 @@
   var save = carga.save;
   var app = {
     tela: save.inicial ? 'casa' : 'inicio',
-    aviso: carga.aviso || (carga.origem === 'migrado' ? 'Seu save do protótipo antigo foi convertido para a v1.' : ''),
+    aviso: motor(carga.aviso) || (carga.origem === 'migrado' ? TX('migrado') : ''),
     avisoOk: false,
     sel: save.atual,
     prep: { modo: '1x1', tipo: 'rapida', dif: 'normal', cenario: save.cenarioAtual, mascotes: [] },
     luta: null, ctx: null, alvoDe: null, rolVista: null, timer: null,
-    resultado: null, confirmar: null, editar: null, reacao: null, reacaoTimer: null, escolherCenario: false, eventosVistos: 0, efeitoLuta: null
+    resultado: null, confirmar: null, editar: null, reacao: null, reacaoTimer: null, escolherCenario: false, eventosVistos: 0,
+    vista: null, cena: null, cenas: [], ultima: null, guia: null, trocando: false, historico: false, painelEm: 0
   };
+  som.ligar(save.som !== false);
   function gravar() {
-    try { J.salvar(store, save); } catch (e) { aviso('Não deu para salvar: ' + e.message); }
+    try { J.salvar(store, save); } catch (e) { aviso(TX('erroSalvar', { msg: e.message })); }
   }
+  // Grava a luta a cada passo do motor, antes de mostrar o resultado: recarregar volta ao mesmo turno, com o mesmo sorteio
+  function gravarLuta() { if (app.luta && app.tela === 'luta') { J.guardarLuta(save, app.ctx, app.luta, app.guia); gravar(); } }
   function aviso(txt, ok) { app.aviso = txt || ''; app.avisoOk = !!ok; }
 
   // ---------- util ----------
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function E(id) { return D.especies[id]; }
   function nomeEl(el) { return D.elementos.nomes[el]; }
-  function num(x) { return String(Math.round(x * 100) / 100).replace('.', ','); }
+  function num(x) { return String(Math.round(x * 100) / 100).replace('.', TX('dec')); }
   function pct(x) { return Math.round(x * 100) + '%'; }
   function mascote(id) { return J.mascote(save, id); }
   function cuidado() { J.atualizarTudo(D, save, Date.now()); }
 
   const icones = {
-    comer:'M12 8c-6-4-11 1-7 9 2 5 5 4 7 3 2 1 5 2 7-3 4-8-1-13-7-9ZM12 8c0-4 3-6 6-6-1 3-3 5-6 6Z',
-    petisco:'M8 8l-5-3v14l5-3m8-8 5-3v14l-5-3 M8 6h8v12H8z',
-    banho:'M12 3c-2 4-7 8-7 12a7 7 0 0014 0c0-4-5-8-7-12Z M8 15c0 2 1 3 3 3',
-    dormir:'M19 16A8 8 0 018 5a9 9 0 1011 11Z M17 4v6m-3-3h6',
-    brincar:'M12 3a9 9 0 100 18 9 9 0 000-18ZM5 7c7 0 11 4 14 10M8 20c-1-6 6-13 12-13',
-    bolhas:'M15 5a4 4 0 100 8 4 4 0 000-8ZM8 10a5 5 0 100 10 5 5 0 000-10ZM18 15a2 2 0 100 4 2 2 0 000-4Z',
-    dancar:'M9 18V6l10-2v11M9 18a3 3 0 11-3-2c2-1 3 0 3 2ZM19 15a3 3 0 11-3-2c2-1 3 0 3 2Z',
-    truque:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
-    time:'M6 9 5 4l5 3h4l5-3-1 5c5 7 0 11-6 11s-11-4-6-11ZM9 12h.1m5.9 0h.1M10 15l2 1 2-1',
-    cenario:'M3 5h18v14H3z M3 17l6-6 4 4 3-3 5 5 M16 8h.1',
-    pingentes:'M12 12c-3-5-8-1-6 3 1 2 4 4 6 6 2-2 5-4 6-6 2-4-3-8-6-3ZM12 4a2 2 0 100 4 2 2 0 000-4Z',
-    lutar:'M5 20 19 6l1-3-3 1L3 18m1-4 6 6M14 12l6 6m-1-4-6 6M9 9 5 5 3 4l1 3 3 4'
-  };
-  const nomesAcao = { dancar:'Dançar', time:'Time', cenario:'Cenário', pingentes:'Pingentes', lutar:'Lutar' };
-  function icone(nome) { return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + icones[nome] + '"/></svg>'; }
+    "comer": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M12 8c2.4-2 8.5-1.7 8.5 4.5 0 4.6-3 9.5-5.6 9.5-1.2 0-1.8-.8-2.9-.8s-1.7.8-2.9.8c-2.600 0-5.600-4.900-5.600-9.500C3.500 6.300 9.600 6 12 8Z\"/><path d=\"M11.800 6.500c0-3.200 2.200-4.900 5.500-4.900 0 3.200-2.200 4.900-5.500 4.900Z\"/><path class=\"h\" d=\"M6.500 11.500c.3-1.600 1.3-2.500 2.8-2.600-1.200.8-1.800 1.800-2 3.200Z\"/></svg>",
+    "petisco": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M8 10 2 6.500v11L8 14ZM16 10l6-3.500v11L16 14Z\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><path class=\"hl\" d=\"M9.500 11a3 3 0 0 1 3-2.500\"/></svg>",
+    "banho": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M12 2C9 7 4.500 11 4.500 15a7.500 7.200 0 0 0 15 0C19.500 11 15 7 12 2Z\"/><path class=\"hl\" d=\"M8 15c0 2 1.200 3.200 3 3.500\"/></svg>",
+    "dormir": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M13 2.500a10 10 0 1 0 8.800 13.700A8.300 8.300 0 0 1 13 2.500Z\"/><path d=\"m18.500 3 1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1Z\"/></svg>",
+    "brincar": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path class=\"hl\" d=\"M4.500 7.500c6 0 11 4.500 13 11.500M9 21c-1-7 4-13.500 11-13.500\"/></svg>",
+    "bolhas": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><circle cx=\"8.500\" cy=\"14.500\" r=\"6.500\"/><circle cx=\"17\" cy=\"7.500\" r=\"4.800\"/><circle cx=\"18.500\" cy=\"18.500\" r=\"2.800\"/><path class=\"hl\" d=\"M5 13.500a3.500 3.500 0 0 1 3-2.500M14.700 6.500a2.500 2.500 0 0 1 2-1.800\"/></svg>",
+    "dancar": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M8 5.500 21 2v13.500a3.800 3.200 0 1 1-2.800-3.100V7.800l-7.400 2V19a3.800 3.200 0 1 1-2.800-3.100Z\"/></svg>",
+    "truque": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"m12 2 3 6.300 6.900.9-5 4.800 1.3 6.800L12 17.500l-6.200 3.300L7.100 14l-5-4.800 6.900-.9Z\"/><path class=\"hl\" d=\"m9.500 11 1-2\"/></svg>",
+    "time": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path d=\"M4 3.500 9.500 7h5L20 3.500 19.500 10c1.200 1.500 2 3 2 5 0 4.500-4 6.500-9.500 6.500S2.500 19.500 2.500 15c0-2 .8-3.500 2-5Z\"/><circle class=\"h\" cx=\"8.500\" cy=\"13.500\" r=\"1.700\"/><circle class=\"h\" cx=\"15.500\" cy=\"13.500\" r=\"1.700\"/><path class=\"hl\" d=\"m10 17 2 1 2-1\"/></svg>",
+    "cenario": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"3.500\" width=\"20\" height=\"17\" rx=\"4\"/><path class=\"h\" d=\"m4.500 18 5.500-7 4 4.500 2.500-2.500 3.500 5Z\"/><circle class=\"h\" cx=\"16.500\" cy=\"8.500\" r=\"2\"/></svg>",
+    "pingentes": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"4.500\" r=\"2.700\" fill=\"none\" stroke-width=\"2.400\"/><path d=\"M12 22c-4-2.500-9-6-9-10.500 0-5 6.500-6.500 9-2.500 2.500-4 9-2.500 9 2.500C21 16 16 19.500 12 22Z\"/><path class=\"hl\" d=\"M6.500 12c0-1.500 1-2.500 2.300-2.500\"/></svg>",
+    "lutar": "<svg class=\"ic\" aria-hidden=\"true\" viewBox=\"0 0 24 24\"><g stroke-width=\"1\"><path d=\"M2 2h4.500L17 12.500 12.500 17 2 6.500Z\"/><path d=\"m18.500 11 2.200 2.200-7.500 7.500L11 18.500Z\"/><path fill=\"none\" stroke-width=\"3.200\" d=\"m16.500 16.500 4.500 4.500\"/></g><g transform=\"matrix(-1 0 0 1 24 0)\" stroke-width=\"1\"><path stroke=\"#f0481f\" d=\"M2 2h4.500L17 12.500 12.500 17 2 6.500Z\"/><path d=\"m18.500 11 2.200 2.200-7.500 7.500L11 18.500Z\"/><path fill=\"none\" stroke-width=\"3.200\" d=\"m16.500 16.500 4.500 4.500\"/></g></svg>"
+};
+  const nomesAcao = { dancar:TX('dancar'), time:TX('time'), cenario:TX('cenario'), pingentes:TX('pingentes'), lutar:TX('lutar') };
+  function icone(nome) { return icones[nome]; }
   function desenho(m, tam, dorme, pose, espelha) {
     const e = E(m.especie);
     const cor = arte.validColor(m.cor) && m.cor !== e.cor ? m.cor : '';
@@ -77,30 +82,30 @@
   }
   function descEspecial(id) {
     var x = D.especiais[id], t = x.nome + ' (' + x.custo + '⚡): ';
-    if (x.tipo === 'cura') t += 'cura um aliado de ' + pct(x.curaPorFaixa.errou) + ' a ' + pct(x.curaPorFaixa.critico) + ' do PV, conforme os dados' + (x.decaimento != null && x.decaimento < 1 ? '; cada novo uso na mesma luta cura ' + pct(1 - x.decaimento) + ' menos que o anterior' : '') + (x.usosMax ? '; até ' + x.usosMax + 'x por luta' : '');
-    else if (x.tipo === 'muralha') t += 'o time leva ' + pct(1 - x.mult) + ' menos dano por ' + x.turnos + ' turnos';
+    if (x.tipo === 'cura') t += TX('espCura', { a: pct(x.curaPorFaixa.errou), b: pct(x.curaPorFaixa.critico) }) + (x.decaimento != null && x.decaimento < 1 ? TX('espDecai', { p: pct(1 - x.decaimento) }) : '') + (x.usosMax ? TX('espUsos', { n: x.usosMax }) : '');
+    else if (x.tipo === 'muralha') t += TX('espMuralha', { p: pct(1 - x.mult), t: x.turnos });
     else {
-      t += 'dano ' + num(x.poder) + 'x' + (x.alvo === 'todos' ? ' em todos os inimigos' : '');
+      t += TX('espDano', { x: num(x.poder) }) + (x.alvo === 'todos' ? TX('espTodos') : '');
       var ef = x.efeito || {};
-      if (ef.queimadura) t += ' + Queimadura (' + ef.queimadura + ' vezes)';
-      if (ef.enraizar) t += ' + Enraizado (perde a próxima vez' + (D.luta.imuneRaizTurnos ? '; depois fica imune por ' + D.luta.imuneRaizTurnos + ' vez' : '') + ')';
-      if (ef.roubarEnergia) t += ' + rouba ' + ef.roubarEnergia + ' Energia';
+      if (ef.queimadura) t += TX('espQueima', { n: ef.queimadura });
+      if (ef.enraizar) t += TX('espRaiz') + (D.luta.imuneRaizTurnos ? TX('espRaizImune', { n: D.luta.imuneRaizTurnos }) : '') + TX('espRaizFim');
+      if (ef.roubarEnergia) t += TX('espRouba', { n: ef.roubarEnergia });
     }
     return t;
   }
   function statsHtml(m) {
     var cond = m.nec ? J.condicao(D, m) : null;
     var a = M.calcularAtributos(D, m.especie, m.nivel || 1, m.nec ? J.tiposEquipados(save, m) : [], cond);
-    return '<div class="stats"><span>PV ' + a.pv + '</span><span>ATQ ' + Math.round(a.atq) + '</span><span>DEF ' + Math.round(a.def) +
-      '</span><span>VEL ' + Math.round(a.vel) + '</span><span>Prec ' + (a.prec >= 0 ? '+' : '') + a.prec + '</span></div>';
+    return '<div class="stats"><span title="' + TX('pvT') + '">' + TX('pv') + ' ' + a.pv + '</span><span title="' + TX('atqT') + '">' + TX('atq') + ' ' + Math.round(a.atq) + '</span><span title="' + TX('defT') + '">' + TX('def') + ' ' + Math.round(a.def) +
+      '</span><span title="' + TX('velT') + '">' + TX('vel') + ' ' + Math.round(a.vel) + '</span><span title="' + TX('precT') + '">' + TX('prec') + ' ' + (a.prec >= 0 ? '+' : '') + a.prec + '</span></div>';
   }
   function txtAmizade(a) {
     if (!a) return '';
-    if (a.recarga) return 'Amizade em recarga para essa ação (' + D.progressao.amizade.recargaCuidadoMin + ' min).';
-    var t = '+' + a.xp + ' Amizade.';
-    if (a.subiu && a.subiu.length) t += ' Amizade subiu para ' + a.subiu[a.subiu.length - 1] + '! +' + a.estrelas + '★.';
-    if (a.novasEspecies && a.novasEspecies.length) t += ' Nova espécie liberada: ' + a.novasEspecies.map(function (e) { return E(e).nome; }).join(', ') + '!';
-    if (a.pingentes && a.pingentes.length) t += ' Ganhou pingente: ' + a.pingentes.map(function (p) { return D.pingentes[p.tipo].nome; }).join(', ') + '.';
+    if (a.recarga) return TX('amzRecarga', { min: D.progressao.amizade.recargaCuidadoMin });
+    var t = TX('amzXp', { xp: a.xp });
+    if (a.subiu && a.subiu.length) t += TX('amzSubiu', { n: a.subiu[a.subiu.length - 1], e: a.estrelas });
+    if (a.novasEspecies && a.novasEspecies.length) t += TX('amzEspecie', { lista: a.novasEspecies.map(function (e) { return E(e).nome; }).join(', ') });
+    if (a.pingentes && a.pingentes.length) t += TX('amzPingente', { lista: a.pingentes.map(function (p) { return D.pingentes[p.tipo].nome; }).join(', ') });
     return t;
   }
 
@@ -108,7 +113,6 @@
   function render() {
     var h = '';
     raiz.dataset.tela = app.tela;
-    if (app.tela === 'luta') atualizarEfeitoLuta();
     if (app.tela !== 'casa' && app.aviso) h += '<div class="aviso' + (app.avisoOk ? ' ok' : '') + '">' + esc(app.aviso) + '</div>';
     if (app.tela === 'inicio') h += telaInicio();
     else if (app.tela === 'casa') h += topo() + telaCasa();
@@ -118,7 +122,7 @@
     else if (app.tela === 'resultado') h += telaResultado();
     if (['time', 'preparar'].includes(app.tela)) {
       h += '<div class="nav">' + ['casa', 'time', 'preparar'].map(function (t) {
-        return '<button data-a="ir" data-t="' + t + '" class="' + (app.tela === t ? 'on' : '') + '">' + { casa: 'Casa', time: 'Time', preparar: 'Lutar' }[t] + '</button>';
+        return '<button data-a="ir" data-t="' + t + '" class="' + (app.tela === t ? 'on' : '') + '">' + { casa: TX('casa'), time: TX('time'), preparar: TX('lutar') }[t] + '</button>';
       }).join('') + '</div>';
     }
     raiz.innerHTML = h;
@@ -129,89 +133,95 @@
 
   function topo() {
     var a = save.amizade, prox = M.xpAmizadeParaProximo(D, a.nivel);
-    return '<div class="topo"><span><b>' + save.estrelas + '★</b> Estrelas</span><span><b>' + save.petiscos + '</b> petiscos</span>' +
-      '<span style="flex:1;max-width:150px">Amizade <b>' + a.nivel + '</b>' + barra(a.xp, prox, 'xp') + '</span></div>';
+    return '<div class="topo"><span><b>' + save.estrelas + '★</b> ' + TX('estrelas') + '</span><span><b>' + save.petiscos + '</b> ' + TX('petiscos') + '</span>' +
+      '<span style="flex:1;max-width:150px">' + TX('amizade') + ' <b>' + a.nivel + '</b>' + barra(a.xp, prox, 'xp') + '</span></div>';
   }
 
   // ----- Inicio -----
   function telaInicio() {
-    return '<h1>Arena de Mascotes</h1><p class="sub">Escolha o bichinho que vai morar no seu aparelho.</p>' +
+    return '<h1>' + TX('arena') + '</h1><p class="sub">' + TX('inicioSub') + '</p>' +
+      '<p class="sub legenda-stats">' + esc(TX('legendaStats')) + '</p>' +
       D.progressao.iniciais.map(function (e) {
         return '<div class="card">' + desenho({ especie: e }, 52) + '<div class="corpo"><b>' + esc(E(e).nome) + '</b> · ' + nomeEl(E(e).elemento) + ' · ' + esc(E(e).papel) +
           statsHtml({ especie: e, nivel: 1 }) + '<div class="sub">' + esc(descEspecial(E(e).especial)) + '</div></div>' +
-          '<div class="acoes"><button class="prim" data-a="inicial" data-e="' + e + '">Escolher</button></div></div>';
+          '<div class="acoes"><button class="prim" data-a="inicial" data-e="' + e + '">' + TX('escolher') + '</button></div></div>';
       }).join('');
   }
 
   // ----- Casa -----
   function botaoCasa(k, m) {
     const cuidado = D.cuidado.acoes[k];
-    const nome = k === 'dormir' && m.dormindo ? 'Acordar' : nomesAcao[k] || cuidado.nome;
+    const nome = k === 'dormir' && m.dormindo ? TX('acordar') : nomesAcao[k] || cuidado.nome;
     const desabilitado = cuidado && ((m.dormindo && k !== 'dormir') || (k === 'petisco' && save.petiscos <= 0));
     const alvo = cuidado ? 'cuidar" data-k="' + k : k === 'cenario' ? 'cenarios-casa' : 'ir" data-t="' +
       (k === 'lutar' ? 'preparar' : 'time') + (k === 'pingentes' ? '" data-pingentes="1' : '');
-    return '<button data-a="' + alvo + '"' + (desabilitado ? ' disabled' : '') + '><span class="tecla">' +
-      icone(k) + '</span><span>' + esc(nome) + '</span></button>';
+    return '<button class="acao ' + k + '" data-a="' + alvo + '"' + (desabilitado ? ' disabled' : '') + '>' +
+      icone(k) + '<span class="rot">' + esc(nome) + '</span></button>';
   }
   function telaCasa() {
     const m = mascote(app.sel) || save.mascotes[0];
     app.sel = m.id;
     const c = J.condicao(D,m), efeito = app.reacao;
     const cena = D.cenarios.find(x => x.id === save.cenarioAtual) || D.cenarios[0];
-    const necessidades = { fome:'Fome', humor:'Humor', energia:'Energia', higiene:'Higiene' };
+    const necessidades = { fome:TX('fome'), humor:TX('humor'), energia:TX('energia'), higiene:TX('higiene') };
     const medidores = J.NECESSIDADES.map(k => {
       const valor = Math.floor(m.nec[k]);
-      return '<div class="medidor ' + k + '"><div>' + necessidades[k] + '<b>' + valor + '</b></div>' + barra(valor,100) + '</div>';
+      return '<div class="medidor ' + k + (valor < 30 ? ' baixa' : '') + '"><div>' + necessidades[k] + '<b>' + valor + '</b></div>' + '<div class="casas">' + [0,20,40,60,80].map(n => '<u class="' + (valor > n ? 'on' : '') + '"></u>').join('') + '</div>' + '</div>';
     }).join('');
-    let h = '<div class="maquina">' + marca('MESA','Arena de Mascotes') +
+    let h = '<div class="maquina">' + '<div class="hud">' + medidores + '</div><div class="aro">' +
       '<section class="visor casa-visor' + (m.dormindo ? ' noite' : '') + '" data-cenario="' + cena.id + '">' +
-      '<div class="hud">' + medidores + '</div><div class="legenda-visor"><span>' + esc(cena.nome) + '</span><span>Nv ' + m.nivel + '</span></div>';
+      '<div class="legenda-visor"><span>' + esc(cena.nome) + '</span><span>' + TX('nv') + ' ' + m.nivel + '</span></div>';
     const poses = {comer:'eat',petisco:'eat',banho:'happy',brincar:'happy',bolhas:'happy',dancar:'happy',truque:'attack',dormir:'happy'};
     h += '<div class="morador' + (!efeito && !m.dormindo ? ' passeia' : '') + (efeito ? ' anim-' + efeito : '') +
       '"><span class="chao" aria-hidden="true"></span>' + desenho(m,128,m.dormindo,poses[efeito] || 'walk') +
       (m.dormindo ? '<span class="efeito-casa zz" aria-hidden="true">Z z</span>' :
       efeito ? '<span class="efeito-casa fx-' + efeito + '">' + icone(efeito) + '</span>' : '') +
-      '</div><div class="nome-casa"><b>' + esc(m.nome) + '</b><span>' + esc(m.dormindo ? 'Dormindo' : c.rotulo) + '</span></div></section>';
+      '</div><div class="nome-casa"><b>' + esc(m.nome) + '</b><span>' + esc(m.dormindo ? TX('dormindo') : motor(c.rotulo)) + '</span></div></section></div>';
     if (save.mascotes.length > 1) {
       h += '<div class="chips">' + save.mascotes.map(x => '<button class="chip' + (x.id === m.id ? ' on' : '') +
         '" data-a="sel" data-id="' + x.id + '">' + desenho(x,28,x.dormindo) + esc(x.nome) + '</button>').join('') + '</div>';
     }
     const grupos = [
-      ['cuidados','Cuidar',['comer','petisco','banho','dormir']],
-      ['jogos','Brincar',['brincar','bolhas','dancar','truque']],
-      ['atalhos','Menu',['time','cenario','pingentes','lutar']]
+      ['cuidados',TX('gCuidar'),['comer','petisco','banho','dormir']],
+      ['jogos',TX('gBrincar'),['brincar','bolhas','dancar','truque']],
+      ['atalhos',TX('gMenu'),['time','cenario','pingentes','lutar']]
     ];
     h += '<div class="controles-casa">' + grupos.map(([classe,nome,ks]) =>
       '<section class="grupo ' + classe + '"><h2>' + nome + '</h2><div>' + ks.map(k => botaoCasa(k,m)).join('') +
       '</div></section>').join('') + '</div>';
     if (app.escolherCenario) {
-      h += '<section class="escolher-cena"><h2>Cenário</h2><div class="linha">' + D.cenarios.map(x =>
-        '<button data-a="cena-casa" data-v="' + x.id + '" class="' + (x.id === cena.id ? 'on' : '') +
-        '"' + (!J.cenarioLiberado(D,save,x.id) ? ' disabled' : '') + '>' + esc(x.nome) + '</button>').join('') + '</div></section>';
+      h += '<section class="escolher-cena"><h2>' + TX('cenario') + '</h2><div class="linha">' + D.cenarios.map((x, i) => {
+        const lib = J.cenarioLiberado(D, save, x.id);
+        return '<button data-a="cena-casa" data-v="' + x.id + '" class="' + (x.id === cena.id ? 'on' : '') +
+          (lib ? '' : ' cena-trava') + '"' + (!lib ? ' disabled' : '') + '>' +
+          (lib ? esc(x.nome) : '🔒 ' + esc(x.nome) + '<small>' + esc(TX('cenarioTrava', { ant: D.cenarios[i - 1].nome, amizade: x.amizade })) + '</small>') +
+          '</button>';
+      }).join('') + '</div></section>';
     }
     h += '<div class="resposta-casa' + (app.avisoOk ? ' boa' : '') + '" role="status">' +
-      esc(app.aviso || (!c.podeLutar ? c.motivo : '')) + '</div></div>';
+      esc(app.aviso || (!c.podeLutar ? (m.dormindo ? TX('dormindoCasa') : motor(c.motivo)) : '')) + '</div></div>';
     if (DEV) {
-      h += '<h2>Teste (dev)</h2><div class="linha cheia"><button data-a="dev-h" data-h="1">Passar 1h</button><button data-a="dev-h" data-h="12">Passar 12h</button>' +
-        '<button data-a="dev-estrelas">+100★</button><button class="perigo" data-a="dev-apagar">' + (app.confirmar === 'apagar' ? 'Confirmar apagar' : 'Apagar save') + '</button></div>';
+      h += '<h2>' + TX('dev') + '</h2><div class="linha cheia"><button data-a="dev-h" data-h="1">' + TX('devPassar', { h: 1 }) + '</button><button data-a="dev-h" data-h="12">' + TX('devPassar', { h: 12 }) + '</button>' +
+        '<button data-a="dev-estrelas">+100★</button><button class="perigo" data-a="dev-apagar">' + (app.confirmar === 'apagar' ? TX('devConfirmar') : TX('devApagar')) + '</button></div>';
     }
     return h;
   }
 
   // ----- Time -----
   function telaTime() {
-    var h = '<h1>Meu Time (' + save.mascotes.length + '/' + D.progressao.timeMax + ')</h1>';
+    var h = '<h1>' + TX('meuTime', { n: save.mascotes.length, max: D.progressao.timeMax }) + '</h1>' +
+      '<p class="sub legenda-stats">' + esc(TX('legendaStats')) + '</p>';
     save.mascotes.forEach(function (m) {
       var c = J.condicao(D, m), prox = M.xpParaProximo(D, m.nivel), livres = J.slotsLiberados(D, m);
-      h += '<div class="card">' + desenho(m, 48, m.dormindo) + '<div class="corpo"><b>' + esc(m.nome) + '</b> · Nv ' + m.nivel + ' · ' + nomeEl(E(m.especie).elemento) +
-        ' · <span class="sub">' + esc(c.rotulo) + '</span>' + barra(m.xp, prox, 'xp') + statsHtml(m) +
+      h += '<div class="card">' + desenho(m, 48, m.dormindo) + '<div class="corpo"><b>' + esc(m.nome) + '</b> · ' + TX('nv') + ' ' + m.nivel + ' · ' + nomeEl(E(m.especie).elemento) +
+        ' · <span class="sub">' + esc(motor(c.rotulo)) + '</span>' + barra(m.xp, prox, 'xp') + statsHtml(m) +
         '<div class="sub">' + esc(descEspecial(E(m.especie).especial)) + '</div><div class="slots">';
       D.progressao.slotsPingente.forEach(function (nv, i) {
-        if (i >= livres) { h += '<span class="trava">🔒 espaço ' + (i + 1) + ' (nível ' + nv + ')</span>'; return; }
-        h += '<select data-a="pingente" data-id="' + m.id + '" data-slot="' + i + '"><option value="">— vazio —</option>' +
+        if (i >= livres) { h += '<span class="trava">' + TX('espacoTrava', { i: (i + 1), nv: nv }) + '</span>'; return; }
+        h += '<select data-a="pingente" data-id="' + m.id + '" data-slot="' + i + '"><option value="">' + TX('vazio') + '</option>' +
           save.pingentes.map(function (p) {
             var onde = J.ondeEsta(save, p.id);
-            var txt = D.pingentes[p.tipo].nome + (onde && onde.mascote.id !== m.id ? ' (com ' + onde.mascote.nome + ')' : '');
+            var txt = D.pingentes[p.tipo].nome + (onde && onde.mascote.id !== m.id ? TX('comQuem', { nome: onde.mascote.nome }) : '');
             return '<option value="' + p.id + '"' + (m.pingentes[i] === p.id ? ' selected' : '') + '>' + esc(txt) + '</option>';
           }).join('') + '</select>';
       });
@@ -220,31 +230,31 @@
         h += '<div class="linha" style="margin-top:6px"><select data-campo="cor">' + D.personalizacao.cores.map(function (cor) {
           return '<option value="' + cor + '"' + (cor === m.cor ? ' selected' : '') + ' style="background:' + cor + '">' + cor + '</option>';
         }).join('') + '</select><select data-campo="padrao">' + D.personalizacao.padroes.map(function (p) {
-          return '<option' + (p === m.padrao ? ' selected' : '') + '>' + p + '</option>';
-        }).join('') + '</select><label class="cor-destaque">Destaque <select data-campo="destaque">' + ['#ffffff'].concat(D.personalizacao.cores).map(function (cor) {
+          return '<option value="' + p + '"' + (p === m.padrao ? ' selected' : '') + '>' + textos.padrao(p) + '</option>';
+        }).join('') + '</select><label class="cor-destaque">' + TX('destaque') + ' <select data-campo="destaque">' + ['#ffffff'].concat(D.personalizacao.cores).map(function (cor) {
           return '<option value="' + cor + '"' + (cor === m.destaque ? ' selected' : '') + '>' + cor + '</option>';
-        }).join('') + '</select></label><button class="prim" data-a="visual-ok" data-id="' + m.id + '">Aplicar (' + D.progressao.loja.cosmetico + '★)</button></div>';
+        }).join('') + '</select></label><button class="prim" data-a="visual-ok" data-id="' + m.id + '">' + TX('aplicar', { c: D.progressao.loja.cosmetico }) + '</button></div>';
       }
-      h += '</div><div class="acoes"><button data-a="sel" data-id="' + m.id + '">Casa</button>' +
-        (save.mascotes.length > 1 ? '<button class="perigo" data-a="despedir" data-id="' + m.id + '">' + (app.confirmar === 'despedir-' + m.id ? 'Confirmar' : 'Despedir') + '</button>' : '') +
+      h += '</div><div class="acoes"><button data-a="sel" data-id="' + m.id + '">' + TX('casa') + '</button>' +
+        (save.mascotes.length > 1 ? '<button class="perigo" data-a="despedir" data-id="' + m.id + '">' + (app.confirmar === 'despedir-' + m.id ? TX('confirmar') : TX('despedir')) + '</button>' : '') +
         '</div></div>';
     });
-    h += '<h2 id="mochila">Mochila de pingentes (' + save.pingentes.length + ')</h2>';
+    h += '<h2 id="mochila">' + TX('mochila', { n: save.pingentes.length }) + '</h2>';
     h += save.pingentes.length ? '<div class="mochila">' + save.pingentes.map(function (p) {
       var P = D.pingentes[p.tipo];
-      return '<div class="rar-' + P.raridade + '">' + esc(P.nome) + ' <span class="sub">(' + P.raridade + ': ' + esc(P.texto) + ')</span></div>';
-    }).join('') + '</div>' : '<p class="sub">Vazia. Pingentes vêm de vitórias, chefes e marcos de Amizade.</p>';
+      return '<div class="rar-' + P.raridade + '">' + esc(P.nome) + ' <span class="sub">(' + esc(TX('rar_' + P.raridade)) + ': ' + esc(P.texto) + ')</span></div>';
+    }).join('') + '</div>' : '<p class="sub">' + TX('mochilaVazia') + '</p>';
 
-    h += '<h2>Adotar</h2>';
+    h += '<h2>' + TX('adotar') + '</h2>';
     var lib = J.especiesLiberadas(D, save), tem = save.mascotes.map(function (m) { return m.especie; });
     Object.keys(D.especies).forEach(function (e) {
       if (tem.indexOf(e) >= 0) return;
       var ok = lib.indexOf(e) >= 0;
       h += '<div class="card">' + desenho({ especie: e }, 36) + '<div class="corpo"><b>' + esc(E(e).nome) + '</b> · ' + nomeEl(E(e).elemento) + ' · ' + esc(E(e).papel) +
         '<div class="sub">' + esc(descEspecial(E(e).especial)) + '</div></div><div class="acoes">' +
-        (ok ? '<button class="prim" data-a="adotar" data-e="' + e + '">Adotar</button>' : '<span class="trava">🔒 Amizade ' + J.nivelParaLiberar(D, save, e) + '</span>') + '</div></div>';
+        (ok ? '<button class="prim" data-a="adotar" data-e="' + e + '">' + TX('adotar') + '</button>' : '<span class="trava">' + TX('amizadeTrava', { n: J.nivelParaLiberar(D, save, e) }) + '</span>') + '</div></div>';
     });
-    h += '<h2>Loja</h2><div class="linha"><button data-a="comprar-petisco">Comprar petisco (' + D.progressao.loja.petisco + '★)</button></div>';
+    h += '<h2>' + TX('loja') + '</h2><div class="linha"><button data-a="comprar-petisco">' + TX('comprarPetisco', { c: D.progressao.loja.petisco }) + '</button></div>';
     return h;
   }
 
@@ -253,230 +263,429 @@
     var p = app.prep, max = p.modo === '2x2' ? 2 : 1 + D.luta.reservasMax;
     p.mascotes = p.mascotes.filter(function (id) { return mascote(id); }).slice(0, max);
     function bt(a, v, atual, txt) { return '<button data-a="' + a + '" data-v="' + v + '" class="' + (atual === v ? 'on' : '') + '">' + txt + '</button>'; }
-    var h = '<h1>Preparar luta</h1>';
-    h += '<div class="linha cheia">' + bt('p-modo', '1x1', p.modo, '1x1 (até ' + D.luta.reservasMax + ' reservas)') + bt('p-modo', '2x2', p.modo, '2x2') + '</div>';
-    h += '<div class="linha cheia" style="margin-top:6px">' + bt('p-tipo', 'rapida', p.tipo, 'Luta rápida') + bt('p-tipo', 'trilha', p.tipo, 'Trilha') + '</div>';
-    h += '<div class="linha cheia" style="margin-top:6px">' + bt('p-dif', 'facil', p.dif, 'Fácil') + bt('p-dif', 'normal', p.dif, 'Normal') + bt('p-dif', 'dificil', p.dif, 'Difícil') + '</div>';
+    var h = '<h1>' + TX('prepTitulo') + '</h1>';
+    h += '<div class="linha cheia">' + bt('p-modo', '1x1', p.modo, TX('modo1x1', { n: D.luta.reservasMax })) + bt('p-modo', '2x2', p.modo, '2x2') + '</div>';
+    h += '<div class="linha cheia" style="margin-top:6px">' + bt('p-tipo', 'rapida', p.tipo, TX('lutaRapida')) + bt('p-tipo', 'trilha', p.tipo, TX('trilha')) + '</div>';
+    h += '<div class="linha cheia" style="margin-top:6px">' + bt('p-dif', 'facil', p.dif, TX('facil')) + bt('p-dif', 'normal', p.dif, TX('normal')) + bt('p-dif', 'dificil', p.dif, TX('dificil')) + '</div>';
     if (p.tipo === 'trilha') {
-      h += '<h2>Cenário</h2>';
+      h += '<h2>' + TX('cenario') + '</h2>';
       D.cenarios.forEach(function (c, i) {
         var st = save.cenarios[c.id], lib = J.cenarioLiberado(D, save, c.id);
         var prox = Math.min(D.trilha.lutas, st.progresso + 1);
         h += '<div class="card' + (p.cenario === c.id ? ' sel' : '') + '" style="border-left:6px solid ' + c.cor + '"><div class="corpo"><b>' + esc(c.nome) + '</b> · ' +
-          (st.completo ? 'completo ✓' : 'luta ' + prox + '/' + D.trilha.lutas + (prox >= D.trilha.lutas ? ' (CHEFE)' : '')) +
-          '<div class="sub">Inimigos nível ' + J.nivelTrilha(D, c, prox) + ' · ' + c.especies.map(function (e) { return E(e).nome; }).join(', ') + '</div></div><div class="acoes">' +
-          (lib ? '<button data-a="p-cen" data-v="' + c.id + '">' + (p.cenario === c.id ? 'Escolhido' : 'Escolher') + '</button>'
-               : '<span class="trava">🔒 complete ' + esc(D.cenarios[i - 1].nome) + ' ou Amizade ' + c.amizade + '</span>') + '</div></div>';
+          (st.completo ? TX('completo') : TX('lutaN', { a: prox, b: D.trilha.lutas }) + (prox >= D.trilha.lutas ? TX('chefeMaius') : '')) +
+          '<div class="sub">' + TX('inimigosNivel', { n: J.nivelTrilha(D, c, prox) }) + ' · ' + c.especies.map(function (e) { return E(e).nome; }).join(', ') + '</div></div><div class="acoes">' +
+          (lib ? '<button data-a="p-cen" data-v="' + c.id + '">' + (p.cenario === c.id ? TX('escolhido') : TX('escolher')) + '</button>'
+               : '<span class="trava">' + TX('cenTravaPrep', { ant: esc(D.cenarios[i - 1].nome), amizade: c.amizade }) + '</span>') + '</div></div>';
       });
     }
-    h += '<h2>Quem luta (' + p.mascotes.length + '/' + max + ')</h2><p class="sub">Toque na ordem: o primeiro começa' + (p.modo === '1x1' ? ', os outros ficam na reserva.' : '.') + '</p>';
+    h += '<h2>' + TX('quemLuta', { n: p.mascotes.length, max: max }) + '</h2><p class="sub">' + TX(p.modo === '1x1' ? 'ordem1x1' : 'ordem2x2') + '</p>';
     save.mascotes.forEach(function (m) {
       var c = J.condicao(D, m), i = p.mascotes.indexOf(m.id);
-      h += '<div class="card' + (i >= 0 ? ' sel' : '') + '">' + desenho(m, 40, m.dormindo) + '<div class="corpo"><b>' + (i >= 0 ? (i + 1) + '. ' : '') + esc(m.nome) + '</b> · Nv ' + m.nivel +
-        '<div class="sub">' + esc(c.rotulo) + ' · Energia ' + Math.floor(m.nec.energia) + (c.podeLutar ? '' : ' · ' + esc(c.motivo)) + '</div></div>' +
-        '<div class="acoes"><button data-a="p-masc" data-id="' + m.id + '"' + (c.podeLutar ? '' : ' disabled') + '>' + (i >= 0 ? 'Tirar' : 'Pôr') + '</button></div></div>';
+      var mot = m.dormindo ? TX('dormindoAcao') : motor(c.motivo);
+      h += '<div class="card' + (i >= 0 ? ' sel' : '') + '">' + desenho(m, 40, m.dormindo) + '<div class="corpo"><b>' + (i >= 0 ? (i + 1) + '. ' : '') + esc(m.nome) + '</b> · ' + TX('nv') + ' ' + m.nivel +
+        '<div class="sub">' + esc(motor(c.rotulo)) + ' · ' + TX('energia') + ' ' + Math.floor(m.nec.energia) + (c.podeLutar ? '' : ' · ' + esc(mot)) + '</div></div>' +
+        '<div class="acoes"><button data-a="p-masc" data-id="' + m.id + '"' + (c.podeLutar ? '' : ' disabled') + '>' + (i >= 0 ? TX('tirar') : TX('por')) + '</button></div></div>';
     });
     var pode = p.mascotes.length >= (p.modo === '2x2' ? 2 : 1);
-    h += '<button class="prim grande" data-a="lutar"' + (pode ? '' : ' disabled') + '>Lutar!</button>';
-    h += '<p class="sub">Cada mascote gasta ' + D.cuidado.custoLuta.energia + ' Energia e ' + D.cuidado.custoLuta.fome + ' Fome ao começar.</p>';
+    var motivoLutar = '';
+    if (!pode) {
+      if (p.modo === '2x2' && save.mascotes.length < 2) motivoLutar = TX('precisaDois2x2', { amizade: D.progressao.liberarIniciaisAmizade[0] });
+      else if (p.modo === '2x2') motivoLutar = TX('escolhaDois2x2');
+      else motivoLutar = TX('escolhaUm1x1');
+    }
+    h += '<button class="prim grande" data-a="lutar"' + (pode ? '' : ' disabled') + '>' + TX('lutarBt') + '</button>';
+    if (motivoLutar) h += '<p class="sub motivo-lutar">' + esc(motivoLutar) + '</p>';
+    h += '<p class="sub">' + TX('custoLuta', { e: D.cuidado.custoLuta.energia, f: D.cuidado.custoLuta.fome }) + '</p>';
     return h;
   }
 
   // ----- Luta -----
+  // O motor resolve a jogada na hora; a tela mostra em cenas curtas (dados -> golpe -> queda).
+  // app.vista guarda o que o jogador já viu (PV e quem está em campo) até a cena certa.
+  var REDUZ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var TEMPO = { dados: 440, golpe: 680, critico: 1000, aviso: 700, cura: 600, caiu: 620, entra: 420 };
+  var NOTAS = { queimadura: TX('n_queimadura'), enraizado: TX('n_enraizado'), lento: TX('n_lento'), ofuscado: TX('n_ofuscado'), roubo: TX('n_roubo'), defBuff: TX('n_defBuff'), imune: TX('n_imune') };
+  var SIMBOLOS = {
+    fogo: 'M12 2c1 5 6 7 6 13a6 6 0 01-12 0c0-3 2-4 2-7 2 1 3 2 3 4 2-3 2-6 1-10Z',
+    agua: 'M12 2c-3 5-7 9-7 13a7 7 0 0014 0c0-4-4-8-7-13Z',
+    planta: 'M4 20C3 9 9 4 21 3c0 12-5 18-14 15l6-8-9 10Z',
+    terra: 'M2 20 9 6l4 7 2-3 7 10Z',
+    luz: 'M12 1l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z',
+    sombra: 'M20 15A9 9 0 119 3a8 8 0 0011 12Z'
+  };
+  function simbolo(el) {
+    return '<span class="simbolo el-' + el + '" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + (SIMBOLOS[el] || 'M12 4a8 8 0 100 16 8 8 0 000-16Z') + '"/></svg></span>';
+  }
+  function daCpu(id) { return id.charAt(1) === '1'; }
+
+  function novaVista(L) {
+    var pv = {};
+    L.lados.forEach(function (lado) { lado.unidades.forEach(function (u) { pv[u.id] = u.pv; }); });
+    app.vista = { pv: pv, caiu: {}, campo: L.lados.map(function (lado) { return lado.ativos.slice(); }) };
+    app.cena = null; app.cenas = []; app.ultima = null; app.eventosVistos = 0;
+    app.rolaSo = null; app.semDados = false; app.rolVista = null; app.divergencias = 0;
+  }
+  function lerEventos(L) {
+    var cenas = [], golpe = null, inicio = app.eventosVistos;
+    L.eventos.slice(inicio).forEach(function (e, i) {
+      var c = null;
+      if (e.tipo === 'rolagem') {
+        c = golpe = { tipo: 'golpe', ator: e.unidade, alvo: e.alvo, dano: e.dano, cura: e.cura, r: Object.assign({}, e.rolagem), notas: [], reacao: null, rolaSo: app.rolaSo, semDados: app.semDados };
+        app.rolaSo = null; app.semDados = false;
+      } else if (e.tipo === 'contra') c = golpe = { tipo: 'contra', ator: e.unidade, alvo: e.alvo, dano: e.dano, notas: [], reacao: null };
+      else if (e.tipo === 'efeito') {
+        if (e.efeito === 'reacao' && golpe) golpe.reacao = e.unidade;
+        else if (golpe && NOTAS[e.efeito]) golpe.notas.push(NOTAS[e.efeito]);
+      } else if (e.tipo === 'queimadura') c = { tipo: 'queimadura', alvo: e.unidade, dano: e.valor };
+      else if (e.tipo === 'cura') { if (e.valor > 0) c = { tipo: 'cura', alvo: e.unidade, cura: e.valor }; }
+      else if (e.tipo === 'defender') c = { tipo: 'defender', ator: e.unidade, dado: [].concat(e.dados)[0], contra: e.contra };
+      else if (e.tipo === 'especial') { if (daCpu(e.unidade)) c = { tipo: 'aviso', ator: e.unidade, texto: D.especiais[Lt.unid(L, e.unidade).especial].nome + '!' }; }
+      else if (e.tipo === 'muralha') c = { tipo: 'aviso', ator: e.unidade, texto: TX('muralhaAviso'), sub: TX('muralhaSub') };
+      else if (e.tipo === 'enraizado') c = { tipo: 'aviso', ator: e.unidade, texto: TX('perdeuVez'), sub: TX('estavaRaiz') };
+      else if (e.tipo === 'caiu') c = { tipo: 'caiu', alvo: e.unidade };
+      else if (e.tipo === 'entrou') c = { tipo: 'entra', ator: e.unidade };
+      else if (e.tipo === 'trocar') c = { tipo: 'entra', ator: e.entrou };
+      if (c) { c.ate = inicio + i + 1; cenas.push(c); }
+    });
+    app.eventosVistos = L.eventos.length;
+    return cenas;
+  }
+  function aplicarCena(c) {
+    var v = app.vista;
+    if (c.dano != null || c.cura != null) {
+      c.antes = v.pv[c.alvo];
+      v.pv[c.alvo] = Math.max(0, Math.min(Lt.unid(app.luta, c.alvo).pvMax, c.antes - (c.dano || 0) + (c.cura || 0)));
+    }
+    if (c.tipo === 'caiu') v.caiu[c.alvo] = true;
+    if (c.tipo === 'entra') v.campo[daCpu(c.ator) ? 1 : 0] = [c.ator];
+    if (['golpe', 'contra', 'defender', 'queimadura', 'aviso'].indexOf(c.tipo) >= 0) app.ultima = c;
+  }
+  function duracao(c) {
+    var critico = c.r && c.r.faixa === 'critico' && c.dano;
+    var t = c.fase === 'dados' ? TEMPO.dados : c.tipo === 'defender' ? TEMPO.aviso : critico ? TEMPO.critico : TEMPO[c.tipo] || TEMPO.golpe;
+    return REDUZ.matches ? Math.max(t, 850) : t; // sem animação, sobra tempo para ler
+  }
+  // Fim da fila de cenas: confere se o que foi mostrado bate com o motor
+  function sincronizar(L) {
+    var v = app.vista;
+    L.lados.forEach(function (lado, s) {
+      lado.unidades.forEach(function (u) { if (v.pv[u.id] !== u.pv) { app.divergencias++; v.pv[u.id] = u.pv; } });
+      if (L.modo === '1x1' && lado.ativos.length && v.campo[s][0] !== lado.ativos[0]) { app.divergencias++; v.campo[s] = lado.ativos.slice(); }
+    });
+  }
+
   function tagsHtml(L, u) {
     var t = '', ef = u.ef;
-    if (u.chefe) t += '<span class="tag mur">Chefe</span>';
-    if (ef.queimadura > 0) t += '<span class="tag queima">Queimadura ' + ef.queimadura + '</span>';
-    if (ef.enraizado) t += '<span class="tag preso">Enraizado</span>';
-    if (ef.lento > 0) t += '<span class="tag">Lento</span>';
-    if (ef.defBuff > 0) t += '<span class="tag def">+DEF</span>';
-    if (ef.precMenos > 0) t += '<span class="tag">Ofuscado</span>';
-    if (ef.defendendo) t += '<span class="tag def">Defendendo</span>';
-    if (ef.contra) t += '<span class="tag contra">Contra pronto</span>';
-    var rq = reacaoLuta(L);
-    if (rq && rq.unidade === u.id && Date.now() <= rq.ate) t += '<span class="tag reacao">Reação!</span>';
-    var vez = Lt.vezDoJogador(L);
+    if (u.chefe) t += '<span class="tag mur">' + TX('tChefe') + '</span>';
+    var vez = !app.cena && Lt.vezDoJogador(L);
     if (vez && u.lado !== vez.lado && u.pv > 0) {
-      var me = M.multElemento(D, vez.elemento, u.elemento);
-      var txm = String(me).replace('.', ',');
-      if (me > 1) t += '<span class="tag elem-forte">▲ forte ×' + txm + '</span>'; else if (me < 1) t += '<span class="tag elem-fraco">▼ fraco ×' + txm + '</span>'; else t += '<span class="tag elem-neutro">= neutro</span>';
+      var me = M.multElemento(D, vez.elemento, u.elemento), txm = String(me).replace('.', TX('dec'));
+      t += me > 1 ? '<span class="tag elem-forte">' + TX('tForte', { m: txm }) + '</span>' : me < 1 ? '<span class="tag elem-fraco">' + TX('tFraco', { m: txm }) + '</span>' : app.alvoDe ? '<span class="tag elem-neutro">' + TX('tNeutro') + '</span>' : '';
     }
+    if (ef.queimadura > 0) t += '<span class="tag queima">' + TX('tQueima', { n: ef.queimadura }) + '</span>';
+    if (ef.enraizado) t += '<span class="tag preso">' + TX('tPreso') + '</span>';
+    if (ef.lento > 0) t += '<span class="tag">' + TX('tLento') + '</span>';
+    if (ef.defBuff > 0) t += '<span class="tag def">' + TX('tDef') + '</span>';
+    if (ef.precMenos > 0) t += '<span class="tag">' + TX('tMira') + '</span>';
+    if (ef.defendendo) t += '<span class="tag def">' + TX('tDefesa') + '</span>';
+    if (ef.contra) t += '<span class="tag contra">' + TX('tContra') + '</span>';
+    var m = L.lados[u.lado].muralha;
+    if (m.turnos > 0) t += '<span class="tag mur">' + TX('tMuralha', { n: m.turnos }) + '</span>';
     return t;
   }
+  // Número que sobe do mascote: dano, cura ou erro
+  function numeroHtml(c, id) {
+    if (!c || c.alvo !== id) return '';
+    if (c.cura != null) return '<span class="num cura">+' + c.cura + '</span>';
+    if (c.dano == null) return '';
+    if (!c.dano) return '<span class="num erro">' + TX('errou') + '</span>';
+    var f = c.r ? c.r.faixa : 'acerto';
+    return '<span class="num dano ' + f + '">' + (f === 'critico' ? '<small>' + TX('critico') + '</small>' : '') + '−' + c.dano + '</span>';
+  }
   function unidHtml(L, id, alvos) {
-    var u = Lt.unid(L, id);
-    var ehAlvo = alvos && alvos.indexOf(id) >= 0;
-    var visual = u.ref ? (mascote(u.ref) || u) : u;
-    var fx = app.efeitoLuta;
-    var pose = u.pv <= 0 ? 'faint' : fx && fx.atacante === id ? 'attack' : fx && fx.alvo === id ? (fx.cura ? 'happy' : 'hit') : 'idle';
-    return '<' + (ehAlvo ? 'button type="button"' : 'div') + ' class="unid' + (L.vez === id ? ' vez' : '') + (ehAlvo ? ' alvo' : '') + (u.pv <= 0 ? ' ko' : '') + '"' + (ehAlvo ? ' data-a="alvo" data-id="' + id + '"' : '') + '>' +
-      desenho({ especie: u.especie, cor: visual.cor, destaque: visual.destaque, padrao: visual.padrao }, L.modo === '2x2' ? 48 : 72, false, pose, u.lado === 1) +
-      '<div class="info"><div class="nome">' + esc(u.nome) + ' <span class="sub">Nv ' + u.nivel + '</span></div>' + barra(u.pv, u.pvMax) +
-      '<div class="recursos">' + u.pv + '/' + u.pvMax + ' PV · <span class="energia" title="Energia" aria-label="Energia ' + u.energia + '">' + '⚡'.repeat(u.energia) + '·'.repeat(Math.max(0, D.luta.energiaMax - u.energia)) +
-      '</span> <span class="foco" title="Foco" aria-label="Foco ' + u.foco + '">' + '◆'.repeat(u.foco) + '◇'.repeat(Math.max(0, u.focoMax - u.foco)) + '</span></div>' + tagsHtml(L, u) + '</div></' + (ehAlvo ? 'button' : 'div') + '>';
+    var u = Lt.unid(L, id), v = app.vista, c = app.cena && app.cena.fase === 'golpe' ? app.cena : null;
+    var pv = v.pv[id], ko = !!v.caiu[id];
+    var ehAlvo = alvos && alvos.indexOf(id) >= 0, ehAtor = c && c.ator === id, apanha = c && c.alvo === id;
+    var critico = c && c.dano && c.r && c.r.faixa === 'critico';
+    var pose = 'idle', gesto = '';
+    if (ko) { pose = 'faint'; gesto = apanha && c.tipo === 'caiu' ? 'cai' : 'caido'; }
+    else if (apanha && c.cura != null) pose = 'happy';
+    else if (apanha && c.dano) { pose = 'hit'; gesto = 'apanha' + (critico ? ' forte-golpe' : ''); }
+    else if (apanha && c.tipo === 'golpe') gesto = 'desvia';
+    else if (ehAtor && (c.tipo === 'golpe' || c.tipo === 'contra')) { pose = c.cura != null ? 'happy' : 'attack'; gesto = c.cura != null ? '' : 'bate' + (critico ? ' forte-golpe' : ''); }
+    else if (ehAtor && c.tipo === 'entra') gesto = 'entra';
+    else if (ehAtor) pose = 'happy';
+    var emAcao = !ko && (app.cena ? app.cena.ator === id : L.vez === id);
+    var p = 100 * pv / u.pvMax, de = apanha && c.antes != null ? 100 * c.antes / u.pvMax : p;
+    var tag = ehAlvo ? 'button' : 'div';
+    return '<' + tag + (ehAlvo ? ' type="button" data-a="alvo" data-id="' + id + '" aria-label="' + TX('ariaAlvo', { nome: esc(textos.nome(u.nome)), el: esc(nomeEl(u.elemento)), pv: pv, max: u.pvMax }) + '"' : '') +
+      ' class="unid' + (emAcao ? ' vez' : '') + (ehAlvo ? ' alvo' : '') + (ko ? ' ko' : '') + '" data-unid="' + id + '">' +
+      '<span class="placa"><span class="linha-nome">' + simbolo(u.elemento) + '<b class="nome">' + esc(textos.nome(u.nome)) + '</b><span class="nv">' + TX('nv') + ' ' + u.nivel + '</span></span>' +
+      '<span class="vida"><span class="barra ' + (p < 30 ? 'baixa' : p < 60 ? 'media' : '') + '"><i style="--de:' + de + '%;width:' + p + '%"></i></span><em>' + pv + '<small>/' + u.pvMax + '</small></em></span>' +
+      '<span class="recursos"><span class="nome-el">' + esc(nomeEl(u.elemento)) + '</span><span class="energia" role="img" aria-label="' + TX('ariaEnergia', { n: u.energia }) + '">⚡' + u.energia +
+      '</span><span class="foco" role="img" aria-label="' + TX('ariaFoco', { n: u.foco }) + '">' + '◆'.repeat(u.foco) + '◇'.repeat(Math.max(0, u.focoMax - u.foco)) + '</span></span></span>' +
+      '<span class="chao-luta"><span class="lutador ' + gesto + '"><span class="sombra" aria-hidden="true"></span>' +
+      desenho({ especie: u.especie }, 72, false, pose, u.lado === 1) + '</span>' + numeroHtml(c, id) +
+      '<span class="tags">' + (ko ? '<span class="tag">' + TX('tCaiu') + '</span>' : tagsHtml(L, u)) + '</span></span></' + tag + '>';
   }
   function ladoHtml(L, s, alvos) {
-    var lado = L.lados[s], h = '';
-    if (lado.muralha.turnos > 0) h += '<span class="tag mur">Muralha (' + lado.muralha.turnos + ')</span>';
-    const limite = L.modo === '2x2' ? 2 : 1;
-    const caidos = lado.unidades.filter(u => u.caiu && !lado.ativos.includes(u.id));
-    const exibidos = lado.ativos.concat(caidos.slice(-limite).reverse().map(u => u.id)).slice(0,limite);
-    h += '<div class="lado' + (exibidos.length < 2 ? ' um' : '') + '">' + exibidos.map(id => unidHtml(L,id,alvos)).join('') + '</div>';
+    // No 2x2 cada mascote fica sempre no mesmo lugar, mesmo depois de cair
+    var campo = app.vista.campo[s], lado = L.lados[s];
+    var h = '<div class="lado' + (L.modo === '1x1' ? ' um' : '') + '">' + campo.map(function (id) { return unidHtml(L, id, alvos); }).join('') + '</div>';
     if (L.modo === '1x1' && lado.unidades.length > 1) {
-      h += '<div class="reservas">Reservas: ' + lado.unidades.filter(function (u) { return !exibidos.includes(u.id); }).map(function (u) {
-        return '<span class="' + (u.pv <= 0 ? 'ko' : '') + '">' + desenho(u, 18) + '</span>' + esc(u.nome) + ' ' + u.pv + '/' + u.pvMax;
-      }).join(' · ') + '</div>';
+      h += '<div class="reservas" aria-label="' + TX('ariaReservas') + '">' + lado.unidades.filter(function (u) { return campo.indexOf(u.id) < 0; }).map(function (u) {
+        var pv = app.vista.pv[u.id];
+        return '<span class="reserva' + (pv <= 0 ? ' ko' : '') + '">' + desenho({ especie: u.especie }, 26) + '<span>' + pv + '/' + u.pvMax + '</span></span>';
+      }).join('') + '</div>';
     }
     return h;
   }
-  function atualizarEfeitoLuta() {
-    const L = app.luta, novos = L.eventos.slice(app.eventosVistos);
-    app.eventosVistos = L.eventos.length;
-    const ultimo = novos.filter(e => e.tipo === 'rolagem' || e.tipo === 'contra').pop();
-    app.efeitoLuta = ultimo ? { atacante:ultimo.unidade, alvo:ultimo.dano || ultimo.cura ? ultimo.alvo : null,
-      cura:ultimo.cura, reacao:novos.some(e => e.efeito === 'reacao') } : null;
-  }
-  // v3: Reacao de elemento visivel na luta (selo na mesa + etiqueta no mascote por ~3,5 s)
-  var SELO_MS = 3500;
-  function reacaoLuta(L) {
-    var n = L.eventos.length;
-    if (app.reacaoLutaN !== n) {
-      for (var i = (app.reacaoLutaN != null && app.reacaoLutaN <= n ? app.reacaoLutaN : 0); i < n; i++) {
-        var e = L.eventos[i];
-        if (e.efeito === 'reacao') { var rc = D.luta.reacaoVantagem || {}; app.reacaoLuta = { unidade: e.unidade, energia: rc.energia || 0, foco: rc.foco || 0, ate: Date.now() + SELO_MS, luta: L }; setTimeout(function () { if (app.tela === 'luta') render(); }, SELO_MS + 50); }
-      }
-      app.reacaoLutaN = n;
-    }
-    return app.reacaoLuta && app.reacaoLuta.luta === L ? app.reacaoLuta : null;
-  }
-  function seloReacao(L) {
-    var rq = reacaoLuta(L);
-    if (!rq || L.fim || Date.now() > rq.ate) return '';
-    var novo = app.reacaoLutaPop !== rq; app.reacaoLutaPop = rq;
-    return '<div class="selo-reacao' + (novo ? ' pop' : '') + '">' + esc(Lt.unid(L, rq.unidade).nome) + ': Reação! ' + (rq.energia ? '+' + rq.energia + ' Energia ' : '') + (rq.foco ? '+' + rq.foco + ' Foco' : '') + '</div>';
-  }
   function dado(valor, novo) {
     const pontos = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]][valor] || [];
-    return '<div class="dado' + (novo ? ' rola' : '') + '" role="img" aria-label="Dado ' + valor + '">' +
+    return '<div class="dado' + (novo ? ' rola' : '') + '" role="img" aria-label="' + TX('ariaDado', { n: valor }) + '">' +
       Array.from({length:9},(_,i)=>'<i class="' + (pontos.includes(i) ? 'ponto' : '') + '"></i>').join('') + '</div>';
   }
+  // Faixa estreita entre os dois times: nunca fica em cima de um mascote
   function mesaHtml(L) {
-    const r = L.ultimaRolagem;
-    if (!r) return '<div class="mesa espera" aria-hidden="true">' + dado(3,false) + '<span>×</span>' + dado(5,false) + '</div>';
-    const nova = r !== app.rolVista;
-    app.rolVista = r;
-    const quem = Lt.unid(L,r.unidade);
-    if (r.tipo === 'defender') {
-      return '<div class="mesa"><div class="sub">' + esc(quem.nome) + ' defendeu</div><div class="dados">' +
-        dado(r.dados[0],nova) + '</div><div class="faixa acerto">' +
-        (r.dados[0] >= D.luta.contraFace ? 'Contra-ataque pronto!' : 'Defendendo') + '</div>' + seloReacao(L) + '</div>';
+    function caixa(dados, titulo, meio, sub, classe) {
+      return '<div class="mesa ' + (classe || '') + '">' + (dados ? '<div class="dados">' + dados + '</div>' : '') + '<div class="mesa-txt"><div class="sub">' + titulo + '</div><div class="faixa">' + meio + '</div>' + (sub ? '<div class="sub soma">' + sub + '</div>' : '') + '</div></div>';
     }
-    const alvo = Lt.unid(L,r.alvo), mod = r.mod ? (r.mod > 0 ? ' +' : ' ') + r.mod : '';
-    return '<div class="mesa"><div class="sub">' + esc(quem.nome) + ' → ' + esc(alvo.nome) +
-      '</div><div class="dados">' + dado(r.d1,nova) + dado(r.d2,nova) + '</div><div class="faixa ' + r.faixa +
-      '">' + esc(r.nome) + (r.dupla ? ' · Dupla!' : '') + (app.efeitoLuta && app.efeitoLuta.reacao ? ' · Reação!' : '') +
-      '</div><div class="sub soma">' + r.soma + mod + ' = ' + r.total +
-      (r.dano != null ? ' · ' + r.dano + ' dano' : r.cura != null ? ' · +' + r.cura + ' PV' : '') + '</div>' + seloReacao(L) + '</div>';
+    function nome(id) { return esc(textos.nome(Lt.unid(L, id).nome)); }
+    function conta(r) { return !r.mod ? TX('soma', { t: r.total }) : TX('dadosConta', { s: r.soma }) + (r.mod > 0 ? TX('bonus', { m: r.mod }) : ' − ' + -r.mod) + ' = ' + r.total; }
+    if (!app.cena && L.fase === 'decidir') {
+      var q = L.ultimaRolagem, chave = L.eventos.length + '|' + q.d1 + '|' + q.d2 + '|' + !!q.rerolou, nova = chave !== app.rolVista, so = app.rolaSo;
+      app.rolVista = chave; app.rolaSo = null;
+      return caixa(dado(q.d1, nova && so !== 1) + dado(q.d2, nova && so !== 0), nome(q.unidade) + ' → ' + nome(q.alvo), esc(textos.faixa(q)), conta(q), q.faixa);
+    }
+    // caiu / entra / cura não têm texto próprio: mantém o último golpe na faixa
+    var c = app.cena && ['caiu', 'entra', 'cura'].indexOf(app.cena.tipo) < 0 ? app.cena : app.ultima;
+    if (!c) return caixa(dado(3) + dado(5), TX('rodadaN', { n: Math.max(1, L.rodada) }), TX('comece'), '', 'espera');
+    if (c.r) {
+      var r = c.r, rolando = c === app.cena && c.fase === 'dados';
+      var ds = dado(r.d1, rolando && c.rolaSo !== 1) + dado(r.d2, rolando && c.rolaSo !== 0);
+      var quem = nome(c.ator) + ' → ' + nome(c.alvo);
+      if (rolando) return caixa(ds, quem, TX('rolando'), '', 'rolando');
+      var fim = c.reacao ? '<b class="selo-reacao">' + TX('reacaoDe', { nome: nome(c.reacao) }) + ' +' + D.luta.reacaoVantagem.energia + '⚡ +' + D.luta.reacaoVantagem.foco + '◆</b>' : conta(r) + (c.notas.length ? ' · ' + esc(c.notas[0]) : '');
+      return caixa(ds, quem, esc(textos.faixa(r)) + (r.dupla ? TX('dupla') : '') + (c.cura != null ? ' +' + c.cura : c.dano ? ' −' + c.dano : ''), fim, r.faixa);
+    }
+    if (c.tipo === 'defender') return caixa(dado(c.dado, c === app.cena), nome(c.ator), c.contra ? TX('contraPronto') : TX('defendendo'), '', 'acerto');
+    if (c.tipo === 'contra') return caixa('', nome(c.ator) + ' → ' + nome(c.alvo), TX('contraAtk', { d: c.dano }), '', 'forte');
+    if (c.tipo === 'queimadura') return caixa('', nome(c.alvo), TX('queimaduraD', { d: c.dano }), '', 'raspao');
+    return caixa('', nome(c.ator), esc(c.texto), c.sub ? esc(c.sub) : '', 'acerto');
+  }
+
+  // ----- Primeira luta guiada: uma dica por vez, só na primeira luta -----
+  function precisaGuia() { return !save.guiaLuta && !(save.vitorias + save.derrotas); }
+  function guiaVista() { if (!save.guiaLuta) { save.guiaLuta = true; gravar(); } }
+  function chaveGuia(L, u) {
+    if (L.fase === 'rolar' || L.fase === 'decidir') return L.fase;
+    if (L.fase !== 'acao' || app.trocando) return '';
+    if (app.alvoDe) return 'alvo';
+    return app.guia.vistos.acao && Lt.opcoes(L, u).especial.pode ? 'especial' : 'acao';
+  }
+  function guiaHtml(L, u) {
+    if (!app.guia) return '';
+    var k = chaveGuia(L, u);
+    app.guia.agora = k && !app.guia.vistos[k] ? k : '';
+    if (!app.guia.agora) return '';
+    var txt = TX('g_' + k);
+    return '<div class="guia" role="status"><span>' + txt + '</span><button data-a="pular-guia">' + TX('pularGuia') + '</button></div>';
+  }
+  function guiaFeito(k) {
+    if (!app.guia) return;
+    var v = app.guia.vistos;
+    v[k] = true;
+    if (v.rolar) { app.guia.primeira = false; app.guia.volta = null; guiaVista(); }
+    if (v.rolar && v.acao && v.especial) app.guia = null;
   }
 
   function painelHtml(L) {
+    function painel(classe, conteudo) { return '<div class="painel painel-luta ' + classe + '">' + conteudo + '</div>'; }
+    if (app.cena) {
+      return '<button type="button" class="painel painel-luta pular" data-a="pular"><b>' + (app.cena.ator && daCpu(app.cena.ator) ? TX('vezCpu') : TX('lutando')) + '</b><span class="sub">' + TX('acelerar') + '</span></button>';
+    }
     if (L.fim) {
-      var txt = L.fim.vencedor === 0 ? '<span class="vit">Vitória!</span>' : L.fim.vencedor === 1 ? '<span class="der">Derrota</span>' : 'Empate';
-      return '<div class="painel" style="text-align:center"><div class="resultado"><div class="grande-txt">' + txt + '</div></div><button class="prim grande" data-a="ver-resultado">Continuar</button></div>';
+      var txt = L.fim.vencedor === 0 ? '<span class="vit">' + TX('vitoria') + '</span>' : L.fim.vencedor === 1 ? '<span class="der">' + TX('derrota') + '</span>' : TX('empate');
+      return painel('fim', '<div class="grande-txt">' + txt + '</div><button class="prim grande" data-a="ver-resultado">' + TX('continuar') + '</button>');
     }
     if (L.fase === 'substituir' && L.substituir === 0) {
-      return '<div class="painel"><b>Seu mascote caiu. Quem entra?</b><div class="botoes">' + Lt.reservas(L, 0).map(function (u) {
-        return '<button data-a="substituir" data-id="' + u.id + '">' + esc(u.nome) + ' (' + u.pv + ' PV)</button>';
-      }).join('') + '</div></div>';
+      return painel('', '<b>' + TX('caiuQuem') + '</b><div class="botoes">' + Lt.reservas(L, 0).map(function (u) {
+        return '<button data-a="substituir" data-id="' + u.id + '">' + TX('nomePv', { nome: esc(textos.nome(u.nome)), pv: u.pv }) + '</button>';
+      }).join('') + '</div>');
     }
     var u = Lt.vezDoJogador(L);
-    if (!u) return '<div class="painel sub" data-a="pular">Vez da CPU… (toque para acelerar)</div>';
+    if (!u) return painel('', '');
+    // a dica entra no lugar do título, para a cena não mudar de tamanho
+    var dica = guiaHtml(L, u), k = dica ? 'dica-' + app.guia.agora : '';
     if (L.fase === 'acao') {
       if (app.alvoDe) {
-        return '<div class="painel"><b>' + (app.alvoDe.tipo === 'atacar' ? 'Atacar' : D.especiais[u.especial].nome) + ':</b> toque no alvo piscando. <span class="sub">▲ forte = mais dano (o alvo ganha Reação) · ▼ fraco = menos dano</span><div class="botoes"><button data-a="cancelar-alvo">Voltar</button></div></div>';
+        return painel(k, (dica || '<b>' + TX('tocaAlvo', { golpe: (app.alvoDe.tipo === 'atacar' ? TX('atacar') : esc(D.especiais[u.especial].nome)) }) + '</b>') + '<div class="botoes"><button class="largo" data-a="cancelar-alvo">' + TX('voltar') + '</button></div>');
       }
       var op = Lt.opcoes(L, u), es = op.especial;
-      var h = '<div class="painel"><b>Vez de ' + esc(u.nome) + '</b><div class="botoes">' +
-        '<button class="prim" data-a="acao" data-t="atacar">Atacar</button>' +
-        '<button data-a="acao" data-t="especial"' + (es.pode ? '' : ' disabled title="' + esc(es.motivo || '') + '"') + '>' + esc(es.nome) + ' (' + es.custo + '⚡)</button>' +
-        '<button data-a="acao" data-t="defender">Defender</button>';
-      if (op.trocar.length) h += '<button data-a="acao" data-t="trocar">Trocar</button>';
-      h += '</div>';
-      if (!es.pode && es.motivo) h += '<div class="sub" style="margin-top:6px">' + esc(es.nome) + ': ' + esc(es.motivo) + '</div>';
       if (app.trocando) {
-        h += '<div class="botoes">' + op.trocar.map(function (id) { var x = Lt.unid(L, id); return '<button data-a="trocar" data-id="' + id + '">Entra ' + esc(x.nome) + '</button>'; }).join('') + '</div>';
+        return painel('', '<b>' + TX('quemEntra', { nome: esc(textos.nome(u.nome)) }) + '</b><div class="botoes">' + op.trocar.map(function (id) { return '<button data-a="trocar" data-id="' + id + '">' + esc(textos.nome(Lt.unid(L, id).nome)) + '</button>'; }).join('') +
+          '<button data-a="acao" data-t="trocar">' + TX('voltar') + '</button></div>');
       }
-      h += '<div class="sub" style="margin-top:8px">Defender: −' + pct(D.luta.defender) + ' de dano, +1 Foco e rola 1 dado (' + D.luta.contraFace + ' = contra-ataque).</div>';
-      return h + '<div class="linha" style="margin-top:8px"><button class="perigo" data-a="desistir">' + (app.confirmar === 'desistir' ? 'Confirmar desistir' : 'Desistir') + '</button></div></div>';
+      return painel(k, (dica || '<b>' + TX('vezDe', { nome: esc(textos.nome(u.nome)) }) + '</b>') + '<div class="botoes">' +
+        '<button class="prim bt-atacar' + (op.trocar.length ? '' : ' largo') + '" data-a="acao" data-t="atacar">' + TX('atacar') + '<small>' + TX('rola2') + '</small></button>' +
+        '<button class="bt-especial" data-a="acao" data-t="especial"' + (es.pode ? '' : ' disabled') + '>' + esc(es.nome) + '<small>' + esc(motor(es.motivo) || TX('custoEsp', { c: es.custo })) + '</small></button>' +
+        '<button class="bt-defender" data-a="acao" data-t="defender">' + TX('defender') + '<small>' + TX('defenderSub', { p: pct(D.luta.defender) }) + '</small></button>' +
+        (op.trocar.length ? '<button data-a="acao" data-t="trocar">' + TX('trocar') + '<small>' + TX('trocarSub') + '</small></button>' : '') + '</div>');
     }
     if (L.fase === 'rolar') {
-      var p = L.pendente, alvo = Lt.unid(L, p.alvos[p.i]);
-      return '<div class="painel"><b>' + esc(p.nome) + ' em ' + esc(alvo.nome) + '</b><button class="prim grande" data-a="rolar">🎲 Rolar os dados</button></div>';
+      var p = L.pendente;
+      return painel(k, (dica || '<b>' + TX('golpeEm', { golpe: esc(motor(p.nome)), alvo: esc(textos.nome(Lt.unid(L, p.alvos[p.i]).nome)) }) + '</b>') + '<button class="prim grande bt-rolar" data-a="rolar">' + TX('rolarDados') + '</button>');
     }
     if (L.fase === 'decidir') {
       var r = L.ultimaRolagem;
-      return '<div class="painel"><b>Saiu ' + esc(r.nome) + '.</b> Gastar 1 Foco para rolar de novo um dado? (Foco: ' + u.foco + ')' +
-        '<div class="botoes"><button data-a="foco" data-i="0">Rolar de novo o ' + r.d1 + '</button><button data-a="foco" data-i="1">Rolar de novo o ' + r.d2 + '</button></div>' +
-        '<button class="prim grande" data-a="aceitar">Aceitar ' + esc(r.nome) + '</button></div>';
+      return painel(k, (dica || '<b>' + TX('saiu', { nome: esc(textos.faixa(r)) }) + '</b>') + '<div class="botoes"><button class="prim largo" data-a="aceitar">' + TX('aceitar') + '</button>' +
+        '<button data-a="foco" data-i="0">' + TX('trocarO', { d: r.d1 }) + '<small>' + TX('gasta1') + '</small></button><button data-a="foco" data-i="1">' + TX('trocarO', { d: r.d2 }) + '<small>' + TX('gasta1') + '</small></button></div>');
     }
-    return '';
+    return painel('', '');
   }
   function telaLuta() {
-    var L = app.luta, ctx = app.ctx;
-    var cen = D.cenarios.find(function (c) { return c.id === ctx.cenario; });
-    var alvos = null;
-    var u = Lt.vezDoJogador(L);
-    if (u && L.fase === 'acao' && app.alvoDe) alvos = app.alvoDe.alvos;
-    var h = '<div class="maquina batalha">' + marca(cen.nome,'Arena · ' + ctx.modo) + '<div class="meta-luta">' + (ctx.tipo === 'trilha' ? esc(cen.nome) + ' · luta ' + ctx.lutaTrilha + '/' + D.trilha.lutas + (ctx.chefe ? ' · CHEFE' : '') : 'Luta rápida') +
-      ' · CPU ' + { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' }[ctx.dificuldade] + ' · Rodada ' + L.rodada + '/' + L.limite + '</div>';
-    h += '<div class="arena visor" data-modo="' + ctx.modo + '" data-cenario="' + cen.id + '">' +
-      '<section class="equipe inimigos" aria-label="Rivais da CPU">' + ladoHtml(L,1,alvos) + '</section>' +
-      mesaHtml(L) + '<section class="equipe aliados" aria-label="Seu time">' + ladoHtml(L,0,alvos) + '</section></div>';
+    var L = app.luta, ctx = app.ctx, c = app.cena && app.cena.fase === 'golpe' ? app.cena : null;
+    var cen = D.cenarios.find(function (x) { return x.id === ctx.cenario; });
+    var alvos = !app.cena && L.fase === 'acao' && app.alvoDe ? app.alvoDe.alvos : null;
+    var tremor = !c || !c.dano || c.tipo === 'queimadura' || (c.r && c.r.faixa === 'raspao') ? '' : c.r && c.r.faixa === 'critico' ? ' treme-critico' : ' treme';
+    var h = '<div class="maquina batalha"><header class="topo-luta"><div><b>' + esc(cen.nome) + ' · ' + ctx.modo + (ctx.chefe ? TX('topoChefe') : '') + '</b><small>' +
+      (ctx.tipo === 'trilha' ? TX('topoLuta', { a: ctx.lutaTrilha, b: D.trilha.lutas }) : '') + (app.retomada ? TX('lutaRetomada') : TX('cpuDif', { dif: { facil: TX('facil'), normal: TX('normal'), dificil: TX('dificil') }[ctx.dificuldade] })) + TX('topoRodada', { a: Math.max(1, L.rodada), b: L.limite }) + '</small></div>' +
+      '<button class="discreto bt-som" data-a="som" aria-pressed="' + (save.som !== false) + '" aria-label="' + TX('som') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z' + (save.som === false ? 'M17 9l5 6m0-6l-5 6' : 'M17 9a4 4 0 010 6M19 6a8 8 0 010 12') + '"/></svg></button>' +
+      (L.fim ? '' : '<button class="' + (app.confirmar === 'desistir' ? 'perigo' : 'discreto') + '" data-a="desistir">' + (app.confirmar === 'desistir' ? TX('desistirMesmo') : TX('desistir')) + '</button>') + '</header>';
+    h += '<div class="arena visor' + tremor + '" data-modo="' + ctx.modo + '" data-cenario="' + cen.id + '">' +
+      '<section class="equipe inimigos" aria-label="' + TX('rivais') + '">' + ladoHtml(L,1,alvos) + '</section>' +
+      mesaHtml(L) + '<section class="equipe aliados" aria-label="' + TX('seuTime') + '">' + ladoHtml(L,0,alvos) + '</section></div>';
     h += painelHtml(L);
-    var evs = L.eventos.slice(-60);
-    h += '<details class="historico"><summary>Histórico da luta</summary><div class="log">' + evs.map(function (e) {
-      return '<div class="' + (e.tipo === 'rodada' ? 'rod' : e.rodada === L.rodada ? 'novo' : '') + '">' + esc(e.texto) + '</div>';
+    var evs = L.eventos.slice(0, app.cena ? app.cena.ate - (app.cena.fase === 'dados' ? 1 : 0) : undefined).slice(-60);
+    h += '<details class="historico"' + (app.historico ? ' open' : '') + '><summary>' + TX('historico') + '</summary><div class="log">' + evs.map(function (e) {
+      return '<div class="' + (e.tipo === 'rodada' ? 'rod' : e.rodada === L.rodada ? 'novo' : '') + '">' + esc(motor(e.texto)) + '</div>';
     }).join('') + '</div></details></div>';
     return h;
   }
 
   // ----- Resultado -----
   function telaResultado() {
-    var r = app.resultado, h = '<div class="maquina resultado-maquina">' + marca('ARENA','Resultado') +
-      '<div class="visor fim-visor resultado" data-cenario="' + app.ctx.cenario + '">' +
-      app.ctx.mascotes.map(id => mascote(id)).filter(Boolean).map(m => desenho(m,84,false,r.venceu ? 'happy' : 'idle')).join('') +
-      '<div class="grande-txt ' + (r.venceu ? 'vit">Vitória!' : 'der">' + (r.empate ? 'Empate' : 'Derrota')) + '</div></div>';
+    var r = app.resultado, ctx = app.ctx, time = ctx.mascotes.map(function (id) { return mascote(id); }).filter(Boolean);
+    var h = '<div class="maquina resultado-maquina">' + marca('ARENA',TX('resultado')) +
+      '<div class="visor fim-visor resultado" data-cenario="' + ctx.cenario + '">' +
+      time.map(m => desenho(m,84,false,r.venceu ? 'happy' : 'idle')).join('') +
+      '<div class="grande-txt ' + (r.venceu ? 'vit">' + TX('vitoria') : 'der">' + (r.empate ? TX('empate') : TX('derrota'))) + '</div></div>';
     h += '<div class="painel">';
     r.mascotes.forEach(function (x) {
-      h += '<p>' + esc(x.nome) + ': +' + x.xp + ' XP' + (x.subiu ? ' · <b>subiu para o nível ' + x.para + '!</b>' : '') + '</p>';
+      h += '<p>' + TX('resXp', { nome: esc(x.nome), xp: x.xp }) + (x.subiu ? ' · <b>' + TX('resSubiu', { n: x.para }) + '</b>' : '') + '</p>';
     });
-    h += '<p>+' + r.estrelas + '★ Estrelas</p>';
-    if (r.pingentes.length) h += '<p>Pingentes: ' + r.pingentes.map(function (p) { return '<span class="rar-' + D.pingentes[p.tipo].raridade + '">' + esc(D.pingentes[p.tipo].nome) + '</span>'; }).join(', ') + '</p>';
-    if (r.trilha) h += '<p>Trilha: ' + r.trilha.progresso + '/' + D.trilha.lutas + '</p>';
-    if (r.cenarioLiberado) h += '<p><b>Novo cenário: ' + esc(D.cenarios.find(function (c) { return c.id === r.cenarioLiberado; }).nome) + '!</b></p>';
+    h += '<p>' + TX('resEstrelas', { e: r.estrelas }) + '</p>';
+    if (r.pingentes.length) h += '<p>' + TX('resPingentes') + r.pingentes.map(function (p) { return '<span class="rar-' + D.pingentes[p.tipo].raridade + '">' + esc(D.pingentes[p.tipo].nome) + '</span>'; }).join(', ') + '</p>';
+    if (r.trilha) h += '<p>' + TX('resTrilha', { a: r.trilha.progresso, b: D.trilha.lutas }) + '</p>';
+    if (r.cenarioLiberado) h += '<p><b>' + TX('resCenario', { nome: esc(D.cenarios.find(function (c) { return c.id === r.cenarioLiberado; }).nome) }) + '</b></p>';
     h += '<p class="sub">' + esc(txtAmizade(r.amizade)) + '</p></div>';
-    h += '<div class="linha cheia"><button class="prim grande" data-a="ir" data-t="preparar">Lutar de novo</button><button class="grande" data-a="ir" data-t="casa">Casa</button></div></div>';
+    // Lutar de novo: mesmo modo, tipo, dificuldade, cenário e time (na mesma ordem)
+    var parado = time.length < ctx.mascotes.length ? TX('timeMudou') : '';
+    time.forEach(function (m) { var c = J.condicao(D, m); if (!parado && !c.podeLutar) parado = m.nome + ' ' + (m.dormindo ? TX('dormindoAcao') : motor(c.motivo)); });
+    h += '<button class="prim grande de-novo" data-a="de-novo"' + (parado ? ' disabled' : '') + '>' + TX('deNovo') + '<small>' +
+      esc(parado || ctx.modo + ' · ' + time.map(function (m) { return m.nome; }).join(TX('e'))) + '</small></button>' +
+      '<div class="linha cheia fim-botoes"><button data-a="ir" data-t="preparar">' + TX('mudarLuta') + '</button><button data-a="ir" data-t="casa">' + TX('casa') + '</button></div></div>';
     return h;
   }
 
   // ---------- luta: passo a passo ----------
   function pararTimer() { if (app.timer) { clearTimeout(app.timer); app.timer = null; } }
-  function passo() {
+  function apresentar() {
+    app.cenas = app.cenas.concat(lerEventos(app.luta));
+    avancarCena();
+  }
+  function avancarCena() {
     pararTimer();
-    var L = app.luta;
+    var L = app.luta, c = app.cena, veioDeCena = !!c;
     if (!L) return;
-    if (!L.fim && L.fase !== 'substituir') Lt.avancar(L, { umaVez: true });
+    if (c && c.fase === 'dados') { c.fase = 'golpe'; aplicarCena(c); }
+    else {
+      c = app.cena = app.cenas.shift() || null;
+      if (c) {
+        c.fase = c.r && !c.semDados && !REDUZ.matches ? 'dados' : 'golpe';
+        if (c.fase === 'golpe') aplicarCena(c);
+      }
+    }
+    if (c) { sonorizar(c); render(); app.timer = setTimeout(function () { seguro(avancarCena); }, duracao(c)); return; }
+    sincronizar(L);
+    var u = Lt.vezDoJogador(L);
+    if (!L.fim && !u && !(L.fase === 'substituir' && L.substituir === 0)) { Lt.avancar(L, { umaVez: true }); gravarLuta(); return apresentar(); }
+    // primeira luta: o ataque já vem escolhido, para o primeiro toque ser nos dados
+    if (app.guia && app.guia.primeira && u && L.fase === 'acao') {
+      var op = Lt.opcoes(L, u).atacar;
+      if (op.length === 1) { Lt.jogadorAcao(L, { tipo: 'atacar', alvo: op[0] }); gravarLuta(); }
+    }
+    if (veioDeCena) app.painelEm = Date.now();
+    if (L.fim) som.tocar(L.fim.vencedor === 0 ? 'vitoria' : 'derrota');
     render();
-    if (!L.fim && !Lt.vezDoJogador(L) && !(L.fase === 'substituir' && L.substituir === 0)) app.timer = setTimeout(passo, VEL_CPU);
+  }
+  // O som sai junto com o contato do golpe na tela
+  function sonorizar(c) {
+    var contato = REDUZ.matches ? 0 : 0.2;
+    if (c.fase === 'dados') return som.tocar('dados');
+    if (c.tipo === 'golpe' || c.tipo === 'contra') {
+      if (c.cura != null) return som.tocar('cura');
+      return som.tocar(!c.dano ? 'erro' : c.r ? c.r.faixa : 'acerto', contato);
+    }
+    var nomes = { queimadura: 'raspao', cura: 'cura', defender: 'defesa', caiu: 'caiu', entra: 'defesa', aviso: 'defesa' };
+    som.tocar(nomes[c.tipo]);
+  }
+  // Monta e abre a luta. volta = save em texto, para desfazer se pular a primeira luta antes de rolar.
+  function abrirLuta(cfg, volta) {
+    var r = J.montarLuta(D, save, cfg, Date.now());
+    if (r.erro) { aviso(r.erro.endsWith('está dormindo') ? r.erro.replace(/está dormindo$/, TX('dormindoAcao')) : motor(r.erro)); return false; }
+    app.luta = r.luta; app.ctx = r.contexto; app.alvoDe = null; app.trocando = false; app.confirmar = null; app.historico = false; app.resultado = null;
+    app.guia = precisaGuia() ? { vistos: {}, primeira: cfg.modo !== '2x2', agora: '', volta: volta || null } : null;
+    novaVista(app.luta);
+    // deixa as poses prontas para o primeiro golpe não piscar
+    r.luta.lados.forEach(function (lado) { lado.unidades.forEach(function (u) { arte.preparar(u.especie, ['idle', 'attack', 'hit', 'happy', 'faint']); }); });
+    app.tela = 'luta'; app.retomada = false; aviso(''); window.scrollTo(0,0);
+    gravarLuta();
+    apresentar();
+    return true;
+  }
+  // Recarregou no meio da luta: volta ao mesmo turno. O golpe que estava na tela já conta como mostrado.
+  function retomarLuta() {
+    var r = J.retomarLuta(D, save);
+    if (!r) return false;
+    if (r.erro) { gravar(); app.tela = 'casa'; aviso(TX('lutaPerdida')); return false; }
+    var L = app.luta = r.luta;
+    app.ctx = r.contexto; app.guia = r.guia; app.retomada = true;
+    novaVista(L);
+    app.eventosVistos = L.eventos.length;
+    L.lados.forEach(function (lado, s) {
+      lado.unidades.forEach(function (u) { if (u.pv <= 0) app.vista.caiu[u.id] = true; });
+      if (L.modo === '2x2') app.vista.campo[s] = lado.unidades.map(function (u) { return u.id; });
+      else if (!lado.ativos.length) { // o mascote caiu e ninguém entrou ainda: continua mostrando quem caiu
+        var q = L.eventos.filter(function (e) { return e.tipo === 'caiu' && +e.unidade.charAt(1) === s; }).pop();
+        app.vista.campo[s] = [q ? q.unidade : lado.unidades[0].id];
+      }
+      lado.unidades.forEach(function (u) { arte.preparar(u.especie, ['idle', 'attack', 'hit', 'happy', 'faint']); });
+    });
+    app.tela = 'luta';
+    return true;
+  }
+  // Primeira luta: CPU Fácil e um rival que não deixa a luta arrastada. Só escolhe a semente; as regras são as mesmas.
+  var RIVAL_GUIA = { brasa: 'broto', gota: 'brasa', broto: 'broto' };
+  function primeiraLuta(m) {
+    var cfg = { modo: '1x1', tipo: 'rapida', dificuldade: 'facil', mascotes: [m.id], cenario: D.cenarios[0].id }, volta = JSON.stringify(save), base = Date.now() % 1000000;
+    for (var i = 1; i <= 80; i++) {
+      var r = J.montarLuta(D, JSON.parse(volta), Object.assign({}, cfg, { semente: base + i }), Date.now());
+      if (r.erro) return false;
+      if (r.luta.lados[1].unidades[0].especie === RIVAL_GUIA[m.especie]) { cfg.semente = base + i; break; }
+    }
+    app.prep.mascotes = [m.id]; app.prep.modo = '1x1';
+    return abrirLuta(cfg, volta);
   }
   function seguro(f) {
-    try { f(); } catch (e) { aviso('Erro: ' + e.message); render(); if (window.console) console.error(e); }
+    try { f(); } catch (e) { aviso(TX('erro', { msg: e.message })); render(); if (window.console) console.error(e); }
   }
 
   // ---------- acoes ----------
   var acoes = {
     ir: function (el) {
-      pararTimer(); app.tela = el.dataset.t; app.confirmar = null; app.editar = null; app.escolherCenario = false;
+      pararTimer(); app.tela = el.dataset.t; app.confirmar = null; app.editar = null; app.escolherCenario = false; aviso('');
       if (app.tela === 'preparar') app.prep.cenario = save.cenarioAtual;
       cuidado(); gravar();
       if (el.dataset.pingentes) requestAnimationFrame(() => document.getElementById('mochila')?.scrollIntoView());
@@ -490,64 +699,74 @@
     },
     inicial: function (el) {
       var r = J.escolherInicial(D, save, el.dataset.e, Date.now());
-      if (r.erro) return aviso(r.erro);
-      app.sel = r.mascote.id; app.tela = 'casa'; gravar(); aviso('Bem-vindo, ' + r.mascote.nome + '!', true);
+      if (r.erro) return aviso(motor(r.erro));
+      app.sel = r.mascote.id; app.tela = 'casa'; gravar();
+      if (precisaGuia() && primeiraLuta(r.mascote)) return 'sem-render';
+      aviso(TX('bemVindo', { nome: r.mascote.nome }), true);
     },
-    sel: function (el) { app.sel = el.dataset.id; save.atual = app.sel; app.tela = 'casa'; gravar(); },
+    sel: function (el) { if (app.tela !== 'casa') aviso(''); app.sel = el.dataset.id; save.atual = app.sel; app.tela = 'casa'; gravar(); },
     cuidar: function (el) {
       var r = J.cuidar(D, save, app.sel, el.dataset.k, Date.now());
-      if (r.erro) return aviso(r.erro);
+      if (r.erro) return aviso(motor(r.erro));
       gravar();
       clearTimeout(app.reacaoTimer);
       app.reacao = el.dataset.k;
       app.reacaoTimer = setTimeout(() => { app.reacao = null; if (app.tela === 'casa') render(); }, 1450);
-      aviso(D.cuidado.acoes[el.dataset.k].nome + (el.dataset.k === 'dormir' ? (r.dormindo ? ': dormindo' : ': acordou') : '') + '. ' + txtAmizade(r.amizade), true);
+      aviso(D.cuidado.acoes[el.dataset.k].nome + (el.dataset.k === 'dormir' ? (r.dormindo ? TX('cuidarDormindo') : TX('cuidarAcordou')) : '') + '. ' + txtAmizade(r.amizade), true);
     },
     adotar: function (el) {
       var r = J.adotar(D, save, el.dataset.e, Date.now());
-      if (r.erro) return aviso(r.erro);
-      gravar(); aviso(r.mascote.nome + ' entrou no time!', true);
+      if (r.erro) return aviso(motor(r.erro));
+      gravar(); aviso(TX('entrouTime', { nome: r.mascote.nome }), true);
     },
     despedir: function (el) {
       var k = 'despedir-' + el.dataset.id;
-      if (app.confirmar !== k) { app.confirmar = k; return aviso('Toque em Confirmar para despedir. Os pingentes voltam para a mochila.'); }
+      if (app.confirmar !== k) { app.confirmar = k; return aviso(TX('despedirConf')); }
       app.confirmar = null;
       var r = J.despedir(D, save, el.dataset.id);
-      if (r.erro) return aviso(r.erro);
+      if (r.erro) return aviso(motor(r.erro));
       if (app.sel === el.dataset.id) app.sel = save.atual;
-      gravar(); aviso('Despedida feita.', true);
+      gravar(); aviso(TX('despedida'), true);
     },
     visual: function (el) { app.editar = app.editar === el.dataset.id ? null : el.dataset.id; },
     'visual-ok': function (el) {
       var card = el.closest('.card');
       var r = J.personalizar(D, save, el.dataset.id, { cor: card.querySelector('[data-campo=cor]').value, padrao: card.querySelector('[data-campo=padrao]').value, destaque: card.querySelector('[data-campo=destaque]').value });
-      if (r.erro) return aviso(r.erro);
-      app.editar = null; gravar(); aviso('Visual novo aplicado.', true);
+      if (r.erro) return aviso(motor(r.erro));
+      app.editar = null; gravar(); aviso(TX('visualOk'), true);
     },
-    'comprar-petisco': function () { var r = J.comprarPetisco(D, save); if (r.erro) return aviso(r.erro); gravar(); aviso('+1 petisco.', true); },
+    'comprar-petisco': function () { var r = J.comprarPetisco(D, save); if (r.erro) return aviso(motor(r.erro)); gravar(); aviso(TX('maisPetisco'), true); },
     'p-modo': function (el) { app.prep.modo = el.dataset.v; },
     'p-tipo': function (el) { app.prep.tipo = el.dataset.v; },
     'p-dif': function (el) { app.prep.dif = el.dataset.v; },
     'p-cen': function (el) { app.prep.cenario = el.dataset.v; save.cenarioAtual = el.dataset.v; gravar(); },
     'p-masc': function (el) {
       var p = app.prep, id = el.dataset.id, i = p.mascotes.indexOf(id), max = p.modo === '2x2' ? 2 : 1 + D.luta.reservasMax;
-      if (i >= 0) p.mascotes.splice(i, 1); else if (p.mascotes.length < max) p.mascotes.push(id); else aviso('Máximo de ' + max + ' mascotes nesse modo.');
+      if (i >= 0) p.mascotes.splice(i, 1); else if (p.mascotes.length < max) p.mascotes.push(id); else aviso(TX('maximo', { n: max }));
     },
     lutar: function () {
       var p = app.prep;
-      var r = J.montarLuta(D, save, { modo: p.modo, tipo: p.tipo, dificuldade: p.dif, mascotes: p.mascotes, cenario: p.cenario }, Date.now());
-      if (r.erro) return aviso(r.erro);
-      gravar();
-      app.luta = r.luta; app.ctx = r.contexto; app.alvoDe = null; app.trocando = false; app.rolVista = null; app.confirmar = null;
-      app.eventosVistos = 0;
-      app.tela = 'luta'; aviso(''); window.scrollTo(0,0);
-      passo();
-      return 'sem-render';
+      if (abrirLuta({ modo: p.modo, tipo: p.tipo, dificuldade: p.dif, mascotes: p.mascotes.slice(), cenario: p.cenario })) return 'sem-render';
+    },
+    'de-novo': function () {
+      var c = app.ctx;
+      cuidado();
+      if (abrirLuta({ modo: c.modo, tipo: c.tipo, dificuldade: c.dificuldade, mascotes: c.mascotes.slice(), cenario: c.cenario })) return 'sem-render';
+    },
+    som: function () { save.som = save.som === false; som.ligar(save.som); gravar(); if (save.som) som.tocar('defesa'); },
+    'pular-guia': function () {
+      var volta = app.guia && app.guia.volta;
+      app.guia = null;
+      if (volta) { // ainda não rolou: sai da primeira luta sem gastar nada e sem derrota
+        pararTimer(); save = JSON.parse(volta); app.luta = null; app.tela = 'casa'; aviso(TX('guiaPulado'), true);
+      }
+      guiaVista();
     },
     acao: function (el) {
       var L = app.luta, u = Lt.vezDoJogador(L), t = el.dataset.t, op = Lt.opcoes(L, u);
       app.confirmar = null;
-      if (t === 'defender') { Lt.jogadorAcao(L, { tipo: 'defender' }); passo(); return 'sem-render'; }
+      if (t !== 'trocar') { guiaFeito('acao'); if (t === 'especial') guiaFeito('especial'); }
+      if (t === 'defender') { Lt.jogadorAcao(L, { tipo: 'defender' }); apresentar(); return 'sem-render'; }
       if (t === 'trocar') { app.trocando = !app.trocando; return; }
       var alvos = t === 'atacar' ? op.atacar : op.especial.alvos;
       if (t === 'especial' && (op.especial.alvo === 'todos' || op.especial.alvo === 'time')) { Lt.jogadorAcao(L, { tipo: 'especial' }); return depoisRolagem(); }
@@ -556,27 +775,32 @@
     },
     alvo: function (el) {
       var L = app.luta, t = app.alvoDe.tipo;
-      app.alvoDe = null;
+      app.alvoDe = null; guiaFeito('alvo');
       Lt.jogadorAcao(L, { tipo: t, alvo: el.dataset.id });
       return depoisRolagem();
     },
     'cancelar-alvo': function () { app.alvoDe = null; },
-    trocar: function (el) { app.trocando = false; Lt.jogadorAcao(app.luta, { tipo: 'trocar', troca: el.dataset.id }); passo(); return 'sem-render'; },
-    rolar: function () { Lt.jogadorRolar(app.luta); return depoisRolagem(); },
-    foco: function (el) { Lt.jogadorRolarDeNovo(app.luta, +el.dataset.i); return depoisRolagem(); },
-    aceitar: function () { Lt.jogadorConfirmar(app.luta); return depoisRolagem(); },
-    substituir: function (el) { Lt.jogadorSubstituir(app.luta, el.dataset.id); passo(); return 'sem-render'; },
-    pular: function () { passo(); return 'sem-render'; },
+    trocar: function (el) { app.trocando = false; Lt.jogadorAcao(app.luta, { tipo: 'trocar', troca: el.dataset.id }); apresentar(); return 'sem-render'; },
+    rolar: function () { guiaFeito('rolar'); Lt.jogadorRolar(app.luta); return depoisRolagem(); },
+    foco: function (el) { guiaFeito('decidir'); app.rolaSo = +el.dataset.i; Lt.jogadorRolarDeNovo(app.luta, +el.dataset.i); return depoisRolagem(); },
+    aceitar: function () { guiaFeito('decidir'); app.rolaSo = null; app.semDados = true; Lt.jogadorConfirmar(app.luta); return depoisRolagem(); },
+    substituir: function (el) { Lt.jogadorSubstituir(app.luta, el.dataset.id); apresentar(); return 'sem-render'; },
+    pular: function () { avancarCena(); return 'sem-render'; },
     desistir: function () {
       if (app.confirmar !== 'desistir') { app.confirmar = 'desistir'; return; }
-      app.confirmar = null; pararTimer(); Lt.desistir(app.luta, 0);
+      app.confirmar = null; pararTimer(); app.cena = null; app.cenas = []; app.alvoDe = null;
+      Lt.desistir(app.luta, 0);
+      app.luta.lados.forEach(function (lado) { lado.unidades.forEach(function (u) { app.vista.pv[u.id] = u.pv; if (u.pv <= 0) app.vista.caiu[u.id] = true; }); });
+      app.eventosVistos = app.luta.eventos.length; app.ultima = null;
     },
     'ver-resultado': function () {
       pararTimer();
       var r = J.concluirLuta(D, save, app.ctx, app.luta, Date.now());
-      if (r.erro) return aviso(r.erro);
+      if (r.erro) return aviso(motor(r.erro));
       gravar();
-      app.resultado = r; app.luta = null; app.tela = 'resultado'; window.scrollTo(0,0);
+      app.resultado = r; app.luta = null; app.guia = null;
+      app.prep.modo = app.ctx.modo; app.prep.tipo = app.ctx.tipo; app.prep.dif = app.ctx.dificuldade; app.prep.mascotes = app.ctx.mascotes.slice();
+      app.tela = 'resultado'; window.scrollTo(0,0);
     },
     // ---- dev ----
     'dev-h': function (el) {
@@ -585,36 +809,41 @@
         m.atualizadoEm -= h * HORA;
         for (var k in m.recarga) m.recarga[k] -= h * HORA;
       });
-      cuidado(); gravar(); aviso('Passaram ' + h + 'h (teste).', true);
+      cuidado(); gravar(); aviso(TX('devTempo', { h: h }), true);
     },
     'dev-estrelas': function () { save.estrelas += 100; gravar(); },
     'dev-apagar': function () {
       if (app.confirmar !== 'apagar') { app.confirmar = 'apagar'; return; }
-      store.removeItem(J.CHAVE); save = J.novoJogo(D, Date.now()); app.confirmar = null; app.tela = 'inicio'; aviso('Save apagado.', true);
+      store.removeItem(J.CHAVE); save = J.novoJogo(D, Date.now()); app.confirmar = null; app.tela = 'inicio'; aviso(TX('devApagado'), true);
     }
   };
-  // depois de rolar: se a vez acabou, segue a luta; se ainda falta (Relampago tem 2 alvos, ou decidir Foco), so redesenha
+  // depois de rolar: mostra as cenas do golpe; se falta decidir o Foco, só redesenha
   function depoisRolagem() {
-    var L = app.luta;
-    if (L.fase === 'proximo' || L.fim || L.fase === 'substituir') { passo(); return 'sem-render'; }
+    if (app.luta.eventos.length > app.eventosVistos || !Lt.vezDoJogador(app.luta)) { apresentar(); return 'sem-render'; }
   }
 
   raiz.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-a]');
     if (!el || el.tagName === 'SELECT' || el.disabled) return;
+    som.acordar();
     var f = acoes[el.dataset.a];
     if (!f) return;
-    if (['cuidar', 'adotar', 'inicial', 'lutar', 'ver-resultado'].indexOf(el.dataset.a) >= 0) aviso('');
+    // quem estava tocando para acelerar não escolhe uma ação sem querer
+    if (app.tela === 'luta' && Date.now() - app.painelEm < 220 && el.closest('.painel-luta:not(.pular)')) return;
+    if (['cuidar', 'adotar', 'inicial', 'lutar', 'de-novo', 'ver-resultado'].indexOf(el.dataset.a) >= 0) aviso('');
     var semRender = false;
+    app.retomada = false;
     seguro(function () { semRender = f(el) === 'sem-render'; });
+    gravarLuta();
     if (!semRender) render();
   });
+  raiz.addEventListener('toggle', function (ev) { if (ev.target.classList.contains('historico')) app.historico = ev.target.open; }, true);
   raiz.addEventListener('change', function (ev) {
     var el = ev.target;
     if (el.dataset.a !== 'pingente') return;
     seguro(function () {
       var r = el.value ? J.equipar(D, save, el.dataset.id, +el.dataset.slot, el.value) : J.desequipar(D, save, el.dataset.id, +el.dataset.slot);
-      if (r.erro) aviso(r.erro); else { gravar(); aviso('Pingentes atualizados.', true); }
+      if (r.erro) aviso(motor(r.erro)); else { gravar(); aviso(TX('pingentesOk'), true); }
     });
     render();
   });
@@ -624,6 +853,6 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden && app.tela !== 'luta') { cuidado(); gravar(); render(); } });
 
   // gancho para testes automaticos no navegador (so leitura do estado)
-  window.ArenaTela = { estado: function () { return { tela: app.tela, save: save, luta: app.luta, ctx: app.ctx }; } };
-  render();
+  window.ArenaTela = { estado: function () { return { tela: app.tela, save: save, luta: app.luta, ctx: app.ctx, cena: app.cena, vista: app.vista, guia: app.guia, divergencias: app.divergencias }; } };
+  if (retomarLuta()) seguro(avancarCena); else render();
 })();

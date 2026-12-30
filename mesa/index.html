@@ -28,15 +28,42 @@
     <link rel="stylesheet" href="/mesa/assets/mesa-damas-sala.css?v=1">
     <link rel="stylesheet" href="/mesa/assets/mesa-lote2.css?v=1">
     <link rel="stylesheet" href="/mesa/assets/mesa-lote3.css?v=1">
+    <link rel="stylesheet" href="/mesa/assets/mesa-bomb-alinhado.css?v=2">
+    <link rel="stylesheet" href="/mesa/assets/mesa-melhorias1.css?v=1">
+    <link rel="stylesheet" href="/mesa/assets/mesa-melhorias2.css?v=1">
+    <style>.jogos-colorido .card-pioes{--mj-a:#fff0b5;--mj-b:#ffb768}:root[data-tema-ui=classico] .jogos-colorido .card-pioes{--mj-a:#67374b;--mj-b:#392343}.jogos-colorido .card-jogo.card-pioes>img{image-rendering:auto;width:42%;height:66%;top:58%;right:6px}</style>
     <script src="/mesa/assets/mesa-head-9b2ad9bf10.js"></script>
     <script type="module" src="/mesa/arte/mesa-ui/roleta.js?v=3"></script>
     <script defer src="/mesa/assets/mesa-play-billing.js?v=1"></script>
-    <script type="module" crossorigin src="/mesa/assets/index-DEbyZsfO.js?v=uni2-gun9-vol7-damas2-play1-notif1-sala2-seq1-roleta1-ads1-videos1-semanuncio2-pops8-evento2-icone1-bau1-rank1-takes1-b2-gav1-t172-trailers1-semcanais1-adsopc1-musicacarga1-trailers2-semaviso1-botao1-botao2-eco1-anunvid2-termos1-pc1-banfix1-dupla1-domino1-anunv25-persv25-elov27-persv27-gartic27-botaohud1-avisovip1-ads29-ovo1-ovoarte1-domino3itens1-mascotes2-damasopcional1-revanche1-damassala1-lote21-lote31"></script>
-    <script defer src="/mesa/assets/mesa-defer-8360243e28.js"></script>
-<script defer src="/mesa/assets/mesa-pops.js?v=5c75cc9c56"></script>
-<script defer src="/mesa/assets/mesa-evento.js?v=3"></script>
+    <script type="module" crossorigin src="/mesa/assets/index-DEbyZsfO.js?v=1034-37-site"></script>
+    <script defer src="/mesa/assets/mesa-defer-8360243e28.js?v=3"></script>
+<script defer src="/mesa/assets/mesa-pops.js?v=melh2"></script>
+<script defer src="/mesa/assets/mesa-evento.js?v=4"></script>
+    <script defer src="/mesa/assets/mesa-fase2.js?v=1"></script>
+<style>
+.gartic-opcoes .gartic-revelada { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.gartic-tela[data-fase="fim"] .gartic-opcoes { gap: 4px; }
+.gartic-tela[data-fase="fim"] .gartic-opcoes h3 { margin: 0; }
+.gartic-tela[data-fase="fim"] .gartic-rank { padding-block: 2px; }
+.gartic-tela[data-fase="fim"] .gartic-opcoes .botao { min-height: 44px; padding-block: 4px; }
+.gartic-tela[data-fase="fim"] .gartic-opcoes [role="alert"] { margin: 0; }
+.mj-modo { max-height: 92dvh; overflow-y: auto; }
+.mj-modo-cartao { min-height: 48px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .gartic-tela[data-fase="fim"] .gartic-overlay { padding: 5px; align-items: safe center; }
+  .gartic-tela[data-fase="fim"] .gartic-opcoes {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 2px 6px;
+  }
+  .gartic-tela[data-fase="fim"] .gartic-opcoes :is(h3,p) { grid-column: 1 / -1; }
+  .mj-modo { padding: 10px 14px; gap: 6px; }
+  .mj-modo h2 { font-size: 1rem; margin: 0 0 2px; }
+  .mj-modo-cartao { padding: 7px 10px; min-height: 44px; }
+  .mj-nota { margin: 2px 0; font-size: .78rem; }
+  .mj-modo-cancelar { min-height: 40px; padding: 6px 12px; }
+}
+</style>
 </head>
   <body>
-    <main id="app"></main>
+    <main id="app"></main>
   </body>
 </html>

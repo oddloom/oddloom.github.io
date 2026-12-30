@@ -33,7 +33,7 @@
   function maisNova(h) { var m = 0; for (var i = 0; i < h.length; i++) if ((+h[i].em || 0) > m) m = +h[i].em || 0; return m; }
   function telaLivre() {
     return document.visibilityState === 'visible' && !!document.querySelector('.barra') &&
-      !document.querySelector('dialog[open]') && !document.querySelector('.mesa-anuncio-tela-cheia');
+      !document.querySelector('dialog[open], .pp-janela') && !emSala() && !document.querySelector('.mesa-anuncio-tela-cheia');
   }
 
   function naoHoje(t) { var n = window.__mesaNaoHoje; try { return !!(n && n.tem && n.tem(t)); } catch (e) { return false; } }
@@ -65,7 +65,10 @@
       saTit: 'Juega sin anuncios', saTxt: 'Quita los banners de todas las pestañas y salas, para siempre en esta cuenta. Pago único.', saBtn: 'Quitar anuncios' },
     en: { fechar: 'Close', avaliar: '⭐ Rate on Google Play', fb: '💬 Suggestion or bug', depois: 'Not now', avTit: 'What a match!',
       avTxt: 'Your rating on Google Play helps lots of people find Mesa and takes just a few seconds. Found a bug or have an idea? Tell us too.',
-      saTit: 'Play without ads', saTxt: 'Remove the banners from every tab and room, forever on this account. One-time payment.', saBtn: 'Remove ads' }
+      saTit: 'Play without ads', saTxt: 'Remove the banners from every tab and room, forever on this account. One-time payment.', saBtn: 'Remove ads' },
+    ja: { fechar: '閉じる', avaliar: '⭐ Google Playで評価する', fb: '💬 ご意見・不具合の報告', depois: 'あとで', avTit: 'ナイスゲーム！',
+      avTxt: 'Google Playでの評価は、多くの人がMesaを見つける助けになります。数秒で終わります。不具合やアイデアもぜひ教えてください。',
+      saTit: '広告なしで遊ぼう', saTxt: 'このアカウントでは、すべてのタブとルームのバナー広告がずっと表示されなくなります。お支払いは1回だけです。', saBtn: '広告を消す' }
   };
   function tx() { var l = (document.documentElement.lang || 'pt').slice(0, 2); return TX[l] || TX.pt; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -122,7 +125,9 @@
     es: { tit: '¡Regalo de inauguración!', txt: 'Para celebrar la inauguración de la app, ¡Lumi está dando un regalo a los primeros usuarios!',
       vip: '1 mes', btn: 'Recibir regalo', semConta: 'Entra con tu cuenta de Google para recibirlo.', ok: 'Recibir regalo' },
     en: { tit: 'Grand opening gift!', txt: 'To celebrate the app’s grand opening, Lumi is giving a gift to the first players!',
-      vip: '1 month', btn: 'Get gift', semConta: 'Sign in with Google to receive it.', ok: 'Get gift' }
+      vip: '1 month', btn: 'Get gift', semConta: 'Sign in with Google to receive it.', ok: 'Get gift' },
+    ja: { tit: 'オープン記念プレゼント！', txt: 'アプリのオープンを記念して、最初のプレイヤーのみなさんにLumiからプレゼント！',
+      vip: '1か月', btn: 'プレゼントを受け取る', semConta: '受け取るにはGoogleアカウントでログインしてください。', ok: 'プレゼントを受け取る' }
   };
   function ti() { var l = (document.documentElement.lang || 'pt').slice(0, 2); return TI[l] || TI.pt; }
   function inaugInfo() { var e = estado(); return e && e.beneficios && e.beneficios.inauguracao || null; }
@@ -146,10 +151,16 @@
     d.addEventListener('close', function () { inaugAberto = false; if (!logado) { s.inaugPend = 1; gravar(s); } });
     return d;
   }
-  window.__mesaInaugEsperando = function () { return !s.inaugVisto && Date.now() - inaugT0 < 15000 || inaugAberto || festaEsperando(); };
+  /* Quem ainda nao entrou com o Google so ve o presente depois da 1a partida (o presente pede a conta). */
+  var TELAS_JOGO = '.domino-mesa, .tela-cartas, .tela-truco, .tela-botao, .damas-mesa, .tela-xadrez, .ludo-tela, .gartic-tela, .stop-tela, .bomb-tela, .art-tela, .tela-sinuca, .sinuca-tela, .sinuca-site';
+  function esperaPartida() { var h = historico(); return !s.inaugVisto && !!conta() && !logadoGoogle() && !s.jogou && !(h && h.length); }
+  window.__mesaInaugEsperando = function () { return !s.inaugVisto && !esperaPartida() && Date.now() - inaugT0 < 15000 || inaugAberto || festaEsperando(); };
   function passoInauguracao() {
     var agora = Date.now();
+    if (!s.jogou && emSala() && document.querySelector(TELAS_JOGO)) { s.jogou = 1; gravar(s); }
     if (!s.inaugVisto) {
+      if (!conta() && agora - inaugT0 < 12000) return true;
+      if (esperaPartida()) return false;
       if (agora - inaugT0 < 2500 || !telaLivre()) return true;
       var logado = logadoGoogle(), info = inaugInfo();
       if (logado && !info && agora - inaugT0 < 12000) return true; /* espera o estado da conta */
@@ -172,7 +183,8 @@
   var TF = {
     pt: { tit: 'Festa de Inauguração!', txt: 'A Lumi preparou missões especiais.', btn: 'Juntar a festa' },
     es: { tit: '¡Fiesta de Inauguración!', txt: 'Lumi preparó misiones especiales.', btn: 'Únete a la fiesta' },
-    en: { tit: 'Grand Opening Party!', txt: 'Lumi prepared special missions.', btn: 'Join the party' }
+    en: { tit: 'Grand Opening Party!', txt: 'Lumi prepared special missions.', btn: 'Join the party' },
+    ja: { tit: 'オープン記念パーティー！', txt: 'Lumiが特別ミッションを用意しました。', btn: 'パーティーに参加' }
   };
   function tf() { var l = (document.documentElement.lang || 'pt').slice(0, 2); return TF[l] || TF.pt; }
   function emSala() { try { var p = new URLSearchParams(location.search); return p.has('mesa') || p.has('sala'); } catch (e) { return false; } }
@@ -199,7 +211,7 @@
     if (festaFeito) return festaFim();
     var agora = Date.now();
     if (emSala()) return festaFim();
-    if (!s.inaugVisto || inaugAberto) { festaT0 = agora; return; } /* presente de 1o acesso primeiro */
+    if (!s.inaugVisto && !esperaPartida() || inaugAberto) { festaT0 = agora; return; } /* presente de 1o acesso primeiro */
     var hist = historico();
     if (!hist || !hist.length) { if (s.abertos < 2) return; } /* so apos 1a partida ou 2o acesso */
     if (agora - festaT0 >= 25000) return festaFim(); /* nao segura a fila pra sempre */

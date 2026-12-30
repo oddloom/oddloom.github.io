@@ -1,0 +1,47 @@
+/* Arena de Piões v2: variáveis. O jogo usa as mesmas. */
+@font-face { font-family: "Jersey"; src: url("fontes/Jersey15-Regular.ttf"); font-weight: 400 700; size-adjust: 120%; }
+@font-face { font-family: "Nunito"; src: url("fontes/Nunito.ttf"); font-weight: 200 1000; }
+:root {
+  /* texto */
+  --tinta: #16232d;          /* texto principal, contornos */
+  --tinta-suave: #44525f;    /* texto secundário sobre papel */
+  --claro: #fffaf0;          /* texto sobre cor forte */
+  /* superfícies */
+  --papel: #eef2f4;          /* painéis e botão secundário */
+  --papel-2: #d6dfe5;        /* trilhos, desligado, fundo de medidas */
+  --metal: #566778;        /* molduras */
+  --metal-escuro: #273642; /* base 3D de painéis, placa de título */
+  --bancada: #303a43;       /* fundo do lugar */
+  /* funções */
+  --acao: #c23a26;           /* botão principal (um por tela) */
+  --acao-base: #7c1f14;
+  --defesa: #1d66a8;         /* Defesa e escudo */
+  --defesa-base: #103e6b;
+  --voce: #ffb81f;           /* lado do jogador: contorno contínuo */
+  --voce-escuro: #7a4a00;    /* texto/ícone do jogador sobre papel */
+  --rival: #8d5cf0;          /* lado do rival: contorno tracejado */
+  --rival-escuro: #4f2aa8;
+  --certo: #2c6e2e;          /* vencido, liberado */
+  /* letras */
+  --f-titulo: "Jersey", "DotGothic16", "MS Gothic", monospace;
+  --f-texto: "Nunito", "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --t-titulo: 700 32px/1 var(--f-titulo);
+  --t-secao: 700 22px/1.1 var(--f-titulo);
+  --t-botao: 700 22px/1 var(--f-titulo);
+  --t-corpo: 700 15px/1.3 var(--f-texto);
+  --t-miudo: 800 13px/1.25 var(--f-texto);   /* menor texto permitido */
+  /* espaço, forma */
+  --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 24px; --e6: 32px;
+  --r1: 8px; --r2: 12px; --r3: 18px;
+  --borda: 3px;
+  --toque: 48px;
+  --sombra-botao: 0 5px 0 var(--metal-escuro), 0 8px 10px rgba(42,24,34,.3);
+  --sombra-painel: 0 6px 0 var(--metal-escuro), 0 12px 18px rgba(42,24,34,.34);
+  --brilho: inset 0 3px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(90,40,20,.18); /* luz do alto */
+  /* movimento */
+  --m-toque: 80ms; --m-volta: 160ms; --m-peca: 260ms; --m-abrir: 420ms; --m-tela: 280ms;
+  --c-sai: cubic-bezier(.2,.8,.2,1); --c-mola: cubic-bezier(.3,1.6,.5,1); --c-entra: cubic-bezier(.5,0,.9,.4);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --m-peca: 1ms; --m-abrir: 1ms; --m-tela: 120ms; --c-mola: linear; }
+}

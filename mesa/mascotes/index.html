@@ -7,24 +7,29 @@
 <title>Arena de Mascotes · Mesa</title>
 <meta name="description" content="Cuide dos seus mascotes e lute em duplas na Arena de Mascotes, um minigame do Mesa.">
 <link rel="icon" href="/mesa/arte/favicon/favicon-espadas.ico?v=1" sizes="16x16 32x32 48x48">
-<link rel="stylesheet" href="estilo.css?v=1c422c63e1">
+<link rel="stylesheet" href="estilo.css?v=0dd9b49d82">
 <style>
-.volta-mesa{display:flex;max-width:470px;margin:0 auto;padding:10px 12px 0;box-sizing:border-box}
+.volta-mesa{display:flex;max-width:470px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0;box-sizing:border-box}
 .volta-mesa a{display:inline-flex;align-items:center;gap:4px;color:#e4d8ff;text-decoration:none;font:800 13px/1 "Trebuchet MS",system-ui,sans-serif;background:#2a244a;border:1px solid #484068;border-radius:999px;padding:7px 12px 7px 9px}
 .volta-mesa a:active{transform:scale(.96)}
 .volta-mesa svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 </style>
+<link rel="stylesheet" href="menta.css?v=e67ae82ddd">
 </head>
 <body>
 <nav class="volta-mesa"><a href="/mesa/" aria-label="Voltar para o Mesa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Mesa</a></nav>
 <div id="app"><p style="padding:20px">Carregando…</p></div>
+<script>try{var _a=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.AdMob;_a&&Promise.resolve(_a.removeBanner()).catch(function(){})}catch(e){}</script>
 <script src="js/regras.js?v=ab6e4c28f9"></script>
-<script src="js/cpu.js?v=d7aadde6f6"></script>
-<script src="js/luta.js?v=80df145401"></script>
-<script src="js/jogo.js?v=fbbee3cf94"></script>
-<script src="js/dados.js?v=5ca00839ae"></script>
-<script src="js/mascotes.js?v=e97a6ee193"></script>
-<script src="js/cenarios.js?v=544ede4263"></script>
-<script src="js/tela.js?v=665ae268aa"></script>
+<script src="js/cpu.js?v=b98e0f002b"></script>
+<script src="js/luta.js?v=ad398aa044"></script>
+<script src="js/jogo.js?v=09cc8d9b71"></script>
+<script src="js/dados.js?v=f267a93f52"></script>
+<script src="js/mascotes.js?v=508fca1ded"></script>
+<script src="js/cenarios.js?v=a8fb8fcbfd"></script>
+<script src="js/som.js?v=cbfd8e2cac"></script>
+<script src="js/textos.js?v=38e7155589"></script>
+<script src="js/tela.js?v=4ed03e15bb"></script>
+<script defer src="/mesa/assets/mesa-fase2.js?v=1"></script>
 </body>
 </html>

@@ -521,6 +521,26 @@
     return L;
   }
 
+  // ---------------- guardar e retomar ----------------
+  // Copia tudo que decide o futuro da luta, inclusive onde o sorteio parou: recarregar nao da nova rolagem.
+  const CAMPOS = ['modo', 'limite', 'lados', 'rodada', 'ordem', 'pos', 'fase', 'vez', 'pendente', 'substituir', 'ultimaRolagem', 'fim'];
+  function exportar(L) {
+    const g = { v: 1, sorteio: L.rng.estado.s, eventos: L.eventos.slice(-60) };
+    for (const k of CAMPOS) g[k] = L[k];
+    return JSON.parse(JSON.stringify(g));
+  }
+  function importar(D, guardada) {
+    const g = JSON.parse(JSON.stringify(guardada));
+    if (!g || g.v !== 1 || typeof g.sorteio !== 'number') throw new Error('luta guardada inválida');
+    const L = { D: D, rng: R.criarRng(1), log: [], eventos: g.eventos };
+    for (const k of CAMPOS) { if (g[k] === undefined) throw new Error('luta guardada sem ' + k); L[k] = g[k]; }
+    L.rng.estado.s = g.sorteio;
+    L.log = L.eventos.map(function (e) { return e.texto; });
+    for (const lado of L.lados) for (const u of lado.unidades) if (!D.especies[u.especie] || !D.especiais[u.especial] || !Number.isFinite(u.pv) || !(u.pv >= 0 && u.pv <= u.pvMax)) throw new Error('mascote inválido na luta guardada');
+    if (L.vez) unid(L, L.vez).id;
+    return L;
+  }
+
   // Luta inteira CPU x CPU (simulacao)
   function simularLuta(D, cfg) {
     const L = criarLuta(D, cfg);
@@ -529,12 +549,13 @@
   }
 
   return {
+    exportar: exportar, importar: importar,
     criarLuta: criarLuta, avancar: avancar, simularLuta: simularLuta,
     opcoes: opcoes, unid: unid, ativosVivos: ativosVivos, reservas: reservas, inimigos: inimigos, aliados: aliados,
     velEfetiva: velEfetiva, danoEm: danoEm, modRolagem: modRolagem, pctLado: pctLado, vezDoJogador: vezDoJogador,
     jogadorAcao: jogadorAcao, jogadorRolar: jogadorRolar, jogadorRolarDeNovo: jogadorRolarDeNovo,
     jogadorConfirmar: jogadorConfirmar, jogadorSubstituir: jogadorSubstituir, desistir: desistir,
     // internos expostos para testes
-    _iniciarVez: iniciarVez, _aplicarEfeito: aplicarEfeito, _executar: executar, _rolar: rolar, _aplicarRolagem: aplicarRolagem
+    _iniciarVez: iniciarVez, _aplicarEfeito: aplicarEfeito, _executar: executar, _rolar: rolar, _rolarDeNovo: rolarDeNovo, _aplicarRolagem: aplicarRolagem
   };
 });

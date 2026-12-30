@@ -4,10 +4,11 @@
   const hex = (s) => /^#[0-9a-f]{6}$/i.test(s || '');
   window.ArenaArte = {
     states, validColor: hex,
+    preparar(especie, poses) { poses.forEach(p => { new Image().src = 'arte/sprites/' + especie + '-' + p + '.webp?v=2'; }); },
     renderSprites(root) {
       root.querySelectorAll('[data-sprite]').forEach(el => {
         const d = el.dataset;
-        el.style.backgroundImage = 'url(arte/sprites/' + d.sprite + '-' + d.pose + '.webp?v=1)';
+        el.style.backgroundImage = 'url(arte/sprites/' + d.sprite + '-' + d.pose + '.webp?v=2)';
         el.style.setProperty('--quadros', states[d.pose]);
       });
     }

@@ -208,7 +208,14 @@
       nota: 'Your rating (optional)', enviar: 'Send', cancelar: 'Cancel', enviando: 'Sending…',
       ok: 'Thank you! We got your feedback.', fechar: 'Close', aguarde: 'Wait a minute before sending another.',
       limite: 'You sent plenty today. Try tomorrow.', sessao: 'Sign in and try again.',
-      falha: 'Could not send. Try again.', espere: function (n) { return 'Wait ' + n + ' s to send another.'; }, curto: 'Write at least 3 letters.', cont: function (n) { return n + '/500'; } }
+      falha: 'Could not send. Try again.', espere: function (n) { return 'Wait ' + n + ' s to send another.'; }, curto: 'Write at least 3 letters.', cont: function (n) { return n + '/500'; } },
+    ja: { botao: 'ご意見・不具合を送る', link: 'いかがでしたか？ご意見をどうぞ', titulo: 'ご意見',
+      sub: 'チームがすべて読みます。メールアドレスは不要です。', tipos: ['良かった', 'いまいち', 'アイデア', '不具合'],
+      ph: ['いちばん好きなところは？', '気に入らなかったところは？', 'どんな機能がほしいですか？', '何が起きましたか？どこで、どのように？'],
+      nota: '評価（任意）', enviar: '送信', cancelar: 'キャンセル', enviando: '送信中…',
+      ok: 'ありがとうございます！ご意見を受け取りました。', fechar: '閉じる', aguarde: '次の送信まで1分お待ちください。',
+      limite: '今日はもうたくさん送信しました。明日またお試しください。', sessao: 'ログインして、もう一度お試しください。',
+      falha: '送信できませんでした。もう一度お試しください。', espere: function (n) { return 'あと' + n + '秒で送信できます。'; }, curto: '3文字以上入力してください。', cont: function (n) { return n + '/500'; } }
   };
   var ICONES = ['👍', '👎', '💡', '🐞'], CHAVES = ['gostei', 'naogostei', 'ideia', 'bug'];
   function t() { var l = (document.documentElement.lang || 'pt').slice(0, 2); return L[l] || L.en; }
@@ -1513,8 +1520,8 @@ else garantirAtalho()
 (function () {
   'use strict';
 
-  var VERSAO_ATUAL = '1.0.24';
-  var CODIGO_ATUAL = 27;
+  var VERSAO_ATUAL = '1.0.34';
+  var CODIGO_ATUAL = 37;
   var API_VERSAO = 'https://mesas-domino.officialoddloom.workers.dev/app-version';
   var PLAY_URL_PADRAO = 'https://play.google.com/store/apps/details?id=com.oddloom.mesa';
   var MARKET_URL = 'market://details?id=com.oddloom.mesa';
@@ -1541,11 +1548,7 @@ else garantirAtalho()
       erroRede: 'Sem conexão para conferir atualização. Verifique a internet e tente de novo.',
       erroPlay: 'Não foi possível abrir a Play Store automaticamente. Toque abaixo para tentar novamente.',
       fechar: 'Fechar',
-      notas: [
-        "Ranking e Elo próprios em cada minigame, incluindo Sinuca ranqueada.",
-        "Desenhe e Adivinhe abre direto na sala, com convite para Amigos e Todos online.",
-        "Escolha de personagem mais limpa nos temas claro e escuro."
-      ]
+      notas: ["Entrada direta contra a CPU sem fila de espera.","Arena de Mascotes v4 (Dado da Mesa e equilíbrio atualizado).","Correções no Gun Arena e no Desenhe (desistência, vagas, palavra e revanche)."]
     },
     en: {
       badgeNov: 'MESA • v' + VERSAO_ATUAL,
@@ -1565,11 +1568,7 @@ else garantirAtalho()
       erroRede: 'No connection to check for updates. Check your internet and try again.',
       erroPlay: 'Could not open Play Store automatically. Tap below to try again.',
       fechar: 'Close',
-      notas: [
-        "Separate Ranked Elo per minigame, now including Ranked Pool.",
-        "Draw & Guess opens straight in a room, with invites for Friends and Everyone online.",
-        "Cleaner character selection across light and dark themes."
-      ]
+      notas: ["Play directly against CPU with no waiting queue.","Pet Arena v4 (Mesa Die look and updated balance).","Gun Arena and Draw fixes (forfeit, open seats, revealed word and rematch)."]
     },
     es: {
       badgeNov: 'MESA • v' + VERSAO_ATUAL,
@@ -1589,11 +1588,27 @@ else garantirAtalho()
       erroRede: 'Sin conexión para comprobar actualizaciones. Revisa tu internet e intenta de nuevo.',
       erroPlay: 'No se pudo abrir Play Store automáticamente. Toca abajo para intentarlo de nuevo.',
       fechar: 'Cerrar',
-      notas: [
-        "Elo clasificatorio propio por minijuego, incluyendo Billar clasificatorio.",
-        "Dibuja y Adivina entra directo a la sala, con invitación para Amigos y Todos en línea.",
-        "Selección de personaje más limpia en tema claro y oscuro."
-      ]
+      notas: ["Entrada directa contra la CPU sin cola de espera.","Arena de Mascotas v4 (aspecto Dado de Mesa y equilibrio actualizado).","Correcciones en Gun Arena y Dibuja (abandono, lugares, palabra y revancha)."]
+    },
+    ja: {
+      badgeNov: 'MESA • v' + VERSAO_ATUAL,
+      tituloNov: 'Mesaの新着情報！',
+      subNov: '次の対局の準備はばっちりです。',
+      btnContinuar: 'さあ、遊ぼう！',
+      badgeUpd: '新バージョン',
+      badgeObrig: '必須アップデート',
+      tituloUpd: 'Mesaを更新しよう！',
+      subUpd: 'Google Playで新しい機能が待っています。',
+      subObrig: 'この古いバージョンは使えなくなりました。続けるには更新してください。',
+      btnAtualizar: 'Google Playで更新',
+      btnAbrindoPlay: 'Google Playを開いています…',
+      btnTentarNovamente: 'もう一度試す',
+      btnDepois: 'あとで',
+      carregandoVer: 'Mesaの更新を確認しています…',
+      erroRede: '接続できず、更新を確認できませんでした。インターネットを確認して、もう一度お試しください。',
+      erroPlay: 'Google Playを自動で開けませんでした。下のボタンでもう一度お試しください。',
+      fechar: '閉じる',
+      notas: ["待ち時間なしでCPUとすぐ対戦できます。","ペットアリーナv4（新デザインとバランス調整）。","ガンアリーナとお絵かきの修正（降参、空席、正解表示、再戦）。"]
     }
   };
 
@@ -1604,6 +1619,7 @@ else garantirAtalho()
     raw = String(raw).toLowerCase();
     if (raw.startsWith('en')) return 'en';
     if (raw.startsWith('es')) return 'es';
+    if (raw.startsWith('ja')) return 'ja';
     return 'pt';
   }
 
@@ -1620,7 +1636,7 @@ else garantirAtalho()
     var p = new URLSearchParams(location.search);
     if (p.has('mesa') || p.has('sala') || p.has('pagamento') || p.has('convite')) return true;
     if (/\/(moderacao|termos)\b/.test(location.pathname)) return true;
-    if (document.querySelector('.partida, .bomb-tela, .tela-sala, dialog[open], .mn-overlay')) return true;
+    if (document.querySelector('.partida, .bomb-tela, .tela-sala, dialog[open], .mn-overlay, .pp-janela')) return true;
     return false;
   }
 
@@ -1976,7 +1992,7 @@ else garantirAtalho()
           var obrig = !!(info.obrigatoria || (Number(info.minVersionCode) > CODIGO_ATUAL));
           if (obrig || mostrarEstados || !foiAdiado(Number(info.versionCode))) {
             var lang = idioma();
-            var notas = (info.notas && (info.notas[lang] || info.notas.pt)) || null;
+            var notas = (info.notas && (info.notas[lang] || (lang === 'ja' && info.notas.en) || info.notas.pt)) || null;
             mostrar('update', {
               versionCode: Number(info.versionCode),
               versionName: info.versionName || '',
@@ -2004,6 +2020,8 @@ else garantirAtalho()
   }
 
   function iniciar() {
+    /* 1a visita (mesmo direto numa sala): nada e novidade para quem nunca abriu. Guarda a versao e espera a proxima. */
+    try { if (localStorage.getItem(CHAVE_VISTO) === null && +(JSON.parse(localStorage.getItem('mesa-pops-v1') || '{}').abertos || 0) < 2) localStorage.setItem(CHAVE_VISTO, VERSAO_ATUAL); } catch (_) {}
     if (contextoProtegido()) return;
     if (ehNativo()) verificarAgora(false);
     else tentarNovidades();

@@ -1,4 +1,4 @@
-﻿* { box-sizing: border-box; }
+* { box-sizing: border-box; }
 html, body { margin: 0; background: #14161f; color: #eef0f6; font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #app { max-width: 480px; margin: 0 auto; padding: 10px 12px 86px; min-height: 100vh; }
 h1 { font-size: 20px; margin: 4px 0 10px; }
@@ -114,7 +114,7 @@ input,select{max-width:100%;font-size:14px}
 .luz-casa{width:29px;height:11px;border-radius:6px;background:#29234d;border:2px solid #6355a3;flex:none}
 .luz-casa::before{content:"";display:block;background:#a8e4ae;width:7px;height:5px;margin:1px 0 0 3px;border-radius:3px}
 .visor{position:relative;isolation:isolate;background-color:#70b8a0;background-image:var(--paisagem);background-size:100% 100%;image-rendering:pixelated;border:5px solid #211a3c;border-radius:21px;overflow:hidden}
-.visor.visor-floresta{background-image:url(arte/floresta.webp?v=1);background-size:cover;background-position:center bottom;image-rendering:auto}
+.visor.visor-arte{background-size:cover;background-position:center bottom;image-rendering:auto}
 .casa-visor{height:365px}
 .hud{position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:9px;background:#201a37;color:#fff5eb}
 .medidor{min-width:0}
@@ -221,3 +221,211 @@ input,select{max-width:100%;font-size:14px}
 .selo-reacao.pop { animation: selopop .5s ease-out; }
 @keyframes selopop { 0% { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .selo-reacao.pop { animation: none; } }
+
+/* ===== v4: luta legível (regras em DESIGN.md) ===== */
+#app[data-tela="luta"]{padding:6px 8px 6px;min-height:0}
+.batalha{padding:8px;border-radius:24px;display:flex;flex-direction:column;gap:6px;min-height:min(780px,calc(100svh - 60px))}
+.topo-luta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px;min-height:40px;color:#fff4ee}
+.topo-luta b{display:block;font-size:15px;line-height:1.2}
+.topo-luta small{font-size:12px;color:#e4d8ff}
+.topo-luta button{min-height:40px;padding:4px 12px;font-size:13px}
+.topo-luta .discreto{background:#392e70;color:#f0e6ff}
+
+/* cena: rivais em cima, faixa dos dados no meio, seu time embaixo. Ninguém sobrepõe ninguém. */
+.arena.visor{--sp:clamp(76px,12.6svh,112px);flex:1;min-height:318px;display:grid;grid-template-rows:1fr 58px 1fr;gap:0;padding:5px;border-width:3px;align-items:stretch}
+.arena[data-modo="1x1"]{--sp:clamp(112px,20svh,170px)}
+/* Fundo da luta em 2 camadas: paisagem suave atras do time de cima (::before) e chao nitido sob os pes (::after).
+   --z zoom | --t onde o chao comeca na arena | --h onde a paisagem encontra o chao na arte | --g onde comeca o chao limpo na arte */
+.arena.visor-arte{--z:1.25;--t:.38;--h:.715;--g:.715;--x:50%;background-image:none}
+.arena[data-cenario=quintal]{--h:.77;--g:.82;--x:0%}
+.arena[data-cenario=praia],.arena[data-cenario=vulcao]{--h:.69;--g:.69}
+.arena.visor-arte::before,.arena.visor-arte::after{content:"";position:absolute;z-index:-1;left:0;right:0;background-image:var(--paisagem);background-repeat:no-repeat;pointer-events:none}
+.arena.visor-arte::before{top:0;height:calc(var(--t)*100% + 4px);background-size:auto calc(var(--z)/var(--t)*100%);background-position:var(--x) calc((var(--t) - var(--h)*var(--z))/(var(--t) - var(--z))*100%);filter:saturate(.75) contrast(.88) brightness(1.05)}
+.arena.visor-arte::after{bottom:-2px;height:calc((1 - var(--g))*var(--z)*100%);background-size:auto calc(100%/(1 - var(--g)));background-position:50% 100%;transform-origin:50% 100%;transform:scaleY(calc((1 - var(--t))/((1 - var(--g))*var(--z))))}
+.batalha .masc{--tam:var(--sp)!important}
+.batalha .reserva .masc{--tam:26px!important}
+.equipe{position:relative;min-width:0;min-height:0;display:flex}
+.equipe .lado{flex:1;min-width:0;gap:6px}
+.unid,button.unid{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:0;min-width:0;min-height:0;padding:0;background:none;border:0;border-radius:12px;color:#fff7eb;text-align:left;font-size:12px;opacity:1}
+.arena[data-modo] .unid{width:auto;min-height:0}
+.placa{display:block;background:#221a37f2;border:2px solid #514568;border-radius:11px;padding:3px 7px 4px}
+.linha-nome,.vida,.recursos{display:flex;align-items:center;gap:5px;min-width:0}
+.unid .nome{flex:1;min-width:0;font-size:13px;line-height:18px}
+.nv{font-size:11px;color:#d9cdea;white-space:nowrap}
+.vida .barra{flex:1;height:8px;background:#4c4068}
+.vida .barra>i{transition:none;animation:vida .32s .2s ease-out backwards}
+.vida em{font:800 13px/16px "Trebuchet MS",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vida em small{font-size:10px;color:#d9cdea}
+.unid .recursos{font-size:11px;line-height:14px;margin-top:1px}
+.nome-el{flex:1;font-weight:700}
+.simbolo{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:#8d86a8;color:#1b1430}
+.simbolo svg{width:12px;height:12px;fill:currentColor}
+.el-fogo{background:#ff8d66}.el-agua{background:#74c4ff}.el-planta{background:#8fdc7a}.el-terra{background:#dcae74}.el-luz{background:#ffe073}.el-sombra{background:#b79aff}
+.unid.vez .placa{border-color:#ffd97a;box-shadow:0 0 0 1px #ffd97a}
+.unid.alvo{cursor:pointer}
+.unid.alvo .placa{border-color:#ffe291;animation:pulso .7s alternate infinite}
+.unid.alvo .sombra{background:#ffe291b8}
+.unid.ko{opacity:1}
+.unid.ko .placa{opacity:.72}
+.unid.ko .masc{filter:grayscale(.85) brightness(.8)}
+
+.chao-luta{position:relative;display:flex;align-items:flex-end;min-width:0;flex:none;height:var(--sp)}
+.lutador{position:relative;flex:none;width:var(--sp);height:var(--sp);--lado:1}
+.inimigos .lutador{--lado:-1}
+.lutador .masc{position:relative;display:block}
+.sombra{position:absolute;left:14%;right:14%;bottom:1%;height:13%;border-radius:50%;background:#2b1b3370}
+.tags{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:0 0 6px 2px}
+.tags .tag{margin:0;font-size:11px;line-height:15px;padding:1px 5px;color:#fff;max-width:100%}
+.tag.elem-forte,.tag.elem-fraco{white-space:nowrap;letter-spacing:-.02em}
+
+/* 1x1: placa ao lado do mascote, em diagonal */
+.arena[data-modo="1x1"] .unid{flex-direction:row;gap:4px;justify-content:space-between}
+.arena[data-modo="1x1"] .placa{flex:1;min-width:0;max-width:210px;align-self:flex-start}
+.arena[data-modo="1x1"] .aliados .unid{flex-direction:row-reverse}
+.arena[data-modo="1x1"] .aliados .placa{align-self:flex-end}
+.arena[data-modo="1x1"] .chao-luta{align-self:flex-end}
+.arena[data-modo="1x1"] .tags{position:absolute;bottom:0;width:112px;padding:0 0 4px}
+.arena[data-modo="1x1"] .inimigos .tags{right:100%;align-items:flex-end}
+.arena[data-modo="1x1"] .aliados .tags{left:100%;bottom:62px}
+.reservas{position:absolute;margin:0;padding:2px 6px;gap:6px;background:#221a37f2}
+.reserva{display:flex;align-items:center;gap:2px}
+.inimigos .reservas{left:0;top:66px}
+.aliados .reservas{right:0;top:2px}
+
+/* faixa dos dados */
+.batalha .mesa{align-self:center;justify-self:center;width:min(100%,310px);height:54px;margin:0;padding:3px 10px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:14px;background:#221a37f5;overflow:hidden}
+.batalha .dados{margin:0;gap:6px;flex:none}
+.batalha .dado{width:36px;height:36px;padding:5px;gap:1px;border-radius:9px;box-shadow:0 2px 0 #a57c65}
+.batalha .dado .ponto{width:7px;height:7px}
+.mesa-txt{min-width:0;text-align:left}
+.batalha .mesa .sub{font-size:11px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.batalha .mesa .faixa{margin:0;font-size:15px;line-height:19px;white-space:nowrap}
+.batalha .mesa .soma{margin:0}
+.batalha .selo-reacao{margin:0;padding:0 7px;font-size:11px;line-height:14px}
+.batalha .mesa.errou{background:#34313ff5}.batalha .mesa.errou .faixa{color:#d5d2dd!important}
+.batalha .mesa.critico{box-shadow:inset 0 0 0 2px #f6c22f}.batalha .mesa.critico .faixa{color:#ffd35c}
+
+/* painel de altura fixa: a cena não pula de tamanho */
+.painel-luta{width:100%;min-height:164px;margin:0;padding:8px;display:flex;flex-direction:column;justify-content:center;gap:6px;border-radius:14px;text-align:left}
+.painel-luta>b{padding:0 2px}
+.painel-luta .botoes{margin:0}
+.painel-luta .botoes button{min-height:50px;padding:5px;line-height:1.2}
+.painel-luta .largo{grid-column:1/-1}
+.painel-luta .prim{font-size:16px}
+.painel-luta .grande{margin:0;min-height:64px;font-size:19px}
+.painel-luta button small,.de-novo small{display:block;font-size:11px;font-weight:400;margin-top:1px}
+.painel-luta.pular{align-items:center;background:#292147;font-weight:400}
+.painel-luta.fim{text-align:center}
+.batalha .historico{margin:0;font-size:12px}
+.batalha .historico summary{padding:2px 4px}
+
+/* guia da primeira luta */
+.guia{display:flex;align-items:center;gap:8px;background:#fff1d7;color:#2c2140;border-radius:11px;padding:4px 4px 4px 9px;font-size:13px;line-height:16px;font-weight:700}
+.guia span{flex:1}
+.guia button{flex:none;min-height:36px;padding:4px 9px;font-size:12px;background:#e3cfae;color:#2c2140}
+.dica-rolar .bt-rolar,.dica-decidir [data-a="aceitar"],.dica-acao .bt-atacar,.dica-especial .bt-especial{outline:3px solid #ffce71;outline-offset:1px;animation:chama 1s ease-in-out infinite alternate}
+
+/* golpe: bate -> contato em .2s -> número e tremor */
+.num{position:absolute;z-index:4;left:calc(var(--sp)/2);top:8%;translate:-50% 0;white-space:nowrap;font:900 28px/1 "Trebuchet MS",system-ui,sans-serif;color:#fff;-webkit-text-stroke:5px #2a1230;paint-order:stroke fill;text-align:center;pointer-events:none;animation:numero .46s .2s ease-out backwards}
+.num.forte{color:#ffd0a0!important;font-size:32px}
+.num.raspao{font-size:23px;color:#e8dfef}
+.num.critico{font-size:40px;color:#ffd541}
+.num.critico small{display:block;font-size:17px;line-height:1.1}
+.num.cura{color:#a4f29a}
+.num.erro{font-size:20px;color:#d5d2dd;font-style:italic}
+.lutador.bate{z-index:3;animation:bate .46s ease-in-out}
+.lutador.bate.forte-golpe{animation:bate-forte .72s ease-in-out}
+.lutador.apanha{animation:apanha .3s .2s ease-out}
+.lutador.apanha.forte-golpe{animation:apanha-forte .5s .24s ease-out}
+.lutador.apanha.forte-golpe .masc{filter:none}
+.lutador.apanha.forte-golpe::after{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle,#fff8d8 0 22%,#ffd54199 45%,transparent 70%);opacity:0;animation:clarao .24s .24s ease-out}
+.lutador.desvia{animation:desvia .5s ease-in-out}
+.lutador.entra{animation:entra .36s ease-out}
+.lutador.cai{animation:cai .5s ease-in}
+.arena.treme{animation:treme .2s .2s linear}
+.arena.treme-critico{animation:treme-critico .3s .35s linear}
+@keyframes vida{from{width:var(--de)}}
+@keyframes chama{to{outline-color:#fff3d0;outline-offset:4px}}
+@keyframes numero{0%{opacity:0;transform:translateY(16px) scale(.6)}45%{opacity:1;transform:translateY(-4px) scale(1.12)}100%{opacity:1;transform:none}}
+@keyframes bate{0%,100%{transform:none}20%{transform:translate(calc(var(--lado)*var(--recuo,-6px)),0)}45%{transform:translate(calc(var(--lado)*var(--ida,20px)),calc(var(--lado)*var(--sobe,-10px)))}}
+/* 28% a 48% parado no contato = a pausa curta do crítico (~140 ms) */
+@keyframes bate-forte{0%,100%{transform:none}12%{transform:translate(calc(var(--lado)*var(--recuo,-9px)),0)}28%,48%{transform:translate(calc(var(--lado)*var(--ida,26px)),calc(var(--lado)*var(--sobe,-13px))) scale(1.06)}}
+@keyframes apanha{0%,100%{transform:none}30%{transform:translateX(calc(var(--lado)*-7px))}}
+@keyframes apanha-forte{0%,28%{transform:scale(.94,1.04)}50%{transform:translateX(calc(var(--lado)*-13px)) rotate(calc(var(--lado)*-6deg))}100%{transform:none}}
+@keyframes clarao{0%{opacity:.95;transform:scale(.6)}100%{opacity:0;transform:scale(1.25)}}
+@keyframes desvia{0%,100%{transform:none}45%,65%{transform:translateX(calc(var(--lado)*-20px)) skewX(calc(var(--lado)*6deg))}}
+@keyframes entra{0%{opacity:0;transform:translateX(calc(var(--lado)*-40px))}100%{opacity:1;transform:none}}
+@keyframes cai{0%{transform:translateY(-6px)}60%{transform:translateY(3px)}100%{transform:none}}
+@keyframes treme{25%{transform:translate(-3px,1px)}50%{transform:translate(2px,-1px)}75%{transform:translate(-1px,0)}}
+@keyframes treme-critico{20%{transform:translate(-6px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-3px,1px)}80%{transform:translate(2px,0)}}
+
+.de-novo{margin-bottom:8px}
+.fim-botoes{gap:8px}
+
+/* ajustes depois dos prints */
+.arena[data-modo="2x2"]{--sp:clamp(78px,calc(18svh - 34px),120px)}
+.batalha .arena[data-modo] .masc{--tam:var(--sp)!important}
+.batalha .arena[data-modo] .reserva .masc{--tam:26px!important}
+.arena[data-modo="2x2"] .lutador{margin-left:6px}
+.arena[data-modo="1x1"] .inimigos .unid{margin:0;flex-direction:row}
+.arena[data-modo="1x1"] .tags{width:156px;flex-direction:row;flex-wrap:wrap;gap:3px}
+.arena[data-modo="1x1"] .inimigos .tags{justify-content:flex-end}
+
+/* toque de pelo menos 44 px */
+.topo-luta{min-height:44px}
+.topo-luta button,.guia button{min-height:44px}
+.topo-luta>div{flex:1;min-width:0}
+.topo-luta .bt-som{width:44px;padding:0;display:grid;place-items:center}
+.bt-som svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.guia{padding:1px 1px 1px 9px}
+.painel-luta{min-height:170px;gap:5px}
+.painel-luta .botoes button{min-height:48px}
+.arena[data-modo="2x2"]{--sp:clamp(76px,calc(18svh - 38px),120px)}
+/* 2x2: o golpe vai para cima/baixo, em direção ao outro time, sem sair da cena pelos lados */
+.arena[data-modo="2x2"] .lutador{--ida:4px;--recuo:-2px}
+.arena[data-modo="2x2"] .tag.elem-forte,.arena[data-modo="2x2"] .tag.elem-fraco{white-space:normal}
+/* Breu é escuro: contorno claro fino nos fundos escuros */
+[data-cenario="vulcao"] .masc[data-sprite="breu"]:not([data-pose="faint"]){filter:drop-shadow(0 0 1px #e2c9ff) drop-shadow(0 0 3px #b48cff)}
+.arena[data-modo="2x2"] .tags .tag{letter-spacing:-.02em}
+/* dados sempre por cima de quem avança; no 1x1 o golpe quase não desce */
+.batalha .mesa{position:relative;z-index:4}
+/* área de toque de 44 px também fora da luta */
+.chips .chip{min-height:44px;min-width:44px}
+[data-a="p-masc"]{min-width:48px}
+.volta-mesa a{min-height:44px;box-sizing:border-box;padding-inline:14px 18px!important}
+.arena[data-modo="1x1"] .lutador{--sobe:-3px}
+.volta-mesa{padding-top:2px!important}
+.arena[data-modo="1x1"] .placa{position:relative;z-index:4}
+
+/* v3.2: selo neutro em 1 linha, dicas claras e luta no celular deitado */
+.tag.elem-neutro,.arena[data-modo="2x2"] .tag.elem-neutro{white-space:nowrap;padding:1px 4px;font-size:10px;letter-spacing:-.03em}
+.arena[data-modo="2x2"] .lutador{margin-left:2px}
+.escolher-cena .cena-trava{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;line-height:1.2}
+.escolher-cena .cena-trava small{font-size:11px;color:#d8ceeb;font-weight:400}
+.motivo-lutar{color:#ffe3a0;margin-top:6px}
+.legenda-stats{font-size:12px;line-height:1.35;margin:4px 0 8px}
+
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  body:has(#app[data-tela="luta"]){display:grid;max-width:960px;margin:auto}
+  body:has(#app[data-tela="luta"]) .volta-mesa{grid-area:1/1;align-self:end;justify-self:end;margin:0 17px 11px 0;padding:0;z-index:1}
+  #app[data-tela="luta"]{grid-area:1/1;width:100%}
+  #app[data-tela="luta"]{max-width:960px;padding:2px 8px 4px}
+  .batalha{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,300px);grid-template-rows:auto minmax(0,1fr) auto;gap:4px 8px;height:calc(100svh - 8px);min-height:0;padding:6px;border-radius:18px}
+  .batalha .arena.visor{grid-column:1;grid-row:1 / -1;min-height:0;height:100%;grid-template-rows:1fr 54px 1fr;padding:4px;--sp:clamp(68px,21svh,96px)}
+  .batalha .arena[data-modo="1x1"]{--sp:clamp(76px,24svh,110px)}
+  .batalha .arena[data-modo="2x2"]{--sp:clamp(64px,19svh,80px)}
+  .batalha .placa{padding:2px 6px}
+  .batalha .unid .nome{font-size:12px;line-height:15px}
+  .batalha .vida em{font-size:12px;line-height:14px}
+  .batalha .unid .recursos{font-size:10px;line-height:12px}
+  .batalha .mesa{height:52px;padding:2px 8px}
+  .batalha .dado{width:30px;height:30px;padding:4px}
+  .batalha .dado .ponto{width:6px;height:6px}
+  .batalha .topo-luta{grid-column:2;grid-row:1;min-height:44px;padding:0 2px;gap:6px}
+  .batalha .topo-luta b{font-size:14px}
+  .batalha .painel-luta{grid-column:2;grid-row:2;min-height:0;height:100%;overflow-y:auto;padding:6px;gap:5px}
+  .batalha .painel-luta .botoes button{min-height:44px;padding:4px;font-size:12px}
+  .batalha .painel-luta .grande{min-height:48px;font-size:16px}
+  .batalha .historico summary{padding:12px 4px}
+  .batalha .historico{grid-column:2;grid-row:3;margin-right:96px;min-height:46px;max-height:100px;overflow-y:auto}
+}

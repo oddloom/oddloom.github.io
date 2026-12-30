@@ -34,7 +34,8 @@
       amizade: { nivel: 1, xp: 0 },
       estrelas: D.progressao.estrelas.inicial, petiscos: D.cuidado.petiscosIniciais,
       pingentes: [], cenarios: cen, cenarioAtual: D.cenarios[0].id,
-      vitorias: 0, derrotas: 0
+      vitorias: 0, derrotas: 0,
+      luta: null // luta em andamento (guardarLuta), para continuar depois de recarregar
     };
   }
 
@@ -322,6 +323,31 @@
     return { ok: true, luta: luta, contexto: ctx };
   }
 
+  // Luta em andamento dentro do save. Uma gravacao so: ou vale a luta, ou vale o resultado, nunca os dois.
+  function guardarLuta(save, ctx, luta, guia) {
+    save.luta = { ctx: JSON.parse(JSON.stringify(ctx)), luta: Luta.exportar(luta), guia: guia || null };
+  }
+  // null = nao ha luta. {erro} = luta estragada: devolve o custo de lutar, para ninguem perder por defeito.
+  function retomarLuta(D, save) {
+    const g = save.luta;
+    if (!g) return null;
+    try {
+      const luta = Luta.importar(D, g.luta), ctx = g.ctx;
+      if (ctx.concluida || !D.cenarios.some(function (c) { return c.id === ctx.cenario; }) || !ctx.mascotes.every(function (id) { return mascote(save, id); })) throw new Error('contexto inválido');
+      return { ok: true, luta: luta, contexto: ctx, guia: g.guia || null };
+    } catch (e) {
+      save.luta = null;
+      const ids = g.ctx && Array.isArray(g.ctx.mascotes) ? g.ctx.mascotes : [];
+      for (const id of ids) {
+        const m = mascote(save, id);
+        if (!m) continue;
+        m.nec.energia = R.limitar(m.nec.energia + D.cuidado.custoLuta.energia, 0, 100);
+        m.nec.fome = R.limitar(m.nec.fome + D.cuidado.custoLuta.fome, 0, 100);
+      }
+      return { erro: e.message };
+    }
+  }
+
   function ganharXpMascote(D, m, xp) {
     const r = { xp: xp, de: m.nivel, para: m.nivel };
     if (m.nivel >= D.progressao.nivelMax) return r;
@@ -339,6 +365,7 @@
     if (!luta.fim) return { erro: 'luta não terminou' };
     if (ctx.concluida) return { erro: 'luta já registrada' };
     ctx.concluida = true;
+    save.luta = null;
     const venceu = luta.fim.vencedor === 0;
     const P = D.progressao;
     const res = { venceu: venceu, empate: luta.fim.vencedor === -1, mascotes: [], pingentes: [], estrelas: 0, amizade: null, cenarioLiberado: null, trilha: null };
@@ -456,6 +483,7 @@
     equipar: equipar, desequipar: desequipar, tiposEquipados: tiposEquipados, ondeEsta: ondeEsta,
     comprarPetisco: comprarPetisco, personalizar: personalizar,
     cenarioLiberado: cenarioLiberado, nivelTrilha: nivelTrilha,
+    guardarLuta: guardarLuta, retomarLuta: retomarLuta,
     montarLuta: montarLuta, concluirLuta: concluirLuta, ganharXpMascote: ganharXpMascote,
     migrar: migrar, salvar: salvar, carregar: carregar
   };

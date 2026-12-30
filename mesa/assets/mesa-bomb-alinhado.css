@@ -1,0 +1,143 @@
+/* Bomb alinhado: medidas, margens e leitura. So a tela do Bomb; nenhuma regra do jogo.
+   Todas as regras valem so dentro de .bomb-tela. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela{--bm:max(12px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));--bv:6px;--bt:40px;--bc:122px;--bi:32px;--be:38px;--bomb-cel:min(72px,19vw);--bomb-acao:calc(var(--bomb-cel)*2 - 8px);--bs:max(14px,env(safe-area-inset-bottom,0px));--bl:calc(var(--bomb-cel)*2 + 4px);
+ --bf:min(100vw - 2*var(--bm),100dvh - env(safe-area-inset-top,0px) - var(--bs) - var(--bt) - var(--bc) - var(--bi) - var(--be) - var(--bl) - 30px);padding-inline:var(--bm);gap:0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela[data-modo=duplas]{--bc:136px}
+/* barra de cima na mesma margem do resto */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .topo-espera{padding:2px 0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-regras[open]{left:0}
+/* cartoes: todos iguais; o seu se destaca por dentro, sem crescer */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogadores{gap:var(--bv);padding:0;height:100%;display:grid;grid-template-columns:none;grid-template-rows:minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]{box-sizing:border-box;scale:1;filter:none;opacity:1;position:relative;isolation:isolate;width:auto;height:auto;padding:7px 7px 8px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-auto-rows:auto;gap:1px;justify-items:center;align-items:center;text-align:center}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.eu.bomb-jogador::before{content:"";z-index:-1;position:absolute;inset:5px;border-radius:8px;background:radial-gradient(ellipse at 50% 22%,color-mix(in srgb,var(--jog) 34%,transparent),color-mix(in srgb,var(--jog) 8%,transparent) 72%)}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador>div:not(.bomb-equipamento){display:contents}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-retrato{width:auto;height:100%;aspect-ratio:1;min-height:0;max-width:100%;position:relative;margin:0}
+/* o bichinho do tabuleiro tambem no cartao, no lugar da letra ou do "?" */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-retrato>.bomb-personagem{display:block;position:absolute;inset:0;width:100%;height:100%;margin:0;scale:1;translate:none;transform:none;animation:none;background-position:0 0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-retrato>.foto{display:none}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador strong{width:100%;max-width:100%;font-size:12px;line-height:14px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.eu strong{color:#ffe07a}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador>div>span:not(.bomb-extra){width:100%;font-size:11px;line-height:13px;white-space:nowrap}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-cor-0.bomb-jogador>div>span{color:#a9d6ff}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-cor-1.bomb-jogador>div>span{color:#ffb3d4}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-cor-2.bomb-jogador>div>span{color:#ffc285}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-cor-3.bomb-jogador>div>span{color:#9af09d}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-tag{font-size:11px;line-height:13px;white-space:nowrap}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extras.bomb-extras{box-sizing:border-box;width:100%;min-height:0;height:15px;margin:0;padding:0 1px;display:flex!important;flex-wrap:nowrap;justify-content:space-evenly;align-items:center;gap:0;background:#3a4775b3;overflow:visible}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento{border-radius:5px 5px 0 0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extras.bomb-extras{border-radius:0 0 5px 5px;margin-top:-1px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento span,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extra{color:#fff;font-size:11px;line-height:13px;gap:1px;font-weight:900}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento i,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extra i{width:11px;height:11px}
+/* coroa: ao lado do bichinho, para os itens caberem na linha deles */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extra-coroa.bomb-extra{position:absolute;left:7px;top:7px;flex-direction:column;gap:0;line-height:11px;text-shadow:0 1px 2px #000,0 0 3px #000}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extra-coroa.bomb-extra i{width:15px;height:13px}
+/* eliminado: apaga o bichinho, nao a letra */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.eliminado .bomb-retrato{filter:grayscale(1);opacity:.55}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.eliminado strong{color:#d5dbea}
+/* rodada, modo e tempo: mesmas colunas dos quatro cartoes */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--bv);padding:0;margin:0;height:var(--bi);align-self:center;align-items:stretch}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>*{box-sizing:border-box;align-self:stretch;width:auto;min-width:0;height:var(--bi);min-height:0;margin:0;padding:0 6px;font-size:13px;line-height:1;font-weight:900}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>.bomb-mapa-nome{grid-column:span 2}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>strong{font-size:18px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>strong:empty{display:none}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>.bomb-mapa-nome:has(+strong:empty){grid-column:span 3}
+/* aviso: a faixa tem sempre a altura de duas linhas */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-estado.bomb-estado{display:grid;visibility:visible;white-space:normal;box-sizing:border-box;width:100%;max-width:none;height:var(--be);min-height:0;margin:0;padding:0 4px;align-self:center;place-content:center;font-size:13px;line-height:17px;text-wrap:balance;overflow:hidden}
+/* tabuleiro na mesma margem */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-palco{width:100%;height:var(--bf);padding:0;align-self:center}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-tabuleiro{box-sizing:border-box;width:min(100cqw,100cqh);height:auto}
+/* "VOCE" inteiro tambem nas linhas de cima do tabuleiro */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-pecas>[data-y="1"]>.bomb-voce{bottom:calc(100% - max(0px,31px - 8.6cqmin))}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-pecas>[data-y="0"]>.bomb-voce{bottom:auto;top:100%}
+/* BUG-26: o fantasma anda pela borda e nao tem data-x/data-y; a etiqueta fica inteira dentro da arena. */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-pecas>.bomb-fantasma[style*="left: 0%"]>.bomb-voce{left:0;translate:0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-pecas>.bomb-fantasma[style*="left: 90.9"]>.bomb-voce{left:auto;right:0;translate:0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-pecas>.bomb-fantasma[style*="top: 9.09"]>.bomb-voce{bottom:calc(100% - max(0px,33px - 8.1cqmin))}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-pecas>.bomb-fantasma[style*="top: 0%"]>.bomb-voce{bottom:auto;top:110%}
+/* duplas: anel fino e letra pequena no pe do bichinho, sem cobrir a casa de baixo */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-peao[data-dupla] .bomb-personagem.bomb-personagem::before{left:8%;right:8%;bottom:0;height:24%;border-width:2px;box-shadow:0 0 0 1px #081426d9}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-peao[data-dupla] .bomb-personagem.bomb-personagem::after{box-sizing:border-box;left:auto;right:-2%;bottom:0;transform:none;width:13px;min-width:0;height:13px;padding:0;border-width:1px;font-size:10px;line-height:11px;box-shadow:none}
+/* setas e BOMBA */
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-controles{padding:0;gap:0;height:var(--bl);align-self:center;justify-content:space-between;align-items:center}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-pad{gap:4px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-voltar.bomb-voltar{position:static;inset:auto;box-sizing:border-box;width:min(100%,320px);place-self:center;margin:0}
+@media (orientation:portrait),(width<=599px){
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela{align-content:space-between;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--bt) var(--bc) var(--bi) var(--be) var(--bf) var(--bl)}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela>*{grid-column:1}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-voltar.bomb-voltar{grid-area:6/1}
+}
+@media (orientation:portrait) and (width<=374px),(width<=374px){:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela{--bm:max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));--bv:4px}:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>*{padding:0 4px;font-size:12px}}
+@media (orientation:portrait) and (height<=799px),(width<=599px) and (height<=799px){
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela{--bt:34px;--bc:90px;--bi:28px;--be:31px;--bs:max(8px,env(safe-area-inset-bottom,0px));--bomb-cel:clamp(49px,7.8dvh,62px);--bf:min(100vw - 2*var(--bm),100dvh - env(safe-area-inset-top,0px) - var(--bs) - var(--bt) - var(--bc) - var(--bi) - var(--be) - var(--bl) - 22px)}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela[data-modo=duplas]{--bc:104px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]{padding:5px 6px 6px;gap:0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extras.bomb-extras{height:14px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extras.bomb-extras{margin-top:0}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-estado.bomb-estado{font-size:12px;line-height:15px}
+}
+/* tablet em pe: tudo cresce junto */
+@media (orientation:portrait) and (width>=600px) and (height>=900px){
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela{--bm:max(20px,env(safe-area-inset-left,0px));--bv:10px;--bt:56px;--bc:150px;--bi:38px;--bomb-cel:84px}:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela[data-modo=duplas]{--bc:168px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador strong{font-size:16px;line-height:19px}:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador>div>span:not(.bomb-extra),:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-tag{font-size:14px;line-height:17px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extras.bomb-extras{height:19px}:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento span,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extra{font-size:14px;line-height:17px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento i,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extra i{width:15px;height:15px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>*,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-estado.bomb-estado{font-size:16px}:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>strong{font-size:21px}
+}
+/* celular deitado: setas no polegar esquerdo, BOMBA no direito, tabuleiro no meio, dois cartoes de cada lado */
+@media (orientation:landscape) and (width>=600px) and (height<=599px),(orientation:landscape) and (600px<=width<=899px){
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela{--bt:40px;--bc:128px;--bi:44px;--bs:max(10px,env(safe-area-inset-bottom,0px));--bomb-cel:clamp(48px,16.4dvh,68px);--bl:calc(var(--bomb-cel)*2 + 4px);
+ --bf:min(100dvh - env(safe-area-inset-top,0px) - var(--bt) - var(--bs),100vw - 2*var(--bm) - 384px);align-content:normal;padding-bottom:var(--bs);column-gap:var(--bv);row-gap:0;
+ grid-template-columns:minmax(0,1fr) minmax(0,1fr) calc(var(--bf) + 12px) minmax(0,1fr) minmax(0,1fr);grid-template-rows:var(--bt) minmax(0,var(--bc)) var(--bi) minmax(0,1fr) var(--bl)}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela[data-modo=duplas]{--bc:132px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .topo-espera{grid-area:1/1/2/-1}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-palco{grid-area:2/3/6/4;width:var(--bf);height:100%;place-self:center}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogadores{display:contents}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]{grid-area:2/1;height:100%}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]:nth-child(2){grid-column:2}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]:nth-child(3){grid-column:4}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]:nth-child(4),:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]:nth-child(3):last-child{grid-column:5}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]:first-child:nth-last-child(2){grid-column:1/3}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]:nth-child(2):last-child{grid-column:4/6}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info{grid-area:3/1/4/3;height:32px;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr);gap:4px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>*{height:32px;padding:0 3px;font-size:12px;line-height:13px;white-space:normal;text-align:center}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>.bomb-mapa-nome{grid-column:2}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>.bomb-mapa-nome:has(+strong:empty){grid-column:2/-1}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>strong{font-size:16px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-estado.bomb-estado{grid-area:3/4/4/6;height:var(--bi);padding:0 2px;font-size:12px;line-height:14px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-controles{display:contents}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-pad{grid-area:5/1/6/3;place-self:center start}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-soltar{grid-area:5/4/6/6;place-self:center end}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-voltar.bomb-voltar{grid-area:5/4/6/6}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-soltar>span:last-child{font-size:clamp(14px,4.4dvh,21px)}
+}
+@media (orientation:landscape) and (width>=600px) and (height<=359px){
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela[data-modo=duplas]{--bt:38px;--bc:112px;--bi:42px;--bs:max(6px,env(safe-area-inset-bottom,0px))}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]{padding:5px 6px 6px;gap:0}
+}
+/* computador e tablet deitado: tabuleiro de um lado, o resto do outro */
+@media (orientation:landscape) and (width>=900px) and (height>=600px){
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela{--bm:20px;--bv:10px;--bt:46px;--bc:116px;--bi:36px;--be:44px;--bs:14px;--bomb-cel:66px;--bw:min(100dvh - var(--bt) - var(--bs),100vw - 440px);--bl:calc(var(--bomb-cel)*2 + 4px);padding-bottom:var(--bs);grid-template-columns:minmax(0,1fr) var(--bw) 380px minmax(0,1fr);column-gap:0;row-gap:0;grid-template-rows:var(--bt) auto calc(var(--bi) + 14px) calc(var(--be) + 6px) minmax(var(--bl),1fr);align-content:normal}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela[data-modo=duplas]{--bc:116px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .topo-espera{grid-area:1/1/2/-1}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-palco{grid-area:2/2/6/3;height:100%;align-self:stretch}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogadores,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-estado.bomb-estado,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-controles,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-voltar.bomb-voltar{grid-column:3;margin-left:20px;width:360px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogadores.bomb-jogadores{grid-row:2;height:auto;max-height:none;grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:var(--bc)}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info{grid-row:3;align-self:end}:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-estado.bomb-estado{grid-row:4;align-self:end;font-size:15px;line-height:20px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-controles,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-voltar.bomb-voltar{grid-row:5;align-self:end}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador.bomb-jogador[class*=bomb-cor-]{padding:9px 12px;column-gap:9px;row-gap:0;grid-template-columns:58px minmax(0,1fr);grid-template-rows:repeat(4,auto);align-content:center}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador>div>*{grid-column:2}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-retrato{grid-area:1/1/5/2;width:58px;height:58px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela[data-modo=duplas] .bomb-jogador .bomb-retrato{grid-row:1/4}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-tag.bomb-tag{grid-area:4/1;margin-inline:-6px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador strong{font-size:15px;line-height:19px}:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador>div>span:not(.bomb-extra),:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-tag{font-size:13px;line-height:17px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extras.bomb-extras{height:20px}:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento span,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extra{font-size:13px;line-height:16px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-equipamento i,:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extra i{width:13px;height:13px}
+:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>*{font-size:14px}:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-info.bomb-info>strong{font-size:19px}
+}
+@media (width<=339px){:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extra i{width:10px;height:10px}:root:root:root:root:root:root:root:root:root:root:root:root:root:root body .bomb-tela .bomb-jogador .bomb-extras.bomb-extras{padding:0}}
+/* janela "Escolha seu personagem" do Bomb, celular deitado: as quatro opcoes na mesma linha */
+@media (orientation:landscape) and (width>=600px) and (height<=599px){
+dialog.mp-dialogo.mp-bomb.mp-bomb{width:min(620px,94vw);max-width:none}
+dialog.mp-dialogo.mp-bomb .mp-grade{grid-template-columns:repeat(4,minmax(0,1fr));flex:0 1 auto}
+dialog.mp-dialogo.mp-bomb .mp-wrap{max-height:94dvh}
+}
