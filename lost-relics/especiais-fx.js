@@ -64,8 +64,8 @@
   const pecas = {}, marcadas = {};
   const peca = kind => pecas[kind] || null;
   // Encaixe da peça parada na casa: [lado do quadro em casas, ajuste x, ajuste y (fração do quadro)].
-  // Cada arte tem uma sobra diferente; aqui o desenho fica centrado e dentro da casa (90 a 94%).
-  const CAIXA = { lineH: [1.2, 0, 0], lineV: [1.2, 0, 0], barrel: [1.2, 0, -.01], beetle: [1.02, .03, -.1], idol: [.9, 0, 0] };
+  // Cada arte tem uma sobra diferente; aqui o desenho fica centrado e enche a casa sem invadir a vizinha (93 a 99%).
+  const CAIXA = { lineH: [1.2, 0, 0], lineV: [1.2, 0, 0], barrel: [100 / 78, 0, 0], beetle: [1.02, .03, -.1], idol: [.96, 0, 0] };
   // (x, y) = centro da casa
   function poe(ctx, kind, im, x, y, casaW, casaH = casaW) {
     const [k, ax, ay] = CAIXA[kind] || [1, 0, 0], w = casaW * k, h = casaH * k;
@@ -437,7 +437,7 @@
   }
   // Bola de Luz v5: inicio (0,30 s) + giro em loop ate o estouro, 60 fps
   function desenharBola(ctx, p, x, y, size) {
-    const t = p.life, B = V4.bola, esc = p.escala || 1;
+    const t = p.life, B = V4.bola, esc = (p.escala || 1) * (p.escala > 1 ? 1 : 1 + .08 * Math.max(0, 1 - t / B.inicio)); // começa do tamanho da peça parada
     if (t < B.inicio) {
       const f = indice?.bola_luz_inicio;
       const k = f ? Math.min(f.quadros.length - 1, Math.max(0, Math.floor(t * V4.fps))) : 0;

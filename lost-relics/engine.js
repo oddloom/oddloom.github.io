@@ -160,7 +160,7 @@
     }
     return s;
   }
-  const BATTLE_HP = { golem: 7, golemGigante: 20, templo: 5, totem: 3 };
+  const BATTLE_HP = { golem: 6, golemGigante: 20, templo: 5, totem: 3 };
   function battleRemaining(s) {
     if (!s || !s.battle) return 0;
     const alive = s.battle.enemies.filter((a) => a.hp > 0).length;
@@ -174,6 +174,7 @@
     for (const g of s.goals) if (g.type === 'battle') g.count = Math.max(0, g.target - rem);
   }
   function colunasPorAlvo(n) {
+    if (n === 5) return [[0, 1], [2], [3, 4], [5], [6, 7]];
     if (n === 1) return [[0, 1, 2, 3, 4, 5, 6, 7]];
     if (n === 2) return [[0, 1, 2, 3], [4, 5, 6, 7]];
     return [[0, 1, 2], [3, 4], [5, 6, 7]];
@@ -182,23 +183,41 @@
     const field = s.battle.fields[idx] || [];
     const cols = colunasPorAlvo(field.length);
     s.battle.fieldIdx = idx;
-    s.battle.enemies = field.map((tipo, i) => ({
-      id: idx * 10 + i, tipo, hp: BATTLE_HP[tipo] || 4, max: BATTLE_HP[tipo] || 4,
-      colunas: cols[i] || [0, 1, 2, 3, 4, 5, 6, 7], slot: i, slots: field.length,
-    }));
+    s.battle.turn = 0;
+    s.battle.pending = false;
+    s.battle.enemies = field.map((tipo, i) => {
+      const hp = tipo === 'fortaleza' ? s.level.bossHp
+        : tipo === 'torre' ? s.level.towerHp
+        : BATTLE_HP[tipo] || 4;
+      return { id: idx * 10 + i, tipo, hp, max: hp, colunas: cols[i], slot: i, slots: field.length };
+    });
+  }
+  // A resposta só é consumida depois de todos os impactos da jogada.
+  // O golpe bate na borda de pedra, sem consumir casas, jogadas ou sorteios.
+  function battleResponse(s) {
+    const b = s.battle;
+    if (!b || !b.pending) return null;
+    b.pending = false;
+    if (b.done || s.moves <= 0) return null;
+    const movers = b.enemies.filter(e => e.hp > 0 && (e.tipo === 'golem' || e.tipo === 'golemGigante'));
+    if (!movers.length) return null;
+    b.turn++;
+    return { turn: b.turn, strike: b.turn % 3 === 0, ids: movers.map(e => e.id) };
   }
   function battleTarget(s, col) {
     if (!s.battle) return null;
-    const vivos = s.battle.enemies.filter((a) => a.hp > 0);
-    if (!vivos.length) return null;
-    const direct = vivos.find((a) => a.colunas.includes(col));
-    if (direct) return direct;
-    const dist = (a) => Math.min(...a.colunas.map((c) => Math.abs(c - col)));
-    return vivos.slice().sort((a, b) => dist(a) - dist(b))[0] || null;
+    let back = null;
+    for (const enemy of s.battle.enemies) {
+      if (enemy.hp <= 0 || !enemy.colunas.includes(col)) continue;
+      if (enemy.slots === 5 && (enemy.slot === 1 || enemy.slot === 3)) return enemy;
+      if (!back) back = enemy;
+    }
+    return back;
   }
-  function battleHit(s, col, fonte) {
+  // Um tiro já lançado só pode atingir o defensor original, inclusive na troca de campo.
+  function battleHit(s, col, fonte, original) {
     const alvo = battleTarget(s, col);
-    if (!alvo) return { alvo: null, quicou: true, dano: 0, morreu: false, fieldCleared: false };
+    if (!alvo || (original !== undefined && original !== alvo)) return { alvo: null, quicou: false, dano: 0, morreu: false, fieldCleared: false };
     if (alvo.tipo === 'totem' && fonte === 'joia') return { alvo, quicou: true, dano: 0, morreu: false, fieldCleared: false };
     const dano = { joia: 1, especial: 3, combo: 5 }[fonte] || 1;
     alvo.hp = Math.max(0, alvo.hp - dano);
@@ -225,14 +244,8 @@
         hits.push({ x: normalRem[0].x, y: normalRem[0].y, fonte: 'joia', wave: normalRem[0].wave || 0 });
       }
     } else {
-      const hitTargets = new Set();
-      for (const r of normalRem) {
-        const tg = battleTarget(s, r.x);
-        if (tg && !hitTargets.has(tg.id)) {
-          hitTargets.add(tg.id);
-          hits.push({ x: r.x, y: r.y, fonte: 'joia', wave: r.wave || 0 });
-        }
-      }
+      // Cada joia do primeiro encaixe dispara pela própria coluna, inclusive se estiver livre.
+      for (const r of normalRem) hits.push({ x: r.x, y: r.y, fonte: 'joia', wave: r.wave || 0 });
     }
     return hits;
   }
@@ -398,7 +411,7 @@
     c.mask = s.mask; // nunca muda
     c.grid = s.grid.map((row) => row.map((p) => (p ? Object.assign({}, p) : null)));
     if (s.floorRK) c.floorRK = s.floorRK.map((r) => r.slice());
-    if (s.battle) c.battle = { fieldIdx: s.battle.fieldIdx, fields: s.battle.fields.map((f) => f.slice()), enemies: s.battle.enemies.map((e) => Object.assign({}, e, { colunas: e.colunas.slice() })), done: s.battle.done };
+    if (s.battle) c.battle = { ...s.battle, fields: s.battle.fields.map((f) => f.slice()), enemies: s.battle.enemies.map((e) => Object.assign({}, e, { colunas: e.colunas.slice() })), done: s.battle.done };
     c.sand = s.sand.map((row) => row.slice());
     c.goals = s.goals.map((g) => Object.assign({}, g));
     c.bosses = (s.bosses || []).map((b) => Object.assign({}, b));
@@ -1275,6 +1288,7 @@
 
   // Espelho: a troca se repete do outro lado do tabuleiro (menos quando as duas casas se cruzam no meio)
   function withMirror(s, start, a, b) {
+    if (s.battle) s.battle.pending = true;
     if (!s.level.mirror) return start;
     const ma = [s.W - 1 - a[0], a[1]], mb = [s.W - 1 - b[0], b[1]], same = (p, q) => p[0] === q[0] && p[1] === q[1];
     if (!same(ma, a) && !same(ma, b) && !same(mb, a) && !same(mb, b)) start.mirror = [ma, mb];
@@ -1294,6 +1308,7 @@
     if ((!isSpecial(p) && !monteTap(s, c)) || !swappable(p) || flooded(s, c[1])) return null;
     if (p.special === 'beetle') { p.carry = null; p.swarm = 1; }
     s.moves--;
+    if (s.battle) s.battle.pending = true;
     return { hits: [{ x: c[0], y: c[1], src: 'blast' }], tap: c, at: c };
   }
 
@@ -2330,7 +2345,7 @@
   };
   // conta que já jogava antes desta regra (iconsV 1): continua com tudo o que tinha
   const ICON_AT_OLD = {
-    missions: 0, shop: 0, jewels: 0, champions: 0, guild: 0, missoes: 5, starter_pack: 8, horta: 11, santuario: 11,
+    missions: 0, shop: 0, jewels: 0, champions: 0, guild: 0, starter_pack: 8, horta: 11, santuario: 11,
     ticket: 14, colecao: 20, corridaDoSol: 40,
   };
   const ICON_IDS = [...new Set([...Object.keys(ICON_AT), ...Object.keys(ICON_AT_OLD)])];
@@ -2339,6 +2354,7 @@
   // sem marca: quem já tem progresso é conta antiga; quem não tem é nova
   const iconVer = (s) => (+s.iconsV === 2 ? 2 : +s.iconsV === 1 ? 1 : iconPlayed(s) ? 1 : 2);
   function iconVisible(save, id) {
+    if (id === 'missoes') return false; // atalho lateral aposentado, inclusive em saves antigos
     if (!save) return false;
     if (save.iconsOpen && save.iconsOpen[id]) return true;
     const at = (iconVer(save) === 2 ? ICON_AT : ICON_AT_OLD)[id];
@@ -2642,7 +2658,7 @@
     DIAMOND_RATE, convertDiamonds, blueWin, ERA, resetProgress, TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
     mergeSaves, mergeBlue, blueFloor, floorValue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, monteRoute, monteRegion, monteTap, monteBest, monteLeft, monteUseful, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, collectPebbles, doSwap, activateSpecial, swapIsValid, resolve, runAll, allMoves, findMove, goalMove, goalSearch, shuffle, tamborShuffle, chuvaTargets, treasureRush,
-    BATTLE_HP, colunasPorAlvo, battleTarget, battleHit, battleAdvanceField, battleRemaining, battleClearHits,
+    BATTLE_HP, colunasPorAlvo, battleTarget, battleHit, battleResponse, battleAdvanceField, battleRemaining, battleClearHits,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isSpecial, flooded, isExit, bossPos, bossCells, countKind, countCocoons,
     specialArea, matchThrough, beetleTarget, BEETLE_FLY,
   };

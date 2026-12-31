@@ -245,3 +245,59 @@
   };
   event('session_start', { path: location.pathname, standalone: platform === 'pwa' });
 })(window);
+
+// 30/12: medição que fica SÓ no aparelho (tempo de carga, 1ª jogada e última tela). Não entra na fila da telemetria,
+// não vai para a nuvem e não usa a rede. Para ler no depurador: LRMedicao.ler()
+(function (root) {
+  'use strict';
+  const KEY = 'lostrelics.medicao.v1', MAX = 20;
+  const agora = () => Math.round(root.performance ? performance.now() : 0);
+  // diagnóstico local do aparelho: mostra por onde a tela passou, não diz por que parou (não é abandono)
+  let dados = { sessoes: [], primeira: null };
+  try { dados = Object.assign(dados, JSON.parse(LRStorage.getItem(KEY)) || {}); } catch (e) {}
+  if (!Array.isArray(dados.sessoes)) dados.sessoes = [];
+  dados.tipo = 'diagnostico-local';
+  // robô: aparelho do Test Lab da Google, navegador automatizado ou sem tela. Sem sinal nenhum ainda pode ser robô.
+  const robo = () => root.LRTestLab ? 'testlab' : navigator.webdriver ? 'automacao'
+    : /HeadlessChrome|Lighthouse|bot\b|crawler|spider/i.test(navigator.userAgent || '') ? 'agente' : null;
+  const sessao = { cargaMs: null, jogadaMs: null, jogadaNaFaseMs: null, jogadaFase: null, ultimaTela: 'carregando', telas: [], robo: robo() };
+  const MAX_TELAS = 30;
+  const passo = (nome) => { if (sessao.telas[sessao.telas.length - 1] !== nome) sessao.telas = sessao.telas.concat(nome).slice(-MAX_TELAS); };
+  dados.sessoes = dados.sessoes.slice(-(MAX - 1)).concat(sessao);
+  let tela = null, inicioFase = 0, faseAtual = null;
+  let saindo = false, marcado = false;
+  function gravar() {
+    sessao.robo = robo(); // o aviso do Test Lab pode chegar depois da página
+    if (tela) { try { sessao.ultimaTela = tela(); } catch (e) {} }
+    // saida = página escondida ou fechada; a última tela continua a mesma
+    const fora = document.hidden || saindo;
+    if (tela && !(fora && sessao.telas[sessao.telas.length - 1] === 'saida')) passo(sessao.ultimaTela);
+    if (fora) passo('saida');
+    try { LRStorage.setItem(KEY, JSON.stringify(dados)); } catch (e) {}
+  }
+  // troca de tela: grava depois que o código atual terminar (janela já com a classe certa)
+  function mudou() {
+    if (marcado) return;
+    marcado = true;
+    Promise.resolve().then(() => { marcado = false; gravar(); });
+  }
+  root.LRMedicao = {
+    mudou,
+    tela(fn) { tela = fn; },
+    carregou() { if (sessao.cargaMs == null) sessao.cargaMs = agora(); gravar(); },
+    fase(id) { inicioFase = agora(); faseAtual = id; gravar(); },
+    jogada() {
+      if (sessao.jogadaMs != null) return;
+      sessao.jogadaFase = faseAtual; sessao.jogadaMs = agora(); sessao.jogadaNaFaseMs = sessao.jogadaMs - inicioFase;
+      // a primeira jogada da vida neste aparelho (só conta se for de gente até onde dá para saber)
+      if (!dados.primeira && !robo()) dados.primeira = { fase: faseAtual, desdeAbrirMs: sessao.jogadaMs, naFaseMs: sessao.jogadaNaFaseMs };
+      gravar();
+    },
+    gravar,
+    ler: () => { gravar(); return JSON.parse(JSON.stringify(dados)); }, // sempre com a tela de agora
+  };
+  gravar();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) gravar(); });
+  root.addEventListener('pagehide', () => { saindo = true; gravar(); });
+  root.addEventListener('pageshow', () => { saindo = false; gravar(); });
+})(window);

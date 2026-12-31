@@ -118,11 +118,11 @@ html #screen-menu.home { touch-action: none; user-select: none; -webkit-user-sel
 .sp-combo-art img { width: 44px; height: 44px; object-fit: contain; }
 
 /* janela do Starter Pack: a arte do pacote (941 x 1672) com os textos do jogo por cima */
-.ui-kit .modal:has(.starter-card), .modal:has(.starter-card) { padding: var(--safe-top) 0 var(--safe-bottom); overflow: hidden; }
+html .ui-kit #modal:has(.starter-card), #modal:has(.starter-card) { padding: var(--safe-top) 0 var(--safe-bottom); overflow: hidden; }
 .modal .card.starter-card { background: none; border: 0; border-image: none; box-shadow: none; padding: 0; width: auto; max-width: none; max-height: none; overflow: visible; }
 .card.starter-card::before, .card.starter-card::after { display: none; }
 .sk-art { position: relative; width: min(100vw, calc((100dvh - var(--safe-top) - var(--safe-bottom)) * 941 / 1672), 560px);
-  aspect-ratio: 941 / 1672; container-type: inline-size; background: url(assets/inicio/starter-pack.webp) center / contain no-repeat;
+  aspect-ratio: 941 / 1672; container-type: inline-size; background: url(assets/inicio/starter-pack.webp?v=2) center / contain no-repeat;
   border-radius: 5%; color: #fff9dc; text-align: center; font: 900 1em/1.15 var(--f-body); }
 .sk-art > * { position: absolute; white-space: nowrap; text-shadow: 0 .07em .02em #291406; }
 .sk-art button { appearance: none; padding: 0; margin: 0; background: none; border: none; cursor: pointer; color: inherit; font: inherit; }

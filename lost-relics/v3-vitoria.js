@@ -352,6 +352,7 @@
           '<img class="wv3-parapet" alt="" src="assets/v3/vitoria_parapeito.png">' +
         '</div>';
       document.body.appendChild(el);
+      window.LRMedicao?.mudou();
 
       const timers = [];
       const later = (fn, ms) => timers.push(setTimeout(fn, ms));
@@ -445,6 +446,7 @@
           if (o.sound) o.sound('click');
           el.remove();
           resolve();
+          window.LRMedicao?.mudou();
         };
       }
 
@@ -467,7 +469,7 @@
 
   function closeWinV3() {
     const el = document.getElementById('winV3');
-    if (el) el.remove();
+    if (el) { el.remove(); window.LRMedicao?.mudou(); }
   }
 
   root.LRV3 = {

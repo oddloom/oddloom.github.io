@@ -341,6 +341,7 @@
         '<canvas class="wv4-fx" aria-hidden="true"></canvas>' +
         '<div class="wv4-skip wv4-en" aria-hidden="true">' + T('v3.tapSkip') + '</div>';
       document.body.appendChild(el);
+      root.LRMedicao?.mudou();
       el.querySelector('.wv4-title h2').setAttribute('aria-label', T('gem.win'));
       el.querySelectorAll('.wv4-title textPath').forEach((n) => { n.textContent = T('gem.win'); });
 
@@ -633,7 +634,7 @@
     const c = cur; cur = null;
     if (c) c.stop();
     const el = document.getElementById('winV3');
-    if (el) el.remove();
+    if (el) { el.remove(); root.LRMedicao?.mudou(); }
   }
 
   // O jogo chama isto ao fechar janelas. Depois do "Continuar" a cena fica embaixo do véu de troca de tela (#wipe)
@@ -644,6 +645,7 @@
       cur = null;
       const el = c.el;
       el.removeAttribute('id');
+      root.LRMedicao?.mudou();
       el.classList.add('wv4-leaving');
       setTimeout(() => { c.stop(); el.remove(); }, 270);
       return;

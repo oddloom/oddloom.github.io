@@ -36,7 +36,7 @@
   }
 
   function buildEvents(ctx) {
-    const { save, T, now, ticketDue, canRestore, corridaStatus, colProgress, colUnlocked, colAttention, names } = ctx;
+    const { save, T, now, ticketDue, corridaStatus, colProgress, colUnlocked, colAttention, names } = ctx;
     const t = now || Date.now();
     const dayRem = msUntilEndOfDay(t);
     const weekRem = msUntilEndOfWeek(t);
@@ -51,17 +51,7 @@
     const rightAll = [];
     const drawer = [];
 
-    // Direita: missoes, starter_pack, santuario, horta
-    if (shows('missoes')) {
-      rightAll.push({
-        id: 'missoes',
-        icon: 'assets/v3/bau_ouro.png',
-        label: T('home.missions'),
-        sealType: (isNew('missoes') || canRestore) ? 'pronto' : 'tempo',
-        sealText: isNew('missoes') ? newLabel() : (canRestore ? T('v3.event.open') : fmtShortTime(dayRem)),
-        urgency: 10,
-      });
-    }
+    // Direita: starter_pack, santuario, horta
     if (shows('starter_pack') && !(root.LRShop && root.LRShop.hasStarter && root.LRShop.hasStarter(save))) {
       rightAll.push({
         id: 'starter_pack',

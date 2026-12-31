@@ -180,13 +180,102 @@
   margin: 0 !important;
   cursor: pointer;
 }
-.v3-pre-slot.locked,
-.v3-pre .v3-pre-slot.locked {
-  border-color: transparent !important;
-  background: url(assets/v3/booster_slot_bloqueado.png) center / contain no-repeat !important;
-  box-shadow: none !important;
-  cursor: default;
+.card.v3-pre .v3-pre-slot.boost:disabled { opacity: 1; cursor: default; }
+.card.v3-pre .v3-pre-slot:disabled img { filter: grayscale(.55) brightness(.8); }
+.card.v3-pre .v3-pre-slot.locked::after {
+  content: ''; position: absolute; bottom: -4px; right: -3px; width: 47%; height: 53%;
+  background: url(assets/ui-lr/cadeado.webp) center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px #1e110f);
 }
+/* A coroa sobe acima do painel pintado. Mantemos todos os controles dentro da área segura. */
+.modal .card.pre.v3-pre {
+  height:min(136vw,545px,78dvh); max-height:78dvh;
+  margin-top:min(21vw,84px,14dvh); overflow:visible;
+}
+.card.v3-pre .pre-emblem {
+  position:absolute; z-index:-1; width:59%; height:20%; bottom:97.1%;
+  left:20.5%; object-fit:contain; object-position:center bottom; pointer-events:none;
+}
+.card.v3-pre.pre-difficult .pre-emblem {
+  filter:brightness(1.09) drop-shadow(0 0 1px #fff9dc) drop-shadow(0 0 2px #ffdf91);
+}
+.card.v3-pre .v3-pre-top {
+  left:9%; width:82%; top:14%; height:calc(14.8% - 5px);
+  gap:0; justify-content:flex-end; overflow:visible; font-size:clamp(11px,3.1vw,13px);
+}
+.card.v3-pre .pre-kind {
+  display:grid; place-items:center; position:relative; width:73%; height:43%;
+  color:#613c0e; white-space:nowrap; padding:0 6%; font-size:1.22em; line-height:1.05;
+}
+.card.v3-pre .pre-kind::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  border:solid transparent; border-width:7px 16px;
+  border-image:url(assets/ui-lr/placa-titulo.webp) 42 62 fill stretch;
+}
+.card.v3-pre.pre-difficult .pre-kind { color:#9c1d17; }
+.card.v3-pre.pre-battle .pre-kind { color:#0d5e45; }
+.card.v3-pre .v3-pre-meta {
+  height:57%; width:100%; gap:2%; flex-wrap:nowrap; line-height:1.1;
+}
+.card.v3-pre .v3-pre-meta > span:first-child:not(.v3-pre-reward) {
+  max-width:41%; overflow-wrap:anywhere; line-height:1.1;
+}
+.card.v3-pre .v3-pre-reward {
+  width:57%; height:100%; flex:none; box-sizing:border-box;
+  background:url(assets/v2/forte/recompensa.webp) center/100% 100% no-repeat;
+  border:none; border-radius:0; color:#40280e; white-space:nowrap;
+  display:flex; align-items:center; justify-content:center; gap:3px;
+  padding:2.5% 5% 0; font-size:1em; line-height:1;
+}
+.card.v3-pre .v3-pre-reward img { width:1.65em; height:1.65em; }
+.card.v3-pre .v3-pre-reward b { font-size:1.21em; }
+.card.v3-pre.pre-fort .v3-pre-box[data-n="1"] .goal-row { text-align:left; font-size:.94em; line-height:1.22; }
+.card.v3-pre.pre-fort .v3-pre-box[data-n="1"] .goal-row img { width:36%; height:min(21vw,10dvh,90px); }
+.card.v3-pre .pre-boost-title {
+  position:absolute; top:calc(68.7% - 55px); left:10%; width:80%; font-weight:900;
+  text-align:center; line-height:1.18; font-size:14px; white-space:nowrap;
+  color:#55290e; text-shadow:0 1px #fff1be;
+}
+.card.v3-pre .v3-pre-slots { top:68.7%; }
+.card.v3-pre.with-race .v3-pre-corrida-strip {
+  top:calc(48.8% + 4px); width:74%; left:13%; height:max(calc(7.2% - 6px),calc(19.9% - min(7.25vw,29.5px,5dvh) - 38px)); padding:1px 6px; gap:5px;
+}
+.card.v3-pre.with-race .v3-pre-corrida-strip img { width:10%; height:88%; }
+.card.v3-pre.with-race .v3-pre-corrida-strip span { white-space:nowrap; }
+.card.v3-pre.with-race .v3-pre-corrida-strip button {
+  min-width:0; height:100%; padding:0 10px; width:40%; font-size:11px;
+}
+.card.v3-pre.with-race .pre-boost-title { font-size:12.5px; top:max(calc(56% + 1px),calc(68.7% - min(7.25vw,29.5px,5dvh) - 30px)); }
+
+.card.v3-pre.with-race .v3-pre-slot.boost {
+  width:min(14.5vw,59px,10dvh) !important; height:min(14.5vw,59px,10dvh) !important;
+  min-height:0 !important; min-width:0 !important;
+}
+.card.v3-pre.with-race .v3-pre-slot.boost img { width:72% !important; height:72% !important; }
+.card.v3-pre .pre-title { white-space:nowrap; pointer-events:none; }
+.card.v3-pre .pre-title svg { display:block; width:100%; height:min(9vw,36px,6.5dvh); transform:translateY(4px); overflow:visible; }
+.card.v3-pre .pre-title text { fill:#fff8de; stroke:#3c2008; stroke-width:4px; -webkit-text-stroke:0; paint-order:stroke fill; stroke-linejoin:round; font-size:28px; letter-spacing:1px; }
+@media(max-width:365px), (max-height:650px) {
+  .card.v3-pre .v3-pre-box[data-n="1"] .goal-list { font-size:14px; }
+  .card.v3-pre .v3-pre-box .goal-row { line-height:1.26; }
+  .card.v3-pre .v3-pre-corrida-strip span { font-size:10px; }
+  .card.v3-pre .v3-pre-head { padding-top:0; }
+}
+html.lr-v7 #hud.fort-hud:not(.rg) .v7-kai {
+  background:url(assets/v2/forte/retrato-chefe.webp) center/contain no-repeat;
+}
+html.lr-v7 #hud.fort-hud:not(.rg) .v7-kai > *,
+html.lr-v7 #hud.fort-hud:not(.rg) .v7-kai::after { display:none !important; }
+#hud.fort-hud:not(.rg) #goals { visibility:hidden; }
+.brief.fort-brief, .app-android .brief.fort-brief {
+  display:grid; place-items:center; box-sizing:border-box; width:min(91vw,370px);
+  background:url(assets/v2/forte/cartao.webp) center/100% 100% no-repeat;
+  border:0; backdrop-filter:none; box-shadow:none; padding:25px 9%; min-height:min(38vw,152px);
+  filter:drop-shadow(0 6px 6px #140902b3); animation-duration:4.4s;
+  color:#3d2a10; text-align:center; font:800 clamp(13px,3.65vw,15px)/1.23 var(--f-body);
+}
+.brief.fort-brief { padding-inline:min(9vw,36px); }
+.fort-brief strong { display:block; color:#952718; font-size:1.14em; margin-bottom:4px; }
 .v3-pre-slot img,
 .v3-pre .v3-pre-slot.boost img { width: 42px !important; height: 42px !important; object-fit: contain; pointer-events: none; margin: 0 !important; }
 .v3-pre-slot.on,
@@ -245,10 +334,41 @@
   -webkit-text-stroke: 0;
   text-shadow: 0 1px 2px rgba(8, 28, 8, 0.85);
 }
-.v3-pre .pre-info { color: #2b1909; }
-.v3-pre .pre-info .tut { background: rgba(255, 246, 224, 0.72); border-radius: 12px; padding: 8px; color: #2b1909; }
-.v3-pre .pre-info .tut-list { color: #2b1909; }
-.v3-pre .streak { color: #36200b; }
+/* As metas começam no tamanho atual e encolhem só quando não cabem no encaixe pintado. */
+.modal .card.v3-pre .v3-pre-box[data-n] .goal-list { font-size:16px; }
+.modal .card.v3-pre .v3-pre-box .goal-row { font-size:1em; }
+/* A moldura pintada cobre os encaixes dos reforços apenas na ajuda. */
+.modal .card.pre.v3-pre.info-open .pre-info {
+  position:absolute; inset:14.4% 8% 20.4%; width:auto; max-height:none; box-sizing:border-box;
+  border:solid transparent; border-width:min(7.6vw,31px) min(8.2vw,33px) min(8vw,32px); padding:0; gap:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; justify-content:safe center;
+  /* a mesma moldura pintada, com os cantos na proporção da arte e mais pergaminho livre */
+  border-image:url(assets/v2/forte/cartao.webp) 104 84 fill / min(8.8vw,36px) min(7.1vw,29px) stretch;
+  background:none; overflow:auto; color:#2b1909; font-size:13px;
+}
+.modal .card.pre.v3-pre .pre-info :is(.tut,.tut-list,li,.streak,.moves-line,small) {
+  color:#2b1909; text-shadow:none; -webkit-text-stroke:0;
+}
+.modal .card.pre.v3-pre .pre-info .tut { gap:4px; max-height:none; min-height:0; flex:none; overflow:visible; }
+.modal .card.pre.v3-pre .pre-info .streak { flex:none; }
+.modal .card.pre.v3-pre .pre-info .tut-list { flex:none; }
+.modal .card.pre.v3-pre .pre-info .tut-list { max-height:none; overflow:visible; padding:0; -webkit-mask-image:none; mask-image:none; }
+.modal .card.pre.v3-pre .pre-info .tut-list li { font-size:1em; line-height:1.24; overflow-wrap:break-word; }
+.modal .card.pre.v3-pre .pre-info.apertado { gap:3px; }
+.modal .card.pre.v3-pre .pre-info.apertado .tut { gap:2px; }
+.modal .card.pre.v3-pre .pre-info.apertado .tut-list { gap:2px; }
+.modal .card.pre.v3-pre .pre-info.apertado .tut-list li { line-height:1.18; padding-left:11px; }
+.modal .card.pre.v3-pre .pre-info.apertado .tut img { width:24px; height:24px; }
+.modal .card.pre.v3-pre .pre-info.apertado .streak5-row { margin:0; }
+.modal .card.pre.v3-pre .pre-info.apertado .moves-line { font-size:.96em; white-space:nowrap; }
+.modal .card.pre.v3-pre .pre-info.apertado .streak5-double { margin-left:4px; padding:1px 5px; font-size:.86em; }
+.modal .card.pre.v3-pre .pre-info.apertado .streak5-row img { max-width:26px; }
+.modal .card.pre.v3-pre .pre-info .tut img { width:36px; height:36px; }
+.modal .card.pre.v3-pre .pre-info .tut-list li::before { background:#85501a; }
+.modal .card.pre.v3-pre .pre-info .streak { width:100%; margin:0; min-width:0; }
+.modal .card.pre.v3-pre .pre-info .streak > .moves-line { letter-spacing:0; font-weight:800; }
+.modal .card.pre.v3-pre .pre-info .moves-line { display:block; text-align:center; font-size:1em; line-height:1.15; margin:0; }
+.modal .card.pre.v3-pre .pre-info .streak5-row { gap:2%; margin:3px 0 0; }
+.modal .card.pre.v3-pre .pre-info .streak5-row img { width:17%; height:auto; max-width:38px; }
 .modal .card.v3-pre .btns { margin-inline:0; align-items:center; position:absolute; bottom:8%; left:10%; width:80%; margin-top: 8px; display: flex; justify-content: center; gap: 10px; }
 
 /* ---------- Item 1: Tela antes da fase: arte do jogo ---------- */
@@ -1410,6 +1530,8 @@ html .modal .card.cl-pg.fim .cl-sum { transition: opacity .3s .4s; opacity: 1; }
 .home #hmBot .v3-ev-talk { bottom: 186px; width: 560px; min-height: 0; transform-origin: 50% 100%; font-size: 29px; line-height: 1.12; padding: 0 4px; border-width: 24px 30px; }
 .home #hmBot .v3-ev-talk.shop, .home #hmBot .v3-ev-talk.missions { left: 24px; }
 .home #hmBot .v3-ev-talk.champions, .home #hmBot .v3-ev-talk.guild { right: 24px; }
+/* 30/12: o balão de Missões fica mais largo e baixo, com folga do botão de fase */
+.home #hmBot .v3-ev-talk.missions { width: max-content; max-width: 893px; }
 .home :is(#hmMid, #hmBot) .v3-ev-talk.out { animation: v3TalkOut .24s ease both; }
 @keyframes v3TalkIn { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
 @keyframes v3TalkOut { to { opacity: 0; transform: scale(.85); } }
@@ -1461,3 +1583,71 @@ html .modal .card.cl-pg .cl-title.lr-faixa-svg, .lr-faixa.lr-faixa-svg { padding
 @media (max-height: 620px) {
   .v3-tela[data-tela="mascote"] .v3-load-logo { filter: drop-shadow(0 1px 2px #170d06) drop-shadow(0 2px 6px #170d06); }
 }
+
+/* Arena contínua. A engrenagem acompanha a prateleira inclusive com inset. */
+html.lr-v7 #hud.fort-hud:not(.rg) {
+  grid-template-columns: 1fr auto 1fr;
+  background: none; padding: max(6px,var(--safe-top)) 8px 0;
+}
+html.lr-v7 #hud.fort-hud:not(.rg) #kaiBox {
+  grid-area: 1/1; width: min(23vw, 11vh, 98px); margin: 0;
+  aspect-ratio: 1; height: auto; display: block; justify-self: start;
+  filter: drop-shadow(0 3px 3px #150b07aa);
+}
+html.lr-v7 #hud.fort-hud:not(.rg) #kaiBox[data-face=hit] { filter: brightness(1.38) drop-shadow(0 0 4px #ffa946); }
+html.lr-v7 #hud.fort-hud:not(.rg) #movesBox {
+  grid-area: 1/3; justify-self:end; position:relative;
+  width:min(25vw,12.5vh,105px); aspect-ratio:94/82;
+}
+#battleCaption { position:absolute; width:100%; top:3%; overflow:visible; }
+#battleCaption text { font: 900 18px Switzer,sans-serif; stroke:#271305; stroke-width:4px; stroke-linejoin:round; fill:#fff9df; paint-order:stroke; }
+html.lr-v7 #hud.fort-hud:not(.rg) #movesBox #moves {
+  margin-top: 22%; font:900 min(8.6vw,4.3vh,34px)/1 Switzer,sans-serif;
+  -webkit-text-fill-color:#fff7da; -webkit-text-stroke:3px #271305; paint-order:stroke;
+  text-shadow:0 2px 3px #231000;
+}
+#hud.fort-hud #goals, #hud.fort-hud #btnPause {display:none!important}
+#battleProgress {grid-area:1/2;display:flex;gap:9px;align-self:start;margin-top:13px}
+#battleProgress i { width:10px; height:10px; transform:rotate(45deg); background:#21110b; border:2px solid #ffd270; border-radius:3px; box-shadow:1px 1px 3px #160c04 }
+#battleProgress .lit { background:#ffca43; border-color:#fff6bf; box-shadow:0 0 7px #ffb52b }
+#boostBar.v7.battle-tools {
+  --bb:min(14vw,62px); gap:0; padding:6px 1vw 12px; justify-content:space-between;
+  bottom:max(6px,var(--safe-bottom),var(--ad-space));
+}
+#boostBar.battle-tools #battleGear {
+  width:clamp(44px,12vw,52px); aspect-ratio:1; border:0; padding:0; flex:none;
+  background:url(assets/v2/boss31/hud/engrenagem.webp) center/contain no-repeat; cursor:pointer;
+}
+#battleGear:active {transform:scale(.93)}
+#boostBar.v7.battle-tools .bb-slot .bb-ic, #boostBar.v7.battle-tools #btnHammer #hammerIc {width:72%;height:72%}
+
+
+html.lr-v7 #hud.fort-hud:not(.rg) #movesBox {
+  background-image:url(assets/v2/boss31/hud/jogadas-placa.webp);
+}
+html.lr-v7 #hud.fort-hud:not(.rg) #kaiBox {
+  background-image:url(assets/v2/boss31/hud/chefe-repouso.webp);
+}
+#battleCaption {top:9%;width:92%}
+#boostBar.v7.battle-tools {background:none!important;padding-inline:2vw}
+#boostBar.v7.battle-tools #battleGear {background-image:url(assets/v2/boss31/hud/engrenagem.webp)}
+#boostBar.v7.battle-tools #btnHammer {--boss-power:url(assets/v2/boss31/hud/poder-martelo.webp)}
+#boostBar.v7.battle-tools [data-k=lanca] {--boss-power:url(assets/v2/boss31/hud/poder-lanca.webp)}
+#boostBar.v7.battle-tools [data-k=raiz] {--boss-power:url(assets/v2/boss31/hud/poder-serpente.webp)}
+#boostBar.v7.battle-tools [data-k=tambor] {--boss-power:url(assets/v2/boss31/hud/poder-tambor.webp)}
+#boostBar.v7.battle-tools [data-k=chuva] {--boss-power:url(assets/v2/boss31/hud/poder-meteoro.webp)}
+#boostBar.v7.battle-tools #btnHammer.painted, #boostBar.v7.battle-tools .bb-slot {
+  background:var(--boss-power) center / contain no-repeat!important;
+}
+#boostBar.v7.battle-tools #btnHammer.on,#boostBar.v7.battle-tools .bb-slot.on {filter:brightness(1.24) drop-shadow(0 0 4px gold)}
+#boostBar.v7.battle-tools #btnHammer #hammerIc,#boostBar.v7.battle-tools .bb-ic {visibility:hidden}
+#boostBar.v7.battle-tools .bb-lock {content:url(assets/v2/boss31/hud/cadeado.webp)}
+#boostBar.v7.battle-tools .bb-slot .bb-n,#boostBar.v7.battle-tools #btnHammer.painted #hammerCount {
+  background-image:url(assets/v2/boss31/hud/selo-quantidade.webp);width:22px;height:22px;min-width:22px;
+}
+
+#boostBar.v7.battle-tools .bb-slot .bb-n,#boostBar.v7.battle-tools #btnHammer.painted #hammerCount {
+  padding:0; color:white; -webkit-text-fill-color:white; font:900 13px/22px Switzer,sans-serif;
+  -webkit-text-stroke:2px #25160b; paint-order:stroke; text-align:center;
+}
+html.lr-v7 #hud.fort-hud:not(.rg) #movesBox #moves {margin-top:27%;height:auto}

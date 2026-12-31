@@ -15,7 +15,7 @@
       campaign: { noSquare: true, moves: 18, stars: [5500, 19000, 31000], goals: [{ type: 'collect', color: 0, target: 24 }] } },
     { /*2*/ fundo: 'selva',  moves: 18, colors: 5, goals: [{ type: 'collect', color: 0, target: 25 }], tut: 'collect', layout: FULL,
       // lote 1: a FLECHA logo depois da troca, num tabuleiro de cantos cortados
-      campaign: { noSquare: true, moves: 16, stars: [4500, 14000, 19500], tut: 'line', goals: [{ type: 'make', special: 'line', target: 3 }], layout: [
+      campaign: { noSquare: true, moves: 16, stars: [4500, 14000, 19500], tut: 'line', goals: [{ type: 'collect', color: 3, target: 16 }], layout: [
         'xx....xx', 'x......x', '........', '........', '........', '........', 'x......x', 'xx....xx'] } },
     { /*3*/ fundo: 'cenote',  moves: 14, colors: 5, goals: [{ type: 'score', target: 5000 }], tut: 'line', layout: FULL,
       // lote 1: PRÁTICA sem dica (crítica 18/12): nada novo, treina troca + flecha antes da areia
@@ -322,16 +322,43 @@
   // v1 item 2 + zero metas de pontos na campanha Normal (base de LEVELS intacta para Dificil/Worker)
   const v1Metas = {"45":{"goals":[{"type":"collect","color":3,"target":18}],"moves":12},"50":{"goals":[{"type":"collect","color":0,"target":15}],"moves":3,"puzzle":true,"fixedSeed":104},"67":{"goals":[{"type":"make","special":"barrel","target":3},{"type":"collect","color":4,"target":40}],"moves":29},"68":{"goals":[{"type":"sand"}],"moves":28,"layout":["........","........",".ssssss.",".s....s.",".s....s.",".ssssss.","........","........"]},"70":{"goals":[{"type":"collect","color":2,"target":20}],"moves":3,"puzzle":true,"fixedSeed":209},"85":{"goals":[{"type":"artifact","target":2}],"moves":20,"artifacts":2,"artifactMax":1,"layout":["...a....","........","........","........","........","........","........","........"]},"86":{"goals":[{"type":"boss","target":5}]}};
   for (const [id, m] of Object.entries(v1Metas)) LEVELS[id - 1].campaign = Object.assign({}, LEVELS[id - 1].campaign || {}, m);
-  // v2 item 3: fases de batalha (20, 40, 60, 80) substituindo chefe/edicao descartavel no Normal
-  const v2Battles = {"20":{"moves":13,"colors":5,"tut":"battle","battle":{"campos":[["templo","golem","templo"],["golem"]]}},"40":{"moves":20,"colors":5,"tut":"battleTotem","battle":{"campos":[["templo","golem","templo"],["totem","golem","totem"]]}},"60":{"moves":18,"colors":5,"tut":null,"battle":{"campos":[["golem","templo","golem"],["templo","golem","templo"]]}},"80":{"moves":32,"colors":5,"tut":null,"battle":{"campos":[["templo","golem","templo"],["totem","golem","totem"],["golemGigante"]]}}};
+  // Apenas na campanha normal. Mantém os IDs, estrelas, bônus do templo e bases dos replays.
+  const forte = (moves, bossHp, towerHp) => ({
+    moves, colors: 5, tut: 'fortress', bossHp, towerHp,
+    battle: { campos: [['torre', 'torre', 'fortaleza', 'torre', 'torre']] },
+  });
+  const v2Battles = {
+    10: forte(20, 10, 4),
+    20: forte(19, 14, 5),
+    40: {"moves":22,"colors":5,"tut":"battleTotem","battle":{"campos":[["templo","golem","templo"],["templo","totem","templo"]]}},
+    60: {"moves":18,"colors":5,"tut":null,"battle":{"campos":[["golem","templo","golem"],["templo","golem","templo"]]}},
+    80: {"moves":30,"colors":5,"tut":null,"battle":{"campos":[["templo","golem","templo"],["templo","totem","templo"],["golemGigante"]]}},
+  };
+  // Pontos necessários para cada moeda na vitória. As demais fases seguem a regra geral.
+  const battleCoinPoints = { 10: 370, 20: 420, 40: 325, 60: 270, 80: 275 };
+  // Pontos para 1, 2 e 3 estrelas nas batalhas, só no Normal. Mantêm a divisão de estrelas que essas fases já davam.
+  const battleStars = {
+    10: [3690, 10500, 17700], 20: [6970, 14200, 17700], 40: [4100, 12800, 13900], 60: [2050, 4900, 6600], 80: [3280, 5800, 7900],
+  };
   for (const [id, b] of Object.entries(v2Battles)) {
     const total = b.battle.campos.reduce((n, f) => n + f.length, 0);
     LEVELS[id - 1].battleCampaign = {
-      moves: b.moves, colors: b.colors, tut: b.tut, layout: FULL.slice(),
+      moves: b.moves, colors: b.colors, tut: b.tut, layout: FULL.slice(0, 6),
       goals: [{ type: 'battle', target: total }], boss: false, bossKind: null, scarab: 0,
       artifacts: 0, portals: [], cavein: null, river: null, flood: null, storm: null,
-      battle: b.battle, campo: true,
+      battle: b.battle, campo: true, coinPoints: battleCoinPoints[id], stars: battleStars[id],
+      ...(b.bossHp ? { bossHp: b.bossHp, towerHp: b.towerHp, blueBonus: LEVELS[id - 1].campaign?.blueBonus || 0 } : {}),
     };
+  }
+  // Contornos e terceira estrela exclusivos do modo Normal.
+  for (const [id, layout, third] of [
+    [39, ["....xxxx","....xxxx","......xx","......xx","........","........","........","........"], 28760],
+    [76, ["........","........","........","........","........","xx....xx","xx....xx","xx....xx"], 43920],
+  ]) {
+    const level = LEVELS[id - 1];
+    const stars = level.campaign.stars.slice();
+    stars[2] = third;
+    level.campaign = Object.assign({}, level.campaign, { layout, stars });
   }
   root.LEVELS = LEVELS;
   if (typeof module !== 'undefined') module.exports = LEVELS;

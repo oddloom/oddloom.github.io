@@ -771,6 +771,12 @@
         g.restore();
       }
     }
+    // dinamite com o pavio aceso, como no tabuleiro principal; no modo leve e no movimento reduzido fica a peça parada
+    const calmo4 = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    function pavioV4(o, x, y, ex, ey) {
+      if (calmo4?.matches || root.document.documentElement.classList.contains('gfx-lite')) return false;
+      return fxV4().quadro(g, 'bomba_repouso', Math.floor((relogio / 1000 + o.id * .37) * 30) % 36, x, y, C, { escalaX: ex, escalaY: ey });
+    }
     function desenhaPeca(o, r, c) {
       let x = cx(c), y = cy(r), esc = 1, alfa = 1, sy = 1;
       const a = anims.get(o.id);
@@ -798,7 +804,8 @@
         const d = C * esc;
         if (alfa < 1) g.globalAlpha = alfa;
         const im4 = o.sp && fxV4()?.peca(ESPECIAL[o.sp]);
-        if (im4) fxV4().poe(g, ESPECIAL[o.sp], im4, x, y + (C / 2) * (1 - sy), d, d * sy);
+        if (im4 && o.sp === 'b' && pavioV4(o, x, y + (C / 2) * (1 - sy), esc, esc * sy)) { /* o mesmo pavio aceso do tabuleiro principal */ }
+        else if (im4) fxV4().poe(g, ESPECIAL[o.sp], im4, x, y + (C / 2) * (1 - sy), d, d * sy);
         else g.drawImage(caches.joias[o.v], x - d / 2, y - d / 2 + (C / 2) * (1 - sy), d, d * sy);
         if (o.sp === 'o') desenhaEspecial(o.sp, x, y + (C / 2) * (1 - sy), d);
         if (alfa < 1) g.globalAlpha = 1;
