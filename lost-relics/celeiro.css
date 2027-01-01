@@ -1,0 +1,62 @@
+/* Celeiro do Templo: o que fica por cima da tela. Posições em --ce-*, calculadas em celeiro.js a partir das medidas do Design. Moldura e botões do cartão vêm de resgate-balam.css */
+html #hud.ce { position: fixed; inset: 0; display: block; max-width: none; width: 100%; height: 100%; padding: 0; margin: 0; background: none !important; border: 0; box-shadow: none !important; pointer-events: none; transform: none !important; animation: none !important; opacity: 1 !important; }
+html #hud.ce::before, html #hud.ce::after { display: none; }
+html #hud.ce > :not(#cePanel) { display: none !important; }
+#cePanel { display: none; }
+html #hud.ce > #cePanel { display: block; position: absolute; inset: 0; font-family: 'Baloo 2', 'Baloo 2 Dev', 'Yu Gothic UI', sans-serif; }
+#cePanel > * { position: absolute; }
+#cePanel [hidden] { display: none !important; }
+#cePanel.some > * { visibility: hidden; }
+/* contador na viga */
+.ce-mov { left: var(--ce-meio); top: var(--ce-cy); width: var(--ce-cw); height: var(--ce-cw); transform: translate(-50%, -50%); background: url('assets/celeiro/contador.webp') center / 100% auto no-repeat; }
+.ce-mov i, .ce-mov b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 var(--ce-c1)/1 'Baloo 2', 'Baloo 2 Dev', sans-serif; font-variant-numeric: tabular-nums; padding-top: 6%; box-sizing: border-box; }
+.ce-mov.dois i, .ce-mov.dois b { font-size: var(--ce-c2); }
+.ce-mov.tempo i, .ce-mov.tempo b { font-size: calc(var(--ce-c2) * .8); }
+.ce-mov i { color: #3d1a05; -webkit-text-stroke: .24em #3d1a05; }
+.ce-mov b { color: transparent; background: linear-gradient(#fffdf0 30%, #ffe9a8 53%, #ffc447 72%); -webkit-background-clip: text; background-clip: text; }
+.ce-mov.perigo b { background-image: linear-gradient(#fff1e4 30%, #ff9a78 53%, #ff4a2c 72%); }
+.ce-mov.perigo { animation: cePulsa .8s ease-in-out infinite; }
+@keyframes cePulsa { 50% { transform: translate(-50%, -50%) scale(1.07); } }
+/* pausa: desenho pequeno, toque de 44 ou mais */
+#cePanel .ce-pausa { left: var(--ce-px); top: var(--ce-py); width: var(--ce-pt); height: var(--ce-pt); transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; cursor: pointer; pointer-events: auto; }
+#cePanel .ce-pausa img { width: var(--ce-pw); height: var(--ce-pw); }
+#cePanel .ce-pausa:active img { transform: scale(.92); }
+/* placa: dica no começo, aviso antes da mistura */
+.ce-placa { left: var(--ce-lx); top: var(--ce-ly); width: var(--ce-lw); height: var(--ce-lh); display: grid; place-items: center; background: var(--ce-placa) center / 100% 100% no-repeat; animation: cePlaca .18s ease-out; }
+@keyframes cePlaca { from { transform: translateY(120%); } }
+.ce-placa b { position: relative; font-weight: 800; line-height: 1; white-space: nowrap; color: #fff3d2; -webkit-text-stroke: .26em #2e1204; paint-order: stroke fill; translate: 0 .07em; }
+.ce-placa img { display: none; position: absolute; top: var(--ce-ty); width: var(--ce-tw); translate: -50% -50%; }
+.ce-placa.aviso img { display: block; animation: ceTri .55s ease-in-out infinite; }
+.ce-placa.milho img { left: var(--ce-tb); }
+.ce-placa.tomate img { left: var(--ce-ta); }
+@keyframes ceTri { 0%, 100% { transform: scale(.96) rotate(-3deg); } 50% { transform: scale(1.09) rotate(3deg); } }
+.ce-placa.aviso::before { content: ''; position: absolute; inset: 8% 2%; border-radius: 40px; box-shadow: 0 0 16px 5px rgba(255,70,0,.95); animation: ceLuz .7s ease-in-out infinite; z-index: -1; }
+@keyframes ceLuz { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+/* brasa nas bordas */
+.ce-brasa { inset: 0; opacity: 0; transition: opacity .3s; --v: rgba(255,40,6,.66), rgba(255,40,6,.3) 35%, rgba(255,40,6,0); background: linear-gradient(to right, var(--v)) left / var(--ce-bl) 100% no-repeat, linear-gradient(to left, var(--v)) right / var(--ce-bl) 100% no-repeat, linear-gradient(to top, var(--v)) bottom / 100% var(--ce-bb) no-repeat, linear-gradient(to bottom, var(--v)) top / 100% var(--ce-bt) no-repeat; }
+.ce-brasa.fraca { opacity: .55; animation: ceBrasa 1.1s ease-in-out infinite; }
+.ce-brasa.forte { opacity: 1; animation: ceBrasa .5s ease-in-out infinite; }
+@keyframes ceBrasa { 50% { opacity: .36; } }
+/* faixa curva da vitória e da derrota */
+#cePanel .bl-dica { left: var(--ce-fx); top: var(--ce-fy) !important; width: var(--ce-fw); height: var(--ce-fh); aspect-ratio: auto; transform: none; animation: ceFaixa .32s cubic-bezier(.2,.9,.3,1.15); }
+@keyframes ceFaixa { from { opacity: 0; transform: translateY(-90px); } }
+#cePanel.lite .bl-dica { filter: none; }
+/* derrota: só os botões, a cena fica inteira à vista */
+html #modal:has(.card.ce-final) { background: none; }
+html .modal .card.bl-card.ce-final { position: fixed; left: 0; right: 0; bottom: max(14px, calc(var(--safe-bottom, 0px) + 8px), calc(var(--ad-banner-h, 0px) + 10px)); margin: 0 auto; --q: min(78vw, 300px, 46vh); gap: 4px; animation: ceBotoes .28s ease-out; }
+html .modal .card.ce-final .bl-quadro { display: none; }
+@keyframes ceBotoes { from { opacity: 0; transform: translateY(30px); } }
+/* cartão em Desafios */
+.chal-celeiro .chal-scene { background: radial-gradient(circle at 70% 60%, #6b3d17, #2a1407 70%, #160a04); }
+.chal-celeiro .chal-scene span { position: absolute; right: 4%; bottom: 14%; height: 58%; aspect-ratio: 172 / 150; filter: drop-shadow(0 4px 6px #000); }
+.chal-celeiro .chal-scene .ce-cx0 { right: 34%; }
+.chal-celeiro .chal-scene span img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.chal-celeiro .chal-scene span img:nth-child(2), .chal-celeiro .chal-scene span img:nth-child(3) { width: 34%; height: auto; left: 17%; top: 8%; }
+.chal-celeiro .chal-scene span img:nth-child(3) { left: 48%; top: 6%; }
+.chal-celeiro .chal-scene span img:nth-child(5) { width: 23%; height: auto; left: 49.8%; top: 70.4%; transform: translate(-50%, -50%); }
+@media (prefers-reduced-motion: reduce) { .ce-mov.perigo, .ce-placa, .ce-placa.aviso img, .ce-placa.aviso::before, .ce-brasa, #cePanel .bl-dica, html .modal .card.bl-card.ce-final { animation: none !important; } }
+
+/* título do cartão na letra da placa: a letra enfeitada troca o t por algo parecido com c */
+html .ce-card.bl-card .bl-quadro h2 { font-family: 'Baloo 2', 'Baloo 2 Dev', 'Yu Gothic UI', sans-serif !important; font-weight: 800; line-height: 1.05; }
+html .ce-card.bl-card .bl-quadro p { width: 92%; word-break: auto-phrase; }
+html .ce-card.bl-card .bl-bts .bl-nao { height: max(44px, calc(var(--q) * .165)); font-size: calc(var(--q) * .043); }

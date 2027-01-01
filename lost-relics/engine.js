@@ -123,6 +123,7 @@
       for (const g of s.goals) if (g.type === 'pebble') g.target = countKind(s, 'pebble') + s.pebbleStock;
     }
     if (level.monte) monteInit(s);
+    if (level.celeiro) celeiroInit(s);
     s.bosses = [];
     const B = bossConfig(level);
     // Ídolo de Pedra: bloco 2x2 fixo (4 peças 'statue' que não caem nem trocam), entra antes de conferir jogada
@@ -419,6 +420,7 @@
     if (s.lit) c.lit = s.lit.map((row) => row.slice());
     if (s.rescue) c.rescue = Object.assign({}, s.rescue);
     if (s.monte) c.monte = Object.assign({}, s.monte);
+    if (s.celeiro) c.celeiro = Object.assign({}, s.celeiro, { estoque: s.celeiro.estoque.slice(), certo: s.celeiro.certo.slice(), errado: s.celeiro.errado.slice() });
     return c;
   }
 
@@ -751,7 +753,7 @@
           continue;
         }
         if (p && p.kind === 'artifact') continue;
-        if (p && p.kind === 'pebble' && s.monte) continue; // Resgate do Balam: a pedra não quebra, só escorre
+        if (p && p.kind === 'pebble' && (s.monte || s.celeiro)) continue; // Resgate do Balam: a pedra não quebra, só escorre
         if (p && p.kind === 'pebble') { s.grid[y][x] = null; drainOne(s); res.removed.push({ piece: p, x, y, wave, src: h.src }); res.score += SCORE.gem; continue; }
         if (p && p.kind === 'gate') continue;
         if (p && p.kind === 'cart') continue; // vagoneta: nada quebra, só anda pelo trilho
@@ -898,6 +900,7 @@
       else if (g.type === 'collect') add(cells((p) => gem(p) && p.color === g.color && !p.special));
       else if (g.type === 'pebble') add(cells((p) => !!p && p.kind === 'pebble'));
       else if (g.type === 'monte') { const w = new Set(monteRoute(s).cells.map(([x, y]) => y * s.W + x)); add(cells((p, x, y) => gem(p) && w.has(y * s.W + x))); }
+      else if (g.type === 'celeiro') { const w = celeiroAlvo(s); add(cells((p, x) => gem(p) && w.has(x))); }
       else if (g.type === 'artifact') { // quebra o que está embaixo do baú para ele descer
         const below = new Set();
         for (let y = 0; y < s.H - 1; y++) for (let x = 0; x < s.W; x++) { const p = s.grid[y][x]; if (p && p.kind === 'artifact') below.add((y + 1) * s.W + x); }
@@ -1270,6 +1273,175 @@
     return best;
   }
 
+  // ---------- Celeiro do Templo: dois produtos, duas caixas ----------
+  // level.celeiro = { produtos: [a, b], total: [n, n], limite, divisoria, porVez, contador: 'jogadas' | 'tempo', segundos }.
+  // Metade esquerda = produto 0 e caixa 0; metade direita = produto 1 e caixa 1. Uma porção de produto ocupa uma casa
+  // (peça 'pebble' com `prod`). Não entram joias novas: as joias da coluna descem e o produto ocupa o vazio de cima.
+  // A porção cai reto; se não dá, anda de lado até uma beirada, primeiro para a própria metade. Só quando não há descida
+  // na própria metade ela transborda para a outra. Pela fileira de baixo ela cai na caixa da metade em que está.
+  // `divisoria` = quantas fileiras, de cima para baixo, têm parede entre as metades: ali nada transborda.
+  // `porVez` = quantas porções, no máximo, passam para a outra metade numa jogada: o aviso sempre vem antes da derrota.
+  // `alturas` = desenho do tabuleiro: joias por coluna no começo (sem ele, tabuleiro cheio).
+  // Caixa com mais de `limite` porções trocadas = derrota. Vence quando tudo saiu sem passar do limite.
+  function celeiroInit(s) {
+    const C = s.level.celeiro;
+    s.celeiro = { estoque: C.total.slice(), certo: [0, 0], errado: [0, 0], limite: C.limite, divisoria: C.divisoria || 0, porVez: C.porVez || Infinity, vazou: 0, vez: s.moves, perdeu: null, cedeu: false,
+      tempo: C.contador === 'tempo' ? C.segundos : null };
+    if (C.alturas) { // desenho do tabuleiro: quantas joias cada coluna tem no começo; o vazio de cima já nasce com produto
+      C.alturas.forEach((h, x) => { for (let y = 0; y < s.H - h; y++) s.grid[y][x] = null; });
+      if (!findMove(s)) shuffle(s);
+      celeiroEscorre(s); s.celeiro.vazou = 0;
+    }
+    for (const g of s.goals) if (g.type === 'celeiro') g.target = C.total[0] + C.total[1];
+  }
+  const celeiroLado = (s, x) => (x < s.W / 2 ? 0 : 1);
+  // porções de cada produto que ainda não caíram em caixa nenhuma
+  function celeiroFalta(s) {
+    const n = s.celeiro.estoque.slice();
+    for (const row of s.grid) for (const p of row) if (montePedra(p)) n[p.prod]++;
+    return n;
+  }
+  const celeiroAlturas = (s) => { const h = new Array(s.W).fill(0); for (const row of s.grid) row.forEach((p, x) => { if (p && p.kind !== 'pebble') h[x]++; }); return h; };
+  // colunas que mais ajudam (Escaravelho Dourado): a mais baixa de cada metade que ainda tem produto
+  function celeiroAlvo(s) {
+    const h = celeiroAlturas(s), falta = celeiroFalta(s), out = new Set();
+    for (const b of [0, 1]) {
+      const cols = h.map((v, x) => x).filter((x) => celeiroLado(s, x) === b && h[x] > 0);
+      if (falta[b] && cols.length) out.add(cols.reduce((a, x) => (h[x] < h[a] ? x : a)));
+    }
+    return out;
+  }
+  // as joias descem dentro da coluna; nenhuma nova entra
+  function celeiroGravidade(s) {
+    const steps = [];
+    for (;;) {
+      const moves = [];
+      for (let y = s.H - 1; y > 0; y--) for (let x = 0; x < s.W; x++) {
+        const p = s.grid[y - 1][x];
+        if (s.grid[y][x] || !p || p.kind === 'pebble') continue;
+        s.grid[y][x] = p; s.grid[y - 1][x] = null; moves.push({ p, fx: x, fy: y - 1, tx: x, ty: y });
+      }
+      if (!moves.length) return steps;
+      steps.push(moves);
+    }
+  }
+  // direção da beirada mais próxima nesta fileira: -1, 1 ou 0 (não há). Outra porção no caminho não fecha a passagem.
+  function celeiroRumo(s, x, y, prod) {
+    let rumo = 0, custo = Infinity;
+    for (const d of prod ? [1, -1] : [-1, 1]) for (let n = 1; ; n++) {
+      const a = x + d * n;
+      if (!inside(s, a, y) || (s.grid[y][a] && !montePedra(s.grid[y][a]))) break;
+      if (y < s.celeiro.divisoria && celeiroLado(s, a) !== celeiroLado(s, a - d)) break; // a divisória separa as fileiras de cima
+      if (s.celeiro.vazou >= s.celeiro.porVez && celeiroLado(s, a - d) === prod && celeiroLado(s, a) !== prod) break; // já passou o máximo desta jogada
+      if (s.grid[y + 1][a]) continue;
+      const c = n + (celeiroLado(s, a) === prod ? 0 : 100);
+      if (c < custo) { custo = c; rumo = d; }
+      break;
+    }
+    return rumo;
+  }
+  // escorre até parar. Devolve o caminho de cada porção: [instante, x, y]; `caixa` e `fim` quando ela sai.
+  function celeiroEscorre(s) {
+    const m = s.celeiro, unid = new Map();
+    const anota = (p, t, x, y) => { let u = unid.get(p.id); if (!u) unid.set(p.id, u = { id: p.id, prod: p.prod, novo: false, caixa: null, fim: 0, via: [] }); u.via.push([t, x, y]); return u; };
+    const vaza = (p, de, para) => { if (celeiroLado(s, de) === p.prod && celeiroLado(s, para) !== p.prod) m.vazou++; };
+    if (m.vez !== s.moves) { m.vez = s.moves; m.vazou = 0; } // jogada nova
+    let t = 0;
+    for (; t < 3000; t++) {
+      let mexeu = false; const andou = new Set();
+      for (let y = s.H - 1; y >= 0; y--) for (let i = 0; i < s.W; i++) {
+        const x = t & 1 ? s.W - 1 - i : i, p = s.grid[y][x];
+        if (!montePedra(p) || andou.has(p.id)) continue;
+        if (!unid.has(p.id)) anota(p, t, x, y);
+        if (y === s.H - 1) {
+          const u = unid.get(p.id), b = celeiroLado(s, x);
+          s.grid[y][x] = null; u.caixa = b; u.fim = t; (b === p.prod ? m.certo : m.errado)[b]++; mexeu = true;
+          continue;
+        }
+        let nx = x, ny = y + 1;
+        if (s.grid[ny][x]) { 
+          const d = celeiroRumo(s, x, y, p.prod), q = d && s.grid[y][x + d];
+          if (!d) continue;
+          if (q) { // duas porções querendo sentidos opostos se cruzam, senão uma prenderia a outra para sempre
+            const rq = andou.has(q.id) || s.grid[y + 1][x + d] === null ? d : celeiroRumo(s, x + d, y, q.prod);
+            // quem está em casa e já não pode passar (limite da jogada) abre caminho para quem volta para a própria metade
+            if (rq !== -d && !(rq === 0 && q.prod !== p.prod && celeiroLado(s, x) === celeiroLado(s, x + d))) continue;
+            if (!unid.has(q.id)) anota(q, t, x + d, y);
+            s.grid[y][x] = q; s.grid[y][x + d] = p; andou.add(p.id); andou.add(q.id);
+            anota(p, t + 1, x + d, y); anota(q, t + 1, x, y); vaza(p, x, x + d); vaza(q, x + d, x); mexeu = true;
+            continue;
+          }
+          nx = x + d; ny = y;
+        }
+        s.grid[y][x] = null; s.grid[ny][nx] = p; andou.add(p.id); anota(p, t + 1, nx, ny); vaza(p, x, nx); mexeu = true;
+      }
+      for (let x = 0; x < s.W; x++) { // a entrada repõe a fileira de cima com o produto daquela metade
+        const b = celeiroLado(s, x);
+        if (s.grid[0][x] || !m.estoque[b]) continue;
+        const p = { id: s.nextId++, kind: 'pebble', prod: b };
+        s.grid[0][x] = p; m.estoque[b]--; anota(p, t + 1, x, 0).novo = true; mexeu = true;
+      }
+      if (!mexeu) break;
+    }
+    return { unidades: [...unid.values()].filter((u) => u.novo || u.caixa != null || u.via.length > 1), instantes: t };
+  }
+  function* celeiroSettle(s) {
+    const m = s.celeiro, steps = celeiroGravidade(s);
+    if (steps.length) yield { type: 'fall', steps };
+    const antes = m.errado.slice(), ev = celeiroEscorre(s);
+    if (!ev.unidades.length) return;
+    const saiu = ev.unidades.filter((u) => u.caixa != null).length;
+    for (const g of s.goals) if (g.type === 'celeiro') g.count += saiu;
+    s.score += saiu * SCORE.gem;
+    if (m.errado.some((n) => n > m.limite)) { m.perdeu = 'mistura'; for (const g of s.goals) if (g.type === 'celeiro') g.count = Math.min(g.count, g.target - 1); } // passou do limite: nunca conta como vitória
+    yield Object.assign(ev, { type: 'celeiro', antes, certo: m.certo.slice(), errado: m.errado.slice(), estoque: m.estoque.slice(), perdeu: m.perdeu });
+  }
+  // sem troca possível: embaralha; se nem assim der, as joias que restam cedem e tudo desce
+  function* celeiroMoves(s) {
+    if (isWon(s) || s.celeiro.perdeu || findMove(s)) return;
+    for (const row of s.grid) for (const p of row) if (isSpecial(p)) return; // tocar numa joia especial ainda é jogada
+    if (countKind(s, 'gem') >= 4 && shuffle(s)) { yield { type: 'shuffle' }; return; }
+    const cells = [];
+    for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) if (s.grid[y][x] && s.grid[y][x].kind !== 'pebble') { s.grid[y][x] = null; cells.push([x, y]); }
+    s.celeiro.cedeu = true;
+    yield { type: 'celeiroCede', cells };
+    yield* celeiroSettle(s);
+  }
+  // só no modo por tempo: a tela informa os segundos que passaram
+  function celeiroTempo(s, seg) {
+    const m = s.celeiro;
+    if (!m || m.tempo == null || m.perdeu || isWon(s)) return false;
+    m.tempo = Math.max(0, m.tempo - seg);
+    if (!m.tempo) m.perdeu = 'tempo';
+    return !m.tempo;
+  }
+  // melhor jogada (dica e simulação): cópia com outro sorteio, não espia o futuro
+  function celeiroNota(s) {
+    const m = s.celeiro, h = celeiroAlturas(s), falta = celeiroFalta(s), meio = s.W / 2;
+    let v = (m.certo[0] + m.certo[1]) * 3 - (m.errado[0] + m.errado[1]) * 14 - (m.perdeu ? 5000 : 0);
+    for (const b of [0, 1]) {
+      if (!falta[b]) continue;
+      const lado = h.filter((_, x) => celeiroLado(s, x) === b).sort((a, c) => a - c);
+      v -= lado[0] * 6 + lado[1] * 1.2;
+      const junto = b ? meio : meio - 1, vizinha = b ? meio - 1 : meio; // a coluna do meio é a barragem
+      if (lado[0] > 0 && h[junto] < s.H && h[vizinha] < h[junto]) v -= (h[junto] - h[vizinha]) * 2;
+    }
+    return v;
+  }
+  function celeiroBest(s, moves) {
+    let best = null, top = -1e9;
+    for (const mv of moves || allMoves(s)) {
+      const c = cloneState(s); c.seed = (s.seed ^ 0x5bd1e995) >>> 0;
+      const start = doSwap(c, mv[0], mv[1]);
+      if (!start) continue;
+      runAll(cascades(c, start.hits ? start : null, start.prefer || null));
+      let v = celeiroNota(c) + (isWon(c) ? 1000 : 0);
+      for (const row of c.grid) for (const p of row) if (isSpecial(p)) v += 2;
+      if (v > top) { top = v; best = mv; }
+    }
+    return best;
+  }
+
   // ---------- troca ----------
   function adjacent(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1; }
 
@@ -1473,6 +1645,7 @@
       if (res.revived) yield { type: 'revived' };
       if (res.drained) yield { type: 'flood', drained: true };
       if (s.monte) { yield* monteSettle(s); continue; }
+      if (s.celeiro) { yield* celeiroSettle(s); if (s.celeiro.perdeu || isWon(s)) return; continue; }
       yield* settle(s);
       // segurança: se um chefe ficou sem joia (ex.: a dele foi levada sem ser golpe), pousa em outra
       for (const b of aliveBosses(s)) {
@@ -1611,6 +1784,7 @@
       if (ticks.length) yield { type: 'bombtick', cells: ticks, cursed: s.cursed || null };
     }
     if (s.monte) { yield* monteMoves(s); return; }
+    if (s.celeiro) { yield* celeiroMoves(s); return; }
     if (!findMove(s)) { shuffle(s); yield { type: 'shuffle' }; }
   }
   // Rio subterrâneo: { row, dir } gira as peças que podem andar nessa fileira; pedra e joia presa ficam onde estão
@@ -2407,7 +2581,19 @@
     }
   }
 
-  function mergeSaves(a, b) {
+  // convite k do Celeiro só existe se a fase dele já foi vencida e está no jogo. ULTIMO_CELEIRO sobe junto quando entrarem fases novas
+  const ULTIMO_CELEIRO = 10, faseCeleiro = (k) => (k ? Math.ceil(23 + 7.5 * (k - 2)) : 9);
+  const celeiroExiste = (chave, save) => { const m = /^celeiro:(0|[1-9]\d?)$/.exec(chave); return !!m && +m[1] <= ULTIMO_CELEIRO && Math.floor(+save.unlocked || 0) > faseCeleiro(+m[1]); };
+  function ofertasPagas(out, older, newer) {
+    const a = older.areaProgress || {}, b = newer.areaProgress || {}; let n = 0;
+    for (const k in a) if (celeiroExiste(k, out) && +a[k] >= 2 && !(+b[k] >= 2)) n += 50;
+    if (older.balam && +older.balam.salvo > 0 && !(newer.balam && +newer.balam.salvo > 0)) n += 50; // Resgate do Balam: a mesma falha
+    if (n) out.coins = Math.max(0, Math.floor(+out.coins || 0)) + n;
+  }
+  function limpaCeleiro(out) { // marca inventada não fica guardada
+    for (const k in out.areaProgress || {}) if (/^celeiro/.test(k)) { if (celeiroExiste(k, out)) out.areaProgress[k] = Math.max(0, Math.min(2, Math.floor(+out.areaProgress[k] || 0))); else delete out.areaProgress[k]; }
+  }
+  function mergeSaves(a, b, semMoedas) {
     if (!a) return b; if (!b) return a;
     [a, b] = sameEra(a, b);
     const newer = (b.savedAt || 0) >= (a.savedAt || 0) ? b : a, older = newer === b ? a : b;
@@ -2435,6 +2621,8 @@
     }
     if (older.adsRule || newer.adsRule) { out.adsRule = Math.max(+older.adsRule || 0, +newer.adsRule || 0); out.adsLegacy = Math.max(legacyBuyer(older), legacyBuyer(newer)); }
     // presente de boas-vindas: moedas e itens vêm do save mais recente; se ele não tinha recebido e o outro sim, o presente vai junto (nunca duas vezes)
+    if (!semMoedas) ofertasPagas(out, older, newer);
+    limpaCeleiro(out);
     if (older.welcome && !newer.welcome) { addWelcomeGift(out); out.welcome = older.welcome; }
     ['fbTip', 'fbPrompted', 'matches'].forEach((k) => { if (older[k] != null || newer[k] != null) out[k] = Math.max(+older[k] || 0, +newer[k] || 0); });
     if (older.adSince != null || newer.adSince != null) { // o começo mais antigo vale; 0 (veterano) ganha de qualquer data
@@ -2538,6 +2726,11 @@
   const whole = (v) => Math.max(0, Math.floor(+v || 0));
   const serverEntry = (k) => k.indexOf('mp:') === 0 || k.indexOf('wk:') === 0;
   const paidWithMoney = (s) => Object.keys(s.iapDone || {}).some((k) => !serverEntry(k)) || Object.values(s.noAds || {}).some((v) => v === 1);
+  function celeiroMarcas(out, account, device) { // sem `device`: as moedas do aparelho foram descartadas, valem só as marcas da conta
+    const m = out.areaProgress, a = account.areaProgress || {}, d = (device && device.areaProgress) || {}; if (!m) return;
+    for (const k in m) if (/^celeiro:/.test(k)) { m[k] = Math.max(+a[k] || 0, +d[k] || 0); if (!m[k]) delete m[k]; }
+    limpaCeleiro(out);
+  }
   function loginMerge(device, account, owner, now) {
     if (!account) return device; // conta nova: o progresso do aparelho vai inteiro para ela
     if (!device || owner === 'same') return mergeSaves(device, account);
@@ -2553,7 +2746,7 @@
       if (account.santuario) delete side.santuario; // vale o Santuário da conta, com os bichos dela
       else side.santuario = Object.assign({}, device.santuario, { rel: {}, released: {}, gone: {} });
     }
-    const out = mergeSaves(side, Object.assign({}, account, { savedAt: at })); // a conta entra como o save mais recente
+    const out = mergeSaves(side, Object.assign({}, account, { savedAt: at }), true); // a conta entra como o save mais recente
 
     // O guia pertence à conta. Uma troca de titular não deve importar as etapas do anterior.
     if (owner === 'other') {
@@ -2585,10 +2778,12 @@
       if (account.energiaInfinitaAte) out.energiaInfinitaAte = account.energiaInfinitaAte; else delete out.energiaInfinitaAte;
       if (account.oncaPrize) out.oncaPrize = 1; else delete out.oncaPrize;
       if (account.balam) out.balam = Object.assign({}, account.balam); else delete out.balam;
+      celeiroMarcas(out, account);
     } else {
       if (account.coins != null || device.coins != null) out.coins = Math.max(whole(out.coins), whole(device.coins));
       walletMarks(out, whole(device.coins) > whole(account.coins) ? device : account);
       if (out.balam) out.balam.salvo = Math.max(+((account.balam || {}).salvo) || 0, whole(device.coins) > whole(account.coins) ? +((device.balam || {}).salvo) || 0 : 0);
+      if (whole(device.coins) > whole(account.coins)) celeiroMarcas(out, account, device); else { celeiroMarcas(out, account); for (const k in device.areaProgress || {}) if (/^celeiro:/.test(k) && +device.areaProgress[k] > 0 && celeiroExiste(k, out)) out.areaProgress[k] = Math.max(+out.areaProgress[k] || 0, 1); } // moedas da conta: o que o aparelho ganhou volta a valer prêmio
       const items = Object.assign({}, out.items);
       for (const k in device.items || {}) items[k] = Math.max(whole(items[k]), whole(device.items[k]));
       out.items = items;
@@ -2656,7 +2851,7 @@
   const api = {
     ICON_SHOP_AT, ICON_AT, ICON_AT_OLD, ICON_IDS, iconPhase, iconVer, iconVisible, iconsSync,
     DIAMOND_RATE, convertDiamonds, blueWin, ERA, resetProgress, TICKET_DAYS, TICKET_CARDS, ticketPrizes, ticketState, ticketStamp, ticketTotal, ticketDiamonds, mergeTicket,
-    mergeSaves, mergeBlue, blueFloor, floorValue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, monteRoute, monteRegion, monteTap, monteBest, monteLeft, monteUseful, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
+    mergeSaves, mergeBlue, blueFloor, floorValue, loginMerge, settleRemoved, rescueLevel, rescueState, rescueInfo, rescuePower, monteRoute, monteRegion, monteTap, monteBest, monteLeft, monteUseful, celeiroBest, celeiroLado, celeiroAlturas, celeiroFalta, celeiroTempo, prizePending,adsQuiet, hasNoAds, legacyBuyer, WELCOME, welcomeDue, claimWelcome, SCORE, GEM_NAMES, rand, createState, cloneState, findGroups, groupSpecial, applyHits, gravity, gravityStep,
     collectArtifacts, collectPebbles, doSwap, activateSpecial, swapIsValid, resolve, runAll, allMoves, findMove, goalMove, goalSearch, shuffle, tamborShuffle, chuvaTargets, treasureRush,
     BATTLE_HP, colunasPorAlvo, battleTarget, battleHit, battleResponse, battleAdvanceField, battleRemaining, battleClearHits,
     isWon, goalDone, sandLeft, darkLeft, stars, colorAt, inside, swappable, isSpecial, flooded, isExit, bossPos, bossCells, countKind, countCocoons,

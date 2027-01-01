@@ -1516,6 +1516,7 @@
   function fitBoard() {
     const hud = $('hud');
     if (scene === 'play' && level && level.monte && state) { LRBalam.fit(); return; } // Resgate do Balam: tela própria, tabuleiro embaixo
+    if (scene === 'play' && level && level.celeiro && state) { LRCeleiro.fit(); return; } // Celeiro do Templo: tela própria
     if (scene === 'play' && level && level.rescue && state && !hud.hidden) rgLayout();
     if (scene === 'play' && level && level.hook && state && !hud.hidden) f1Layout();
     const top = hud.hidden ? 12 : hud.offsetTop + hud.offsetHeight + 6; // sem o deslocamento da animação de entrada
@@ -1582,7 +1583,7 @@
   // Fases 1-5: a melhor jogada da meta; se a pessoa continua parada, as duas joias mostram a direção. 6-10: uma jogada mediana da meta, só brilho.
   // 11+: a dica de sempre. Depois de 3 dicas seguidas, a espera cresce: pensar passa a valer mais que esperar.
   const pace = { own: 0, seq: 0, bad: 0, at: 0 };
-  const paceOn = () => !!level && Number.isInteger(level.id) && level.id <= 10 && !level.hard && !level.hook && !level.monte;
+  const paceOn = () => !!level && Number.isInteger(level.id) && level.id <= 10 && !level.hard && !level.hook && !level.monte && !level.celeiro;
   let paceBusca = null, paceAchou; // procura da próxima dica: uma troca por quadro enquanto a pessoa pensa
   function pacePensa() { paceBusca = paceBusca || LR.goalSearch(state, false, level.id > 5); return (paceAchou = paceBusca.next().value); }
   const paceWait = () => pace.bad >= 2 ? 1.5 : pace.seq >= 3 ? [6.5, 8, 10][Math.min(2, pace.seq - 3)] : Math.min(8, (level.id <= 5 ? 5 : 6.5) + pace.own * 0.75);
@@ -2568,14 +2569,15 @@
     }
     const hardAllowed = !!window.LR_TESTE && Number.isInteger(id) && !!hard && !!save.stars[id];
     if (id === 'balam') await withSpin(LRBalam.pronto());
+    if (id === 'celeiro') await withSpin(LRCeleiro.pronto());
     if (id === 'oncinha' && (!templeOpen() || !f1UmaOn() || !RESGATE_ONCA)) return;
-    const Ld = id === 'resgate' ? LR.rescueLevel() : id === 'balam' ? LRBalam.nivel() : id === 'oncinha' ? { ...campaignLevel(TEMPLE_AT, false), id, oncinha: true } : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : campaignLevel(id, hardAllowed);
+    const Ld = id === 'resgate' ? LR.rescueLevel() : id === 'balam' ? LRBalam.nivel() : id === 'celeiro' ? LRCeleiro.nivel() : id === 'oncinha' ? { ...campaignLevel(TEMPLE_AT, false), id, oncinha: true } : id === 'weekly' ? weeklyLevel() : id === 'run' ? runLevel() : campaignLevel(id, hardAllowed);
     if ((Ld.bossKind || Ld.scarab || Ld.portals || Ld.river || [Ld.tut].concat(autoLessons(id)).some((k) => LESSON_EXTRA.includes(k))) && !EXTRA.done) await withSpin(extraReady(), extraProgress);
     level = Ld;
     runStartedAt = Date.now(); runEnded = false; tutorialMove = null;
     weeklyReplay = [];
     proof = { seed: 0, items: [], boosts: [], plus5: 0, clocks: 0, open: true };
-    state = level.monte ? LR.createState(level, window.LR_TESTE && window.LR_SEMENTE ? window.LR_SEMENTE : (Date.now() & 0x7fffffff) >>> 0) : level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : LR.createState(level, proof.seed = level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
+    state = level.monte || level.celeiro ? LR.createState(level, window.LR_TESTE && window.LR_SEMENTE ? window.LR_SEMENTE : (Date.now() & 0x7fffffff) >>> 0) : level.rescue ? LR.rescueState(level, (Date.now() & 0x7fffffff) >>> 0) : LR.createState(level, proof.seed = level.weekly || level.hard ? level.seed : ((Date.now() & 0x7fffffff) ^ (id * 7919)) >>> 0);
     // Tutorial enxuto v3: mao guiada SO nas fases 1, 2 e 3 (conta nova); F4+ sem jogada obrigatoria
     lessonKind = lessonKindOf(level);
     // F1: o tabuleiro só vale se a mão tiver uma troca que junta a meta
@@ -2664,8 +2666,8 @@
     $('screen-menu').hidden = true; if ($('screen-tutorial')) $('screen-tutorial').hidden = true; tutState.open = false; $('hud').hidden = false;
     buildGoalChips();
     if (level.weekly || level.rescue) { $('goals').innerHTML = ''; chipEls = []; }
-    $('hud').classList.toggle('rg', !!level.rescue && !level.monte); $('hud').classList.toggle('bl', !!level.monte);
-    if (level.monte) LRBalam.reset(); else if (level.rescue) rgReset();
+    $('hud').classList.toggle('rg', !!level.rescue && !level.monte && !level.celeiro); $('hud').classList.toggle('bl', !!level.monte); $('hud').classList.toggle('ce', !!level.celeiro);
+    if (level.monte) LRBalam.reset(); else if (level.celeiro) LRCeleiro.reset(); else if (level.rescue) rgReset();
     f1Setup();
     renderHUD();
     fitBoard();
@@ -3024,7 +3026,7 @@
   // ---------- toque ----------
   function cellAt(px, py) {
     if (!state) return null;
-    const x = Math.floor((px - ox) / cs), y = Math.floor((py - oy) / cs);
+    const x = Math.floor((px - ox) / cs), y = Math.floor((py - oy) / (level && level.celeiro ? cs * LRCeleiro.R : cs)); // no Celeiro a casa é mais baixa que larga
     return LR.inside(state, x, y) ? [x, y] : null;
   }
   const adj = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1;
@@ -3272,6 +3274,8 @@
     if (ev.type === 'monteOut') return LRBalam.onOut(ev);
     if (ev.type === 'monteGems') return LRBalam.onGems(ev);
     if (ev.type === 'monteCede') return LRBalam.onCede(ev);
+    if (ev.type === 'celeiro') return LRCeleiro.onCeleiro(ev);
+    if (ev.type === 'celeiroCede') return LRCeleiro.onCede(ev);
     if (ev.type === 'collect') return onCollect(ev);
     if (ev.type === 'drain') return onDrain(ev);
     if (ev.type === 'pour') return onPour(ev);
@@ -3476,7 +3480,7 @@
     }
     // ídolo: combinação comum ou golpe durante o escudo só faz o escudo de runas brilhar
     for (const im of ev.immune || []) { bossFlash[im.idx] = now; later(0.05, () => Sound.play('click')); }
-    if (level.rescue && !level.monte) rgCombo(ev);
+    if (level.rescue && !level.monte && !level.celeiro) rgCombo(ev);
     const sparkProms = [];
     if (state.battle && !state.battle.done) {
       const bHits = LR.battleClearHits(state, ev, start, battleMoveCtx);
@@ -4250,7 +4254,7 @@
     } else await wait(0.15);
   }
   async function onShuffle() {
-    const leve = level.monte; if (!leve) showPraise(T('shuffle'), 'info'); // no resgate as joias trocam de lugar rápido, sem aviso no meio da tela
+    const leve = level.monte || level.celeiro; if (!leve) showPraise(T('shuffle'), 'info'); // no resgate as joias trocam de lugar rápido, sem aviso no meio da tela
     const proms = [];
     for (let y = 0; y < state.H; y++) for (let x = 0; x < state.W; x++) {
       const p = state.grid[y][x];
@@ -4738,6 +4742,7 @@
   }
   async function rescueEnd(won) {
     if (level.monte) return LRBalam.fim(won);
+    if (level.celeiro) return LRCeleiro.fim(won);
     Ads.gameplay(false);
     finishRun(won ? 'win' : 'lose', won ? undefined : { reason: 'moves' });
     rgOver = won ? 'win' : 'lose';
@@ -5177,6 +5182,7 @@
     }
     if (LR.isWon(state)) { runStats.left = state.moves; if (level.cart) { cartVis().casa = state.cartI; renderHUD(); } if (!level.run && !level.rescue) await treasureRush(); showWin(); return; } // nos desafios as jogadas que sobram seguem pra próxima etapa
     if (level.hook && (state.drowned || state.moves <= 0)) { await f1Defeat(); return; } // fase 1 do filhote: água no alto ou sem jogadas
+    if (state.celeiro && state.celeiro.perdeu) { await loseSequence(); return; } // mistura demais ou tempo
     if (state.moves <= 0) { await loseSequence(); return; }
     busy = false;
     if (level.hook && f1 && f1.pend) { f1.pend = false; f1Step(); }
@@ -5866,11 +5872,11 @@
       }
       if (!busy && !modalOpen()) {
         idle += dt;
-        const limit = paceOn() ? paceWait() : level.id <= 10 || level.monte ? 5 : 8;
+        const limit = paceOn() ? paceWait() : level.id <= 10 || level.monte || level.celeiro ? 5 : 8;
         if (idle > limit && !hint && paceOn() && (activeBooster || drag || document.querySelector('.v3-new-pop'))) idle = 0; // lendo a novidade ou mirando reforço: ainda não é hesitação
         else if (idle > limit && !hint) {
           if (paceOn()) while (pacePensa() === undefined);
-          hint = level.hook ? f1BestMove() : level.monte ? LRBalam.dica(state) : paceOn() ? paceAchou : LR.findMove(state);
+          hint = level.hook ? f1BestMove() : level.monte ? LRBalam.dica(state) : level.celeiro ? LRCeleiro.dica(state) : paceOn() ? paceAchou : LR.findMove(state);
           pace.at = now;
         }
         if (level.hook) f1Idle();
@@ -5878,6 +5884,7 @@
       } else paceBusca = null; // o tabuleiro pode mudar: procura de novo
     }
     if (scene === 'play' && level && level.monte) LRBalam.update(dt);
+    if (scene === 'play' && level && level.celeiro) LRCeleiro.update(dt);
     firstHandTick();
   }
 
@@ -6524,7 +6531,7 @@
     const sx = cSh ? cSh * Math.cos(now * 95) : sh ? (Math.random() - 0.5) * sh : 0;
     const sy = cSh ? cSh * Math.sin(now * 115) : sh ? (Math.random() - 0.5) * sh : 0;
     ctx.save();
-    ctx.translate(sx, sy);
+    if (!level.celeiro) ctx.translate(sx, sy); // o Celeiro tem o próprio tremor
     const BW = state.W, BH = state.H;
     // tabuleiro de pedra com filete de ouro (pré-desenhado em fitBoard); entrada v3 desce 20px com mola
     let boardDropY = 0;
@@ -6534,7 +6541,8 @@
       else boardDropY = -20 * (1 - EASE.back(q));
     }
     if (level.monte) { boardDropY = 0; LRBalam.fundo(ctx); }
-    if (boardLayer) ctx.drawImage(boardLayer, boardLayerX, boardLayerY + boardDropY, boardLayer.width / dpr, boardLayer.height / dpr);
+    if (level.celeiro) { boardDropY = 0; LRCeleiro.fundo(ctx); }
+    if (boardLayer && !level.celeiro) ctx.drawImage(boardLayer, boardLayerX, boardLayerY + boardDropY, boardLayer.width / dpr, boardLayer.height / dpr);
     // v1 item 1: moldura com brilho vermelho suave em hard e mais forte em superhard; easy sem brilho
     if (level && (level.diff === 'hard' || level.diff === 'superhard')) {
       const strong = level.diff === 'superhard';
@@ -6555,6 +6563,7 @@
     }
     drawMechanics(BW, BH);
     if (level.monte) LRBalam.pedras(ctx);
+    if (level.celeiro) { LRCeleiro.pedras(ctx); LRCeleiro.espreme(ctx); }
     // saída dos baús
     if (level.artifacts) {
       ctx.fillStyle = 'rgba(255,214,110,' + (0.55 + 0.35 * Math.sin(now * 4)) + ')';
@@ -6598,7 +6607,7 @@
       return (hintCasas = [...set.values()]);
     })();
     const hintPh = pacePulse;
-    const hintGlow = V7.done && hintCells.length && (!level.rescue || level.monte) && ART.fx('v7_dicabrilho');
+    const hintGlow = V7.done && hintCells.length && (!level.rescue || level.monte || level.celeiro) && ART.fx('v7_dicabrilho');
     if (hintGlow) {
       const ph = hintPh();
       for (const [hx, hy] of hintCells) {
@@ -6659,7 +6668,7 @@
     drawDoubleSand();
     drawPortals();
     drawOverPieces(BW, BH);
-    if (calm() && hintCells.length && (!level.rescue || level.monte)) drawHintStill();
+    if (calm() && hintCells.length && (!level.rescue || level.monte || level.celeiro)) drawHintStill();
     for (const d of dying) if (!d.sobreCruz) drawDying(d);
     if (state.bosses && state.bosses.length) drawBosses();
     drawHammerFx();
@@ -6697,11 +6706,14 @@
       else ctx.strokeRect(ox + 2, oy + 2, cs * BW - 4, cs * BH - 4);
       ctx.restore();
     }
+    if (level.celeiro) { LRCeleiro.meio(ctx); ctx.save(); LRCeleiro.espreme(ctx); }
     drawV2Fx();
     drawBattleSparks();
     drawVases();
     drawFloats();
+    if (level.celeiro) ctx.restore();
     if (level.monte) LRBalam.frente(ctx);
+    if (level.celeiro) LRCeleiro.frente(ctx);
   }
 
   const VEIL_COLORS = ['vermelha', 'verde', 'azul', 'amarela', 'roxa'];
@@ -6718,13 +6730,13 @@
     if (s <= 0.01 || v.a <= 0.01) return;
     const cx = ox + (v.x + 0.5) * cs, cy = oy + (v.y + 0.5 + (v.sy != null ? (1 - v.sy) * 0.42 * s : 0)) * cs; // achata apoiada no chão da casa
     const sx0 = v.sx != null ? v.sx : (1 + v.sq), sy0 = v.sy != null ? v.sy : (1 - v.sq);
-    const w = cs * s * sx0, h = cs * s * sy0;
+    const w = cs * s * sx0 * (level.celeiro ? 0.818 : 1), h = cs * s * sy0 * (level.celeiro ? 0.92 : 1); // Celeiro: joia redonda em casa baixa
     ctx.globalAlpha = v.a;
     // joia que a onça transformou em pedra: pedra pintada com a marca verde da garra
     // joia engolida pela jiboia: bolo de escamas com a joia brilhando dentro
     // Musgo Vivo (16/10): o bloco de musgo pintado das ruínas, com um brilho verde que pulsa (está vivo, cresce)
     if (p.kind === 'pebble') {
-      if (level.monte) { ctx.globalAlpha = 1; return; } // o monte inteiro é desenhado pelo módulo
+      if (level.monte || level.celeiro) { ctx.globalAlpha = 1; return; } // o monte inteiro é desenhado pelo módulo
       const im = pedraCasa(p.id);
       if (im) ctx.drawImage(im, cx - w * 0.56, cy - h * 0.56, w * 1.12, h * 1.12);
       else { ctx.fillStyle = '#5d6a62'; ART.roundRect(ctx, cx - w * 0.44, cy - h * 0.44, w * 0.88, h * 0.88, cs * 0.2); ctx.fill(); }
@@ -7296,7 +7308,7 @@
   }
   function renderHUD() {
     if (!state) return;
-    if (level && level.rescue) { if (level.monte) LRBalam.paint(); else paintRescue(); updateHammerBtn(); return; }
+    if (level && level.rescue) { if (level.monte) LRBalam.paint(); else if (level.celeiro) LRCeleiro.paint(); else paintRescue(); updateHammerBtn(); return; }
     const mv = $('moves');
     if (state.battle) {
       mv.classList.remove('digits');
@@ -7833,7 +7845,7 @@
       return wipe(openMenu);
     }
     if (firstWin) return wipe(openMap);
-    runPostWin(() => { if (typeof LRBalam === 'undefined' || !LRBalam.oferta(id)) wipe(openMap); }, 'win_auto');
+    runPostWin(() => { if (typeof LRBalam === 'undefined' || !(LRBalam.oferta(id) || LRCeleiro.oferta(id))) wipe(openMap); }, 'win_auto');
   }
 
   // 04/12 (Moa): avisos de marco, uma vez, ao passar a fase 3 (o que vem pela frente) e a do Templo
@@ -8005,6 +8017,7 @@
       card.querySelector('#mRestart').onclick = () => { Sound.play('click'); abandonRun('restart'); startRescue(false); };
       const back = card.querySelector('#mMap'); back.textContent = T('rg.tochal'); back.onclick = () => { Sound.play('click'); rgLeave(); };
       if (level.monte) { card.querySelector('#mRestart').onclick = () => { Sound.play('click'); abandonRun('restart'); LRBalam.entra(); }; back.textContent = T('bl.leave'); back.onclick = () => { Sound.play('click'); LRBalam.sai(); }; }
+      if (level.celeiro) { card.querySelector('#mRestart').onclick = () => { Sound.play('click'); abandonRun('restart'); LRCeleiro.entra(); }; back.textContent = T('bl.leave'); back.onclick = () => { Sound.play('click'); LRCeleiro.sai(); }; }
     }
   }
   $('btnPause').onclick = openPause;
@@ -9306,7 +9319,7 @@
     const card = openModal('<header class="rk-hud rk-fita"><div class="rk-saldo" role="img" aria-label="' + T('shop.coins') + ': ' + bal + '"><b' + (bal.length > 7 ? ' style="font-size:' + (27 / bal.length) + 'cqw"' : '') + '>' + bal + '</b></div>' +
       '<button type="button" class="rk-x" id="mBack" aria-label="' + T('close') + '"></button>' +
       '<h2 class="rk-titulo" aria-label="' + T('chal.title') + '"><svg viewBox="0 0 865 177" aria-hidden="true"><defs><path id="rkCurva" d="M 145 112 Q 432 66 720 112"/></defs><text text-anchor="middle"><textPath href="#rkCurva" startOffset="50%">' + T('chal.title') + '</textPath></text></svg></h2></header>' +
-      '<div class="sp-list" data-chtab="chal"><ul class="chal-list">' + LRBalam.cartao() + oncinhaCardHTML() + rows() + '</ul>' + (relicsOpen() ? '<button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>'
+      '<div class="sp-list" data-chtab="chal"><ul class="chal-list">' + LRBalam.cartao() + LRCeleiro.cartao() + oncinhaCardHTML() + rows() + '</ul>' + (relicsOpen() ? '<button class="exp-relics" id="mRelics" type="button"><img alt="" src="' + dz('bau') + '"><span>' + T('relic.btn') + '</span>' + (pend.coins ? '<i class="ms-dot">!</i>' : '') + '</button>'
           : '<button class="exp-relics locked" id="mRelics" type="button" aria-disabled="true"><img alt="" src="assets/ui-lr/cadeado.webp"><span>' + T('relic.btn') + '<small>' + lockText('relics', relicsAt()) + '</small></span></button>') + '</div><nav class="lrw-nav"></nav>');
     card.classList.add('shop-page', 'exp-page', 'exp-chal');
     const list = card.querySelector('.sp-list');
@@ -9327,6 +9340,8 @@
     if (keep) list.scrollTop = keep;
     const blGo = card.querySelector('[data-balam]');
     if (blGo) blGo.onclick = () => { Sound.init(); Sound.play('click'); LRBalam.abre(); };
+    const ceGo = card.querySelector('[data-celeiro]');
+    if (ceGo) ceGo.onclick = () => { Sound.init(); Sound.play('click'); LRCeleiro.abre(); };
     const onGo = card.querySelector('[data-oncinha]');
     if (onGo) onGo.onclick = () => { Sound.init(); Sound.play('click'); startOncinha(); };
     card.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => { Sound.play('click'); closeModal(); startRun(b.dataset.play); }; });
@@ -10288,6 +10303,13 @@
     T, Sound, Ads, buzz, addShake, anim, tween, wait, V, openModal, closeModal, openPause, calm, safeInset, winBurst, homeGain, lang: () => I18N.lang, persist, wipe, openMap, openMenu, openChallenges, startLevel, finishRun, abandonRun,
   });
 
+  LRCeleiro.conecta({ // Celeiro do Templo (celeiro.js)
+    get state() { return state; }, get level() { return level; }, get scene() { return scene; }, get busy() { return busy; }, get save() { return save; },
+    get cs() { return cs; }, get ox() { return ox; }, get oy() { return oy; }, get W() { return W; }, get H() { return H; }, get dpr() { return dpr; }, get LITE() { return LITE; },
+    tabuleiro(m) { cs = m.cs; ox = m.ox; oy = m.oy; playTop = m.top; S = Math.round(cs * dpr); boardLayer = null; },
+    trava() { busy = true; }, janela: modalOpen, T, Sound, Ads, buzz, addShake, anim, wait, openModal, closeModal, openPause, calm, safeInset, winBurst, homeGain, lang: () => I18N.lang, persist, wipe, openMap, openMenu, openChallenges, startLevel, finishRun, abandonRun,
+  });
+
   // atalho de teste automático: avança o relógio do jogo sem depender da tela (aba escondida não anima)
   window.__lr = {
     get telasRefeitas() { return telasRefeitas; },
@@ -10302,7 +10324,7 @@
     },
     swap(a, b) { if (!busy) trySwap(a, b); },
     tap(c) { if (!busy) tryActivateSpecial(c); },
-    cellPos(x, y) { const cr = canvas.getBoundingClientRect(); return { x: cr.left + ox + (x + 0.5) * cs, y: cr.top + oy + (y + 0.5) * cs, cs }; },
+    cellPos(x, y) { const cr = canvas.getBoundingClientRect(); return { x: cr.left + ox + (x + 0.5) * cs, y: cr.top + oy + (y + 0.5) * cs * (level && level.celeiro ? LRCeleiro.R : 1), cs }; },
     get state() { return state; }, get level() { return level; }, get busy() { return busy; }, get scene() { return scene; },
     get save() { return save; }, get activeBooster() { return activeBooster; }, get tutorialMove() { return tutorialMove; },
     openPre, startLevel, useBoostSlot, confirmBooster, cancelBooster, showLose, loseSequence, showWin, openCorrida, openColecao, paintHomeEvents, openRelics, openChallenges, openAccount, startRun, openChampions, openShop, openTutorial, closeTutorial, showUpdateNotice, openMenu, openMap, renderHUD,
@@ -10371,10 +10393,16 @@
       const isColecao = hh === '#colecao';
       const isWinV3 = hh === '#winv3';
       const mBalam = /^#balam(-oferta|-desafios)?$/.exec(hh);
-      if (mNova || mJogar || mVasos || mPre || mSkin || mHome || mGuilda || isCorrida || isColecao || isWinV3 || mBalam) {
+      const mCeleiro = /^#celeiro(?:-(tempo|oferta|desafios|\d+))?$/.exec(hh);
+      if (mCeleiro || mNova || mJogar || mVasos || mPre || mSkin || mHome || mGuilda || isCorrida || isColecao || isWinV3 || mBalam) {
         loadingDone.then(async () => {
           await v7Ready();
-          if (mBalam) { // prévia do resgate: conta de teste depois da fase da oferta
+          if (mCeleiro) { // prévia do Celeiro do Templo
+            window.__lr.setupFreshAccount(LRBalam.CFG.oferta + 1);
+            for (let i = 1; i <= LRBalam.CFG.oferta; i++) save.stars[i] = 3;
+            save.tutorialDone = 1; save.homeLesson = 3; save.gemChoice = 2; const q = mCeleiro[1], n = +q || 0; save.areaProgress = {}; if (q !== 'oferta') { save.areaProgress['celeiro:0'] = n ? 2 : 1; for (let i = 1; i <= n; i++) save.areaProgress['celeiro:' + i] = i < n ? 2 : 1; } persist(); popHide('festa');
+            openMenu(); if (q === 'oferta') { openMap(); LRCeleiro.convida(0); } else if (q === 'desafios') openChallenges(); else LRCeleiro.abre(q === 'tempo' ? { contador: 'tempo' } : null);
+          } else if (mBalam) { // prévia do resgate: conta de teste depois da fase da oferta
             window.__lr.setupFreshAccount(LRBalam.CFG.oferta + 1);
             for (let i = 1; i <= LRBalam.CFG.oferta; i++) save.stars[i] = 3;
             save.tutorialDone = 1; save.homeLesson = 3; save.gemChoice = 2; save.balam = undefined; persist(); popHide('festa');
